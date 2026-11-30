@@ -24,3 +24,10 @@ simple = { limit = 60, period = 60 }
 #
 # Optional public override for the advertised MCP resource URL:
 #   MCP_RESOURCE_URL = "https://plotops-mcp.<account>.workers.dev/mcp"
+
+# Workers Logs: console output, uncaught exceptions and request logs, kept by
+# Cloudflare and searchable in the dashboard (Workers → plotops-mcp → Logs).
+# Tool errors are logged as { event: "mcp_tool_error", ... } (src/mcp.ts).
+[observability]
+enabled = true
+head_sampling_rate = 1

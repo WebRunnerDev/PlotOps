@@ -293,7 +293,14 @@ CI / `supabase db push` must **never** run seed against production. Product Gues
 
 ## Edge Functions
 
-Functions live under `supabase/functions/`. They are **not** deployed by the migration CI pipeline — deploy manually when needed.
+Functions live under `supabase/functions/`. Every push to `main` deploys all of them: the `deploy-functions` job in [`supabase-migrate`](../.github/workflows/supabase-migrate.yml) runs after `migrate` succeeds (schema first, then the code that reads it) and calls `supabase functions deploy` with no names, so `verify_jwt` and the import map come from `config.toml`. It then runs [`scripts/edge-deploy-check.ts`](../scripts/edge-deploy-check.ts): every function must be listed `ACTIVE` with the same `verify_jwt`, and answer a CORS preflight from a foreign Origin with 403 (it booted). A failed migration means no deploy.
+
+The `npx supabase functions deploy <name> --project-ref ijcelrdcygzyzhcijkhe` commands below are for a hotfix between releases. Check prod by hand with:
+
+```bash
+npx supabase functions list --project-ref ijcelrdcygzyzhcijkhe -o json \
+  | node scripts/edge-deploy-check.ts --project-ref ijcelrdcygzyzhcijkhe
+```
 
 | Function            | JWT                        | Purpose                                                                                                                                                             |
 | ------------------- | -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

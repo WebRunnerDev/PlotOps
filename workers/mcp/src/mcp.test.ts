@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import { handleMcpPost } from "./mcp.ts";
 import { TOOLS } from "./tools.ts";
@@ -58,6 +58,50 @@ describe("MCP Streamable HTTP handler", () => {
             fakeContext()
         );
         expect(response.status).toBe(202);
+    });
+
+    it("logs a failing tool call without its arguments", async () => {
+        const failing = {
+            from: () => ({
+                select: () => ({
+                    order: () => ({
+                        limit: async () => ({
+                            data: null,
+                            error: {
+                                message: "column tasks.repo does not exist",
+                            },
+                        }),
+                    }),
+                }),
+            }),
+        };
+        const logged = vi.spyOn(console, "error").mockImplementation(() => {});
+        try {
+            const response = await handleMcpPost(
+                JSON.stringify({
+                    id: 3,
+                    jsonrpc: "2.0",
+                    method: "tools/call",
+                    params: {
+                        arguments: { limit: 7 },
+                        name: "list_projects",
+                    },
+                }),
+                { ...fakeContext(), supabase: failing as never }
+            );
+            const body = (await response.json()) as {
+                result: { isError: boolean };
+            };
+            expect(body.result.isError).toBe(true);
+            expect(logged).toHaveBeenCalledWith({
+                event: "mcp_tool_error",
+                message: "column tasks.repo does not exist",
+                method: "tools/call",
+                tool: "list_projects",
+            });
+        } finally {
+            logged.mockRestore();
+        }
     });
 
     it("rejects an oversized body", async () => {
