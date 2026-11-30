@@ -26,6 +26,8 @@ npx supabase secrets set GITHUB_WEBHOOK_SECRET="<your-secret>" --project-ref ijc
 
 ## 2. Deploy the function
 
+The release deploys every Edge Function after the migrations ([`docs/SUPABASE.md`](SUPABASE.md#edge-functions)). By hand, for a hotfix:
+
 ```bash
 npx supabase functions deploy github-webhook --project-ref ijcelrdcygzyzhcijkhe
 ```
@@ -149,4 +151,4 @@ The webhook and backfill send a repository's branches and PRs to every Project t
 - **Verify:** before linking, the app calls the `verify-github-repositories` Edge Function with the caller's GitHub token and the repository ids and names. The function calls `GET /repos/{full_name}` with that token (never the App's) and requires the same repository id. A private repository passes when GitHub shows it to the caller; a public one needs push, maintain or admin rights, since anyone can read it. Each confirmed repository is written to `github_repository_verifications` (service role only); the token is not stored.
 - **Link:** a trigger on `project_repositories` refuses a client insert (`42501`, hint `github_repository_unverified`) without the caller's own verification from the last 15 minutes, and takes the name, URL, default branch and visibility from it rather than from the client. Clients hold no UPDATE grant, so a linked row cannot be pointed at another repository.
 - **Who:** any signed-in user may verify; linking still needs Admin+ (`can_manage_project_settings`). 60 requests per user per hour.
-- **Deploy:** `npx supabase functions deploy verify-github-repositories --project-ref ijcelrdcygzyzhcijkhe` (`verify_jwt = true`). Deploy it **before** the migration reaches production, or nobody can link a Repository.
+- **Deploy:** `npx supabase functions deploy verify-github-repositories --project-ref ijcelrdcygzyzhcijkhe` (`verify_jwt = true`). The release deploys it with the rest; until it is live in prod, nobody can link a Repository.

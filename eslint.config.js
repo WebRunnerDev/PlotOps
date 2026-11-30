@@ -11,6 +11,8 @@ export default config(
         ignores: [
             "dist",
             "node_modules",
+            // wrangler dev / dry-run output
+            "**/.wrangler",
             "src/app/routeTree.gen.ts",
             // Upstream shadcn primitives — keep stock formatting
             "src/shared/shadcn/ui/**",

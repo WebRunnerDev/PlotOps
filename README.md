@@ -242,7 +242,8 @@ With `.env.local` present, the app talks to local Supabase (`127.0.0.1:54321`). 
 | `npm run secrets:scan`         | gitleaks on staged files (same as pre-commit) |
 | `npm run secrets:scan:history` | gitleaks full git history scan                |
 | `npm run mcp:dev`              | Local Cloudflare Worker MCP server            |
-| `npm run mcp:deploy`           | Deploy the MCP Worker (wrangler)              |
+| `npm run mcp:deploy`           | Deploy the MCP Worker (release does this)     |
+| `npm run mcp:check`            | Bundle the MCP Worker, no upload (CI)         |
 
 Pre-commit (Husky): gitleaks on staged changes, then lint-staged (ESLint `--fix` + Prettier). Hooks install via `npm install` (`prepare`).
 

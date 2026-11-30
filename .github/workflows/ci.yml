@@ -60,6 +60,25 @@ jobs:
                   deno-version: v2.x
             - run: npm run typecheck:edge
 
+    # The release deploys the MCP Worker with wrangler; bundle it here the same
+    # way (no upload, no Cloudflare credentials) so a broken build or
+    # wrangler.toml fails the PR instead of the release.
+    mcp-check:
+        name: wrangler dry-run (MCP worker)
+        runs-on: ubuntu-latest
+        timeout-minutes: 10
+        env:
+            WRANGLER_SEND_METRICS: "false"
+        steps:
+            - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+            - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+              with:
+                  node-version: 22
+                  cache: npm
+            # Same install as the deploy-mcp release job.
+            - run: npm ci --ignore-scripts
+            - run: npm run mcp:check
+
     # Vitest shards split the test files evenly and run in parallel; together they
     # cover exactly what `npm test` does. fail-fast is off so one failing shard does
     # not cancel the others and the PR shows every failure at once.

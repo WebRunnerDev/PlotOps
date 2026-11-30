@@ -39,8 +39,9 @@
         "test:e2e:install": "playwright install --with-deps chromium firefox webkit",
         "test:e2e:ui": "playwright test --ui",
         "test:e2e:report": "playwright show-report",
-        "mcp:dev": "npx wrangler dev --config workers/mcp/wrangler.toml",
-        "mcp:deploy": "npx wrangler deploy --config workers/mcp/wrangler.toml"
+        "mcp:dev": "wrangler dev --config workers/mcp/wrangler.toml",
+        "mcp:deploy": "wrangler deploy --config workers/mcp/wrangler.toml",
+        "mcp:check": "wrangler deploy --dry-run --config workers/mcp/wrangler.toml"
     },
     "dependencies": {
         "@base-ui/react": "^1.6.0",
@@ -139,7 +140,8 @@
         "typescript": "~6.0.2",
         "typescript-eslint": "^8.50.0",
         "vite": "^8.1.1",
-        "vitest": "^4.1.12"
+        "vitest": "^4.1.12",
+        "wrangler": "^4.169.1"
     },
     "optionalDependencies": {
         "@b12k/gitleaks": "8.30.1-v.83"

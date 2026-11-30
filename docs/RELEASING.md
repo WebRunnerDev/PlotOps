@@ -42,8 +42,15 @@ The same push to `main` runs the `edge-secrets` job (`supabase-migrate`
 workflow): it compares the Edge Function secrets the code needs with
 `supabase secrets list` and fails on a gap. It does not stop the deploy, but a
 red job means a feature is off in prod: set the named secrets
-(`docs/SUPABASE.md#edge-function-secrets`). Edge Functions themselves are still
-deployed by hand.
+(`docs/SUPABASE.md#edge-function-secrets`).
+
+After `migrate` succeeds, the same workflow deploys the Edge Functions
+(`deploy-functions`, then a check that prod serves each one) and the MCP
+Worker (`deploy-mcp`), next to the Cloudflare Pages trigger. Both run on every
+push to `main`, so a failed run is fixed by the next one. A red
+`deploy-functions` or `deploy-mcp` means prod runs older code than `main`:
+rerun the job, or deploy by hand (`docs/SUPABASE.md#edge-functions`,
+`docs/MCP.md#2-deploy-the-worker`).
 
 If a bot PR's checks fail, it stays open: the release PR is retried on the
 next merge to `main`; the sync PR needs a look (usually a conflict in `dev`).
