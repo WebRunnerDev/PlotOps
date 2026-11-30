@@ -52,6 +52,14 @@ push to `main`, so a failed run is fixed by the next one. A red
 rerun the job, or deploy by hand (`docs/SUPABASE.md#edge-functions`,
 `docs/MCP.md#2-deploy-the-worker`).
 
+The `security-advisor` job runs the Supabase Security Advisor on prod after
+`db push` and fails on any ERROR-level finding. It does not stop the deploy
+either: the schema is in prod by then. Each finding is marked as new in this
+release (fix it with a migration) or already in prod before the push (a
+Dashboard edit or a new Supabase lint rule; the `migrate` job warns about
+these before pushing). The PR gate `supabase-migrate-check` runs the same
+advisor on the migrations before merge.
+
 If a bot PR's checks fail, it stays open: the release PR is retried on the
 next merge to `main`; the sync PR needs a look (usually a conflict in `dev`).
 
