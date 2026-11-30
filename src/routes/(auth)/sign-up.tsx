@@ -1,7 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 
-import { SignUpForm } from "@/features/auth";
-import { AuthPageSeo } from "@/features/auth/ui/auth-page-seo";
+import { AuthPageSeo, SignUpForm } from "@/features/auth/ui";
 import { AuthPageShell } from "@/widgets/auth-page-shell";
 
 type SignUpSearch = {

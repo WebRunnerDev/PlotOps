@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import type { Project } from "@/features/projects/model/types";
 
-import { buildHomeAllProjects } from "./build-home-all-projects";
+import { buildHomeAllProjects } from "@/features/projects/model/build-home-all-projects";
 
 function project(
     overrides: Partial<Project> & Pick<Project, "id" | "name" | "team_id">

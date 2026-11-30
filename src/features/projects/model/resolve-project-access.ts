@@ -1,9 +1,6 @@
-import type { TeamAccessState } from "@/features/teams/model/use-team-access";
+import type { ProjectCapabilities, TeamAccessState } from "@/features/teams";
 
-import {
-    capabilitiesForRole,
-    type ProjectCapabilities,
-} from "@/features/projects/model/access";
+import { capabilitiesForRole } from "@/features/teams";
 
 const EMPTY: ProjectCapabilities = capabilitiesForRole(null);
 

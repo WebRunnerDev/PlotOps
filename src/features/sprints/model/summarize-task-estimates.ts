@@ -1,4 +1,4 @@
-import { isTaskEstimate, type TaskEstimate } from "@/features/tasks";
+import { isTaskEstimate, type TaskEstimate } from "@/entities/task";
 
 export type TaskEstimateSummary = {
     estimatedCount: number;

@@ -8,10 +8,10 @@ import type {
     TaskPullRequest,
     TaskType,
     TeamTask,
-} from "@/features/tasks/model/types";
+} from "@/entities/task";
 
-import { formatProfileDisplayName } from "@/features/auth/lib/user-display";
-import { isTaskEstimate } from "@/features/tasks/lib/task-estimate";
+import { isTaskEstimate } from "@/entities/task";
+import { formatProfileDisplayName } from "@/features/auth";
 
 /** Parent Task fields resolved client-side for Subtask badges / Epic inheritance. */
 export type DatabaseParentReference = {

@@ -1,8 +1,8 @@
 import type { ReactNode } from "react";
 
-import type { AuthContextValue } from "@/features/auth/model/types";
+import type { AuthContextValue } from "@/features/auth";
 
-import { AuthContext } from "@/features/auth/model/auth-context";
+import { AuthContext } from "@/features/auth";
 
 const SSG_AUTH_CONTEXT: AuthContextValue = {
     bootError: false,

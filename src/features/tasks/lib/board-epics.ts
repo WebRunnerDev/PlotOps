@@ -1,8 +1,4 @@
-import type {
-    EpicColor,
-    ProjectEpic,
-    TaskType,
-} from "@/features/tasks/model/types";
+import type { EpicColor, ProjectEpic, TaskType } from "@/entities/task";
 
 import { effectiveEpicId } from "./epic-rules";
 

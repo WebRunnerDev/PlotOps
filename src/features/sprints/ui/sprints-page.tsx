@@ -3,21 +3,24 @@ import { ArrowRight } from "lucide-react";
 import { type ReactNode, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 
+import type { Task } from "@/entities/task";
 import type { SprintsPageView } from "@/features/sprints/model/sprints-page-search";
 import type { Sprint } from "@/features/sprints/model/types";
-import type { Task } from "@/features/tasks";
 
-import { useAuth } from "@/features/auth/model/use-auth";
+import { useTasksUiStore } from "@/entities/task";
+import { useAuth } from "@/features/auth";
 import {
-    BoardSwitcher,
     toBoardSettingsRepositories,
     useBoardColumns,
     useProjectBoards,
 } from "@/features/boards";
-import { FlowReportsPanel } from "@/features/flow-reports";
-import { projectHasGithubRepo } from "@/features/projects/model/project-github-gate";
-import { useProjectAccess } from "@/features/projects/model/use-project-access";
-import { useProject } from "@/features/projects/model/use-projects";
+import { BoardSwitcher } from "@/features/boards/ui";
+import { FlowReportsPanel } from "@/features/flow-reports/ui";
+import {
+    projectHasGithubRepo,
+    useProject,
+    useProjectAccess,
+} from "@/features/projects";
 import { todayIsoDate } from "@/features/sprints/api/sprints-api";
 import {
     buildSprintHistoryRows,
@@ -36,12 +39,8 @@ import {
 import { SprintInsightsPanel } from "@/features/sprints/ui/sprint-insights-panel";
 import { CloseSprintDialog } from "@/features/sprints/ui/sprint-lifecycle-dialogs";
 import { SprintStateBadge } from "@/features/sprints/ui/sprint-state-badge";
-import {
-    TaskDrawer,
-    useBoardTasks,
-    useTasksUiStore,
-    withoutEpics,
-} from "@/features/tasks";
+import { useBoardTasks, withoutEpics } from "@/features/tasks";
+import { TaskDrawer } from "@/features/tasks/ui";
 import { cn } from "@/shared/lib/utils";
 import { Alert, AlertDescription } from "@/shared/shadcn/ui/alert";
 import { Button, buttonVariants } from "@/shared/shadcn/ui/button";

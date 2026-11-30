@@ -2,7 +2,7 @@ import { Play } from "lucide-react";
 import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 
-import { useProjectAccess } from "@/features/projects/model/use-project-access";
+import { useProjectAccess } from "@/features/projects";
 import {
     resolveActiveSprintFilterIds,
     toggleActiveSprintFilterId,

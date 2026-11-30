@@ -3,16 +3,20 @@ import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 
-import { guestActionPolicy, useAuth, useTurnstileToken } from "@/features/auth";
-import { formatProfileDisplayName } from "@/features/auth/lib/user-display";
+import {
+    formatProfileDisplayName,
+    guestActionPolicy,
+    useAuth,
+} from "@/features/auth";
+import { useTurnstileToken } from "@/features/auth/ui";
 import { isGuest } from "@/features/guest-mode";
+import { inviteUrl } from "@/features/teams/api/team-members-api";
 import {
     INVITE_TTL_OPTIONS,
     type InviteTtlValue,
     MEMBER_ROLES,
     type ProjectMemberRole,
-} from "@/features/projects/model/access";
-import { inviteUrl } from "@/features/teams/api/team-members-api";
+} from "@/features/teams/model/access";
 import {
     actorFromAccess,
     canConfirmClaimedInvite,
@@ -54,6 +58,8 @@ import { Spinner } from "@/shared/shadcn/ui/spinner";
 type InviteMode = "email" | "open";
 
 type TeamMembersSettingsProperties = {
+    /** Refresh caches outside `teams` after a membership change (Projects). */
+    onMembershipChanged?: () => void;
     teamId: string;
 };
 
@@ -66,7 +72,10 @@ const AVATAR_TONES = [
     "bg-amber-600 text-black",
 ] as const;
 
-export function TeamMembersSettings({ teamId }: TeamMembersSettingsProperties) {
+export function TeamMembersSettings({
+    onMembershipChanged,
+    teamId,
+}: TeamMembersSettingsProperties) {
     const { t } = useTranslation("board");
     const { user } = useAuth();
     const access = useTeamAccess(teamId);
@@ -86,10 +95,12 @@ export function TeamMembersSettings({ teamId }: TeamMembersSettingsProperties) {
         getCaptchaToken: inviteCaptcha.getToken,
     });
     const revokeInvite = useRevokeTeamInvite(teamId);
-    const confirmInvite = useConfirmTeamInvite(teamId);
+    const confirmInvite = useConfirmTeamInvite(teamId, { onMembershipChanged });
     const updateRole = useUpdateTeamMemberRole(teamId);
-    const removeMember = useRemoveTeamMember(teamId);
-    const transferOwnership = useTransferTeamOwnership(teamId);
+    const removeMember = useRemoveTeamMember(teamId, { onMembershipChanged });
+    const transferOwnership = useTransferTeamOwnership(teamId, {
+        onMembershipChanged,
+    });
 
     const [inviteMode, setInviteMode] = useState<InviteMode>("email");
     const [email, setEmail] = useState("");

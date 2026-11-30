@@ -6,22 +6,19 @@ import { useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 
+import type { Task, TaskLinkKind, TaskLinkPeer } from "@/entities/task";
 import type { BoardColumn } from "@/features/boards";
-import type {
-    Task,
-    TaskLinkKind,
-    TaskLinkPeer,
-} from "@/features/tasks/model/types";
 
+import { taskKeys, useTasksUiStore } from "@/entities/task";
 import {
+    boardKeys,
     resolveBoardsProvider,
     useBoardColumns,
     useProjectBoards,
 } from "@/features/boards";
-import { boardKeys } from "@/features/boards/model/query-keys";
 import { isGuest } from "@/features/guest-mode";
 import { useProjectLabels } from "@/features/labels";
-import { useProjectPeople } from "@/features/projects/model/use-project-people";
+import { useProjectPeople } from "@/features/projects";
 import { resolveTasksProvider } from "@/features/tasks/api/resolve-tasks-provider";
 import {
     collectTaskLinkCandidates,
@@ -29,10 +26,8 @@ import {
 } from "@/features/tasks/lib/collect-task-link-candidates";
 import { TASK_LINK_ERROR } from "@/features/tasks/lib/task-structure";
 import { TASK_TITLE_MAX_LENGTH } from "@/features/tasks/model/constants";
-import { taskKeys } from "@/features/tasks/model/query-keys";
 import { useBoardTasks } from "@/features/tasks/model/use-board-tasks";
 import { useProjectTasks } from "@/features/tasks/model/use-project-tasks";
-import { useTasksUiStore } from "@/features/tasks/model/use-tasks-ui-store";
 import { TaskSearchPicker } from "@/features/tasks/ui/task-search-picker";
 import { cn } from "@/shared/lib/utils";
 import { Badge } from "@/shared/shadcn/ui/badge";

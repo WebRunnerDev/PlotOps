@@ -1,13 +1,13 @@
 import type {
     CustomFieldTaskType,
     ProjectCustomField,
-} from "@/features/custom-fields/model/types";
+} from "@/features/custom-fields";
 
 import {
     filterCustomFieldsForTaskType,
     isDescriptionCustomField,
     sortCustomFieldsByPosition,
-} from "@/features/custom-fields/model/constants";
+} from "@/features/custom-fields";
 import {
     escapeHtml,
     normalizeEditorContent,

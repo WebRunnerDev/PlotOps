@@ -2,15 +2,14 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 
-import type { TurnstileTokenGetter } from "@/features/auth";
+import type { TurnstileTokenGetter } from "@/features/auth/ui";
 import type {
     InviteTtlValue,
     ProjectMemberRole,
-} from "@/features/projects/model/access";
+} from "@/features/teams/model/access";
 
 import { useAuth } from "@/features/auth";
 import { getGuestDisplayIdentity, isGuest } from "@/features/guest-mode";
-import { projectKeys } from "@/features/projects/model/query-keys";
 import { resolveTeamsProvider } from "@/features/teams/api/resolve-teams-provider";
 import {
     confirmTeamInvite,
@@ -27,7 +26,18 @@ import {
 import { teamKeys } from "@/features/teams/model/query-keys";
 import { supabase } from "@/shared/api/supabase";
 
-export function useConfirmTeamInvite(teamId: string) {
+/**
+ * Team membership changes also stale caches outside `teams` (Project members
+ * and lists). The caller wires that refresh — `teams` does not import `projects`.
+ */
+export type TeamMembershipChangeOptions = {
+    onMembershipChanged?: () => void;
+};
+
+export function useConfirmTeamInvite(
+    teamId: string,
+    options?: TeamMembershipChangeOptions
+) {
     const queryClient = useQueryClient();
 
     return useMutation({
@@ -49,7 +59,7 @@ export function useConfirmTeamInvite(teamId: string) {
             queryClient.invalidateQueries({
                 queryKey: teamKeys.myMembership(teamId, input.userId),
             });
-            queryClient.invalidateQueries({ queryKey: projectKeys.all });
+            options?.onMembershipChanged?.();
         },
     });
 }
@@ -119,7 +129,10 @@ export function useCreateTeamInvite(
     });
 }
 
-export function useRemoveTeamMember(teamId: string) {
+export function useRemoveTeamMember(
+    teamId: string,
+    options?: TeamMembershipChangeOptions
+) {
     const queryClient = useQueryClient();
     const { user } = useAuth();
 
@@ -132,7 +145,7 @@ export function useRemoveTeamMember(teamId: string) {
             queryClient.invalidateQueries({
                 queryKey: teamKeys.members(teamId),
             });
-            queryClient.invalidateQueries({ queryKey: projectKeys.all });
+            options?.onMembershipChanged?.();
             queryClient.invalidateQueries({
                 queryKey: teamKeys.myMembership(teamId, removedUserId),
             });
@@ -239,7 +252,10 @@ export function useTeamOwnerProfile(ownerId: string | undefined) {
     });
 }
 
-export function useTransferTeamOwnership(teamId: string) {
+export function useTransferTeamOwnership(
+    teamId: string,
+    options?: TeamMembershipChangeOptions
+) {
     const queryClient = useQueryClient();
     const { user } = useAuth();
 
@@ -259,7 +275,7 @@ export function useTransferTeamOwnership(teamId: string) {
             queryClient.invalidateQueries({
                 queryKey: teamKeys.members(teamId),
             });
-            queryClient.invalidateQueries({ queryKey: projectKeys.all });
+            options?.onMembershipChanged?.();
             if (user?.id) {
                 queryClient.invalidateQueries({
                     queryKey: teamKeys.myMembership(teamId, user.id),

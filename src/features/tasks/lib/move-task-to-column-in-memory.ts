@@ -1,6 +1,6 @@
+import type { Task, TaskStatus } from "@/entities/task";
 import type { BoardColumn } from "@/features/boards";
 import type { TaskMoveUpdate } from "@/features/tasks/lib/reorder-tasks-in-memory";
-import type { Task, TaskStatus } from "@/features/tasks/model/types";
 
 import { applyVisibleColumnOrder } from "@/features/tasks/lib/apply-visible-column-order";
 import { resolveBoardDropTargetId } from "@/features/tasks/lib/board-drop-target-id";

@@ -1,10 +1,9 @@
 import { QueryClient } from "@tanstack/react-query";
 import { describe, expect, it } from "vitest";
 
-import type { BoardTasksCache } from "@/features/tasks/api/tasks-api";
-import type { Task } from "@/features/tasks/model/types";
+import type { BoardTasksCache, Task } from "@/entities/task";
 
-import { taskKeys } from "@/features/tasks/model/query-keys";
+import { taskKeys } from "@/entities/task";
 
 import { resolveCachedTaskBoardId } from "./resolve-cached-task-board-id";
 

@@ -11,12 +11,12 @@ import {
 } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
+import type { Task, TaskPullRequest } from "@/entities/task";
 import type { ProjectLabel } from "@/features/labels";
 import type { TaskCardEpic } from "@/features/tasks/lib/board-epics";
 import type { SubtaskProgress } from "@/features/tasks/lib/board-subtask-visibility";
-import type { Task, TaskPullRequest } from "@/features/tasks/model/types";
 
-import { TaskLabelChips } from "@/features/labels";
+import { TaskLabelChips } from "@/features/labels/ui";
 import {
     formatBranchName,
     isSharedBranch,

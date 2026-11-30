@@ -3,12 +3,12 @@ import { ArrowLeft, ListChecks, Plus } from "lucide-react";
 import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 
+import { type TeamTask } from "@/entities/task";
 import { useAuth } from "@/features/auth";
 import { GUEST_SEED_ACTOR_ID, isGuest } from "@/features/guest-mode";
-import { useProjectsByTeam } from "@/features/projects/model/use-projects";
-import { type TeamTask, useTeamTasks } from "@/features/tasks";
-import { useTeamAccess } from "@/features/teams";
-import { useTeam } from "@/features/teams/model/use-team-members";
+import { useProjectsByTeam } from "@/features/projects";
+import { useTeamTasks } from "@/features/tasks";
+import { useTeam, useTeamAccess } from "@/features/teams";
 import { Alert, AlertDescription } from "@/shared/shadcn/ui/alert";
 import { Button } from "@/shared/shadcn/ui/button";
 import {

@@ -1,9 +1,8 @@
 import type { QueryClient } from "@tanstack/react-query";
 
-import type { BoardTasksCache } from "@/features/tasks/api/tasks-api";
-import type { Task } from "@/features/tasks/model/types";
+import type { BoardTasksCache, Task } from "@/entities/task";
 
-import { taskKeys } from "@/features/tasks/model/query-keys";
+import { taskKeys } from "@/entities/task";
 import { isUuid } from "@/shared/lib/is-uuid";
 
 const TASK_KEY_PARAM_PATTERN = /^[A-Za-z]+-\d+$/;

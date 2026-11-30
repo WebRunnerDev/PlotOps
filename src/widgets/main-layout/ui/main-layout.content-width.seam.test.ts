@@ -21,7 +21,7 @@ const CONTENT_MAX_WIDTH = "max-w-6xl";
  * MainLayout owns only max-width (no p-4), otherwise text and grid share an edge.
  */
 const ATMOSPHERE_DEFAULT_PAGES = [
-    "src/features/teams/ui/teams-page.tsx",
+    "src/features/projects/ui/teams-page.tsx",
     "src/routes/(main)/about.tsx",
     "src/routes/(main)/settings.tsx",
     "src/routes/(main)/teams/$teamId/settings.tsx",

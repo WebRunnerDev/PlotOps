@@ -7,7 +7,7 @@ import {
 } from "lucide-react"
 import { Toaster as Sonner, type ToasterProps } from "sonner"
 
-import { useTheme } from "@/app/model/theme"
+import { useTheme } from "@/shared/lib/theme"
 import { cn } from "@/shared/lib/utils"
 
 const toastIconClass = "size-[1.125rem] shrink-0"

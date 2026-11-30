@@ -3,7 +3,7 @@ import { enUS, ru } from "date-fns/locale";
 import { ChevronRight, RefreshCw, X } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
-import { useTaskCommits } from "@/features/git-integration/model/use-git-data";
+import { useTaskCommits } from "@/features/git-integration";
 import { cn } from "@/shared/lib/utils";
 import { Button } from "@/shared/shadcn/ui/button";
 import {

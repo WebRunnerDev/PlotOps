@@ -1,9 +1,9 @@
 import { Link } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
 
-import { AppShellSeo } from "@/features/app-shell/ui/app-shell-seo";
+import { AppShellSeo } from "@/features/app-shell/ui";
 import { useAuth } from "@/features/auth";
-import { CommandPalette } from "@/features/command-palette";
+import { CommandPalette } from "@/features/command-palette/ui";
 import { hasMainAppAccess } from "@/features/guest-mode";
 import { Button } from "@/shared/shadcn/ui/button";
 import { TopBar } from "@/widgets/top-bar";

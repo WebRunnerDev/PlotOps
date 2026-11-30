@@ -1,7 +1,7 @@
 import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
 
-import { formatProfileDisplayName } from "@/features/auth/lib/user-display";
+import { formatProfileDisplayName } from "@/features/auth";
 import { isGuest } from "@/features/guest-mode";
 import { listGuestProjectPeople } from "@/features/projects/api/guest-project-people";
 import {

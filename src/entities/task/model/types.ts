@@ -1,4 +1,10 @@
-import type { TaskEstimate } from "@/features/tasks/lib/task-estimate";
+import type { TaskEstimate } from "./task-estimate";
+
+/** Board Tasks query cache: active Tasks of one Board plus their positions. */
+export type BoardTasksCache = {
+    taskPositions: Map<string, number>;
+    tasks: Task[];
+};
 
 /** Epic badge palette (mirrors `tasks_epic_color_known`). */
 export type EpicColor =

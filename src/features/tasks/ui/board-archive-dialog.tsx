@@ -3,14 +3,14 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 
-import { useProjectAccess } from "@/features/projects/model/use-project-access";
+import { useTasksUiStore } from "@/entities/task";
+import { useProjectAccess } from "@/features/projects";
 import {
     PARENT_GATE_TOAST_KEY,
     parentGateRefusalFromError,
 } from "@/features/tasks/lib/task-structure";
 import { useArchivedTasks } from "@/features/tasks/model/use-archived-tasks";
 import { useBoardTasks } from "@/features/tasks/model/use-board-tasks";
-import { useTasksUiStore } from "@/features/tasks/model/use-tasks-ui-store";
 import {
     AlertDialog,
     AlertDialogAction,

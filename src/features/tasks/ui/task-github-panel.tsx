@@ -16,17 +16,13 @@ import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 
+import type { Task, TaskGitLink, TaskPullRequest } from "@/entities/task";
 import type {
     GitLinkAttachKind,
     GitLinkChange,
     GitLinkRepository,
     GitLinkTarget,
 } from "@/features/tasks/lib/task-git-links";
-import type {
-    Task,
-    TaskGitLink,
-    TaskPullRequest,
-} from "@/features/tasks/model/types";
 
 import { useAuth } from "@/features/auth";
 import { matchesAllowedHeadPatterns } from "@/features/boards";
@@ -38,33 +34,33 @@ import {
     type GitMergeMethod,
     isGitHubApiError,
     requestReviewErrorKind,
-} from "@/features/git-integration/api/github-git-api";
-import { canFetchPullRequestFiles } from "@/features/git-integration/lib/can-fetch-git-data";
-import { canReviewGithubPr } from "@/features/git-integration/lib/can-review-github-pr";
-import { canWriteGithubPr } from "@/features/git-integration/lib/can-write-github-pr";
-import { defaultPullRequestTitle } from "@/features/git-integration/lib/default-pull-request-title";
-import { storesMergedPrState } from "@/features/git-integration/lib/stores-merged-pr-state";
-import { usePullRequestChecks } from "@/features/git-integration/model/use-git-data";
+} from "@/features/git-integration";
 import {
+    canFetchPullRequestFiles,
+    canReviewGithubPr,
+    canWriteGithubPr,
+    defaultPullRequestTitle,
+    storesMergedPrState,
     useApprovePullRequest,
     useClosePullRequest,
     useCreatePullRequest,
     useMergePullRequest,
+    usePullRequestChecks,
     useReopenPullRequest,
     useRequestPullRequestReviewers,
-} from "@/features/git-integration/model/use-github-pr-writes";
+} from "@/features/git-integration";
 import {
+    PrChecksSummary,
     PrDiffDialog,
     preloadPrDiffDialog,
-} from "@/features/git-integration/ui/lazy-pr-diff-dialog";
-import { PrChecksSummary } from "@/features/git-integration/ui/pr-checks-summary";
-import { RequestReviewDialog } from "@/features/git-integration/ui/request-review-dialog";
+    RequestReviewDialog,
+} from "@/features/git-integration/ui";
 import { isGuest } from "@/features/guest-mode";
 import {
     githubPanelNeedsRepo,
     resolveProjectConnectHash,
-} from "@/features/projects/model/project-github-gate";
-import { useProjectAccess } from "@/features/projects/model/use-project-access";
+    useProjectAccess,
+} from "@/features/projects";
 import {
     generateBranchName,
     isSharedBranch,

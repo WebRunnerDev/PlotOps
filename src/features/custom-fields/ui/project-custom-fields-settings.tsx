@@ -17,7 +17,7 @@ import type {
     CustomFieldValueUsage,
     ProjectCustomField,
 } from "@/features/custom-fields/model/types";
-import type { Project } from "@/features/projects/model/types";
+import type { Project } from "@/features/projects";
 
 import {
     countCapCustomFields,
@@ -28,7 +28,7 @@ import {
 } from "@/features/custom-fields/model/constants";
 import { useCustomFieldValueUsage } from "@/features/custom-fields/model/use-custom-field-value-usage";
 import { useProjectCustomFields } from "@/features/custom-fields/model/use-project-custom-fields";
-import { useProjects } from "@/features/projects/model/use-projects";
+import { useProjects } from "@/features/projects";
 import { Alert, AlertDescription } from "@/shared/shadcn/ui/alert";
 import {
     AlertDialog,

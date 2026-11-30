@@ -2,10 +2,10 @@ import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 
+import type { Task } from "@/entities/task";
 import type { Sprint, SprintEvent } from "@/features/sprints/model/types";
-import type { Task } from "@/features/tasks";
 
-import { useProjectPeople } from "@/features/projects/model/use-project-people";
+import { useProjectPeople } from "@/features/projects";
 import { todayIsoDate } from "@/features/sprints/api/sprints-api";
 import { buildSprintBurndownSeries } from "@/features/sprints/model/build-sprint-burndown-series";
 import {

@@ -3,7 +3,7 @@ import { useTranslation } from "react-i18next";
 
 import { useProjectBoards } from "@/features/boards";
 import { useProject } from "@/features/projects";
-import { useTeam } from "@/features/teams/model/use-team-members";
+import { useTeam } from "@/features/teams";
 import {
     appShellPageNeedsBoard,
     appShellPageNeedsProject,

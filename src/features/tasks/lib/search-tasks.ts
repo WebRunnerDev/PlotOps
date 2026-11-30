@@ -1,4 +1,4 @@
-import type { Task } from "@/features/tasks/model/types";
+import type { Task } from "@/entities/task";
 
 /** In-place board/backlog filter — empty query returns the same tasks. */
 export function filterTasksBySearchQuery<T extends Pick<Task, "key" | "title">>(

@@ -14,7 +14,7 @@ function read(relativePath: string) {
 
 describe("Team projects create affordance seam", () => {
     it("opens AddProjectDialog for Owner/Admin without requiring GitHub token", () => {
-        const page = read("src/features/teams/ui/team-projects-page.tsx");
+        const page = read("src/features/projects/ui/team-projects-page.tsx");
         expect(page).toMatch(/AddProjectDialog/);
         expect(page).toMatch(/canCreateProject/);
         expect(page).toMatch(/canAddProject/);
@@ -33,7 +33,7 @@ describe("Team projects create affordance seam", () => {
     });
 
     it("closes the create affordance once the Team is at the Project cap", () => {
-        const page = read("src/features/teams/ui/team-projects-page.tsx");
+        const page = read("src/features/projects/ui/team-projects-page.tsx");
         expect(page).toMatch(/canAddProjectToTeam\(projects\.length\)/);
         expect(page).toMatch(/disabled=\{isProjectCapReached\}/);
         expect(page).toMatch(/addProjectCapReached/);

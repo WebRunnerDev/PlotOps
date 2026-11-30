@@ -1,5 +1,5 @@
+import type { TaskPriority, TaskType } from "@/entities/task";
 import type { CreateTaskDraft } from "@/features/tasks/lib/task-drafts";
-import type { TaskPriority, TaskType } from "@/features/tasks/model/types";
 
 import { shouldAutoAssignToCreator } from "@/features/boards";
 import { DEFAULT_TASK_PRIORITY } from "@/features/tasks/model/constants";

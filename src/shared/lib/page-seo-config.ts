@@ -1,7 +1,5 @@
 import type { TFunction } from "i18next";
 
-import type { LegalDocumentId } from "@/features/legal/model/documents";
-
 import {
     PLOTOPS_SITE_NAME,
     PLOTOPS_SITE_TAGLINE,
@@ -52,7 +50,8 @@ export function buildAuthPageSeo(
 }
 
 export function buildLegalPageSeo(
-    documentId: LegalDocumentId,
+    /** A `LegalDocumentId` — spelled out: `shared` does not import features. */
+    documentId: "privacy" | "terms",
     t: TFunction<"legal">
 ): PageSeo {
     const path = documentId === "privacy" ? "/privacy" : "/terms";

@@ -4,7 +4,7 @@ import type { ReactNode } from "react";
 import { createRootRouteWithContext, Outlet } from "@tanstack/react-router";
 import { TanStackRouterDevtools } from "@tanstack/react-router-devtools";
 
-import type { AuthContextValue } from "@/features/auth/model/types";
+import type { AuthContextValue } from "@/features/auth";
 
 import { cn } from "@/shared";
 import { GridPattern } from "@/shared/shadcn";

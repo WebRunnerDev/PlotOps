@@ -1,5 +1,5 @@
+import type { TaskStatus } from "@/entities/task";
 import type { BoardColumn } from "@/features/boards";
-import type { TaskStatus } from "@/features/tasks/model/types";
 
 /** Pick a target-board column for a task status (name match, else first column). */
 export function remapTaskStatusForBoard(

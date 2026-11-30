@@ -10,7 +10,7 @@ describe("Sonner theme seam", () => {
         const source = fs.readFileSync(path.join(dirname, "sonner.tsx"), "utf8");
 
         expect(source).toMatch(
-            /import\s+\{\s*useTheme\s*\}\s+from\s+"@\/app\/model\/theme"/
+            /import\s+\{\s*useTheme\s*\}\s+from\s+"@\/shared\/lib\/theme"/
         );
         expect(source).not.toMatch(/next-themes/);
         expect(source).toMatch(/const\s+\{\s*theme\s*\}\s*=\s*useTheme\(\)/);

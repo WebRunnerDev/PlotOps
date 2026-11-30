@@ -5,7 +5,7 @@ import type {
     ProjectRepository,
 } from "@/features/projects/model/types";
 
-import { ensureUserProfile } from "@/features/auth/api/profile-api";
+import { ensureUserProfile } from "@/features/auth";
 import { verifyGitHubRepositories } from "@/features/projects/api/verify-github-repositories-api";
 import { supabase } from "@/shared/api/supabase";
 

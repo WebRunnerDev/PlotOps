@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import type { TaskComment } from "@/features/tasks/model/types";
+import type { TaskComment } from "@/entities/task";
 
 import {
     buildCommentThreads,

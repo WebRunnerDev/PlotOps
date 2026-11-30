@@ -13,7 +13,7 @@ import type {
     TaskWatcher,
 } from "@/features/notifications/model/types";
 
-import { formatProfileDisplayName } from "@/features/auth/lib/user-display";
+import { formatProfileDisplayName } from "@/features/auth";
 import { expandNotificationSearchQuery } from "@/features/notifications/lib/expand-notification-search-query";
 import { resolveNotificationActor } from "@/features/notifications/lib/resolve-notification-actor";
 import { getSessionUser } from "@/shared/api/session-user";

@@ -1,9 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import type {
-    TaskGitLink,
-    TaskPullRequest,
-} from "@/features/tasks/model/types";
+import type { TaskGitLink, TaskPullRequest } from "@/entities/task";
 
 import {
     applyGitLinkChange,

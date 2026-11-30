@@ -77,8 +77,11 @@ export {
     getCreateTaskDraft,
     setCreateTaskDraft,
 } from "./lib/task-drafts";
-export { isTaskEstimate, TASK_ESTIMATE_VALUES } from "./lib/task-estimate";
-export type { TaskEstimate } from "./lib/task-estimate";
+export {
+    clearCreateBacklogTaskDraft,
+    getCreateBacklogTaskDraft,
+    setCreateBacklogTaskDraft,
+} from "./lib/task-drafts";
 export {
     assertParentArchiveLegal,
     assertParentDeleteLegal,
@@ -117,6 +120,7 @@ export type {
     TaskStructureNode,
 } from "./lib/task-structure";
 export { useBoardCompletedVisibilityStore } from "./model/board-completed-visibility-store";
+export { setTasksCache } from "./model/board-query-cache";
 export { useBoardSortStore } from "./model/board-sort-store";
 export { useBoardSubtaskVisibilityStore } from "./model/board-subtask-visibility-store";
 export {
@@ -136,46 +140,16 @@ export {
     TASK_TYPES,
     WORK_ITEM_TASK_TYPES,
 } from "./model/constants";
-export { taskKeys } from "./model/query-keys";
 export { parseTaskBoardSearch } from "./model/task-board-search";
 export type { TaskBoardSearch } from "./model/task-board-search";
 export { useTaskDrawerPreferencesStore } from "./model/task-drawer-preferences-store";
+export { TaskSprintsPortProvider } from "./model/task-sprints-port";
 export type {
-    EpicColor,
-    ProjectEpic,
-    Task,
-    TaskLinkPeer,
-    TaskPriority,
-    TaskStatus,
-    TaskType,
-    TeamTask,
-} from "./model/types";
+    TaskBoardSprint,
+    TaskSprintsPort,
+} from "./model/task-sprints-port";
 export { useBoardTaskSelectionStore } from "./model/use-board-task-selection-store";
 export { useBoardTasks } from "./model/use-board-tasks";
 export { useProjectEpics } from "./model/use-project-epics";
 export { useProjectTasks } from "./model/use-project-tasks";
-export { useTasksUiStore } from "./model/use-tasks-ui-store";
 export { useTeamTasks } from "./model/use-team-tasks";
-export { BoardArchiveDialog } from "./ui/board-archive-dialog";
-export { BoardHideCompletedControl } from "./ui/board-hide-completed-control";
-export { BoardSortControl } from "./ui/board-sort-control";
-export { BoardSubtaskVisibilityControl } from "./ui/board-subtask-visibility-control";
-export { BoardTaskFiltersBar } from "./ui/board-task-filters";
-export type {
-    BoardFilterBoard,
-    BoardFilterEpic,
-    BoardFilterPerson,
-} from "./ui/board-task-filters";
-export { BoardTaskSelectionBar } from "./ui/board-task-selection-bar";
-export { BoardTaskToolbar } from "./ui/board-task-toolbar";
-export { EpicBadge, EpicColorDot } from "./ui/epic-badge";
-export { GithubTaskMeta } from "./ui/github-task-meta";
-export { TaskCard } from "./ui/task-card";
-export { TaskDrawer } from "./ui/task-drawer";
-export { TaskDrawerSettings } from "./ui/task-drawer-settings";
-export { TaskGithubPanel } from "./ui/task-github-panel";
-export { TaskPeekDrawer } from "./ui/task-peek-drawer";
-export { TaskQuickAddChips } from "./ui/task-quick-add-chips";
-export { TaskRepositoryNamesProvider } from "./ui/task-repository-names";
-export { TaskSearchPicker } from "./ui/task-search-picker";
-export { TASK_TYPE_ICON, TaskTypeIcon } from "./ui/task-type-icon";

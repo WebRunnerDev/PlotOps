@@ -1,8 +1,8 @@
 import { useQuery } from "@tanstack/react-query";
 
+import { taskKeys } from "@/entities/task";
 import { isGuest } from "@/features/guest-mode";
 import { resolveTasksProvider } from "@/features/tasks/api/resolve-tasks-provider";
-import { taskKeys } from "@/features/tasks/model/query-keys";
 
 type UseProjectTasksOptions = {
     includeArchived?: boolean;

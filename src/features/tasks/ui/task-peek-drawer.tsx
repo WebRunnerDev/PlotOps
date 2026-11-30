@@ -1,6 +1,6 @@
-import { useAuth } from "@/features/auth/model/use-auth";
-import { useProject } from "@/features/projects/model/use-projects";
-import { useTaskPeekStore } from "@/features/tasks/model/task-peek-store";
+import { useTaskPeekStore } from "@/entities/task";
+import { useAuth } from "@/features/auth";
+import { useProject } from "@/features/projects";
 import { TaskDrawer } from "@/features/tasks/ui/task-drawer";
 
 /**

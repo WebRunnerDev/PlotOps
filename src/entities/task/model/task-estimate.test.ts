@@ -1,9 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import {
-    parseTaskEstimate,
-    TASK_ESTIMATE_VALUES,
-} from "@/features/tasks/lib/task-estimate";
+import { parseTaskEstimate, TASK_ESTIMATE_VALUES } from "./task-estimate";
 
 describe("task estimate seam — Fibonacci | null", () => {
     it("accepts null as unestimated", () => {

@@ -1,11 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 
-import {
-    LoginForm,
-    signInRouteBeforeLoad,
-    type SignInSearch,
-} from "@/features/auth";
-import { AuthPageSeo } from "@/features/auth/ui/auth-page-seo";
+import { signInRouteBeforeLoad, type SignInSearch } from "@/features/auth";
+import { AuthPageSeo, LoginForm } from "@/features/auth/ui";
 import { AuthPageShell } from "@/widgets/auth-page-shell";
 
 export const Route = createFileRoute("/")({

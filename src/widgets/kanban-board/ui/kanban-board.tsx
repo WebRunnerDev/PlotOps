@@ -17,12 +17,12 @@ import { Plus } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
-import type { ProjectRepository } from "@/features/projects/model/types";
+import type { ProjectRepository } from "@/features/projects";
 
+import { type Task } from "@/entities/task";
 import { type BoardColumn, useBoardColumns } from "@/features/boards";
 import { type ProjectLabel, useProjectLabels } from "@/features/labels";
-import { useProjectAccess } from "@/features/projects/model/use-project-access";
-import { useProjectPeople } from "@/features/projects/model/use-project-people";
+import { useProjectAccess, useProjectPeople } from "@/features/projects";
 import {
     filterLiveBoardTasks,
     resolveActiveSprintFilterIds,
@@ -32,10 +32,7 @@ import {
     useSprintsUiStore,
 } from "@/features/sprints";
 import {
-    type BoardFilterEpic,
     type BoardTaskFilters,
-    BoardTaskSelectionBar,
-    BoardTaskToolbar,
     DEFAULT_BOARD_SORT,
     doneColumnIdSet,
     EMPTY_BOARD_FILTERS,
@@ -47,11 +44,7 @@ import {
     resolveCardEpic,
     sortTasksByBoardSort,
     type SubtaskProgress,
-    type Task,
-    TaskCard,
     type TaskCardEpic,
-    TaskDrawer,
-    TaskRepositoryNamesProvider,
     useBoardCompletedVisibilityStore,
     useBoardSortStore,
     useBoardSubtaskVisibilityStore,
@@ -61,6 +54,14 @@ import {
     visibleBoardTasks,
     withoutEpics,
 } from "@/features/tasks";
+import {
+    type BoardFilterEpic,
+    BoardTaskSelectionBar,
+    BoardTaskToolbar,
+    TaskCard,
+    TaskDrawer,
+    TaskRepositoryNamesProvider,
+} from "@/features/tasks/ui";
 import { Alert, AlertDescription } from "@/shared/shadcn/ui/alert";
 import { Button } from "@/shared/shadcn/ui/button";
 import { boardCollisionDetection } from "@/widgets/kanban-board/model/board-collision-detection";

@@ -4,10 +4,10 @@ import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 
-import { useAuth } from "@/features/auth/model/use-auth";
+import { useTasksUiStore } from "@/entities/task";
+import { useAuth } from "@/features/auth";
 import { useBoardColumns } from "@/features/boards";
-import { useProjectAccess } from "@/features/projects/model/use-project-access";
-import { useProject } from "@/features/projects/model/use-projects";
+import { useProject, useProjectAccess } from "@/features/projects";
 import { todayIsoDate } from "@/features/sprints/api/sprints-api";
 import { formatSprintDateRange } from "@/features/sprints/model/format-sprint-dates";
 import {
@@ -21,12 +21,8 @@ import {
     SprintsPageFrame,
     SprintsPageHeader,
 } from "@/features/sprints/ui/sprints-page";
-import {
-    TaskDrawer,
-    useBoardTasks,
-    useTasksUiStore,
-    withoutEpics,
-} from "@/features/tasks";
+import { useBoardTasks, withoutEpics } from "@/features/tasks";
+import { TaskDrawer } from "@/features/tasks/ui";
 import { cn } from "@/shared/lib/utils";
 import { Alert, AlertDescription } from "@/shared/shadcn/ui/alert";
 import {

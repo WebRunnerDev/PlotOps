@@ -1,6 +1,6 @@
 import type { TeamRow } from "@/features/teams/api/team-members-api";
 
-import { ensureUserProfile } from "@/features/auth/api/profile-api";
+import { ensureUserProfile } from "@/features/auth";
 import { supabase } from "@/shared/api/supabase";
 
 const TEAM_SELECT = "id, name, owner_id, created_at, updated_at";

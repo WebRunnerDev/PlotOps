@@ -4,13 +4,9 @@ import { type FormEvent, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 
+import { taskKeys, useTasksUiStore } from "@/entities/task";
 import { useBoardColumns, useProjectBoards } from "@/features/boards";
-import {
-    TASK_TITLE_MAX_LENGTH,
-    taskKeys,
-    useBoardTasks,
-    useTasksUiStore,
-} from "@/features/tasks";
+import { TASK_TITLE_MAX_LENGTH, useBoardTasks } from "@/features/tasks";
 import { Button } from "@/shared/shadcn/ui/button";
 import {
     Dialog,

@@ -3,15 +3,15 @@ import { ArrowUpRight, ChevronDown, Plus, Zap } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 
-import type { EpicColor, ProjectEpic } from "@/features/tasks";
+import type { EpicColor, ProjectEpic } from "@/entities/task";
 
 import { epicDropId } from "@/features/sprints/ui/sprint-task-table";
 import {
     EPIC_COLOR_SWATCH_CLASS,
     EPIC_COLORS,
-    EpicColorDot,
     TASK_TITLE_MAX_LENGTH,
 } from "@/features/tasks";
+import { EpicColorDot } from "@/features/tasks/ui";
 import { cn } from "@/shared/lib/utils";
 import { Button } from "@/shared/shadcn/ui/button";
 import { Input } from "@/shared/shadcn/ui/input";

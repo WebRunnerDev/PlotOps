@@ -1,12 +1,6 @@
-import type {
-    InviteTtlValue,
-    ProjectMemberRole,
-} from "@/features/projects/model/access";
+import type { InviteTtlValue, ProjectMemberRole } from "@/features/teams";
 
-import {
-    expiresAtFromTtl,
-    MEMBER_ROLES,
-} from "@/features/projects/model/access";
+import { expiresAtFromTtl, MEMBER_ROLES } from "@/features/teams";
 import { supabase } from "@/shared/api/supabase";
 
 export type InvitePreview = {

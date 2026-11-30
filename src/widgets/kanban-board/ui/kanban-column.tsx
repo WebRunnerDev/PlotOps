@@ -14,16 +14,14 @@ import { toast } from "sonner";
 
 import type { ProjectLabel } from "@/features/labels";
 
+import { type Task, taskKeys, type TaskStatus } from "@/entities/task";
 import { useBoardColumns } from "@/features/boards";
-import { useProjectAccess } from "@/features/projects/model/use-project-access";
+import { useProjectAccess } from "@/features/projects";
 import {
     columnAccentClass,
     columnTaskDropId,
     type SubtaskProgress,
-    type Task,
     type TaskCardEpic,
-    taskKeys,
-    type TaskStatus,
 } from "@/features/tasks";
 import { cn } from "@/shared/lib/utils";
 import {

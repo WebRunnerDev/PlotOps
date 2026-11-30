@@ -4,8 +4,8 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 
+import { taskKeys } from "@/entities/task";
 import { boardKeys } from "@/features/boards";
-import { taskKeys } from "@/features/tasks";
 
 import { invalidateProjectLabels } from "./invalidate-labels";
 import { labelKeys } from "./query-keys";

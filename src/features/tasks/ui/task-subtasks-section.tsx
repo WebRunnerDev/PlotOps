@@ -4,13 +4,14 @@ import { useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 
+import type { Task } from "@/entities/task";
 import type { BoardColumn } from "@/features/boards";
-import type { Task } from "@/features/tasks/model/types";
 
+import { taskKeys, useTasksUiStore } from "@/entities/task";
 import { useBoardColumns, useProjectBoards } from "@/features/boards";
 import { isGuest } from "@/features/guest-mode";
 import { useProjectLabels } from "@/features/labels";
-import { useProjectPeople } from "@/features/projects/model/use-project-people";
+import { useProjectPeople } from "@/features/projects";
 import { resolveTasksProvider } from "@/features/tasks/api/resolve-tasks-provider";
 import {
     collectParentTaskCandidates,
@@ -19,10 +20,8 @@ import {
 import { mergeTaskCatalogs } from "@/features/tasks/lib/collect-task-link-candidates";
 import { PARENT_LINK_ERROR } from "@/features/tasks/lib/task-structure";
 import { TASK_TITLE_MAX_LENGTH } from "@/features/tasks/model/constants";
-import { taskKeys } from "@/features/tasks/model/query-keys";
 import { useBoardTasks } from "@/features/tasks/model/use-board-tasks";
 import { useProjectTasks } from "@/features/tasks/model/use-project-tasks";
-import { useTasksUiStore } from "@/features/tasks/model/use-tasks-ui-store";
 import { TaskSearchPicker } from "@/features/tasks/ui/task-search-picker";
 import { Avatar, AvatarFallback, AvatarImage } from "@/shared/shadcn/ui/avatar";
 import { Button } from "@/shared/shadcn/ui/button";

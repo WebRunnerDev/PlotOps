@@ -1,6 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 
-import { parseSprintsPageSearch, SprintsPage } from "@/features/sprints";
+import { parseSprintsPageSearch } from "@/features/sprints";
+import { SprintsPage } from "@/features/sprints/ui";
 
 export const Route = createFileRoute(
     "/(main)/projects/$projectId/boards/$boardId/sprints/"

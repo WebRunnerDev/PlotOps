@@ -8,7 +8,7 @@ import {
 } from "react";
 import { useTranslation } from "react-i18next";
 
-import type { TeamTask } from "@/features/tasks";
+import type { TeamTask } from "@/entities/task";
 import type { TeamTasksGroup } from "@/widgets/team-tasks/model/team-tasks-view";
 
 import { useIdlePreload } from "@/shared/lib/use-idle-preload";

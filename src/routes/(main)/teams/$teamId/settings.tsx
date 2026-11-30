@@ -3,11 +3,13 @@ import { ArrowLeft } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 
-import { useTeamAccess } from "@/features/teams/model/use-team-access";
-import { useTeam } from "@/features/teams/model/use-team-members";
-import { TeamDangerZone } from "@/features/teams/ui/team-danger-zone";
-import { TeamMembersSettings } from "@/features/teams/ui/team-members-settings";
-import { TeamNameSettings } from "@/features/teams/ui/team-name-settings";
+import { useProjectsByTeam, useRefreshProjects } from "@/features/projects";
+import { useTeam, useTeamAccess } from "@/features/teams";
+import {
+    TeamDangerZone,
+    TeamMembersSettings,
+    TeamNameSettings,
+} from "@/features/teams/ui";
 import {
     settingsSectionIds,
     type SettingsSectionOf,
@@ -47,6 +49,9 @@ function TeamSettingsRoute() {
         isLoading: accessLoading,
         isSettled,
     } = useTeamAccess(teamId);
+    const { data: teamProjects, isLoading: teamProjectsLoading } =
+        useProjectsByTeam(teamId);
+    const refreshProjects = useRefreshProjects();
     const { section } = Route.useSearch();
     const [highlightedSection, setHighlightedSection] =
         useState<SettingsSection>();
@@ -178,10 +183,20 @@ function TeamSettingsRoute() {
                     }
                     id={sectionElementId("members")}
                 >
-                    <TeamMembersSettings teamId={teamId} />
+                    <TeamMembersSettings
+                        onMembershipChanged={refreshProjects}
+                        teamId={teamId}
+                    />
                 </div>
                 <div className="motion-reveal [animation-delay:320ms]">
-                    <TeamDangerZone teamId={teamId} />
+                    <TeamDangerZone
+                        projectCount={
+                            teamProjectsLoading
+                                ? undefined
+                                : (teamProjects?.length ?? 0)
+                        }
+                        teamId={teamId}
+                    />
                 </div>
             </div>
         </div>

@@ -11,7 +11,7 @@ import type {
 } from "@/features/projects/model/types";
 
 // Leaf constants module (types only) — the boards index would form a cycle.
-import { DEFAULT_KANBAN_COLUMNS } from "@/features/boards/model/constants";
+import { DEFAULT_KANBAN_COLUMNS } from "@/features/boards";
 import {
     getGuestSandbox,
     GUEST_SEED_ACTOR_ID,

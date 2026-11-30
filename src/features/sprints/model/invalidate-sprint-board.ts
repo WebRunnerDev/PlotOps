@@ -1,6 +1,6 @@
 import type { QueryClient } from "@tanstack/react-query";
 
-import { taskKeys } from "@/features/tasks";
+import { taskKeys } from "@/entities/task";
 
 import { sprintKeys } from "./query-keys";
 

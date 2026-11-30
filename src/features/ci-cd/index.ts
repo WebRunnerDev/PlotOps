@@ -27,5 +27,3 @@ export { useBuildJobs } from "./model/use-build-jobs";
 export { useBuildsStats } from "./model/use-builds-stats";
 export { useJobLogStream } from "./model/use-job-log-stream";
 export { useProjectBuilds } from "./model/use-project-builds";
-export { BuildLogDialog } from "./ui/build-log-dialog";
-export { CiCdPage } from "./ui/ci-cd-page";

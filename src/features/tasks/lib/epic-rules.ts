@@ -3,7 +3,7 @@ import type {
     ProjectEpic,
     TaskStatus,
     TaskType,
-} from "@/features/tasks/model/types";
+} from "@/entities/task";
 
 /**
  * Epic hierarchy rules (ADR 0031) — mirrors `assert_task_epic_rules` so Guest

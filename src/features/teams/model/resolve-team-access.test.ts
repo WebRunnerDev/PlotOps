@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { capabilitiesForRole } from "@/features/projects/model/access";
+import { capabilitiesForRole } from "@/features/teams/model/access";
 import { resolveTeamAccess } from "@/features/teams/model/use-team-access";
 
 describe("resolveTeamAccess — refetch failures", () => {

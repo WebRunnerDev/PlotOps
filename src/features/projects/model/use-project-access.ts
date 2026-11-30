@@ -3,7 +3,7 @@ import {
     resolveProjectAccess,
 } from "@/features/projects/model/resolve-project-access";
 import { useProject } from "@/features/projects/model/use-projects";
-import { useTeamAccess } from "@/features/teams/model/use-team-access";
+import { useTeamAccess } from "@/features/teams";
 
 /**
  * Thin wrap: Project UI loads `team_id`, then uses Team Role caps via

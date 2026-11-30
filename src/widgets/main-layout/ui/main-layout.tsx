@@ -1,8 +1,8 @@
 import { Outlet, useRouterState } from "@tanstack/react-router";
 
-import { AppShellSeo } from "@/features/app-shell/ui/app-shell-seo";
-import { CommandPalette } from "@/features/command-palette";
-import { TaskPeekDrawer } from "@/features/tasks";
+import { AppShellSeo } from "@/features/app-shell/ui";
+import { CommandPalette } from "@/features/command-palette/ui";
+import { TaskPeekDrawer } from "@/features/tasks/ui";
 import { cn } from "@/shared/lib/utils";
 import { TopBar } from "@/widgets/top-bar";
 

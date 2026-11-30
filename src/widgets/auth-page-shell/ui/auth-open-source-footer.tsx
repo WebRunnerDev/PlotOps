@@ -1,7 +1,7 @@
 import { ExternalLink } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
-import { LegalFooterLinks } from "@/features/legal";
+import { LegalFooterLinks } from "@/features/legal/ui";
 import {
     PLOTOPS_GITHUB_URL,
     PLOTOPS_LICENSE,

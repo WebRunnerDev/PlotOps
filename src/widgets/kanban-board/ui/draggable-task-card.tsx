@@ -8,16 +8,15 @@ import { useTranslation } from "react-i18next";
 
 import type { ProjectLabel } from "@/features/labels";
 
+import { type Task, useTasksUiStore } from "@/entities/task";
 import {
     isBoardMultiSelectModifier,
     shouldPreventBoardTaskTextSelection,
     type SubtaskProgress,
-    type Task,
-    TaskCard,
     type TaskCardEpic,
     useBoardTaskSelectionStore,
-    useTasksUiStore,
 } from "@/features/tasks";
+import { TaskCard } from "@/features/tasks/ui";
 import { cn } from "@/shared/lib/utils";
 import { preloadRichTextEditor } from "@/shared/ui/rich-text-editor";
 import { gateDragListeners } from "@/widgets/kanban-board/model/gate-drag-pointer-down";

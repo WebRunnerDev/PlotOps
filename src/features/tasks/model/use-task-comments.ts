@@ -1,7 +1,8 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
+import { taskKeys } from "@/entities/task";
 import { isGuest } from "@/features/guest-mode";
-import { notificationsKeys } from "@/features/notifications/model/query-keys";
+import { notificationsKeys } from "@/features/notifications";
 import {
     createGuestTaskComment,
     deleteGuestTaskComment,
@@ -14,7 +15,6 @@ import {
     fetchTaskComments,
     updateTaskComment,
 } from "@/features/tasks/api/task-comments-api";
-import { taskKeys } from "@/features/tasks/model/query-keys";
 
 export function useCreateTaskComment(taskId: string, projectId: string) {
     const queryClient = useQueryClient();
