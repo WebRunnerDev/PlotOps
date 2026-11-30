@@ -194,15 +194,12 @@ describe("github-webhook sync across Repositories", () => {
         );
 
         expect(status(tables, "t1")).toBe("done");
-        expect(fake.rpcCalls.map((call) => call.name)).toEqual([
-            "create_notifications_for_status_change",
-        ]);
+        // The move's Activity row and Notifications come from the `tasks`
+        // trigger (ADR 0039); the webhook logs the PR change only.
+        expect(fake.rpcCalls).toEqual([]);
         expect(
             (tables.activity_log[1].metadata as { changes: Row[] }).changes
-        ).toEqual([
-            expect.objectContaining({ field: "status" }),
-            expect.objectContaining({ field: "pr" }),
-        ]);
+        ).toEqual([expect.objectContaining({ field: "pr" })]);
     });
 
     it("moves on the first PR when the second closes without merge", async () => {
@@ -229,7 +226,7 @@ describe("github-webhook sync across Repositories", () => {
 
         expect(link(tables, "t1", API)?.pr_state).toBe("closed");
         expect(status(tables, "t1")).toBe("done");
-        expect(fake.rpcCalls).toHaveLength(1);
+        expect(fake.rpcCalls).toEqual([]);
     });
 
     it("does not move a Task when its PR merges outside the Base branch", async () => {

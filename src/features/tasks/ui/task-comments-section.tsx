@@ -380,7 +380,6 @@ export function TaskCommentsSection({
                                         await updateComment.mutateAsync({
                                             body,
                                             commentId: thread.root.id,
-                                            previousBody: thread.root.body,
                                         });
                                     }}
                                     onTaskMentionClick={handleTaskMentionClick}
@@ -438,8 +437,6 @@ export function TaskCommentsSection({
                                                                             body,
                                                                             commentId:
                                                                                 reply.id,
-                                                                            previousBody:
-                                                                                reply.body,
                                                                         }
                                                                     );
                                                                 }}

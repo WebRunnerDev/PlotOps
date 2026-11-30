@@ -795,7 +795,6 @@ export function TaskDrawer({
                 task.id,
                 moveTarget.boardId,
                 moveTarget.columnId,
-                moveToColumnName,
                 canChooseMoveSprint ? moveTarget.sprintId : null
             );
             setMoveTarget(null);
