@@ -249,4 +249,50 @@ describe("guest boards provider happy path", () => {
         const reset = await provider.fetchBoard(board.id);
         expect(reset.mergeTargetMode).toBe("last_column");
     });
+
+    it("column delete moves every Task on it, archived included (#418)", async () => {
+        const { getGuestSandbox, startGuestSession } =
+            await import("@/features/guest-mode");
+
+        startGuestSession();
+        const sandbox = getGuestSandbox()!;
+        const task = sandbox.tasks.find((item) => !item.archivedAt)!;
+        const archived = sandbox.tasks.find(
+            (item) => item.id !== task.id && item.boardId === task.boardId
+        )!;
+        const provider = resolveBoardsProvider(true);
+        const columnId = await provider.createBoardColumn(
+            task.projectId,
+            task.boardId,
+            "Doomed"
+        );
+
+        const { updateGuestSandbox } = await import("@/features/guest-mode");
+        updateGuestSandbox((draft) => {
+            for (const item of draft.tasks) {
+                if (item.id === task.id || item.id === archived.id) {
+                    item.status = columnId;
+                }
+                if (item.id === archived.id) {
+                    item.archivedAt = new Date().toISOString();
+                }
+            }
+        });
+
+        const [firstColumnId] = await provider.fetchBoardColumnIds(
+            task.boardId
+        );
+        // No target: the first remaining column, as `delete_board_column` does.
+        await expect(
+            provider.deleteBoardColumn(task.boardId, columnId)
+        ).resolves.toBe(2);
+
+        const after = getGuestSandbox()!.tasks.filter(
+            (item) => item.id === task.id || item.id === archived.id
+        );
+        expect(after.map((item) => item.status)).toEqual([
+            firstColumnId,
+            firstColumnId,
+        ]);
+    });
 });

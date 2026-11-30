@@ -1,0 +1,9 @@
+{
+    "changes": [
+        {
+            "kind": "fixed",
+            "en": "Deleting a status column now also moves Tasks hidden by filters or archived, so they no longer vanish from the Board.",
+            "ru": "При удалении колонки статуса переносятся и скрытые фильтрами или архивные задачи, поэтому они больше не пропадают с доски."
+        }
+    ]
+}

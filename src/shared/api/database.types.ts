@@ -337,7 +337,7 @@ export type Database = {
           p_column_id: string
           p_move_tasks_to?: string
         }
-        Returns: undefined
+        Returns: number
       }
       delete_task_link: { Args: { p_link_id: string }; Returns: undefined }
       ensure_project_description_field: {

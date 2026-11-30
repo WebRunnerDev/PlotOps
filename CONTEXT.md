@@ -57,7 +57,7 @@ The ceiling of 10 Projects per Team (ADR 0032). Scoped to the Team, not the user
 _Avoid_: repo limit, per-user project limit, quota
 
 **Board**:
-A kanban workflow inside a Project: its own columns and Tasks. A Project may have several Boards (e.g. Core, Frontend). A Board may be a **Development Board** (`is_development`) — then it owns Git branch mapping (a Base branch per Repository + Allowed head patterns) — or a regular Board without that mapping. Every Project has at least one Board. A Board may be deleted only when it has no Tasks and is not the Project's last Board.
+A kanban workflow inside a Project: its own columns and Tasks. A Project may have several Boards (e.g. Core, Frontend). A Board may be a **Development Board** (`is_development`) — then it owns Git branch mapping (a Base branch per Repository + Allowed head patterns) — or a regular Board without that mapping. Every Project has at least one Board. A Board may be deleted only when it has no Tasks and is not the Project's last Board. A Task's status always names a column on its own Board (FK `tasks(board_id, status)`). Deleting a column (Manager+, never the last one) moves every Task on it — including ones hidden by filters and archived ones — to the column the Manager picks, or to the first remaining column.
 _Avoid_: Kanban, workspace board, Team board (Boards are Project-scoped, not Team-scoped)
 
 **Development Board**:
