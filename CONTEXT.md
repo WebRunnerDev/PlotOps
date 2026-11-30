@@ -127,7 +127,7 @@ A root Task (no `parent_id`) that has one or more Subtasks. At most one hierarch
 _Avoid_: Epic (Epic membership is `epic_id`, not Parent/Subtask — see Epic), issue (Jira term)
 
 **Subtask**:
-A full Task that belongs to exactly one Parent Task within the same Project. Counts toward its Parent Task's Epic; never carries its own Epic. Created on the Parent's Board by default; may later be moved to another Board in the Project like any Task. Has its own column status, Assignee, Sprint membership, Estimate, and Git branch/PR. Appears on the Kanban as a normal card with a Parent reference badge; viewers may hide Subtasks via a per-viewer Board preference (default: visible). Cannot have its own Subtasks.
+A full Task that belongs to exactly one Parent Task within the same Project. Counts toward its Parent Task's Epic; never carries its own Epic. Created (or linked) on the Parent's Board and joins the Parent's Draft or Active Sprint, if any — for any Role that may create Subtasks; may later be moved to another Board in the Project like any Task. Has its own column status, Assignee, Sprint membership, Estimate, and Git branch/PR. Appears on the Kanban as a normal card with a Parent reference badge; viewers may hide Subtasks via a per-viewer Board preference (default: visible). Cannot have its own Subtasks.
 _Avoid_: checklist item, sub-issue (UI-only), child issue (prefer Subtask)
 
 **Subtask visibility**:
@@ -227,7 +227,7 @@ A Role that manages Members, Invites, Team settings, creating Projects, and Git 
 A Role that plans work inside the Team's Projects: creates, edits, and deletes Tasks and Boards; manages Board columns, Base branch, Allowed head patterns, Labels, Custom fields, Estimates (Fibonacci story points), and Sprints (create/edit Draft, Start, Close, Cancel, backlog membership and order). Cannot manage Members, Invites, Git repo connection, Team settings, or create/delete Projects. Cannot delete a Board that still has Tasks, or a Project's last Board.
 
 **Contributor**:
-A Role that executes work on any Task in the Team's Projects (status, assignee, git fields, description) and runs the git flow — cannot create or delete root Tasks or Boards, cannot change Board columns, Base branch, Allowed head patterns, Labels, Estimates, or Sprint membership/lifecycle, and cannot Start/Close/Cancel a Sprint. May create Subtasks under an existing Parent Task and create or remove Task Links (including **blocks**). May view Sprints and Sprint reports.
+A Role that executes work on any Task in the Team's Projects (status, assignee, git fields, description) and runs the git flow — cannot create or delete root Tasks or Boards, cannot change Board columns, Base branch, Allowed head patterns, Labels, Estimates, or Sprint membership/lifecycle, and cannot Start/Close/Cancel a Sprint. May create Subtasks under an existing Parent Task (a new Subtask joins its Parent's Draft or Active Sprint) and create or remove Task Links (including **blocks**). May view Sprints and Sprint reports.
 _Avoid_: Developer, Member (too vague), Executor
 
 **Viewer**:
