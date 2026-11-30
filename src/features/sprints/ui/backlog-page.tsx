@@ -34,26 +34,25 @@ import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 
+import type { EpicColor, Task, TaskEstimate } from "@/entities/task";
 import type { Sprint } from "@/features/sprints/model/types";
-import type {
-    BoardTaskFilters,
-    EpicColor,
-    Task,
-    TaskEstimate,
-} from "@/features/tasks";
+import type { BoardTaskFilters } from "@/features/tasks";
 
-import { useAuth } from "@/features/auth/model/use-auth";
+import { isTaskEstimate, useTasksUiStore } from "@/entities/task";
+import { useAuth } from "@/features/auth";
 import {
-    BoardSwitcher,
     toBoardSettingsRepositories,
     useBoardColumns,
     useProjectBoards,
 } from "@/features/boards";
+import { BoardSwitcher } from "@/features/boards/ui";
 import { useProjectLabels } from "@/features/labels";
-import { projectHasGithubRepo } from "@/features/projects/model/project-github-gate";
-import { useProjectAccess } from "@/features/projects/model/use-project-access";
-import { useProjectPeople } from "@/features/projects/model/use-project-people";
-import { useProject } from "@/features/projects/model/use-projects";
+import {
+    projectHasGithubRepo,
+    useProject,
+    useProjectAccess,
+    useProjectPeople,
+} from "@/features/projects";
 import { todayIsoDate } from "@/features/sprints/api/sprints-api";
 import { buildSprintReportSummary } from "@/features/sprints/model/build-sprint-report-summary";
 import { formatSprintDateRange } from "@/features/sprints/model/format-sprint-dates";
@@ -89,7 +88,6 @@ import {
 } from "@/features/sprints/ui/sprint-task-table";
 import { WindowedSprintTaskTable } from "@/features/sprints/ui/windowed-sprint-task-table";
 import {
-    BoardTaskToolbar,
     DEFAULT_BOARD_SORT,
     doneColumnIdSet,
     EMPTY_BOARD_FILTERS,
@@ -97,17 +95,15 @@ import {
     filterTasksBySearchQuery,
     hideCompletedBoardTasks,
     isBoardFiltersActive,
-    isTaskEstimate,
     sortTasksByBoardSort,
-    TaskDrawer,
     toggleFilterValue,
     useBoardCompletedVisibilityStore,
     useBoardSortStore,
     useBoardTasks,
     useProjectEpics,
-    useTasksUiStore,
     withoutEpics,
 } from "@/features/tasks";
+import { BoardTaskToolbar, TaskDrawer } from "@/features/tasks/ui";
 import { EASE_OUT, SPRING_PRESS } from "@/shared/lib/ease";
 import { useIdlePreload } from "@/shared/lib/use-idle-preload";
 import { cn } from "@/shared/lib/utils";

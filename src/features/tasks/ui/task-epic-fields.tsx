@@ -1,12 +1,7 @@
 import { Check } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
-import type {
-    EpicColor,
-    ProjectEpic,
-    Task,
-    TaskType,
-} from "@/features/tasks/model/types";
+import type { EpicColor, ProjectEpic, Task, TaskType } from "@/entities/task";
 
 import {
     convertToEpicRefusal,

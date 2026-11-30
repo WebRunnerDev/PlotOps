@@ -1,17 +1,17 @@
 import type {
     BoardTasksCache,
-    CreateTaskRecordExtras,
-    TaskRecordPatch,
-    TaskRowPatch,
-} from "@/features/tasks/api/tasks-api";
-import type {
     ProjectEpic,
     Task,
     TaskLinkKind,
     TaskStatus,
     TaskType,
     TeamTask,
-} from "@/features/tasks/model/types";
+} from "@/entities/task";
+import type {
+    CreateTaskRecordExtras,
+    TaskRecordPatch,
+    TaskRowPatch,
+} from "@/features/tasks/api/tasks-api";
 
 /**
  * Narrow Tasks data seam for Guest vs Supabase resolution.

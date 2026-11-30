@@ -1,4 +1,4 @@
-import { isTaskEstimate } from "@/features/tasks";
+import { isTaskEstimate } from "@/entities/task";
 
 import type { SprintEventType, SprintState } from "./types";
 

@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
     capabilitiesForRole,
     type ProjectAccessRole,
-} from "@/features/projects/model/access";
+} from "@/features/teams/model/access";
 
 const BOARD_AFFORDANCES = [
     "canCreateTasks",

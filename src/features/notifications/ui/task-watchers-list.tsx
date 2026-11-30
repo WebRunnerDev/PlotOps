@@ -6,7 +6,7 @@ import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 
 import type { TaskWatcher } from "@/features/notifications/model/types";
-import type { ProjectPerson } from "@/features/projects/model/use-project-people";
+import type { ProjectPerson } from "@/features/projects";
 
 import { isGuest } from "@/features/guest-mode";
 import {
@@ -19,8 +19,7 @@ import {
     useTaskWatchers,
     useToggleTaskWatch,
 } from "@/features/notifications/model/use-task-watchers";
-import { useProjectAccess } from "@/features/projects/model/use-project-access";
-import { useProjectPeople } from "@/features/projects/model/use-project-people";
+import { useProjectAccess, useProjectPeople } from "@/features/projects";
 import { cn } from "@/shared/lib/utils";
 import { Avatar, AvatarFallback, AvatarImage } from "@/shared/shadcn/ui/avatar";
 import { Button } from "@/shared/shadcn/ui/button";

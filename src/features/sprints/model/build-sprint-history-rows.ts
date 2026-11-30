@@ -1,6 +1,6 @@
 import type { Sprint } from "@/features/sprints/model/types";
 
-import { isTaskEstimate } from "@/features/tasks";
+import { isTaskEstimate } from "@/entities/task";
 
 export type SprintHistoryMetric = "count" | "points";
 

@@ -1,4 +1,4 @@
-import type { Task, TaskPriority } from "../model/types";
+import type { Task, TaskPriority } from "@/entities/task";
 
 import { effectiveEpicId } from "./epic-rules";
 import { isDeadlineOverdue } from "./format-deadline";

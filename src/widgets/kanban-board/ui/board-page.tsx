@@ -2,17 +2,19 @@ import { GitBranch, Plus } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 
-import { useAuth } from "@/features/auth/model/use-auth";
+import { useAuth } from "@/features/auth";
 import {
-    BoardSwitcher,
     toBoardSettingsRepositories,
     useProjectBoards,
 } from "@/features/boards";
-import { projectHasGithubRepo } from "@/features/projects/model/project-github-gate";
-import { useProjectAccess } from "@/features/projects/model/use-project-access";
-import { useProject } from "@/features/projects/model/use-projects";
-import { BoardSprintControls } from "@/features/sprints";
-import { BoardArchiveDialog } from "@/features/tasks";
+import { BoardSwitcher } from "@/features/boards/ui";
+import {
+    projectHasGithubRepo,
+    useProject,
+    useProjectAccess,
+} from "@/features/projects";
+import { BoardSprintControls } from "@/features/sprints/ui";
+import { BoardArchiveDialog } from "@/features/tasks/ui";
 import { useIdlePreload } from "@/shared/lib/use-idle-preload";
 import { Alert, AlertDescription } from "@/shared/shadcn/ui/alert";
 import { Button } from "@/shared/shadcn/ui/button";

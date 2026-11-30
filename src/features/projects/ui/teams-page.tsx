@@ -5,17 +5,15 @@ import { useTranslation } from "react-i18next";
 import Skeleton from "react-loading-skeleton";
 
 import { useAuth } from "@/features/auth";
+import { buildHomeAllProjects } from "@/features/projects/model/build-home-all-projects";
 import { useProjects } from "@/features/projects/model/use-projects";
 import { ProjectCard } from "@/features/projects/ui/project-card";
-import { buildHomeAllProjects } from "@/features/teams/model/build-home-all-projects";
+import { countOwnedTeams, TEAMS_OWNED_CAP, useTeams } from "@/features/teams";
 import {
-    countOwnedTeams,
-    TEAMS_OWNED_CAP,
-} from "@/features/teams/model/limits";
-import { useTeams } from "@/features/teams/model/use-teams";
-import { CreateTeamDialog } from "@/features/teams/ui/create-team-dialog";
-import { HomeEmptyPreview } from "@/features/teams/ui/home-empty-preview";
-import { TeamCard } from "@/features/teams/ui/team-card";
+    CreateTeamDialog,
+    HomeEmptyPreview,
+    TeamCard,
+} from "@/features/teams/ui";
 import { cn } from "@/shared/lib/utils";
 import { Alert, AlertDescription } from "@/shared/shadcn/ui/alert";
 import { Button } from "@/shared/shadcn/ui/button";

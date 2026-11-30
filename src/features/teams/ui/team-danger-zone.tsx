@@ -3,7 +3,6 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 
-import { useProjectsByTeam } from "@/features/projects/model/use-projects";
 import { useTeamAccess } from "@/features/teams/model/use-team-access";
 import { useTeam } from "@/features/teams/model/use-team-members";
 import { useDeleteTeam } from "@/features/teams/model/use-teams";
@@ -21,16 +20,19 @@ import { Button } from "@/shared/shadcn/ui/button";
 import { Spinner } from "@/shared/shadcn/ui/spinner";
 
 type TeamDangerZoneProperties = {
+    /** Projects still in the Team; `undefined` while they load. */
+    projectCount: number | undefined;
     teamId: string;
 };
 
-export function TeamDangerZone({ teamId }: TeamDangerZoneProperties) {
+export function TeamDangerZone({
+    projectCount,
+    teamId,
+}: TeamDangerZoneProperties) {
     const { t } = useTranslation("board");
     const navigate = useNavigate();
     const { canDeleteTeam } = useTeamAccess(teamId);
     const { data: team } = useTeam(teamId);
-    const { data: projects = [], isLoading: projectsLoading } =
-        useProjectsByTeam(teamId);
     const deleteTeam = useDeleteTeam();
     const [confirmOpen, setConfirmOpen] = useState(false);
 
@@ -38,7 +40,8 @@ export function TeamDangerZone({ teamId }: TeamDangerZoneProperties) {
         return null;
     }
 
-    const hasProjects = projects.length > 0;
+    const projectsLoading = projectCount === undefined;
+    const hasProjects = (projectCount ?? 0) > 0;
     const canDeleteNow = !projectsLoading && !hasProjects;
 
     const handleConfirmDelete = async () => {

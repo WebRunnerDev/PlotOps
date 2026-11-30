@@ -1,4 +1,4 @@
-import type { TaskPriority, TaskType } from "@/features/tasks/model/types";
+import type { TaskPriority, TaskType } from "@/entities/task";
 
 import { TASK_TITLE_MAX_LENGTH } from "@/features/tasks/model/constants";
 import {

@@ -14,16 +14,16 @@ import { useTranslation } from "react-i18next";
 import Skeleton from "react-loading-skeleton";
 import { toast } from "sonner";
 
+import { useTasksUiStore } from "@/entities/task";
 import {
     useMarkAllNotificationsRead,
     useNotificationsList,
     useNotificationsRealtime,
+    useOpenNotification,
     useUnreadNotificationsCount,
-} from "@/features/notifications/model/use-notifications";
-import { useOpenNotification } from "@/features/notifications/model/use-open-notification";
-import { NotificationList } from "@/features/notifications/ui/notification-list";
+} from "@/features/notifications";
+import { NotificationList } from "@/features/notifications/ui";
 import { useProjects } from "@/features/projects";
-import { useTasksUiStore } from "@/features/tasks/model/use-tasks-ui-store";
 import { Button } from "@/shared/shadcn/ui/button";
 import { Input } from "@/shared/shadcn/ui/input";
 import {

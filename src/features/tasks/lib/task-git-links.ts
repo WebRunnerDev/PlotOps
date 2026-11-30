@@ -1,8 +1,4 @@
-import type {
-    Task,
-    TaskGitLink,
-    TaskPullRequest,
-} from "@/features/tasks/model/types";
+import type { Task, TaskGitLink, TaskPullRequest } from "@/entities/task";
 
 /** What the drawer's "+ Link" menu attaches as a Git link. */
 export type GitLinkAttachKind = "branch" | "pr";

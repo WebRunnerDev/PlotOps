@@ -4,12 +4,14 @@ import {
     useQuery,
     useQueryClient,
 } from "@tanstack/react-query";
+import { useCallback } from "react";
 
 import type { GitHubRepo } from "@/features/projects/model/types";
 
+import { taskKeys } from "@/entities/task";
 // Leaf key modules (no imports) — the feature indexes would form a cycle.
-import { boardKeys } from "@/features/boards/model/query-keys";
-import { backfillGitLinks } from "@/features/git-integration/api/backfill-git-links-api";
+import { boardKeys } from "@/features/boards";
+import { backfillGitLinks } from "@/features/git-integration";
 import { isGuest } from "@/features/guest-mode";
 import { resolveProjectsProvider } from "@/features/projects/api/resolve-projects-provider";
 import {
@@ -17,7 +19,6 @@ import {
     buildGitHubCreateProjectInput,
     buildNameOnlyCreateProjectInput,
 } from "@/features/projects/model/build-create-project-input";
-import { taskKeys } from "@/features/tasks/model/query-keys";
 
 import { projectKeys } from "./query-keys";
 
@@ -158,6 +159,17 @@ export function useProjectsByTeam(teamId: string) {
         },
         queryKey: projectKeys.listByTeam(teamId),
     });
+}
+
+/**
+ * Refresh every Project cache (lists, details, Project members). Team
+ * membership changes call it: they stale Project data `teams` does not own.
+ */
+export function useRefreshProjects() {
+    const queryClient = useQueryClient();
+    return useCallback(() => {
+        void queryClient.invalidateQueries({ queryKey: projectKeys.all });
+    }, [queryClient]);
 }
 
 /** Unlink a Repository (Admin+); its Git links go with it. */

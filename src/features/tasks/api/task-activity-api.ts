@@ -2,9 +2,9 @@ import type {
     TaskActivityChange,
     TaskActivityEvent,
     TaskActivityMetadata,
-} from "@/features/tasks/model/types";
+} from "@/entities/task";
 
-import { formatProfileDisplayName } from "@/features/auth/lib/user-display";
+import { formatProfileDisplayName } from "@/features/auth";
 import { TASK_ACTIVITY_FEED_LIMIT } from "@/features/tasks/model/constants";
 import { supabase } from "@/shared/api/supabase";
 

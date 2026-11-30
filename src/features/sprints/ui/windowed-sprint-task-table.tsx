@@ -1,7 +1,7 @@
 import type { OnChangeFn, RowSelectionState } from "@tanstack/react-table";
 
+import type { ProjectEpic, Task, TaskEstimate } from "@/entities/task";
 import type { ProjectLabel } from "@/features/labels";
-import type { ProjectEpic, Task, TaskEstimate } from "@/features/tasks";
 
 import {
     BACKLOG_LIST_PAGE_SIZE,

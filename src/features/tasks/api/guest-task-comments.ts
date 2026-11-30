@@ -1,4 +1,4 @@
-import type { TaskComment } from "@/features/tasks/model/types";
+import type { TaskComment } from "@/entities/task";
 
 import {
     getGuestDisplayIdentity,
@@ -6,7 +6,7 @@ import {
     GUEST_SEED_ACTOR_ID,
     updateGuestSandbox,
 } from "@/features/guest-mode";
-import { applyGuestCommentWatchEnrollment } from "@/features/notifications/api/guest-task-watchers";
+import { applyGuestCommentWatchEnrollment } from "@/features/notifications";
 
 export function createGuestTaskComment(input: {
     body: string;

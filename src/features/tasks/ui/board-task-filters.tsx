@@ -12,7 +12,7 @@ import {
 } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
-import type { EpicColor } from "@/features/tasks/model/types";
+import type { EpicColor } from "@/entities/task";
 
 import { getLabelDotProperties, type ProjectLabel } from "@/features/labels";
 import {

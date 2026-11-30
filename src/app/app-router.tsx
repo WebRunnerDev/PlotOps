@@ -5,13 +5,15 @@ import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { isAuthEntryPath, shouldCoverAuthEntry } from "@/app/auth-entry-cover";
-import { useAuth } from "@/features/auth";
-import { rewriteAuthEntryLocation } from "@/features/auth/lib/rewrite-auth-entry-location";
 import {
     getGitHubAccessToken,
+    rewriteAuthEntryLocation,
     subscribeGitHubAccessToken,
-} from "@/features/auth/model/github-token";
-import { clearGitQueryCache } from "@/features/git-integration/model/clear-git-query-cache";
+    useAuth,
+} from "@/features/auth";
+import { clearGitQueryCache } from "@/features/git-integration";
+import { sprintsTaskPort } from "@/features/sprints";
+import { TaskSprintsPortProvider } from "@/features/tasks";
 import { safeGetItem } from "@/shared/lib/safe-storage";
 import { Toaster } from "@/shared/shadcn/ui/sonner";
 import { BootScreen, useBootVisible } from "@/widgets/boot-screen";
@@ -101,17 +103,20 @@ export function AppRouter() {
         <>
             {mountApp ? (
                 <QueryClientProvider client={queryClient}>
-                    <RouterProvider
-                        context={{
-                            auth: {
-                                isLoading: auth.isLoading,
-                                profileNamesComplete: auth.profileNamesComplete,
-                                user: auth.user,
-                            },
-                            queryClient,
-                        }}
-                        router={router}
-                    />
+                    <TaskSprintsPortProvider port={sprintsTaskPort}>
+                        <RouterProvider
+                            context={{
+                                auth: {
+                                    isLoading: auth.isLoading,
+                                    profileNamesComplete:
+                                        auth.profileNamesComplete,
+                                    user: auth.user,
+                                },
+                                queryClient,
+                            }}
+                            router={router}
+                        />
+                    </TaskSprintsPortProvider>
                     <Toaster />
                 </QueryClientProvider>
             ) : null}

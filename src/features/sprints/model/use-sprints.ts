@@ -1,8 +1,9 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRef } from "react";
 
-import type { BoardTasksCache } from "@/features/tasks/api/tasks-api";
+import type { BoardTasksCache } from "@/entities/task";
 
+import { taskKeys } from "@/entities/task";
 import { isGuest } from "@/features/guest-mode";
 import { resolveSprintsProvider } from "@/features/sprints/api/resolve-sprints-provider";
 import { createMutationQueue } from "@/features/sprints/model/create-mutation-queue";
@@ -12,8 +13,7 @@ import {
     planSprintMembershipMove,
 } from "@/features/sprints/model/plan-sprint-membership-move";
 import { sprintKeys } from "@/features/sprints/model/query-keys";
-import { setTasksCache } from "@/features/tasks/model/board-query-cache";
-import { taskKeys } from "@/features/tasks/model/query-keys";
+import { setTasksCache } from "@/features/tasks";
 
 export function useBoardSprints(boardId: string) {
     const provider = resolveSprintsProvider(isGuest());

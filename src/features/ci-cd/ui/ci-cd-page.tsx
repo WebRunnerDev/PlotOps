@@ -45,9 +45,11 @@ import { BuildLogDialog } from "@/features/ci-cd/ui/build-log-dialog";
 import { BuildsLoadMoreSentinel } from "@/features/ci-cd/ui/builds-load-more-sentinel";
 import { CiCdLoading } from "@/features/ci-cd/ui/ci-cd-loading";
 import { isGuest } from "@/features/guest-mode";
-import { resolveProjectConnectHash } from "@/features/projects/model/project-github-gate";
-import { useProjectAccess } from "@/features/projects/model/use-project-access";
-import { useProject } from "@/features/projects/model/use-projects";
+import {
+    resolveProjectConnectHash,
+    useProject,
+    useProjectAccess,
+} from "@/features/projects";
 import { cn } from "@/shared/lib/utils";
 import { Alert, AlertDescription } from "@/shared/shadcn/ui/alert";
 import { Badge } from "@/shared/shadcn/ui/badge";

@@ -4,7 +4,7 @@ import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 
-import { useProjectAccess } from "@/features/projects/model/use-project-access";
+import { useProjectAccess } from "@/features/projects";
 import {
     PARENT_GATE_TOAST_KEY,
     parentGateRefusalFromError,

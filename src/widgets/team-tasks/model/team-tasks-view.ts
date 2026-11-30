@@ -1,9 +1,9 @@
+import { type TeamTask } from "@/entities/task";
 import {
     type BoardSortDirection,
     type BoardSortField,
     isDeadlineOverdue,
     sortTasksByBoardSort,
-    type TeamTask,
     toIsoDate,
 } from "@/features/tasks";
 

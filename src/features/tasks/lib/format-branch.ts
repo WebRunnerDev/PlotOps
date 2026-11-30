@@ -1,4 +1,4 @@
-import type { TaskType } from "@/features/tasks/model/types";
+import type { TaskType } from "@/entities/task";
 
 /** Shared / base branches — not dedicated task branches. */
 const SHARED_BRANCH_NAMES = new Set([

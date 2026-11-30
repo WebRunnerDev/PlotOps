@@ -2,9 +2,9 @@ import { User } from "lucide-react";
 import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
 
-import type { TaskAssignee } from "@/features/tasks/model/types";
+import type { TaskAssignee } from "@/entities/task";
 
-import { useProjectPeople } from "@/features/projects/model/use-project-people";
+import { useProjectPeople } from "@/features/projects";
 import { cn } from "@/shared/lib/utils";
 import { Avatar, AvatarFallback, AvatarImage } from "@/shared/shadcn/ui/avatar";
 import {

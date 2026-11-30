@@ -1,7 +1,7 @@
 import { createFileRoute, redirect } from "@tanstack/react-router";
 
 import { hasMainAppAccess } from "@/features/guest-mode";
-import { TeamProjectsPage } from "@/features/teams";
+import { TeamProjectsPage } from "@/features/projects/ui";
 
 export const Route = createFileRoute("/(main)/teams/$teamId/")({
     beforeLoad: ({ context }) => {

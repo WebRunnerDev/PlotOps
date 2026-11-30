@@ -3,8 +3,7 @@ import { useEffect } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 
-import { resolveProjectByReference } from "@/features/projects/lib/resolve-project-reference";
-import { useProjects } from "@/features/projects/model/use-projects";
+import { resolveProjectByReference, useProjects } from "@/features/projects";
 import { useProjectTasks } from "@/features/tasks";
 import { Spinner } from "@/shared/shadcn/ui/spinner";
 

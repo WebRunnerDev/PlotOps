@@ -1,4 +1,4 @@
-import type { TaskComment } from "@/features/tasks/model/types";
+import type { TaskComment } from "@/entities/task";
 
 export type TaskCommentThread = {
     replies: TaskComment[];

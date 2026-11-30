@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 
-import { BacklogPage } from "@/features/sprints";
+import { BacklogPage } from "@/features/sprints/ui";
 import { parseTaskBoardSearch } from "@/features/tasks";
 
 export const Route = createFileRoute(

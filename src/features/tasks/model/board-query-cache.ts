@@ -1,18 +1,13 @@
 import type { QueryClient } from "@tanstack/react-query";
 
+import type { BoardTasksCache } from "@/entities/task";
 import type { BoardColumn } from "@/features/boards";
 import type { ProjectLabel } from "@/features/labels";
-import type {
-    BoardTasksCache,
-    ProjectBoard,
-} from "@/features/tasks/api/tasks-api";
+import type { ProjectBoard } from "@/features/tasks/api/tasks-api";
 
+import { taskKeys } from "@/entities/task";
 import { boardKeys, invalidateBoardColumns } from "@/features/boards";
 import { labelKeys } from "@/features/labels";
-
-import { taskKeys } from "./query-keys";
-
-export type { BoardTasksCache } from "@/features/tasks/api/tasks-api";
 
 export type BoardWorkspaceSlice = "columns" | "labels" | "tasks";
 

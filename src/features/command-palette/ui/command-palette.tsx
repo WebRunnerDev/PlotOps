@@ -17,9 +17,8 @@ import { Fragment, type ReactNode, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 
-import { useTheme } from "@/app/model/theme";
-import { useAuth } from "@/features/auth";
-import { formatProfileDisplayName } from "@/features/auth/lib/user-display";
+import { useTasksUiStore } from "@/entities/task";
+import { formatProfileDisplayName, useAuth } from "@/features/auth";
 import { useBoardColumns } from "@/features/boards";
 import { isCommandPaletteShortcut } from "@/features/command-palette/model/command-palette-shortcut";
 import {
@@ -64,24 +63,24 @@ import {
     useSprintsUiStore,
 } from "@/features/sprints";
 import {
+    maybeSelectCreatedTask,
     useBoardTasks,
     useProjectTasks,
     useTaskDrawerPreferencesStore,
-    useTasksUiStore,
 } from "@/features/tasks";
-import { maybeSelectCreatedTask } from "@/features/tasks/lib/resolve-task-drawer-placement";
-import { useTeamAccess } from "@/features/teams";
 import {
     useTeam,
+    useTeamAccess,
     useTeamMembers,
     useTeamOwnerProfile,
-} from "@/features/teams/model/use-team-members";
+} from "@/features/teams";
 import {
     type Destination,
     type DestinationContext,
     resolveDestinationAddress,
     resolveVisibleDestinations,
 } from "@/shared/lib/destinations";
+import { useTheme } from "@/shared/lib/theme";
 import { Checkbox } from "@/shared/shadcn/ui/checkbox";
 import {
     Command,

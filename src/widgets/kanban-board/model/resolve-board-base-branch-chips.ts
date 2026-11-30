@@ -1,4 +1,4 @@
-import { buildGithubTreeUrl } from "@/features/projects/model/github-project-links";
+import { buildGithubTreeUrl } from "@/features/projects";
 
 export type BoardBaseBranchChip = {
     branch: string;

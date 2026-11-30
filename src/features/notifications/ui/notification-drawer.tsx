@@ -5,6 +5,7 @@ import { useTranslation } from "react-i18next";
 import Skeleton from "react-loading-skeleton";
 import { toast } from "sonner";
 
+import { useTasksUiStore } from "@/entities/task";
 import { useAwaitableDrawerClose } from "@/features/notifications/model/use-awaitable-drawer-close";
 import {
     useMarkAllNotificationsRead,
@@ -15,7 +16,6 @@ import {
 import { useOpenNotification } from "@/features/notifications/model/use-open-notification";
 import { NotificationList } from "@/features/notifications/ui/notification-list";
 import { useProjects } from "@/features/projects";
-import { useTasksUiStore } from "@/features/tasks/model/use-tasks-ui-store";
 import { cn } from "@/shared/lib/utils";
 import { Button } from "@/shared/shadcn/ui/button";
 import {

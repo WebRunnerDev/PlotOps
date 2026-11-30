@@ -1,8 +1,4 @@
-import type {
-    Task,
-    TaskLinkKind,
-    TaskLinkPeer,
-} from "@/features/tasks/model/types";
+import type { Task, TaskLinkKind, TaskLinkPeer } from "@/entities/task";
 
 import { taskLinkRefusal } from "@/features/tasks/lib/task-structure";
 

@@ -4,15 +4,19 @@ import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 
+import type { Task } from "@/entities/task";
 import type { BoardColumn } from "@/features/boards";
-import type { Task } from "@/features/tasks/model/types";
 
-import { useBoardColumns, useProjectBoards } from "@/features/boards";
-import { resolveBoardsProvider } from "@/features/boards/api/resolve-boards-provider";
-import { boardKeys } from "@/features/boards/model/query-keys";
+import { useTasksUiStore } from "@/entities/task";
+import {
+    boardKeys,
+    resolveBoardsProvider,
+    useBoardColumns,
+    useProjectBoards,
+} from "@/features/boards";
 import { isGuest } from "@/features/guest-mode";
 import { useProjectLabels } from "@/features/labels";
-import { useProjectPeople } from "@/features/projects/model/use-project-people";
+import { useProjectPeople } from "@/features/projects";
 import {
     EPIC_RULE_TOAST_KEY,
     epicRefusalFromError,
@@ -24,7 +28,6 @@ import {
 import { useBoardTasks } from "@/features/tasks/model/use-board-tasks";
 import { useProjectEpics } from "@/features/tasks/model/use-project-epics";
 import { useProjectTasks } from "@/features/tasks/model/use-project-tasks";
-import { useTasksUiStore } from "@/features/tasks/model/use-tasks-ui-store";
 import { TaskSearchPicker } from "@/features/tasks/ui/task-search-picker";
 import { TaskTypeIcon } from "@/features/tasks/ui/task-type-icon";
 import { cn } from "@/shared/lib/utils";

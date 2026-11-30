@@ -1,7 +1,7 @@
 import type { SprintEvent, SprintState } from "@/features/sprints/model/types";
 
+import { isTaskEstimate } from "@/entities/task";
 import { suggestedCompletedTaskIds } from "@/features/sprints/model/suggested-completed-task-ids";
-import { isTaskEstimate } from "@/features/tasks";
 
 export type SprintReportMeasure = {
     count: number;

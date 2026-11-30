@@ -5,7 +5,7 @@ import type {
     TaskActivityChange,
     TaskActivityEvent,
     TaskActivityField,
-} from "@/features/tasks/model/types";
+} from "@/entities/task";
 
 import { useTaskActivity } from "@/features/tasks/model/use-task-activity";
 import { Avatar, AvatarFallback, AvatarImage } from "@/shared/shadcn/ui/avatar";

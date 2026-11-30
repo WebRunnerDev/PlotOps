@@ -4,14 +4,16 @@ import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
 
 import {
-    ConnectedAccountsSettings,
     DEMO_ACCOUNT_BADGE_I18N_KEY,
     demoAccountBadgeVisible,
+} from "@/features/auth";
+import {
+    ConnectedAccountsSettings,
     GitHubIntegrationSettings,
     ProfileSettingsForm,
-} from "@/features/auth";
+} from "@/features/auth/ui";
 import { useIsGuest } from "@/features/guest-mode";
-import { TaskDrawerSettings } from "@/features/tasks";
+import { TaskDrawerSettings } from "@/features/tasks/ui";
 import {
     resolveVisibleSettingsSections,
     settingsSectionIds,

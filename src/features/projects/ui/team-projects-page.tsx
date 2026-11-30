@@ -19,8 +19,7 @@ import {
 } from "@/features/projects/model/use-projects";
 import { AddProjectDialog } from "@/features/projects/ui/add-project-dialog";
 import { ProjectCard } from "@/features/projects/ui/project-card";
-import { useTeamAccess } from "@/features/teams/model/use-team-access";
-import { useTeam } from "@/features/teams/model/use-team-members";
+import { useTeam, useTeamAccess } from "@/features/teams";
 import { Alert, AlertDescription } from "@/shared/shadcn/ui/alert";
 import {
     AlertDialog,

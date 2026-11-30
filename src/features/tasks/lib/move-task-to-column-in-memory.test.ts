@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
+import type { Task } from "@/entities/task";
 import type { BoardColumn } from "@/features/boards";
-import type { Task } from "@/features/tasks/model/types";
 
 import { moveTasksToColumnInMemory } from "./move-task-to-column-in-memory";
 

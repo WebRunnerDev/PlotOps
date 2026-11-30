@@ -1,9 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
-import type {
-    InviteTtlValue,
-    ProjectMemberRole,
-} from "@/features/projects/model/access";
+import type { InviteTtlValue, ProjectMemberRole } from "@/features/teams";
 
 import { useAuth } from "@/features/auth";
 import { isGuest } from "@/features/guest-mode";

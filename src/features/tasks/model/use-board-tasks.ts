@@ -10,30 +10,25 @@ import { useEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 
-import type { BoardColumn } from "@/features/boards";
-import type { TaskEstimate } from "@/features/tasks/lib/task-estimate";
 import type {
+    BoardTasksCache,
     EpicColor,
     Task,
+    TaskEstimate,
     TaskLinkKind,
     TaskPriority,
     TaskPullRequest,
     TaskStatus,
     TaskType,
-} from "@/features/tasks/model/types";
+} from "@/entities/task";
+import type { BoardColumn } from "@/features/boards";
 
-import { boardKeys } from "@/features/boards";
-import { resolveBoardsProvider } from "@/features/boards/api/resolve-boards-provider";
+import { taskKeys, taskMoveMutationKey } from "@/entities/task";
+import { boardKeys, resolveBoardsProvider } from "@/features/boards";
 import { isGuest } from "@/features/guest-mode";
-import { notificationsKeys } from "@/features/notifications/model/query-keys";
-import { resolveSprintsProvider } from "@/features/sprints/api/resolve-sprints-provider";
-import { invalidateSprintBoardCaches } from "@/features/sprints/model/invalidate-sprint-board";
-import { planSprintMembershipMove } from "@/features/sprints/model/plan-sprint-membership-move";
+import { notificationsKeys } from "@/features/notifications";
 import { resolveTasksProvider } from "@/features/tasks/api/resolve-tasks-provider";
-import {
-    type BoardTasksCache,
-    type TaskRecordPatch,
-} from "@/features/tasks/api/tasks-api";
+import { type TaskRecordPatch } from "@/features/tasks/api/tasks-api";
 import {
     EPIC_RULE_TOAST_KEY,
     epicRefusalFromError,
@@ -68,10 +63,7 @@ import {
     invalidateTasksSlice,
     setTasksCache,
 } from "@/features/tasks/model/board-query-cache";
-import {
-    taskKeys,
-    taskMoveMutationKey,
-} from "@/features/tasks/model/query-keys";
+import { useTaskSprintsPort } from "@/features/tasks/model/task-sprints-port";
 import {
     createTasksRealtimeInvalidationController,
     type TasksRealtimeInvalidationController,
@@ -154,6 +146,7 @@ export function useBoardTasks(projectId: string, boardId: string) {
     const guest = isGuest();
     const tasksProvider = resolveTasksProvider(guest);
     const boardsProvider = resolveBoardsProvider(guest);
+    const sprintsPort = useTaskSprintsPort();
 
     const tasksQuery = useQuery({
         enabled: Boolean(projectId && boardId),
@@ -386,34 +379,18 @@ export function useBoardTasks(projectId: string, boardId: string) {
             }
 
             if (targetSprintId) {
-                const sprintsProvider = resolveSprintsProvider(guest);
-                const targetSprints =
-                    await sprintsProvider.fetchBoardSprints(targetBoardId);
-                const targetSprint = targetSprints.find(
-                    (sprint) => sprint.id === targetSprintId
-                );
-                if (
-                    !targetSprint ||
-                    (targetSprint.state !== "draft" &&
-                        targetSprint.state !== "active")
-                ) {
-                    throw new Error(
-                        "Target sprint must be a draft or active sprint on the destination board"
-                    );
-                }
-
-                const movedIds = [
-                    taskId,
-                    ...subtaskMoves.map((subtask) => subtask.taskId),
-                ];
                 const targetCache =
                     await tasksProvider.fetchBoardTasks(targetBoardId);
-                const membershipUpdates = planSprintMembershipMove({
+                await sprintsPort.assignMovedTasksToSprint({
+                    guest,
+                    targetBoardId,
                     targetSprintId,
-                    taskIds: movedIds,
-                    tasks: targetCache.tasks,
+                    targetTasks: targetCache.tasks,
+                    taskIds: [
+                        taskId,
+                        ...subtaskMoves.map((subtask) => subtask.taskId),
+                    ],
                 });
-                await sprintsProvider.assignTasksToSprint(membershipUpdates);
             }
         },
         onSuccess: (_, variables) => {
@@ -444,7 +421,7 @@ export function useBoardTasks(projectId: string, boardId: string) {
                 queryKey: boardKeys.list(projectId),
             });
             if (variables.targetSprintId) {
-                invalidateSprintBoardCaches(
+                sprintsPort.invalidateBoardSprints(
                     queryClient,
                     projectId,
                     variables.targetBoardId

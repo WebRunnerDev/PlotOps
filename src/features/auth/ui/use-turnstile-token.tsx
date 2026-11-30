@@ -1,11 +1,11 @@
 import { Turnstile, type TurnstileInstance } from "@marsidev/react-turnstile";
 import { type ReactNode, useCallback, useRef } from "react";
 
-import { useTheme } from "@/app/model/theme";
 import {
     isTurnstileConfigured,
     turnstileSiteKey,
 } from "@/features/auth/lib/turnstile-config";
+import { useTheme } from "@/shared/lib/theme";
 
 /** Resolves a fresh single-use token, or null when Turnstile is off / unsolved. */
 export type TurnstileTokenGetter = () => Promise<null | string>;

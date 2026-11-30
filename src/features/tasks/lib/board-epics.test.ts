@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import type { ProjectEpic, Task } from "@/features/tasks/model/types";
+import type { ProjectEpic, Task } from "@/entities/task";
 
 import { resolveCardEpic, withoutEpics } from "./board-epics";
 import {

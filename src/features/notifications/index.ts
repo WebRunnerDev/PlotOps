@@ -1,5 +1,14 @@
+export {
+    applyGuestCommentWatchEnrollment,
+    applyGuestStakeWatchEnrollment,
+} from "./api/guest-task-watchers";
 export { applyCommentWatchEnrollment } from "./lib/apply-comment-watch-enrollment";
+
+export type { StakePersonIds } from "./lib/apply-stake-watch-enrollment";
+
 export { canManageTaskWatch } from "./lib/can-manage-task-watch";
+
+export { notificationsKeys } from "./model/query-keys";
 
 export type {
     AssigneeChangeMetadata,
@@ -28,14 +37,10 @@ export {
     useNotificationsRealtime,
     useUnreadNotificationsCount,
 } from "./model/use-notifications";
-
 export { useOpenNotification } from "./model/use-open-notification";
-
 export {
     useAddTaskWatcher,
     useRemoveTaskWatcher,
     useTaskWatchers,
     useToggleTaskWatch,
 } from "./model/use-task-watchers";
-
-export { TaskWatchersList } from "./ui/task-watchers-list";

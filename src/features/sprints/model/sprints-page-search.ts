@@ -1,7 +1,4 @@
-import {
-    parseTaskBoardSearch,
-    type TaskBoardSearch,
-} from "@/features/tasks/model/task-board-search";
+import { parseTaskBoardSearch, type TaskBoardSearch } from "@/features/tasks";
 
 export type SprintsPageSearch = TaskBoardSearch & { view?: "flow" };
 
