@@ -37,6 +37,8 @@ npm run db:new -- <name>  # or: npx supabase migration new <name>
 npm run db:reset          # wipe local DB, re-run all migrations + [db.seed] sql_paths
 ```
 
+A new migration must sort after the newest one in the base branch: `db reset` applies files in any order, but `db push` on `main` refuses a file older than the last migration in prod. The `supabase-migrate-check` PR gate runs [`scripts/migration-order-check.ts`](../scripts/migration-order-check.ts) for this; `npm run db:check-order` runs it against `origin/dev` (`git fetch` first). If a branch sat open while newer migrations landed, rename its file with a fresh timestamp (`npm run db:new -- <name>`, then move the SQL over).
+
 Keep remote credentials in `.env`. Use `.env.local` only while developing against Docker (both are gitignored). Delete or rename `.env.local` to point the app back at remote.
 
 | Command                      | Purpose                          |
@@ -48,6 +50,7 @@ Keep remote credentials in `.env`. Use `.env.local` only while developing agains
 | `npm run db:advisors`        | Security Advisor (local Docker)  |
 | `npm run db:advisors:remote` | Security Advisor (linked remote) |
 | `npm run db:new -- <name>`   | Create a new migration file      |
+| `npm run db:check-order`     | New migrations sort after dev's  |
 
 ### Local GitHub OAuth
 
@@ -131,10 +134,10 @@ Schema changes reach remote via **GitHub Actions** after the migration file is m
 
 ### CI/CD workflows
 
-| Workflow                                                                                          | Trigger                       | What it does                                                                                                                                                                                     |
-| ------------------------------------------------------------------------------------------------- | ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| [`.github/workflows/supabase-migrate-check.yml`](../.github/workflows/supabase-migrate-check.yml) | `pull_request`                | Local Docker: `supabase start` + `db reset` when `supabase/migrations/**` (etc.) change; **Security Advisor** (`db advisors --local --fail-on error`). Check name: **`supabase-migrate-check`**. |
-| [`.github/workflows/supabase-migrate.yml`](../.github/workflows/supabase-migrate.yml)             | `push` to `main` (every push) | `supabase link` + `db push` to PlotOps, **Security Advisor** on linked remote (`--fail-on error`), then POST Cloudflare Deploy Hook. Job/check name: **`migrate`**.                              |
+| Workflow                                                                                          | Trigger                       | What it does                                                                                                                                                                                                                                                                                        |
+| ------------------------------------------------------------------------------------------------- | ----------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [`.github/workflows/supabase-migrate-check.yml`](../.github/workflows/supabase-migrate-check.yml) | `pull_request`                | New migrations must sort after the base branch's latest (`scripts/migration-order-check.ts`), then local Docker: `supabase start` + `db reset` when `supabase/migrations/**` (etc.) change; **Security Advisor** (`db advisors --local --fail-on error`). Check name: **`supabase-migrate-check`**. |
+| [`.github/workflows/supabase-migrate.yml`](../.github/workflows/supabase-migrate.yml)             | `push` to `main` (every push) | `supabase link` + `db push` to PlotOps, **Security Advisor** on linked remote (`--fail-on error`), then POST Cloudflare Deploy Hook. Job/check name: **`migrate`**.                                                                                                                                 |
 
 ### One-time GitHub setup
 
