@@ -381,6 +381,10 @@ export type Database = {
         }
         Returns: boolean
       }
+      is_parent_task_sprint: {
+        Args: { p_parent_id: string; p_sprint_id: string }
+        Returns: boolean
+      }
       is_project_member: { Args: { project_uuid: string }; Returns: boolean }
       is_project_owner: { Args: { project_uuid: string }; Returns: boolean }
       is_project_participant: {
