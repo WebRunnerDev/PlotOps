@@ -27,7 +27,7 @@ export type BoardsProvider = {
         boardId: string,
         columnId: string,
         moveTasksTo?: string
-    ): Promise<void>;
+    ): Promise<number>;
     fetchBoard(boardId: string): Promise<ProjectBoardRecord>;
     fetchBoardColumnIds(boardId: string): Promise<string[]>;
     fetchBoardColumns(

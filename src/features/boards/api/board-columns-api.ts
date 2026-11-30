@@ -36,26 +36,23 @@ export async function createBoardColumn(
 }
 
 /**
- * Deletes a Board column. When `moveTasksTo` is set, active (non-archived)
- * Tasks on that column are re-pointed first. Archived Tasks keep their status
- * until restore, which remaps if the column is gone.
+ * Deletes a Board column. Every Task on it — including ones hidden by filters
+ * and archived ones — moves to `moveTasksTo`, or to the Board's first
+ * remaining column when it is omitted. Resolves to the number of Tasks moved.
  */
 export async function deleteBoardColumn(
     boardId: string,
     columnId: string,
     moveTasksTo?: string
-) {
-    // RPC from migration 20260731182501 — regenerate types after local DB includes it.
-    const { error } = await supabase.rpc(
-        "delete_board_column" as never,
-        {
-            p_board_id: boardId,
-            p_column_id: columnId,
-            p_move_tasks_to: moveTasksTo ?? null,
-        } as never
-    );
+): Promise<number> {
+    const { data, error } = await supabase.rpc("delete_board_column", {
+        p_board_id: boardId,
+        p_column_id: columnId,
+        ...(moveTasksTo ? { p_move_tasks_to: moveTasksTo } : {}),
+    });
 
     if (error) throw error;
+    return data ?? 0;
 }
 
 export async function fetchBoardColumnIds(boardId: string): Promise<string[]> {

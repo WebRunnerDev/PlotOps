@@ -181,10 +181,13 @@ export function useBoardColumns(projectId: string, boardId: string) {
                 },
             });
         },
-        deleteColumn: async (columnId: string, moveTasksTo?: string) => {
-            if (columns.length <= 1) return false;
-            await deleteColumnMutation.mutateAsync({ columnId, moveTasksTo });
-            return true;
+        /** Resolves to the number of Tasks moved, or undefined when refused. */
+        deleteColumn: async (
+            columnId: string,
+            moveTasksTo?: string
+        ): Promise<number | undefined> => {
+            if (columns.length <= 1) return undefined;
+            return deleteColumnMutation.mutateAsync({ columnId, moveTasksTo });
         },
         error: columnsQuery.error ?? null,
         isLoading: columnsQuery.isLoading,
