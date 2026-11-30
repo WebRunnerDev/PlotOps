@@ -5,28 +5,24 @@ import { describe, expect, it } from "vitest";
 
 const dirname = path.dirname(fileURLToPath(import.meta.url));
 
-describe("use-task-comments Comment Watcher seam", () => {
+describe("use-task-comments Notification seam (ADR 0039)", () => {
     const source = readFileSync(
         path.join(dirname, "use-task-comments.ts"),
         "utf8"
     );
 
-    it("Comment create fans out Watcher comment via notifyCommentWatchersBestEffort", () => {
-        expect(source).toMatch(/notifyCommentWatchersBestEffort/);
+    it("leaves `comment` and `mention` fan-out to the database trigger", () => {
+        expect(source).not.toMatch(/notify\w*BestEffort/);
+        expect(source).not.toMatch(
+            /createNotificationsFor|createTaskNotifications/
+        );
+    });
+
+    it("Comment create still refreshes the auto-enrolled Watchers", () => {
         const createFunction = source.match(
             /export function useCreateTaskComment[\s\S]*?^export function /m
         )?.[0];
         expect(createFunction).toBeDefined();
-        expect(createFunction).toMatch(/notifyCommentWatchersBestEffort/);
-        expect(createFunction).toMatch(/notifyNewMentionsBestEffort/);
-    });
-
-    it("Comment edit does not fan out Watcher comment", () => {
-        const updateFunction = source.match(
-            /export function useUpdateTaskComment[\s\S]*$/
-        )?.[0];
-        expect(updateFunction).toBeDefined();
-        expect(updateFunction).toMatch(/notifyNewMentionsBestEffort/);
-        expect(updateFunction).not.toMatch(/notifyCommentWatchersBestEffort/);
+        expect(createFunction).toMatch(/taskWatchers/);
     });
 });

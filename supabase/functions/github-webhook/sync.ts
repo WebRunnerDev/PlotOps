@@ -140,11 +140,8 @@ const REOPENED_SYNC: PrStateSync = {
 };
 
 type Move = {
-    from: { id: string; name: string };
-    fromIsDone: boolean;
     position: number;
     to: { id: string; name: string };
-    toIsDone: boolean;
 };
 
 /**
@@ -351,8 +348,9 @@ async function applyEach(
 
 /**
  * Write the PR change (if any) to the Task's Git link and move the Task to
- * its merge target column when this event completes the merge set. One
- * activity row carries both; notifications follow a real move only.
+ * its merge target column when this event completes the merge set. The PR
+ * change is logged here; the move's Activity row and Notifications come from
+ * the `tasks` trigger (ADR 0039, `source: github_webhook`).
  */
 async function applyPrEvent(
     supabase: DatabaseClient,
@@ -415,57 +413,40 @@ async function applyPrEvent(
         }
     }
 
-    const statusChange = move ? { from: move.from, to: move.to } : undefined;
+    if (prUpdate) {
+        const { error: activityError } = await supabase
+            .from("activity_log")
+            .insert({
+                action: "updated",
+                metadata: {
+                    ...(autoLinked
+                        ? { auto_link: { key: match.key ?? task.task_key } }
+                        : {}),
+                    changes: [
+                        {
+                            field: "pr",
+                            from: existingLink?.pr_number
+                                ? {
+                                      number: existingLink.pr_number,
+                                      state: existingLink.pr_state ?? "open",
+                                  }
+                                : null,
+                            to: {
+                                number: prUpdate.pr_number,
+                                state: prUpdate.pr_state,
+                            },
+                        },
+                    ],
+                    source: "github_webhook",
+                },
+                project_id: projectId,
+                task_id: task.id,
+                user_id: null,
+            });
 
-    // Status history only for a real move; the PR change whenever it happened.
-    const changes = [
-        ...(statusChange ? [{ field: "status", ...statusChange }] : []),
-        ...(prUpdate
-            ? [
-                  {
-                      field: "pr",
-                      from: existingLink?.pr_number
-                          ? {
-                                number: existingLink.pr_number,
-                                state: existingLink.pr_state ?? "open",
-                            }
-                          : null,
-                      to: {
-                          number: prUpdate.pr_number,
-                          state: prUpdate.pr_state,
-                      },
-                  },
-              ]
-            : []),
-    ];
-
-    const { error: activityError } = await supabase
-        .from("activity_log")
-        .insert({
-            action: "updated",
-            metadata: {
-                ...(autoLinked && prUpdate
-                    ? { auto_link: { key: match.key ?? task.task_key } }
-                    : {}),
-                changes,
-                source: "github_webhook",
-            },
-            project_id: projectId,
-            task_id: task.id,
-            user_id: null,
-        });
-
-    if (activityError) {
-        throw activityError;
-    }
-
-    if (move) {
-        await fanOutStatusChange(supabase, {
-            log,
-            move,
-            projectId,
-            task,
-        });
+        if (activityError) {
+            throw activityError;
+        }
     }
 
     const status = move?.to.id ?? task.status;
@@ -486,72 +467,6 @@ async function applyPrEvent(
         taskId: task.id,
         taskIds: [task.id],
     };
-}
-
-/**
- * Best-effort fan-out: after status is written, GitHub retries skip as
- * already synced and would never re-run it — so do not fail the webhook here.
- */
-async function fanOutStatusChange(
-    supabase: DatabaseClient,
-    input: { log: Log; move: Move; projectId: string; task: CandidateTask }
-): Promise<void> {
-    const { log, move, projectId, task } = input;
-
-    const { error: notificationError } = await supabase.rpc(
-        "create_notifications_for_status_change",
-        {
-            p_metadata: {
-                from: move.from,
-                source: "github_webhook",
-                to: move.to,
-            },
-            p_project_id: projectId,
-            p_task_id: task.id,
-        }
-    );
-
-    if (notificationError) {
-        log({
-            error: notificationError.message,
-            projectId,
-            reason: "notification_fan_out_failed",
-            taskId: task.id,
-        });
-    }
-
-    // Same rule as the app: a Subtask "closes" only when it enters Done.
-    if (!task.parent_id || !move.toIsDone || move.fromIsDone) {
-        return;
-    }
-
-    const { error: subtaskNotificationError } = await supabase.rpc(
-        "create_task_notifications",
-        {
-            p_events: [
-                {
-                    kind: "subtask_change",
-                    metadata: {
-                        action: "closed",
-                        source: "github_webhook",
-                        subtaskKey: task.task_key,
-                    },
-                },
-            ],
-            p_project_id: projectId,
-            p_task_id: task.parent_id,
-        }
-    );
-
-    if (subtaskNotificationError) {
-        log({
-            error: subtaskNotificationError.message,
-            parentId: task.parent_id,
-            projectId,
-            reason: "subtask_change_fan_out_failed",
-            taskId: task.id,
-        });
-    }
 }
 
 /**
@@ -658,15 +573,11 @@ async function planMove(
         throw maxPosError;
     }
 
-    const fromColumn = columnRows.find((column) => column.id === task.status);
     const toColumn = columnRows.find((column) => column.id === plan.moveTo);
 
     return {
-        from: { id: task.status, name: fromColumn?.name ?? task.status },
-        fromIsDone: Boolean(fromColumn?.is_done),
         position: (maxPosRows?.[0]?.position ?? -1) + 1,
         to: { id: plan.moveTo, name: toColumn?.name ?? plan.moveTo },
-        toIsDone: Boolean(toColumn?.is_done),
     };
 }
 

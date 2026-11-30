@@ -136,19 +136,6 @@ export function findGitLink(
 }
 
 /**
- * The Task as activity diffing should see it for a Git change: `branchName` /
- * `pr` read from the Git link `linkId` (empty for a new one) rather than
- * `gitLinks[0]`.
- */
-export function gitLinkActivityView<
-    T extends Pick<Task, "branchName" | "gitLinks" | "pr">,
->(task: T, linkId?: string): T {
-    if (!linkId) return task;
-    const link = task.gitLinks?.find((item) => item.id === linkId);
-    return { ...task, branchName: link?.branchName, pr: link?.pr };
-}
-
-/**
  * The change that puts a Git link back as it was before an unlink — what
  * the "Unlinked · Undo" toast applies to the same link id. `undefined` (there
  * was no Git link) clears both fields.
