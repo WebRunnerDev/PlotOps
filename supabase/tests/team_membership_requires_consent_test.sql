@@ -2,11 +2,12 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 
-select plan(8);
+select plan(11);
 
 select set_config('test.owner', 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', true);
 select set_config('test.admin', 'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb', true);
 select set_config('test.victim', 'cccccccc-cccc-cccc-cccc-cccccccccccc', true);
+select set_config('test.puppet', 'dddddddd-dddd-dddd-dddd-dddddddddddd', true);
 select set_config('test.team', '11111111-1111-1111-1111-111111111111', true);
 
 set local role postgres;
@@ -15,25 +16,33 @@ insert into auth.users (id, aud, role, email, encrypted_password, email_confirme
 values
   (current_setting('test.owner')::uuid, 'authenticated', 'authenticated', 'owner@test.com', crypt('x', gen_salt('bf')), now(), '{"provider":"email","providers":["email"]}'::jsonb, '{}'::jsonb, now(), now()),
   (current_setting('test.admin')::uuid, 'authenticated', 'authenticated', 'admin@test.com', crypt('x', gen_salt('bf')), now(), '{"provider":"email","providers":["email"]}'::jsonb, '{}'::jsonb, now(), now()),
-  (current_setting('test.victim')::uuid, 'authenticated', 'authenticated', 'victim@test.com', crypt('x', gen_salt('bf')), now(), '{"provider":"email","providers":["email"]}'::jsonb, '{}'::jsonb, now(), now())
+  (current_setting('test.victim')::uuid, 'authenticated', 'authenticated', 'victim@test.com', crypt('x', gen_salt('bf')), now(), '{"provider":"email","providers":["email"]}'::jsonb, '{}'::jsonb, now(), now()),
+  (current_setting('test.puppet')::uuid, 'authenticated', 'authenticated', 'puppet@test.com', crypt('x', gen_salt('bf')), now(), '{"provider":"email","providers":["email"]}'::jsonb, '{}'::jsonb, now(), now())
 on conflict (id) do nothing;
 
 insert into public.profiles (id, username)
 values
   (current_setting('test.owner')::uuid, 'owner'),
   (current_setting('test.admin')::uuid, 'admin'),
-  (current_setting('test.victim')::uuid, 'victim')
+  (current_setting('test.victim')::uuid, 'victim'),
+  (current_setting('test.puppet')::uuid, 'puppet')
 on conflict (id) do nothing;
 
 insert into public.teams (id, owner_id, name)
 values (current_setting('test.team')::uuid, current_setting('test.owner')::uuid, 'Acme');
 
 insert into public.team_members (team_id, user_id, role)
-values (
-  current_setting('test.team')::uuid,
-  current_setting('test.admin')::uuid,
-  'admin'::public.project_member_role
-);
+values
+  (
+    current_setting('test.team')::uuid,
+    current_setting('test.admin')::uuid,
+    'admin'::public.project_member_role
+  ),
+  (
+    current_setting('test.team')::uuid,
+    current_setting('test.puppet')::uuid,
+    'contributor'::public.project_member_role
+  );
 
 create or replace function pg_temp.as_user(uid uuid)
 returns void
@@ -86,6 +95,35 @@ select throws_ok(
   '42501',
   null,
   'a user cannot add themselves to a team'
+);
+
+-- ...nor repoint an existing Member row to them
+select pg_temp.as_user(current_setting('test.owner')::uuid);
+select throws_ok(
+  $$update public.team_members
+    set user_id = current_setting('test.victim')::uuid
+    where team_id = current_setting('test.team')::uuid
+      and user_id = current_setting('test.puppet')::uuid$$,
+  '42501',
+  null,
+  'owner cannot repoint a team_members row to another user'
+);
+
+-- Changing a Member's Role still works
+select lives_ok(
+  $$update public.team_members
+    set role = 'manager'::public.project_member_role
+    where team_id = current_setting('test.team')::uuid
+      and user_id = current_setting('test.puppet')::uuid$$,
+  'owner can still change a member role'
+);
+
+-- The harm the bug enabled: the victim's profile stays hidden from the Owner
+select is(
+  (select count(*)::integer from public.profiles
+   where id = current_setting('test.victim')::uuid),
+  0,
+  'the victim profile is not visible to the owner'
 );
 
 -- Owner cannot hand the Team to a non-Member by a direct UPDATE

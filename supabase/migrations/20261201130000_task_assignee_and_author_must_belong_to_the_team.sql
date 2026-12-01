@@ -1,5 +1,5 @@
--- BUG-171 (SEC-7): an Assignee or Author must be a participant of the Task's
--- Project, so a Task cannot be used to notify a user outside the Team.
+-- BUG-171 (SEC-7): an Assignee or Author must be the Team Owner or a Member
+-- of the Task's Team, so a Task cannot be used to notify a user outside it.
 --
 -- `update_task_details` (MCP), a direct `tasks` write and `create_task` took
 -- any user UUID for `assignee_id` / `author_id`. The security definer
@@ -7,14 +7,16 @@
 -- and Watcher fan-out sent them Notifications with the Task key and title.
 --
 --   * `tasks_validate_people` (before insert / update) rejects an
---     Assignee or Author who is not the Team Owner or a Team Member. It checks
---     only a value that is being set: a person who later left the Team stays
---     on the Tasks they already hold until someone changes the field.
+--     Assignee or Author who is not the Team Owner or a Member. It checks a
+--     value that is being set, and both values when the Task moves to a
+--     board of another Project. A user who later left the Team stays on the
+--     Tasks they already hold until someone changes the field.
 --     Before triggers fire in name order, so it runs after
 --     `tasks_sync_board_project` and sees the Project of the Task's board,
 --     not a client-supplied `project_id`.
 --   * `fan_out_task_notifications` pass 2 (Watcher fan-out) sends only to
---     current Project participants, like the always-on and Mention passes.
+--     the Team Owner and current Members, like the always-on and Mention
+--     passes.
 
 create or replace function public.tasks_validate_people()
 returns trigger
@@ -22,18 +24,21 @@ language plpgsql
 security definer
 set search_path = ''
 as $$
+declare
+  v_new_project boolean :=
+    tg_op = 'INSERT' or new.project_id is distinct from old.project_id;
 begin
   if new.assignee_id is not null
-     and (tg_op = 'INSERT' or new.assignee_id is distinct from old.assignee_id)
+     and (v_new_project or new.assignee_id is distinct from old.assignee_id)
      and not public.is_project_participant(new.project_id, new.assignee_id) then
-    raise exception 'Assignee must be a member of the project''s team'
+    raise exception 'Assignee must be the Team Owner or a Member'
       using errcode = '23514';
   end if;
 
   if new.author_id is not null
-     and (tg_op = 'INSERT' or new.author_id is distinct from old.author_id)
+     and (v_new_project or new.author_id is distinct from old.author_id)
      and not public.is_project_participant(new.project_id, new.author_id) then
-    raise exception 'Author must be a member of the project''s team'
+    raise exception 'Author must be the Team Owner or a Member'
       using errcode = '23514';
   end if;
 
@@ -43,7 +48,8 @@ $$;
 
 drop trigger if exists tasks_validate_people on public.tasks;
 create trigger tasks_validate_people
-  before insert or update of assignee_id, author_id on public.tasks
+  before insert or update of assignee_id, author_id, board_id, project_id
+  on public.tasks
   for each row
   execute function public.tasks_validate_people();
 
@@ -134,7 +140,8 @@ begin
     end if;
   end loop;
 
-  -- Pass 2: Watcher fan-out (no recipient_id), current participants only.
+  -- Pass 2: Watcher fan-out (no recipient_id), the Team Owner and current
+  -- Members only.
   for ev in select value from jsonb_array_elements(p_events) as e(value)
   loop
     v_kind := ev ->> 'kind';

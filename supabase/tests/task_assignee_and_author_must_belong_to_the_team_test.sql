@@ -1,9 +1,9 @@
--- BUG-171: an Assignee or Author must be a participant of the Task's Project,
--- and Watcher fan-out reaches current participants only.
+-- BUG-171: an Assignee or Author must be the Team Owner or a Member, and
+-- Watcher fan-out reaches only the Team Owner and current Members.
 begin;
 create extension if not exists pgtap with schema extensions;
 
-select plan(14);
+select plan(15);
 
 select set_config('test.owner', 'c1711111-1111-1111-1111-111111111111', true);
 select set_config('test.manager', 'c1712222-2222-2222-2222-222222222222', true);
@@ -48,7 +48,7 @@ values
 insert into public.projects (id, team_id, name, slug)
 values (current_setting('test.project')::uuid, current_setting('test.team')::uuid, 'P171', 'p171');
 
--- The outsider's own Team and Project: they are a participant there only.
+-- The outsider's own Team and Project: they are the Owner there only.
 insert into public.teams (id, owner_id, name)
 values (current_setting('test.other_team')::uuid, current_setting('test.outsider')::uuid, 'Elsewhere');
 
@@ -105,7 +105,7 @@ select set_config(
 );
 
 -- ---------------------------------------------------------------------------
--- A non-participant cannot be set as Assignee or Author
+-- A user outside the Team cannot be set as Assignee or Author
 -- ---------------------------------------------------------------------------
 
 select throws_ok(
@@ -114,7 +114,7 @@ select throws_ok(
     current_setting('test.task'), current_setting('test.outsider')
   ),
   '23514',
-  'Assignee must be a member of the project''s team',
+  'Assignee must be the Team Owner or a Member',
   'update_task_details rejects an outsider Assignee'
 );
 
@@ -124,7 +124,7 @@ select throws_ok(
     current_setting('test.task'), current_setting('test.outsider')
   ),
   '23514',
-  'Author must be a member of the project''s team',
+  'Author must be the Team Owner or a Member',
   'update_task_details rejects an outsider Author'
 );
 
@@ -193,7 +193,7 @@ select is(
 );
 
 -- ---------------------------------------------------------------------------
--- Participants still work, and a former Member keeps the Tasks they hold
+-- The Owner and Members still work, and a former Member keeps the Tasks they hold
 -- ---------------------------------------------------------------------------
 
 select pg_temp.as_user(current_setting('test.manager')::uuid);
@@ -234,7 +234,7 @@ select lives_ok(
 );
 
 -- ---------------------------------------------------------------------------
--- Watcher fan-out skips a Watcher who is not a participant
+-- Watcher fan-out skips a Watcher outside the Team
 -- ---------------------------------------------------------------------------
 
 -- A stale Watcher row (e.g. left behind before this fix) for the outsider.
@@ -260,7 +260,7 @@ select is(
   (select count(*)::integer from public.notifications
    where recipient_id = current_setting('test.outsider')::uuid),
   0,
-  'a non-participant Watcher gets no Notification'
+  'a Watcher outside the Team gets no Notification'
 );
 select is(
   (select count(*)::integer from public.notifications
@@ -268,7 +268,27 @@ select is(
      and kind = 'comment'
      and task_id = current_setting('test.task')::uuid),
   1,
-  'a participant Watcher still gets the comment Notification'
+  'a Member Watcher still gets the comment Notification'
+);
+
+-- ---------------------------------------------------------------------------
+-- Moving a Task to another Team's board re-checks its Assignee and Author
+-- ---------------------------------------------------------------------------
+
+select throws_ok(
+  format(
+    $$update public.tasks
+      set board_id = (
+        select b.id from public.boards as b
+        where b.project_id = %L::uuid
+        order by b.position limit 1
+      )
+      where id = %L::uuid$$,
+    current_setting('test.other_project'), current_setting('test.task')
+  ),
+  '23514',
+  null,
+  'moving a Task to another Team''s board re-checks its people'
 );
 
 select * from finish();
