@@ -112,7 +112,6 @@ export async function updateProjectLabel(
         color?: LabelColor;
         custom_color?: null | string;
         name?: string;
-        project_id?: string;
     }
 ) {
     const { error } = await supabase
