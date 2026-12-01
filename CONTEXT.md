@@ -209,7 +209,7 @@ Incomplete Tasks at Close that are moved to the Backlog or into another Sprint (
 _Avoid_: Rollover, spillover
 
 **Member**:
-A user who belongs to a Team with one Role. May leave the Team themselves. Owner/Admin may remove Manager, Contributor, or Viewer; only Owner may remove an Admin. The Owner cannot leave — they must transfer ownership first. Membership grants the same Role capabilities on every Project in the Team.
+A user who belongs to a Team with one Role. Becomes a Member only by redeeming an Invite — no one can add another user directly. May leave the Team themselves. Owner/Admin may remove Manager, Contributor, or Viewer; only Owner may remove an Admin. The Owner cannot leave — they must transfer ownership first. Membership grants the same Role capabilities on every Project in the Team.
 _Avoid_: Collaborator, participant, teammate, Project member
 
 **Role**:
@@ -217,7 +217,7 @@ A named permission set granted to a Member on a Team. Member roles: Admin, Manag
 _Avoid_: Permission (a Role groups permissions), access level, Project role
 
 **Owner**:
-The user referenced by `teams.owner_id`. Full control of the Team, including deleting an empty Team, ownership transfer, granting/revoking Admin, and deleting any Project in the Team. Not stored as a `team_members` row.
+The user referenced by `teams.owner_id`. Full control of the Team, including deleting an empty Team, ownership transfer (only to a current Member, only through `transfer_team_ownership`), granting/revoking Admin, and deleting any Project in the Team. Not stored as a `team_members` row.
 _Avoid_: Admin, Project owner
 
 **Admin**:
@@ -241,11 +241,11 @@ _Avoid_: Auth magic link (different mechanism), Project invite, treating Resend 
 ### Awareness
 
 **Author**:
-The user who created the Task (`author_id`), or who currently holds that field after a transfer. Auto-enrolled as a Watcher when set; may Unwatch. Losing Author does not auto-remove Watch.
+The user who created the Task (`author_id`), or who currently holds that field after a transfer. Must be the Team Owner or a Member when set or when the Task moves to another Project; a user who later leaves the Team stays Author until the field is changed. Auto-enrolled as a Watcher when set; may Unwatch. Losing Author does not auto-remove Watch.
 _Avoid_: reporter, creator (UI copy may say “created by”; the domain term is Author)
 
 **Assignee**:
-The user currently responsible for executing the Task (`assignee_id`), if any. Distinct from the Contributor Role — Contributors may edit any Task; Assignee is an optional person field. Auto-enrolled as a Watcher when set; may Unwatch. Losing Assignee does not auto-remove Watch. Clearing the Assignee (no replacement) always-on notifies the previous Assignee and fans out to Watchers.
+The user currently responsible for executing the Task (`assignee_id`), if any. Distinct from the Contributor Role — Contributors may edit any Task; Assignee is an optional person field. Must be the Team Owner or a Member when set or when the Task moves to another Project; a user who later leaves the Team stays Assignee until the field is changed. Auto-enrolled as a Watcher when set; may Unwatch. Losing Assignee does not auto-remove Watch. Clearing the Assignee (no replacement) always-on notifies the previous Assignee and fans out to Watchers.
 _Avoid_: executor, owner (Owner is the Team Owner), responsible (too vague)
 
 **Watch**:
@@ -253,7 +253,7 @@ A personal subscription by a user to a Task so they receive Notifications for a 
 _Avoid_: follow, subscribe, favorite, activity (Activity is the Task drawer feed from `activity_log`)
 
 **Watcher**:
-A user who has a Watch on a Task.
+A user who has a Watch on a Task. Watcher Notifications reach only current Team Owners and Members.
 _Avoid_: subscriber, follower
 
 **Mention**:
