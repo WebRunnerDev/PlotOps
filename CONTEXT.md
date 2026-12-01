@@ -209,7 +209,7 @@ Incomplete Tasks at Close that are moved to the Backlog or into another Sprint (
 _Avoid_: Rollover, spillover
 
 **Member**:
-A user who belongs to a Team with one Role. May leave the Team themselves. Owner/Admin may remove Manager, Contributor, or Viewer; only Owner may remove an Admin. The Owner cannot leave — they must transfer ownership first. Membership grants the same Role capabilities on every Project in the Team.
+A user who belongs to a Team with one Role. Becomes a Member only by redeeming an Invite — no one can add another user directly. May leave the Team themselves. Owner/Admin may remove Manager, Contributor, or Viewer; only Owner may remove an Admin. The Owner cannot leave — they must transfer ownership first. Membership grants the same Role capabilities on every Project in the Team.
 _Avoid_: Collaborator, participant, teammate, Project member
 
 **Role**:
@@ -217,7 +217,7 @@ A named permission set granted to a Member on a Team. Member roles: Admin, Manag
 _Avoid_: Permission (a Role groups permissions), access level, Project role
 
 **Owner**:
-The user referenced by `teams.owner_id`. Full control of the Team, including deleting an empty Team, ownership transfer, granting/revoking Admin, and deleting any Project in the Team. Not stored as a `team_members` row.
+The user referenced by `teams.owner_id`. Full control of the Team, including deleting an empty Team, ownership transfer (only to a current Member, only through `transfer_team_ownership`), granting/revoking Admin, and deleting any Project in the Team. Not stored as a `team_members` row.
 _Avoid_: Admin, Project owner
 
 **Admin**:
