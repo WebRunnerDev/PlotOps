@@ -388,6 +388,10 @@ export type Database = {
           task_title: string
         }[]
       }
+      lock_sprint_for_task_membership: {
+        Args: { p_sprint_id: string }
+        Returns: undefined
+      }
       log_mcp_action: {
         Args: {
           p_client_id?: string
