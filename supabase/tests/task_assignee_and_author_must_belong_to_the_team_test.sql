@@ -272,7 +272,7 @@ select is(
 );
 
 -- ---------------------------------------------------------------------------
--- Moving a Task to another Team's board re-checks its Assignee and Author
+-- A Task cannot be moved to another Team's board (#442 DB-7)
 -- ---------------------------------------------------------------------------
 
 select throws_ok(
@@ -287,8 +287,8 @@ select throws_ok(
     current_setting('test.other_project'), current_setting('test.task')
   ),
   '23514',
-  null,
-  'moving a Task to another Team''s board re-checks its people'
+  'A Task can move only to a Board of its own Project',
+  'a Task cannot move to another Team''s board, so its people stay in the Team'
 );
 
 select * from finish();

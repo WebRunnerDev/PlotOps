@@ -176,17 +176,6 @@ export const guestLabelsProvider: LabelsProvider = {
                     label.customColor = patch.custom_color;
                 }
             }
-            if (patch.project_id !== undefined) {
-                if (patch.project_id !== label.projectId) {
-                    assertUniqueName(
-                        sandbox.labels,
-                        patch.project_id,
-                        label.name,
-                        label.id
-                    );
-                }
-                label.projectId = patch.project_id;
-            }
         });
     },
 };

@@ -25,7 +25,6 @@ export type LabelsProvider = {
             color?: LabelColor;
             custom_color?: null | string;
             name?: string;
-            project_id?: string;
         }
     ): Promise<void>;
 };
