@@ -9,8 +9,8 @@ import {
 
 /**
  * `vite preview` applies `dist/_headers` (config/vite-security-headers.ts),
- * so these assert what Cloudflare Pages serves. Violations are caught for
- * both enforced and Report-Only CSP via `securitypolicyviolation`.
+ * so these assert what Cloudflare Pages serves. Violations of the enforced
+ * CSP are caught via `securitypolicyviolation`.
  */
 
 type Violation = { blockedURI: string; directive: string };
@@ -52,10 +52,15 @@ test.describe("security headers", () => {
             );
             expect(headers["permissions-policy"]).toContain("camera=()");
 
-            const csp =
-                headers["content-security-policy"] ??
-                headers["content-security-policy-report-only"];
+            const csp = headers["content-security-policy"];
             expect(csp).toBeDefined();
+            expect(
+                headers["content-security-policy-report-only"]
+            ).toBeUndefined();
+            expect(headers["reporting-endpoints"]).toMatch(
+                /^csp="[^"]+\/functions\/v1\/csp-report"$/
+            );
+            expect(csp).toContain("report-to csp");
             expect(csp).toContain("default-src 'self'");
             expect(csp).toContain("object-src 'none'");
             expect(csp).toContain("frame-ancestors 'none'");

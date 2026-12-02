@@ -77,7 +77,7 @@ npm run db:start
 
 5. Keep `.env.local` pointing at `http://127.0.0.1:54321`, then `npm run dev` → Sign in with GitHub.
 
-Scopes used by the app: `repo read:user` (see `signInWithGitHub`). Without this setup, use email/password, Google (if configured), on local or remove `.env.local` to hit remote.
+Scopes used by the app: `repo read:user` (see `signInWithGitHub`). A local OAuth App is fine even after prod signs in through the GitHub App ([ADR 0041](adr/0041-github-app-user-tokens.md)): its tokens do not expire, so nothing is refreshed. Without this setup, use email/password, Google (if configured), on local or remove `.env.local` to hit remote.
 
 ### Local Google OAuth
 
@@ -305,26 +305,29 @@ npx supabase functions list --project-ref ijcelrdcygzyzhcijkhe -o json \
   | node scripts/edge-deploy-check.ts --project-ref ijcelrdcygzyzhcijkhe
 ```
 
-| Function            | JWT                        | Purpose                                                                                                                                                             |
-| ------------------- | -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `github-app-status` | On (`verify_jwt = true`)   | GitHub App installed? per Repository for Project Settings → Repositories — see [`docs/github-webhook-setup.md`](github-webhook-setup.md#5-app-status)               |
-| `github-backfill`   | On (`verify_jwt = true`)   | Auto-link open branches / PRs that carry a task key (drawer refresh, Repository connect) — see [`docs/github-webhook-setup.md`](github-webhook-setup.md#6-backfill) |
-| `github-webhook`    | Off (`verify_jwt = false`) | GitHub App PR merge → Task column sync — see [`docs/github-webhook-setup.md`](github-webhook-setup.md)                                                              |
-| `send-team-invite`  | On (`verify_jwt = true`)   | Best-effort Resend email for **email-kind** Team invites (copy-link remains primary)                                                                                |
+| Function               | JWT                        | Purpose                                                                                                                                                                                                                                    |
+| ---------------------- | -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `csp-report`           | Off (`verify_jwt = false`) | Logs CSP violation reports the browser sends (`report-to` / `report-uri` in `public/_headers`) — one JSON line per violation, nothing stored ([ADR 0040](adr/0040-github-token-per-browser-session-and-enforced-csp.md))                   |
+| `github-app-status`    | On (`verify_jwt = true`)   | GitHub App installed? per Repository for Project Settings → Repositories — see [`docs/github-webhook-setup.md`](github-webhook-setup.md#5-app-status)                                                                                      |
+| `github-backfill`      | On (`verify_jwt = true`)   | Auto-link open branches / PRs that carry a task key (drawer refresh, Repository connect) — see [`docs/github-webhook-setup.md`](github-webhook-setup.md#6-backfill)                                                                        |
+| `github-token-refresh` | On (`verify_jwt = true`)   | Refreshes an expiring GitHub App user token with the App's client secret; the new token must belong to the caller's own GitHub identity — see [`docs/github-webhook-setup.md`](github-webhook-setup.md#8-sign-in-through-the-app-task-180) |
+| `github-webhook`       | Off (`verify_jwt = false`) | GitHub App PR merge → Task column sync — see [`docs/github-webhook-setup.md`](github-webhook-setup.md)                                                                                                                                     |
+| `send-team-invite`     | On (`verify_jwt = true`)   | Best-effort Resend email for **email-kind** Team invites (copy-link remains primary)                                                                                                                                                       |
 
 ### Edge Function secrets
 
 [`scripts/edge-secrets.ts`](../scripts/edge-secrets.ts) lists every secret the functions read, grouped by feature, as **required** or **optional** (optional: all set or all unset, never half). A test fails when a function reads a name the list does not have. Production today:
 
-| Feature               | Secrets                                                                                   | Need                                                                  |
-| --------------------- | ----------------------------------------------------------------------------------------- | --------------------------------------------------------------------- |
-| Supabase system       | `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`                          | Required (set by Supabase)                                            |
-| GitHub webhook        | `GITHUB_WEBHOOK_SECRET`                                                                   | Required                                                              |
-| GitHub App API        | `GITHUB_APP_ID`, `GITHUB_APP_PRIVATE_KEY` — [setup](github-webhook-setup.md#5-app-status) | Required                                                              |
-| GitHub App slug       | `GITHUB_APP_SLUG`                                                                         | Optional                                                              |
-| Turnstile             | `TURNSTILE_SECRET_KEY`                                                                    | Required                                                              |
-| Extra CORS origins    | `CORS_ALLOWED_ORIGINS`                                                                    | Optional                                                              |
-| Invite email (Resend) | `RESEND_API_KEY`, `INVITE_FROM_EMAIL`, `INVITE_APP_ORIGIN`                                | Optional, **off** ([ADR 0038](adr/0038-invite-email-delivery-off.md)) |
+| Feature               | Secrets                                                                                                                  | Need                                                                                            |
+| --------------------- | ------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------- |
+| Supabase system       | `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`                                                         | Required (set by Supabase)                                                                      |
+| GitHub webhook        | `GITHUB_WEBHOOK_SECRET`                                                                                                  | Required                                                                                        |
+| GitHub App API        | `GITHUB_APP_ID`, `GITHUB_APP_PRIVATE_KEY` — [setup](github-webhook-setup.md#5-app-status)                                | Required                                                                                        |
+| GitHub App slug       | `GITHUB_APP_SLUG`                                                                                                        | Optional                                                                                        |
+| GitHub App sign-in    | `GITHUB_APP_CLIENT_ID`, `GITHUB_APP_CLIENT_SECRET` — [setup](github-webhook-setup.md#8-sign-in-through-the-app-task-180) | Optional, unset until sign-in moves to the App ([ADR 0041](adr/0041-github-app-user-tokens.md)) |
+| Turnstile             | `TURNSTILE_SECRET_KEY`                                                                                                   | Required                                                                                        |
+| Extra CORS origins    | `CORS_ALLOWED_ORIGINS`                                                                                                   | Optional                                                                                        |
+| Invite email (Resend) | `RESEND_API_KEY`, `INVITE_FROM_EMAIL`, `INVITE_APP_ORIGIN`                                                               | Optional, **off** ([ADR 0038](adr/0038-invite-email-delivery-off.md))                           |
 
 Check: `npm run secrets:check:edge` (linked project; reads names only). The `edge-secrets` job in `supabase-migrate` runs the same check on every push to `main` and fails on a gap; it does not hold back the deploy. When a function starts reading a new secret, add it to the list and set it in prod before the release.
 

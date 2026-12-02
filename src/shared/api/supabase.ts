@@ -2,6 +2,11 @@ import { createClient } from "@supabase/supabase-js";
 
 import type { Database } from "@/shared/api/database.types";
 
+import {
+    createProviderTokenFreeStorage,
+    localStorageOrMemory,
+} from "@/shared/api/auth-storage";
+
 export type { Database } from "@/shared/api/database.types";
 
 const supabaseUrl = import.meta.env.VITE_SUPABASE_URL;
@@ -18,5 +23,7 @@ export const supabase = createClient<Database>(supabaseUrl, supabaseKey, {
         autoRefreshToken: true,
         detectSessionInUrl: true,
         persistSession: true,
+        // GitHub / Google provider tokens never reach localStorage (TASK-180).
+        storage: createProviderTokenFreeStorage(localStorageOrMemory()),
     },
 });

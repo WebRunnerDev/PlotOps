@@ -33,3 +33,26 @@ export function githubProviderTokenFromSession(
 
     return null;
 }
+
+/** GitHub App refresh tokens; an OAuth App issues none. */
+const GITHUB_REFRESH_TOKEN_PREFIX = /^ghr_/;
+
+/**
+ * The session's GitHub App refresh token (TASK-180), only alongside a GitHub
+ * `provider_token` — Google sessions may carry a refresh token of their own.
+ */
+export function githubProviderRefreshTokenFromSession(
+    session: null | {
+        provider_refresh_token?: null | string;
+        provider_token?: null | string;
+        user?: {
+            app_metadata?: { provider?: string; providers?: string[] };
+        };
+    }
+): null | string {
+    if (!githubProviderTokenFromSession(session)) return null;
+    const refreshToken = session?.provider_refresh_token;
+    return refreshToken && GITHUB_REFRESH_TOKEN_PREFIX.test(refreshToken)
+        ? refreshToken
+        : null;
+}

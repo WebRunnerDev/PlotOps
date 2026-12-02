@@ -38,18 +38,20 @@ describe("readVerifyJwt", () => {
         expect(readVerifyJwt(toml, "absent")).toBe(true);
     });
 
-    it("keeps github-webhook public in the real config", () => {
+    it("keeps only the webhook and CSP reports public in the real config", () => {
+        // Callers without a Supabase JWT: GitHub (HMAC-signed) and browsers
+        // posting CSP violation reports.
+        const publicFunctions = new Set(["csp-report", "github-webhook"]);
         const config = readFileSync(
             path.join(root, "supabase/config.toml"),
             "utf8"
         );
-        expect(readVerifyJwt(config, "github-webhook")).toBe(false);
         for (const name of listFunctions(
             path.join(root, "supabase/functions")
         )) {
-            if (name !== "github-webhook") {
-                expect(readVerifyJwt(config, name), name).toBe(true);
-            }
+            expect(readVerifyJwt(config, name), name).toBe(
+                !publicFunctions.has(name)
+            );
         }
     });
 });
