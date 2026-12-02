@@ -1,4 +1,5 @@
 export { resolveTasksProvider } from "./api/resolve-tasks-provider";
+export { taskMediaImageSourceResolver } from "./api/task-media-url";
 export type { TasksProvider } from "./api/tasks-provider";
 export {
     doneColumnIdSet,

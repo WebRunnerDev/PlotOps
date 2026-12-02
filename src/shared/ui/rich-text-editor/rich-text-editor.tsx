@@ -83,6 +83,10 @@ import { copyImageSourceToClipboard } from "@/shared/ui/rich-text-editor/copy-im
 import { createMentionSuggestion } from "@/shared/ui/rich-text-editor/create-mention-suggestion";
 import { shouldApplyExternalContent } from "@/shared/ui/rich-text-editor/external-content-sync";
 import {
+    loadableImageSource,
+    useImageSourceResolver,
+} from "@/shared/ui/rich-text-editor/image-source";
+import {
     filterImageFiles,
     ImageUpload,
     type ImageUploadFunction,
@@ -230,6 +234,9 @@ export const RichTextEditor = forwardRef<
     onChangeReference.current = onChange;
     const onModuleEnterReference = useRef(onModEnter);
     onModuleEnterReference.current = onModEnter;
+    const imageSourceResolver = useImageSourceResolver();
+    const imageSourceResolverReference = useRef(imageSourceResolver);
+    imageSourceResolverReference.current = imageSourceResolver;
     const onTaskMentionClickReference = useRef(onTaskMentionClick);
     onTaskMentionClickReference.current = onTaskMentionClick;
     const menuStateReference = useRef(menu);
@@ -405,11 +412,16 @@ export const RichTextEditor = forwardRef<
                     }
 
                     event.preventDefault();
-                    void copyImageSourceToClipboard(source).then((result) => {
-                        if (result === "failed") {
-                            toast.error(t("copyFailed"));
-                        }
-                    });
+                    void loadableImageSource(
+                        imageSourceResolverReference.current,
+                        source
+                    )
+                        .then((url) => copyImageSourceToClipboard(url))
+                        .then((result) => {
+                            if (result === "failed") {
+                                toast.error(t("copyFailed"));
+                            }
+                        });
                     return true;
                 },
                 mousedown: (_view, event) => {

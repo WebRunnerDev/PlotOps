@@ -19,6 +19,6 @@ describe("rich-text image preview seams", () => {
         expect(source).toMatch(/openPreview/);
         expect(source).toMatch(/richText\.media\.open/);
         expect(source).toMatch(/previewOpen/);
-        expect(source).toMatch(/<Dialog[\s\S]*src=\{source\}/);
+        expect(source).toMatch(/<Dialog[\s\S]*src=\{displaySource\}/);
     });
 });
