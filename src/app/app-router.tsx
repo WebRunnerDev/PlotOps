@@ -13,9 +13,13 @@ import {
 } from "@/features/auth";
 import { clearGitQueryCache } from "@/features/git-integration";
 import { sprintsTaskPort } from "@/features/sprints";
-import { TaskSprintsPortProvider } from "@/features/tasks";
+import {
+    taskMediaImageSourceResolver,
+    TaskSprintsPortProvider,
+} from "@/features/tasks";
 import { safeGetItem } from "@/shared/lib/safe-storage";
 import { Toaster } from "@/shared/shadcn/ui/sonner";
+import { ImageSourceResolverProvider } from "@/shared/ui/rich-text-editor";
 import { BootScreen, useBootVisible } from "@/widgets/boot-screen";
 import { PreviewBanner } from "@/widgets/preview-banner";
 
@@ -104,18 +108,22 @@ export function AppRouter() {
             {mountApp ? (
                 <QueryClientProvider client={queryClient}>
                     <TaskSprintsPortProvider port={sprintsTaskPort}>
-                        <RouterProvider
-                            context={{
-                                auth: {
-                                    isLoading: auth.isLoading,
-                                    profileNamesComplete:
-                                        auth.profileNamesComplete,
-                                    user: auth.user,
-                                },
-                                queryClient,
-                            }}
-                            router={router}
-                        />
+                        <ImageSourceResolverProvider
+                            value={taskMediaImageSourceResolver}
+                        >
+                            <RouterProvider
+                                context={{
+                                    auth: {
+                                        isLoading: auth.isLoading,
+                                        profileNamesComplete:
+                                            auth.profileNamesComplete,
+                                        user: auth.user,
+                                    },
+                                    queryClient,
+                                }}
+                                router={router}
+                            />
+                        </ImageSourceResolverProvider>
                     </TaskSprintsPortProvider>
                     <Toaster />
                 </QueryClientProvider>

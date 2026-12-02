@@ -29,6 +29,11 @@ import {
 import { Spinner } from "@/shared/shadcn/ui/spinner";
 import { copyImageSourceToClipboard } from "@/shared/ui/rich-text-editor/copy-image";
 import { shouldShowImageChrome } from "@/shared/ui/rich-text-editor/image-chrome";
+import {
+    loadableImageSource,
+    useImageSourceResolver,
+    useResolvedImageSource,
+} from "@/shared/ui/rich-text-editor/image-source";
 
 const MIN_WIDTH = 48;
 const TOOLBAR_EDGE_PAD = 8;
@@ -96,6 +101,8 @@ export function ImageNodeView({
     const [heightField, setHeightField] = useState("");
 
     const source = node.attrs.src as string;
+    const imageSourceResolver = useImageSourceResolver();
+    const displaySource = useResolvedImageSource(source);
     const alt = (node.attrs.alt as null | string) ?? "";
     const width = node.attrs.width as null | number;
     const height = node.attrs.height as null | number;
@@ -253,14 +260,16 @@ export function ImageNodeView({
 
     const handleCopyImage = useCallback(() => {
         if (!source) return;
-        void copyImageSourceToClipboard(source).then((result) => {
-            if (result === "failed") {
-                toast.error(t("copyFailed"));
-                return;
-            }
-            toast.success(t("richText.media.copied"));
-        });
-    }, [source, t]);
+        void loadableImageSource(imageSourceResolver, source)
+            .then((url) => copyImageSourceToClipboard(url))
+            .then((result) => {
+                if (result === "failed") {
+                    toast.error(t("copyFailed"));
+                    return;
+                }
+                toast.success(t("richText.media.copied"));
+            });
+    }, [imageSourceResolver, source, t]);
 
     const openPreview = useCallback(() => {
         if (!source || uploading) return;
@@ -452,7 +461,7 @@ export function ImageNodeView({
                     height={height ?? undefined}
                     onLoad={handleImageLoad}
                     ref={imageReference}
-                    src={source}
+                    src={displaySource}
                     title={
                         source && !uploading
                             ? t("richText.media.openHint")
@@ -699,7 +708,7 @@ export function ImageNodeView({
                         <img
                             alt={alt}
                             className="max-h-[min(92dvh,100%)] max-w-full object-contain"
-                            src={source}
+                            src={displaySource}
                         />
                     ) : null}
                 </DialogContent>

@@ -83,8 +83,8 @@ select is_empty(
 
 select is(
   (select public from storage.buckets where id = 'task-media'),
-  true,
-  'task-media stays a public bucket (embedded image URLs)'
+  false,
+  'task-media is a private bucket (images load through signed URLs)'
 );
 
 -- ---------------------------------------------------------------------------
