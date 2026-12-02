@@ -4,6 +4,45 @@ Technical log of every release, written by release-please from Conventional
 Commits. The user-facing story lives on the **What's new** page
 (`/whats-new`, notes in `src/features/whats-new/`).
 
+## [1.4.0](https://github.com/WebRunnerDev/PlotOps/compare/v1.3.1...v1.4.0) (2026-12-02)
+
+
+### Features
+
+* refresh GitHub App user tokens, keep provider tokens out of localStorage (TASK-180) ([6b78a15](https://github.com/WebRunnerDev/PlotOps/commit/6b78a150a0c1f3b5aa084538db45bdb023b1e724))
+* the database writes Activity and Notification fan-out ([#422](https://github.com/WebRunnerDev/PlotOps/issues/422)) ([bc657ad](https://github.com/WebRunnerDev/PlotOps/commit/bc657ad63cc9e8ce3d46c91d55ad32672b073723))
+* the database writes Activity and Notification fan-out ([#422](https://github.com/WebRunnerDev/PlotOps/issues/422)) ([d9b267a](https://github.com/WebRunnerDev/PlotOps/commit/d9b267aa4dd721cbf873915de888512ae59382c7))
+
+
+### Bug Fixes
+
+* a Label on an archived Task can be deleted or moved ([#420](https://github.com/WebRunnerDev/PlotOps/issues/420)) ([0db383a](https://github.com/WebRunnerDev/PlotOps/commit/0db383a0d4d9c048032f20c1f181be874f4b2602))
+* a Label on an archived Task can be deleted or moved ([#420](https://github.com/WebRunnerDev/PlotOps/issues/420)) ([3a01d55](https://github.com/WebRunnerDev/PlotOps/commit/3a01d55d91359d6038523febc8551d2429a4f997))
+* a Sprint's state changes only through the lifecycle RPCs ([#442](https://github.com/WebRunnerDev/PlotOps/issues/442) DB-10) ([0b6770b](https://github.com/WebRunnerDev/PlotOps/commit/0b6770b3283d6a433478768d64c1431cc4ea636f))
+* a Task cannot join a Sprint while it is being closed ([#442](https://github.com/WebRunnerDev/PlotOps/issues/442) DB-9) ([a940cba](https://github.com/WebRunnerDev/PlotOps/commit/a940cba8db14ffaf42b1befd8d2d3d689be09d8c))
+* a Task stays in its Project, Comments and Activity carry it ([#442](https://github.com/WebRunnerDev/PlotOps/issues/442) DB-7, DB-12) ([447135f](https://github.com/WebRunnerDev/PlotOps/commit/447135f87a4ecfd45fe926f59b932de31b31d537))
+* a user joins a Team or takes it over only with their consent (BUG-167) ([d6601be](https://github.com/WebRunnerDev/PlotOps/commit/d6601be57eaf73982d75b2c0c67f84f74afe2790))
+* a user outside the Team cannot confirm an Invite or write Activity (BUG-181) ([b6ac99a](https://github.com/WebRunnerDev/PlotOps/commit/b6ac99ac3c273bede3925e808f8026d1fd187962))
+* an Assignee or Author must be a participant of the Task's Project (BUG-171) ([2072b15](https://github.com/WebRunnerDev/PlotOps/commit/2072b15a6c0225c38647da0d4a1a403bb6bfa738))
+* check Edge Function secrets on release, say invite email is off ([#415](https://github.com/WebRunnerDev/PlotOps/issues/415)) ([4653229](https://github.com/WebRunnerDev/PlotOps/commit/4653229db31d9206b38804277d55514ec857b78f))
+* check Edge Function secrets on release, say invite email is off ([#415](https://github.com/WebRunnerDev/PlotOps/issues/415)) ([9185c5c](https://github.com/WebRunnerDev/PlotOps/commit/9185c5ce77cae9717a9b00a2921bfa9d85600d9a))
+* close the team_members UPDATE path and re-check Task people on a move (BUG-167, BUG-171) ([fe31f25](https://github.com/WebRunnerDev/PlotOps/commit/fe31f25183de2748c947c7e4c7b63bddc3a41ad5))
+* Contributors can add a Subtask to a Parent in a Sprint ([#421](https://github.com/WebRunnerDev/PlotOps/issues/421)) ([8d5b903](https://github.com/WebRunnerDev/PlotOps/commit/8d5b903fd1b7f8177a39e6ec8748bfb2f432b8c9))
+* Contributors can add a Subtask to a Parent in a Sprint ([#421](https://github.com/WebRunnerDev/PlotOps/issues/421)) ([ce414d0](https://github.com/WebRunnerDev/PlotOps/commit/ce414d0199e2e7ed8708ceb13d3c6f06ca1817e9))
+* deploy Edge Functions and the MCP worker on release ([#414](https://github.com/WebRunnerDev/PlotOps/issues/414)) ([1f3a8d4](https://github.com/WebRunnerDev/PlotOps/commit/1f3a8d4ba072ec253b8dd4e8bca753c19f6604f0))
+* deploy Edge Functions and the MCP worker on release ([#414](https://github.com/WebRunnerDev/PlotOps/issues/414)) ([4393536](https://github.com/WebRunnerDev/PlotOps/commit/4393536cead1171c08d5227f1b41bf04e4b3a5a7))
+* GitHub token per browser session, CSP enforced with reports (TASK-169) ([4432edc](https://github.com/WebRunnerDev/PlotOps/commit/4432edc29092b4c7e2141bfe1ce7ea8395c66f95))
+* index sprint_events.task_id and task_comments.parent_id ([#442](https://github.com/WebRunnerDev/PlotOps/issues/442) DB-11) ([b3165d1](https://github.com/WebRunnerDev/PlotOps/commit/b3165d1cd08472c635dc982fc9eedcf5d81aa50c))
+* move every Task off a deleted column; FK task status to its Board's columns ([#418](https://github.com/WebRunnerDev/PlotOps/issues/418)) ([b6847d7](https://github.com/WebRunnerDev/PlotOps/commit/b6847d70ea154f6d1b8ed07e59df8efb5d6cd01b))
+* move every Task off a deleted column; FK task status to its Board's columns ([#418](https://github.com/WebRunnerDev/PlotOps/issues/418)) ([3ac12b8](https://github.com/WebRunnerDev/PlotOps/commit/3ac12b8a73e53a0e00809107676d6a87576d5762))
+* restoring an archived Task keeps the requested status ([#419](https://github.com/WebRunnerDev/PlotOps/issues/419)) ([6fa561e](https://github.com/WebRunnerDev/PlotOps/commit/6fa561eb0da56e240af46c702415d719793511d0))
+* restoring an archived Task keeps the requested status ([#419](https://github.com/WebRunnerDev/PlotOps/issues/419)) ([66e6862](https://github.com/WebRunnerDev/PlotOps/commit/66e686279774122044e9c50fadcdb1d440adab40))
+* task-media is a private bucket, images load via signed URLs (BUG-170) ([aa098a2](https://github.com/WebRunnerDev/PlotOps/commit/aa098a22b776e2708c49d4f0e7fb760030095569))
+* the keys that place a row under its parent cannot change (BUG-168) ([ebf64fd](https://github.com/WebRunnerDev/PlotOps/commit/ebf64fd74f1ae0c32af8051c2e26a19be18cf337))
+* the new Owner keeps their Watches after an ownership transfer ([#442](https://github.com/WebRunnerDev/PlotOps/issues/442) DB-6) ([7b4ce57](https://github.com/WebRunnerDev/PlotOps/commit/7b4ce579f17ee6f9a2bf26597dea0a483c845962))
+* type-check Edge Functions and type their DB clients ([#438](https://github.com/WebRunnerDev/PlotOps/issues/438)) ([3914fca](https://github.com/WebRunnerDev/PlotOps/commit/3914fca2b61f95fdefe57cf2a576e2bbd9269adc))
+* type-check Edge Functions and type their DB clients ([#438](https://github.com/WebRunnerDev/PlotOps/issues/438)) ([670ef53](https://github.com/WebRunnerDev/PlotOps/commit/670ef533cb5a638954116a69e0fd1182d57321ef))
+
 ## [1.3.1](https://github.com/WebRunnerDev/PlotOps/compare/v1.3.0...v1.3.1) (2026-11-26)
 
 
