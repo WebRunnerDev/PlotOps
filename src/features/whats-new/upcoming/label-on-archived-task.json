@@ -1,9 +1,0 @@
-{
-    "changes": [
-        {
-            "kind": "fixed",
-            "en": "A Label that is on an archived Task can now be deleted or moved to another Project.",
-            "ru": "Метку, которая стоит на архивной задаче, теперь можно удалить или перенести в другой проект."
-        }
-    ]
-}

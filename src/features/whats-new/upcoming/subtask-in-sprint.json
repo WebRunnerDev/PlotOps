@@ -1,9 +1,0 @@
-{
-    "changes": [
-        {
-            "kind": "fixed",
-            "en": "Contributors can now add a Subtask to a Task that is in a Sprint; the Subtask joins the same Sprint.",
-            "ru": "Участники с ролью «Исполнитель» теперь могут добавить подзадачу к задаче в спринте; подзадача попадает в тот же спринт."
-        }
-    ]
-}
