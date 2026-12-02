@@ -1,5 +1,57 @@
 [
     {
+        "id": "v1-4-0",
+        "version": "1.4.0",
+        "date": "2026-12-02",
+        "changes": [
+            {
+                "kind": "fixed",
+                "en": "Changes an AI agent makes through MCP now notify Watchers, Assignees and Mentionees and show up in the Task's Activity, like changes made in the app.",
+                "ru": "Изменения, которые ИИ-агент вносит через MCP, теперь уведомляют наблюдателей, исполнителей и упомянутых и попадают в историю активности задачи — так же, как изменения в приложении."
+            },
+            {
+                "kind": "new",
+                "en": "Creating a Task already assigned to someone notifies the Assignee.",
+                "ru": "Создание задачи сразу с исполнителем уведомляет этого исполнителя."
+            },
+            {
+                "kind": "fixed",
+                "en": "Deleting a status column now also moves Tasks hidden by filters or archived, so they no longer vanish from the Board.",
+                "ru": "При удалении колонки статуса переносятся и скрытые фильтрами или архивные задачи, поэтому они больше не пропадают с доски."
+            },
+            {
+                "kind": "improved",
+                "en": "Your GitHub connection is now kept only while the browser is open: after you reopen it, reconnect GitHub to see branches, pull requests and CI/CD again.",
+                "ru": "Подключение к GitHub теперь хранится, только пока открыт браузер: после повторного запуска подключите GitHub заново, чтобы снова видеть ветки, пул-реквесты и CI/CD."
+            },
+            {
+                "kind": "fixed",
+                "en": "Creating an email invite now says that PlotOps doesn't send the email, so you know to share the copied link yourself.",
+                "ru": "При создании приглашения по email теперь видно, что PlotOps не отправляет письмо, — поделитесь скопированной ссылкой сами."
+            },
+            {
+                "kind": "fixed",
+                "en": "Refreshing Git links in a Task explains when the GitHub App isn't connected instead of asking to try again later.",
+                "ru": "Обновление Git-ссылок в задаче теперь сообщает, что GitHub App не подключён, а не просит попробовать позже."
+            },
+            {
+                "kind": "improved",
+                "en": "Project Settings → Repositories now says who can install the GitHub App on a Repository.",
+                "ru": "В настройках проекта → Репозитории теперь написано, кто может установить GitHub App на репозиторий."
+            },
+            {
+                "kind": "fixed",
+                "en": "A Label that is on an archived Task can now be deleted or moved to another Project.",
+                "ru": "Метку, которая стоит на архивной задаче, теперь можно удалить или перенести в другой проект."
+            },
+            {
+                "kind": "fixed",
+                "en": "Contributors can now add a Subtask to a Task that is in a Sprint; the Subtask joins the same Sprint.",
+                "ru": "Участники с ролью «Исполнитель» теперь могут добавить подзадачу к задаче в спринте; подзадача попадает в тот же спринт."
+            }
+        ]
+    },
+    {
         "id": "v1-3-1",
         "version": "1.3.1",
         "date": "2026-11-26",
