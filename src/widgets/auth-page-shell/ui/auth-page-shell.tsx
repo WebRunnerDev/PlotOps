@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 
-import { AuthLanguageSwitcher } from "@/features/auth";
+import { AuthLanguageSwitcher } from "@/features/auth/ui";
 import { cn } from "@/shared/lib/utils";
 
 import { AuthMarketingIntro } from "./auth-marketing-intro";

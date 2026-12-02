@@ -1,5 +1,3 @@
-import type { MentionFanOutRequest } from "@/features/notifications/lib/build-mention-fan-out-request";
-import type { TaskNotificationEvent } from "@/features/notifications/lib/plan-task-notification-events";
 import type {
     AssigneeChangeMetadata,
     AssignmentMetadata,
@@ -15,10 +13,9 @@ import type {
     TaskWatcher,
 } from "@/features/notifications/model/types";
 
-import { formatProfileDisplayName } from "@/features/auth/lib/user-display";
+import { formatProfileDisplayName } from "@/features/auth";
 import { expandNotificationSearchQuery } from "@/features/notifications/lib/expand-notification-search-query";
 import { resolveNotificationActor } from "@/features/notifications/lib/resolve-notification-actor";
-import { asJson } from "@/shared/api/database";
 import { getSessionUser } from "@/shared/api/session-user";
 import { supabase } from "@/shared/api/supabase";
 
@@ -47,12 +44,6 @@ type ProfileRow = {
     username: null | string;
 };
 
-/** Watcher kinds only — always-on `assignment` / `mention` use dedicated RPCs. */
-type WatcherNotificationKind = Exclude<
-    NotificationKind,
-    "assignment" | "mention"
->;
-
 export async function addTaskWatch(input: {
     projectId: string;
     taskId: string;
@@ -74,118 +65,6 @@ export async function addTaskWatch(input: {
 
 export async function cleanupNotificationsForUser() {
     const { error } = await supabase.rpc("cleanup_notifications_for_user");
-    if (error) throw error;
-}
-
-export async function createNotificationsForAssignmentChange(input: {
-    metadata: NotificationMetadata;
-    projectId: string;
-    recipientId: string;
-    taskId: string;
-}) {
-    const { error } = await supabase.rpc(
-        "create_notifications_for_assignment_change",
-        {
-            p_metadata: asJson(input.metadata),
-            p_project_id: input.projectId,
-            p_recipient_id: input.recipientId,
-            p_task_id: input.taskId,
-        }
-    );
-    if (error) throw error;
-}
-
-export async function createNotificationsForAuthorChange(input: {
-    metadata: NotificationMetadata;
-    projectId: string;
-    recipientId: string;
-    taskId: string;
-}) {
-    const { error } = await supabase.rpc(
-        "create_notifications_for_author_change",
-        {
-            p_metadata: asJson(input.metadata),
-            p_project_id: input.projectId,
-            p_recipient_id: input.recipientId,
-            p_task_id: input.taskId,
-        }
-    );
-    if (error) throw error;
-}
-
-export async function createNotificationsForMentions(
-    input: MentionFanOutRequest
-) {
-    const { error } = await supabase.rpc("create_notifications_for_mentions", {
-        p_actor_name: input.actorName ?? undefined,
-        p_comment_id: input.commentId ?? undefined,
-        p_mentionee_ids: input.mentioneeIds,
-        p_source: input.source,
-        p_task_id: input.taskId,
-    });
-    if (error) throw error;
-}
-
-export async function createNotificationsForStatusChange(input: {
-    metadata: NotificationMetadata;
-    projectId: string;
-    taskId: string;
-}) {
-    const { error } = await supabase.rpc(
-        "create_notifications_for_status_change",
-        {
-            p_metadata: asJson(input.metadata),
-            p_project_id: input.projectId,
-            p_task_id: input.taskId,
-        }
-    );
-    if (error) throw error;
-}
-
-export async function createNotificationsForWatchers(input: {
-    excludeRecipientIds?: string[];
-    kind: WatcherNotificationKind;
-    metadata: NotificationMetadata;
-    projectId: string;
-    taskId: string;
-}) {
-    const { error } = await supabase.rpc("create_notifications_for_watchers", {
-        p_exclude_recipient_ids: input.excludeRecipientIds ?? [],
-        p_kind: input.kind,
-        p_metadata: asJson(input.metadata),
-        p_project_id: input.projectId,
-        p_task_id: input.taskId,
-    });
-    if (error) throw error;
-}
-
-/** One round-trip multi-kind fan-out (always-on + Watcher dedupe in SQL). */
-export async function createTaskNotifications(input: {
-    events: TaskNotificationEvent[];
-    projectId: string;
-    taskId: string;
-}) {
-    if (input.events.length === 0) return;
-
-    const { error } = await supabase.rpc("create_task_notifications", {
-        p_events: asJson(
-            input.events.map((event) => ({
-                kind: event.kind,
-                metadata: event.metadata,
-                ...(event.recipientId
-                    ? { recipient_id: event.recipientId }
-                    : {}),
-                ...(event.excludeRecipientIds &&
-                event.excludeRecipientIds.length > 0
-                    ? {
-                          exclude_recipient_ids: event.excludeRecipientIds,
-                      }
-                    : {}),
-            }))
-        ),
-        p_project_id: input.projectId,
-        p_task_id: input.taskId,
-    });
     if (error) throw error;
 }
 

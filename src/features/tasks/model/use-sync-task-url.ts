@@ -7,13 +7,13 @@ import {
 } from "@tanstack/react-router";
 import { useEffect, useRef } from "react";
 
+import { useTasksUiStore } from "@/entities/task";
 import {
     resolveTaskIdFromUrlReference,
     resolveTaskKeyForUrl,
 } from "@/features/tasks/lib/task-url-reference";
 import { resolveTaskUrlSyncAction } from "@/features/tasks/model/resolve-task-url-sync-action";
 import { parseTaskBoardSearch } from "@/features/tasks/model/task-board-search";
-import { useTasksUiStore } from "@/features/tasks/model/use-tasks-ui-store";
 
 /**
  * Keeps `?task=<key|id>` in sync with the Task drawer on Board routes

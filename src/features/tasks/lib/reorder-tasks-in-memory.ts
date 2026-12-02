@@ -1,6 +1,6 @@
 import { arrayMove } from "@dnd-kit/sortable";
 
-import type { Task, TaskStatus } from "@/features/tasks/model/types";
+import type { Task, TaskStatus } from "@/entities/task";
 
 import { reorderVisibleColumnSubset } from "@/features/tasks/lib/apply-visible-column-order";
 

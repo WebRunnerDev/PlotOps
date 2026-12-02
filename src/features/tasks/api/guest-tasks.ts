@@ -1,19 +1,20 @@
 import type {
+    Task,
+    TaskLinkPeer,
+    TaskPriority,
+    TaskType,
+} from "@/entities/task";
+import type {
     GuestGitLink,
     GuestPerson,
     GuestSandbox,
     GuestTask,
 } from "@/features/guest-mode";
-import type { StakePersonIds } from "@/features/notifications/lib/apply-stake-watch-enrollment";
+import type { StakePersonIds } from "@/features/notifications";
 import type { TaskRecordPatch } from "@/features/tasks/api/tasks-api";
 import type { TasksProvider } from "@/features/tasks/api/tasks-provider";
-import type {
-    Task,
-    TaskLinkPeer,
-    TaskPriority,
-    TaskType,
-} from "@/features/tasks/model/types";
 
+import { isTaskEstimate } from "@/entities/task";
 import { shouldAutoAssignToCreator } from "@/features/boards";
 import {
     getGuestSandbox,
@@ -21,14 +22,13 @@ import {
     guestGitLinkId,
     updateGuestSandbox,
 } from "@/features/guest-mode";
-import { applyGuestStakeWatchEnrollment } from "@/features/notifications/api/guest-task-watchers";
+import { applyGuestStakeWatchEnrollment } from "@/features/notifications";
 import { sortTasksByPosition } from "@/features/tasks/api/board-mappers";
 import {
     applyEpicRules,
     type EpicRuleTask,
     summarizeProjectEpics,
 } from "@/features/tasks/lib/epic-rules";
-import { isTaskEstimate } from "@/features/tasks/lib/task-estimate";
 import {
     assertParentArchiveLegal,
     assertParentDeleteLegal,

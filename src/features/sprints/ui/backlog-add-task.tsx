@@ -3,36 +3,31 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 
-import type { QuickAddFields } from "@/features/tasks/lib/resolve-quick-add-defaults";
+import type { QuickAddFields } from "@/features/tasks";
 
+import { type TaskStatus, useTasksUiStore } from "@/entities/task";
 import { useAuth } from "@/features/auth";
 import { countTeamPeople, useProjectBoards } from "@/features/boards";
 import { GUEST_SEED_ACTOR_ID, isGuest } from "@/features/guest-mode";
-import { useProjectAccess } from "@/features/projects/model/use-project-access";
 import {
+    useProject,
+    useProjectAccess,
     useProjectMembers,
     useProjectOwnerProfile,
-} from "@/features/projects/model/use-project-members";
-import { useProject } from "@/features/projects/model/use-projects";
-import {
-    TASK_TITLE_MAX_LENGTH,
-    type TaskStatus,
-    useBoardTasks,
-    useTaskDrawerPreferencesStore,
-    useTasksUiStore,
-} from "@/features/tasks";
-import {
-    quickAddFieldsFromDraft,
-    resolveQuickAddDefaults,
-    toQuickAddDraftMeta,
-} from "@/features/tasks/lib/resolve-quick-add-defaults";
-import { maybeSelectCreatedTask } from "@/features/tasks/lib/resolve-task-drawer-placement";
+} from "@/features/projects";
 import {
     clearCreateBacklogTaskDraft,
     getCreateBacklogTaskDraft,
+    maybeSelectCreatedTask,
+    quickAddFieldsFromDraft,
+    resolveQuickAddDefaults,
     setCreateBacklogTaskDraft,
-} from "@/features/tasks/lib/task-drafts";
-import { TaskQuickAddChips } from "@/features/tasks/ui/task-quick-add-chips";
+    TASK_TITLE_MAX_LENGTH,
+    toQuickAddDraftMeta,
+    useBoardTasks,
+    useTaskDrawerPreferencesStore,
+} from "@/features/tasks";
+import { TaskQuickAddChips } from "@/features/tasks/ui";
 import { Badge } from "@/shared/shadcn/ui/badge";
 import { Button } from "@/shared/shadcn/ui/button";
 import { Input } from "@/shared/shadcn/ui/input";

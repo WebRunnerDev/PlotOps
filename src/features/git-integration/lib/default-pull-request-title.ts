@@ -1,4 +1,4 @@
-import type { Task } from "@/features/tasks/model/types";
+import type { Task } from "@/entities/task";
 
 /** Default GitHub PR title from task key + title (ADR 0022). */
 export function defaultPullRequestTitle(

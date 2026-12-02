@@ -12,10 +12,7 @@ import type {
     ProjectBuild,
 } from "@/features/ci-cd/model/types";
 
-import {
-    clearGitHubAccessToken,
-    getGitHubAccessToken,
-} from "@/features/auth/model/github-token";
+import { clearGitHubAccessToken, getGitHubAccessToken } from "@/features/auth";
 import {
     BUILDS_PAGE_SIZE,
     hasMoreBuilds,

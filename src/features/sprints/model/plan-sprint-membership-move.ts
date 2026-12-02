@@ -1,4 +1,4 @@
-import type { Task } from "@/features/tasks";
+import type { Task } from "@/entities/task";
 
 export type SprintMembershipUpdate = {
     sprintId: null | string;

@@ -179,6 +179,7 @@ export const guestBoardsProvider: BoardsProvider = {
     },
 
     async deleteBoardColumn(boardId, columnId, moveTasksTo) {
+        let moved = 0;
         updateGuestSandbox((sandbox) => {
             const board = sandbox.boards.find((item) => item.id === boardId);
             if (!board) {
@@ -190,20 +191,24 @@ export const guestBoardsProvider: BoardsProvider = {
             if (!board.columns.some((column) => column.id === columnId)) {
                 throw new Error("Column not found");
             }
-            if (moveTasksTo) {
-                if (
-                    !board.columns.some((column) => column.id === moveTasksTo)
-                ) {
-                    throw new Error("Move target column not found");
-                }
-                for (const task of sandbox.tasks) {
-                    if (
-                        task.boardId === boardId &&
-                        task.status === columnId &&
-                        !task.archivedAt
-                    ) {
-                        task.status = moveTasksTo;
-                    }
+            // Mirrors `delete_board_column`: every Task on the column moves,
+            // archived included; no target means the first remaining column.
+            const target =
+                moveTasksTo ??
+                board.columns
+                    .toSorted((a, b) => a.position - b.position)
+                    .find((column) => column.id !== columnId)?.id;
+            if (
+                !target ||
+                target === columnId ||
+                !board.columns.some((column) => column.id === target)
+            ) {
+                throw new Error("Move target column not found");
+            }
+            for (const task of sandbox.tasks) {
+                if (task.boardId === boardId && task.status === columnId) {
+                    task.status = target;
+                    moved += 1;
                 }
             }
 
@@ -219,6 +224,7 @@ export const guestBoardsProvider: BoardsProvider = {
                 board.mergeTargetMode = "none";
             }
         });
+        return moved;
     },
 
     async fetchBoard(boardId) {

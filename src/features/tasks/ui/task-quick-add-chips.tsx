@@ -3,9 +3,8 @@ import { useTranslation } from "react-i18next";
 
 import type { QuickAddFields } from "@/features/tasks/lib/resolve-quick-add-defaults";
 
-import { getLabelDotProperties } from "@/features/labels/model/constants";
-import { useProjectLabels } from "@/features/labels/model/use-project-labels";
-import { useProjectPeople } from "@/features/projects/model/use-project-people";
+import { getLabelDotProperties, useProjectLabels } from "@/features/labels";
+import { useProjectPeople } from "@/features/projects";
 import {
     PRIORITY_CLASS,
     TASK_PRIORITIES,

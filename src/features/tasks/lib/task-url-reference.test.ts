@@ -1,9 +1,9 @@
 import { QueryClient } from "@tanstack/react-query";
 import { describe, expect, it } from "vitest";
 
-import type { Task } from "@/features/tasks/model/types";
+import type { Task } from "@/entities/task";
 
-import { taskKeys } from "@/features/tasks/model/query-keys";
+import { taskKeys } from "@/entities/task";
 
 import {
     findTaskByUrlReference,

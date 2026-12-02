@@ -1,11 +1,11 @@
 import { useQuery } from "@tanstack/react-query";
 import { useMemo } from "react";
 
-import type { ProjectEpic } from "@/features/tasks/model/types";
+import type { ProjectEpic } from "@/entities/task";
 
+import { taskKeys } from "@/entities/task";
 import { isGuest } from "@/features/guest-mode";
 import { resolveTasksProvider } from "@/features/tasks/api/resolve-tasks-provider";
-import { taskKeys } from "@/features/tasks/model/query-keys";
 
 const EMPTY_EPICS: ProjectEpic[] = [];
 

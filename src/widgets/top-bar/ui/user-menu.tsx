@@ -14,14 +14,13 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 
-import { useTheme } from "@/app/model/theme";
-import { useAuth } from "@/features/auth";
 import {
     formatProfileDisplayName,
     getUserAvatarUrl,
     getUserDisplayName,
     getUserInitials,
-} from "@/features/auth/lib/user-display";
+    useAuth,
+} from "@/features/auth";
 import {
     resetCommandPaletteLocalState,
     resolveCommandPaletteRecentOwner,
@@ -33,6 +32,7 @@ import {
     useIsGuest,
 } from "@/features/guest-mode";
 import { useHasUnseenRelease } from "@/features/whats-new";
+import { useTheme } from "@/shared/lib/theme";
 import { Avatar, AvatarFallback, AvatarImage } from "@/shared/shadcn/ui/avatar";
 import { Button } from "@/shared/shadcn/ui/button";
 import {

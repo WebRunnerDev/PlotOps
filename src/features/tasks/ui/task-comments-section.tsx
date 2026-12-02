@@ -4,18 +4,18 @@ import { type ReactNode, useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 
-import type { TaskComment } from "@/features/tasks/model/types";
+import type { TaskComment } from "@/entities/task";
 
-import { useAuth } from "@/features/auth";
+import { useTasksUiStore } from "@/entities/task";
 import {
     formatProfileDisplayName,
     getUserAvatarUrl,
     getUserDisplayName,
     getUserInitials,
-} from "@/features/auth/lib/user-display";
+    useAuth,
+} from "@/features/auth";
 import { GUEST_SEED_ACTOR_ID, isGuest } from "@/features/guest-mode";
-import { useProjectAccess } from "@/features/projects/model/use-project-access";
-import { useProjectPeople } from "@/features/projects/model/use-project-people";
+import { useProjectAccess, useProjectPeople } from "@/features/projects";
 import { uploadTaskMedia } from "@/features/tasks/api/upload-task-media";
 import {
     buildCommentThreads,
@@ -29,7 +29,6 @@ import {
     useTaskComments,
     useUpdateTaskComment,
 } from "@/features/tasks/model/use-task-comments";
-import { useTasksUiStore } from "@/features/tasks/model/use-tasks-ui-store";
 import { cn } from "@/shared/lib/utils";
 import { Avatar, AvatarFallback, AvatarImage } from "@/shared/shadcn/ui/avatar";
 import { Button } from "@/shared/shadcn/ui/button";
@@ -380,7 +379,6 @@ export function TaskCommentsSection({
                                         await updateComment.mutateAsync({
                                             body,
                                             commentId: thread.root.id,
-                                            previousBody: thread.root.body,
                                         });
                                     }}
                                     onTaskMentionClick={handleTaskMentionClick}
@@ -438,8 +436,6 @@ export function TaskCommentsSection({
                                                                             body,
                                                                             commentId:
                                                                                 reply.id,
-                                                                            previousBody:
-                                                                                reply.body,
                                                                         }
                                                                     );
                                                                 }}

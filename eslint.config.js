@@ -4,13 +4,130 @@ import { flatConfigs as importXFlatConfigs } from "eslint-plugin-import-x";
 import { configs as perfectionistConfigs } from "eslint-plugin-perfectionist";
 import unicorn from "eslint-plugin-unicorn";
 import globals from "globals";
+import { readdirSync } from "node:fs";
 import { config, configs as tseslintConfigs } from "typescript-eslint";
+
+/**
+ * ADR 0009: features form a DAG. A feature imports only features on a LOWER
+ * layer — never one on its own layer or above. To add a dependency, move the
+ * feature up (or the dependency down); to add a feature, give it a layer.
+ */
+const FEATURE_LAYERS = [
+    ["guest-mode", "legal", "whats-new"],
+    ["auth", "boards", "flow-reports"],
+    ["teams"],
+    ["git-integration"],
+    ["projects"],
+    ["ci-cd", "custom-fields", "labels", "notifications"],
+    ["tasks"],
+    ["sprints"],
+    ["app-shell", "command-palette"],
+];
+
+const FEATURES = readdirSync(new URL("src/features", import.meta.url), {
+    withFileTypes: true,
+})
+    .filter((entry) => entry.isDirectory())
+    .map((entry) => entry.name);
+const UNLAYERED = FEATURES.filter(
+    (feature) => !FEATURE_LAYERS.flat().includes(feature)
+);
+if (UNLAYERED.length > 0) {
+    throw new Error(
+        `eslint.config.js: give ${UNLAYERED.join(", ")} a layer in FEATURE_LAYERS (ADR 0009)`
+    );
+}
+
+const TEST_FILES = ["src/**/*.test.{ts,tsx}", "src/**/*.spec.{ts,tsx}"];
+
+const featureLayerZones = FEATURE_LAYERS.flatMap((layer, rank) =>
+    layer.map((feature) => ({
+        from: FEATURE_LAYERS.slice(rank)
+            .flat()
+            .filter((other) => other !== feature)
+            .map((other) => `./src/features/${other}`),
+        message: `ADR 0009: features/${feature} imports only features on a lower layer (FEATURE_LAYERS in eslint.config.js).`,
+        target: `./src/features/${feature}`,
+    }))
+);
+
+const sliceLayerZones = [
+    {
+        from: ["./src/entities", "./src/features", "./src/widgets"],
+        message: "shared is the bottom layer: it imports no slice.",
+        target: "./src/shared",
+    },
+    {
+        from: ["./src/app", "./src/routes"],
+        message: "shared does not import app or routes.",
+        target: "./src/shared",
+    },
+    {
+        from: ["./src/features", "./src/widgets", "./src/app", "./src/routes"],
+        message: "entities import only shared.",
+        target: "./src/entities",
+    },
+    {
+        from: ["./src/widgets", "./src/routes"],
+        message: "features do not import widgets or routes.",
+        target: "./src/features",
+    },
+];
+
+const publicApiMessage =
+    "Import another slice through its public API — `@/features/x` (model, api, lib), `@/features/x/ui` (components) or `@/entities/x` — not its internals.";
+
+/**
+ * Other slices only via their public API; a slice's own files stay free.
+ * A feature has two entry points: `index.ts` (model, api, lib — no React UI) and
+ * `ui/index.ts` (components), so pure code never loads another slice's UI.
+ */
+function publicApiOnly(own, extraPatterns = []) {
+    const group = ["@/features/*/**", "@/entities/*/**", "!@/features/*/ui"];
+    if (own) group.push(`!@/${own}/**`);
+    const paths = own
+        ? [
+              {
+                  message:
+                      "Inside a slice, import its files directly: its own index.ts is for other slices (and invites cycles).",
+                  name: `@/${own}`,
+              },
+              {
+                  message:
+                      "Inside a slice, import its files directly: its own ui/index.ts is for other slices.",
+                  name: `@/${own}/ui`,
+              },
+          ]
+        : [];
+    return {
+        "no-restricted-imports": [
+            "error",
+            {
+                paths,
+                patterns: [
+                    { group, message: publicApiMessage },
+                    ...extraPatterns,
+                ],
+            },
+        ],
+    };
+}
+
+const sliceDirectories = (layer) =>
+    readdirSync(new URL(`src/${layer}`, import.meta.url), {
+        withFileTypes: true,
+    })
+        .filter((entry) => entry.isDirectory())
+        .map((entry) => `${layer}/${entry.name}`);
 
 export default config(
     {
         ignores: [
             "dist",
+            "dist-ssr",
             "node_modules",
+            // wrangler dev / dry-run output
+            "**/.wrangler",
             "src/app/routeTree.gen.ts",
             // Upstream shadcn primitives — keep stock formatting
             "src/shared/shadcn/ui/**",
@@ -48,6 +165,40 @@ export default config(
             },
         },
     },
+    {
+        files: ["src/**/*.{ts,tsx}"],
+        rules: {
+            "import-x/no-cycle": "error",
+        },
+    },
+    {
+        files: ["src/**/*.{ts,tsx}"],
+        ignores: TEST_FILES,
+        rules: {
+            "import-x/no-restricted-paths": [
+                "error",
+                { zones: [...featureLayerZones, ...sliceLayerZones] },
+            ],
+            ...publicApiOnly(),
+        },
+    },
+    ...["features", "entities"].flatMap((layer) =>
+        sliceDirectories(layer).map((slice) => ({
+            files: [`src/${slice}/**/*.{ts,tsx}`],
+            ignores: TEST_FILES,
+            rules: publicApiOnly(slice),
+        }))
+    ),
+    ...sliceDirectories("features").map((slice) => ({
+        files: [`src/${slice}/index.ts`],
+        rules: publicApiOnly(slice, [
+            {
+                group: ["./ui", "./ui/**"],
+                message:
+                    "A feature's index.ts carries no React UI: export components from its ui/index.ts.",
+            },
+        ]),
+    })),
     {
         files: ["src/routes/**/$*.tsx"],
         rules: {

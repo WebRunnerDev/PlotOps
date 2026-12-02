@@ -2,7 +2,7 @@ import type { LucideIcon } from "lucide-react";
 
 import { Bookmark, Bug, CheckSquare, Zap } from "lucide-react";
 
-import type { TaskType } from "@/features/tasks/model/types";
+import type { TaskType } from "@/entities/task";
 
 import { TASK_TYPE_ICON_CLASS } from "@/features/tasks/model/constants";
 import { cn } from "@/shared/lib/utils";

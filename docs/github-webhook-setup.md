@@ -26,6 +26,8 @@ npx supabase secrets set GITHUB_WEBHOOK_SECRET="<your-secret>" --project-ref ijc
 
 ## 2. Deploy the function
 
+The release deploys every Edge Function after the migrations ([`docs/SUPABASE.md`](SUPABASE.md#edge-functions)). By hand, for a hotfix:
+
 ```bash
 npx supabase functions deploy github-webhook --project-ref ijcelrdcygzyzhcijkhe
 ```
@@ -40,12 +42,22 @@ https://ijcelrdcygzyzhcijkhe.supabase.co/functions/v1/github-webhook
 
 ## 3. Create the GitHub App
 
-1. GitHub → **Settings → Developer settings → GitHub Apps → New GitHub App**
-2. **Webhook URL:** the URL above
-3. **Webhook secret:** same as `GITHUB_WEBHOOK_SECRET`
-4. **Permissions:** Repository → **Pull requests** (Read-only) and **Contents** (Read-only). Contents is needed for the `Create` event and for the backfill to list branches.
-5. **Subscribe to events:** `Pull request`, `Create`, `Push`
-6. Create the App, then **Install App** on the team repos PlotOps projects use
+1. GitHub → organization **Settings → Developer settings → GitHub Apps → New GitHub App** (under the organization, so the App does not depend on one person's account). The name must be unique on GitHub and becomes the slug in `github.com/apps/<slug>`.
+2. **Homepage URL:** `https://plotops.webrunner.dev`. Callback and Setup URL stay empty: the App does not sign users in.
+3. **Webhook URL:** the URL above
+4. **Webhook secret:** same as `GITHUB_WEBHOOK_SECRET`. Supabase shows only a digest of a secret, so to change it generate a new value and set it in both places; delete any repository-level webhook on the same URL, which would keep failing with `401`.
+5. **Permissions:** Repository → **Pull requests** (Read-only) and **Contents** (Read-only). Contents is needed for the `Create` event and for the backfill to list branches.
+6. **Subscribe to events:** `Pull request`, `Create`, `Push`
+7. **Where can this GitHub App be installed:** **Any account**. PlotOps users link repositories from their own accounts and organizations; with _Only on this account_ nobody else can install it.
+8. Create the App, then install it (below).
+
+### Installing the App on a Repository
+
+The App sees only the repositories it is installed on. An installation belongs to the GitHub account that owns the repository (a user or an organization), not to a PlotOps user, so one installation serves every Project that links that repository.
+
+- **Who:** an owner of that GitHub account. An organization member who is not an owner gets **Request** instead of **Install**; the App arrives once an owner approves.
+- **How:** App page → **Install App**, or the **Install GitHub App** link that Project Settings → Repositories shows next to _App not installed_ (`github.com/apps/<slug>/installations/new`). Pick the account, choose **Only select repositories**, tick the repositories linked in PlotOps, **Install**.
+- **Check:** Project Settings → Repositories shows _App installed_. Repositories in several accounts need one installation per account.
 
 ## 4. Smoke test
 
@@ -139,4 +151,28 @@ The webhook and backfill send a repository's branches and PRs to every Project t
 - **Verify:** before linking, the app calls the `verify-github-repositories` Edge Function with the caller's GitHub token and the repository ids and names. The function calls `GET /repos/{full_name}` with that token (never the App's) and requires the same repository id. A private repository passes when GitHub shows it to the caller; a public one needs push, maintain or admin rights, since anyone can read it. Each confirmed repository is written to `github_repository_verifications` (service role only); the token is not stored.
 - **Link:** a trigger on `project_repositories` refuses a client insert (`42501`, hint `github_repository_unverified`) without the caller's own verification from the last 15 minutes, and takes the name, URL, default branch and visibility from it rather than from the client. Clients hold no UPDATE grant, so a linked row cannot be pointed at another repository.
 - **Who:** any signed-in user may verify; linking still needs Admin+ (`can_manage_project_settings`). 60 requests per user per hour.
-- **Deploy:** `npx supabase functions deploy verify-github-repositories --project-ref ijcelrdcygzyzhcijkhe` (`verify_jwt = true`). Deploy it **before** the migration reaches production, or nobody can link a Repository.
+- **Deploy:** `npx supabase functions deploy verify-github-repositories --project-ref ijcelrdcygzyzhcijkhe` (`verify_jwt = true`). The release deploys it with the rest; until it is live in prod, nobody can link a Repository.
+
+## 8. Sign-in through the App (TASK-180)
+
+Moves "Sign in with GitHub" from the OAuth App (`repo` scope, every private repository) to this GitHub App, so the browser holds an App user token limited to the App's permissions and installed repositories ([ADR 0041](adr/0041-github-app-user-tokens.md)). The code for it ships ahead; nothing changes until the steps below.
+
+**Before the switch:** the repository pickers in Create Project and Project Settings must point users to the install link when a repository is missing, because `GET /user/repos` then lists only repositories where the App is installed.
+
+1. **Permissions** (App settings → Permissions & events). Repository: **Pull requests** Read and write, **Contents** Read and write (merge), **Checks** Read, **Actions** Read, **Metadata** Read. Account: **Email addresses** Read (Supabase sign-in fails without it). Save; every installation owner gets a request to accept the new permissions, and PR writes in an installation fail with 403 until they do.
+2. **OAuth** (App settings → General):
+    - **Callback URL:** `https://ijcelrdcygzyzhcijkhe.supabase.co/auth/v1/callback`
+    - **User-to-server token expiration:** opted in (the default). Opted out, GitHub issues no refresh token and tokens never expire.
+    - **Client secrets → Generate a new client secret.**
+3. **Edge Function secrets**, then deploy `github-token-refresh` if this release has not:
+
+    ```bash
+    npx supabase secrets set GITHUB_APP_CLIENT_ID="Iv23..." GITHUB_APP_CLIENT_SECRET="<secret>" --project-ref ijcelrdcygzyzhcijkhe
+    npx supabase functions deploy github-token-refresh --project-ref ijcelrdcygzyzhcijkhe
+    ```
+
+4. **Supabase Dashboard → Authentication → Providers → GitHub:** replace Client ID and Client Secret with the App's. Keep the OAuth App's values somewhere safe until step 6.
+5. **Smoke test:** sign in with GitHub in a fresh browser profile. The sign-in keeps the same PlotOps account. Then check that branches, PRs and CI/CD load for a repository where the App is installed, and that Merge and Request review work. In DevTools → Application → Local Storage, `sb-…-auth-token` holds no `provider_token`; Session Storage `plotops_github_provider_token` holds a `ghu_` token and a `refreshToken`. To check refresh without waiting 8 h, set `expiresAt` there to a time 10 minutes ahead and reload; Network shows one `github-token-refresh` call, and the token changes.
+6. **Rollback:** put the OAuth App's credentials back into the Supabase GitHub provider. App tokens already issued keep working until they expire. Once the switch holds, delete the OAuth App (GitHub → Developer settings → OAuth Apps), which also revokes its remaining `repo` tokens.
+
+Logs: Supabase Dashboard → Edge Functions → `github-token-refresh`. `refresh_rejected` is a spent or expired refresh token (the user reconnects). `github_account_mismatch` is a refresh token that belongs to another GitHub account than the caller's.

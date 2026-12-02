@@ -5,8 +5,8 @@ import {
     oauthConsentHref,
     parseAuthorizationId,
     PENDING_OAUTH_CONSENT_KEY,
-} from "@/features/auth/lib/safe-app-redirect";
-import { OAuthConsentPanel } from "@/features/auth/ui/oauth-consent-panel";
+} from "@/features/auth";
+import { OAuthConsentPanel } from "@/features/auth/ui";
 import { isGuest, leaveGuestSession } from "@/features/guest-mode";
 import { PLOTOPS_SITE_NAME, PLOTOPS_SITE_TAGLINE } from "@/shared/config/site";
 import { safeSetItem } from "@/shared/lib/safe-storage";

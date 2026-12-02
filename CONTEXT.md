@@ -57,7 +57,7 @@ The ceiling of 10 Projects per Team (ADR 0032). Scoped to the Team, not the user
 _Avoid_: repo limit, per-user project limit, quota
 
 **Board**:
-A kanban workflow inside a Project: its own columns and Tasks. A Project may have several Boards (e.g. Core, Frontend). A Board may be a **Development Board** (`is_development`) — then it owns Git branch mapping (a Base branch per Repository + Allowed head patterns) — or a regular Board without that mapping. Every Project has at least one Board. A Board may be deleted only when it has no Tasks and is not the Project's last Board.
+A kanban workflow inside a Project: its own columns and Tasks. A Project may have several Boards (e.g. Core, Frontend). A Board may be a **Development Board** (`is_development`) — then it owns Git branch mapping (a Base branch per Repository + Allowed head patterns) — or a regular Board without that mapping. Every Project has at least one Board. A Board may be deleted only when it has no Tasks and is not the Project's last Board. A Task's status always names a column on its own Board (FK `tasks(board_id, status)`). Deleting a column (Manager+, never the last one) moves every Task on it — including ones hidden by filters and archived ones — to the column the Manager picks, or to the first remaining column.
 _Avoid_: Kanban, workspace board, Team board (Boards are Project-scoped, not Team-scoped)
 
 **Development Board**:
@@ -127,7 +127,7 @@ A root Task (no `parent_id`) that has one or more Subtasks. At most one hierarch
 _Avoid_: Epic (Epic membership is `epic_id`, not Parent/Subtask — see Epic), issue (Jira term)
 
 **Subtask**:
-A full Task that belongs to exactly one Parent Task within the same Project. Counts toward its Parent Task's Epic; never carries its own Epic. Created on the Parent's Board by default; may later be moved to another Board in the Project like any Task. Has its own column status, Assignee, Sprint membership, Estimate, and Git branch/PR. Appears on the Kanban as a normal card with a Parent reference badge; viewers may hide Subtasks via a per-viewer Board preference (default: visible). Cannot have its own Subtasks.
+A full Task that belongs to exactly one Parent Task within the same Project. Counts toward its Parent Task's Epic; never carries its own Epic. Created (or linked) on the Parent's Board and joins the Parent's Draft or Active Sprint, if any — for any Role that may create Subtasks; may later be moved to another Board in the Project like any Task. Has its own column status, Assignee, Sprint membership, Estimate, and Git branch/PR. Appears on the Kanban as a normal card with a Parent reference badge; viewers may hide Subtasks via a per-viewer Board preference (default: visible). Cannot have its own Subtasks.
 _Avoid_: checklist item, sub-issue (UI-only), child issue (prefer Subtask)
 
 **Subtask visibility**:
@@ -209,7 +209,7 @@ Incomplete Tasks at Close that are moved to the Backlog or into another Sprint (
 _Avoid_: Rollover, spillover
 
 **Member**:
-A user who belongs to a Team with one Role. May leave the Team themselves. Owner/Admin may remove Manager, Contributor, or Viewer; only Owner may remove an Admin. The Owner cannot leave — they must transfer ownership first. Membership grants the same Role capabilities on every Project in the Team.
+A user who belongs to a Team with one Role. Becomes a Member only by redeeming an Invite — no one can add another user directly. May leave the Team themselves. Owner/Admin may remove Manager, Contributor, or Viewer; only Owner may remove an Admin. The Owner cannot leave — they must transfer ownership first. Membership grants the same Role capabilities on every Project in the Team.
 _Avoid_: Collaborator, participant, teammate, Project member
 
 **Role**:
@@ -217,7 +217,7 @@ A named permission set granted to a Member on a Team. Member roles: Admin, Manag
 _Avoid_: Permission (a Role groups permissions), access level, Project role
 
 **Owner**:
-The user referenced by `teams.owner_id`. Full control of the Team, including deleting an empty Team, ownership transfer, granting/revoking Admin, and deleting any Project in the Team. Not stored as a `team_members` row.
+The user referenced by `teams.owner_id`. Full control of the Team, including deleting an empty Team, ownership transfer (only to a current Member, only through `transfer_team_ownership`), granting/revoking Admin, and deleting any Project in the Team. Not stored as a `team_members` row.
 _Avoid_: Admin, Project owner
 
 **Admin**:
@@ -227,7 +227,7 @@ A Role that manages Members, Invites, Team settings, creating Projects, and Git 
 A Role that plans work inside the Team's Projects: creates, edits, and deletes Tasks and Boards; manages Board columns, Base branch, Allowed head patterns, Labels, Custom fields, Estimates (Fibonacci story points), and Sprints (create/edit Draft, Start, Close, Cancel, backlog membership and order). Cannot manage Members, Invites, Git repo connection, Team settings, or create/delete Projects. Cannot delete a Board that still has Tasks, or a Project's last Board.
 
 **Contributor**:
-A Role that executes work on any Task in the Team's Projects (status, assignee, git fields, description) and runs the git flow — cannot create or delete root Tasks or Boards, cannot change Board columns, Base branch, Allowed head patterns, Labels, Estimates, or Sprint membership/lifecycle, and cannot Start/Close/Cancel a Sprint. May create Subtasks under an existing Parent Task and create or remove Task Links (including **blocks**). May view Sprints and Sprint reports.
+A Role that executes work on any Task in the Team's Projects (status, assignee, git fields, description) and runs the git flow — cannot create or delete root Tasks or Boards, cannot change Board columns, Base branch, Allowed head patterns, Labels, Estimates, or Sprint membership/lifecycle, and cannot Start/Close/Cancel a Sprint. May create Subtasks under an existing Parent Task (a new Subtask joins its Parent's Draft or Active Sprint) and create or remove Task Links (including **blocks**). May view Sprints and Sprint reports.
 _Avoid_: Developer, Member (too vague), Executor
 
 **Viewer**:
@@ -241,11 +241,11 @@ _Avoid_: Auth magic link (different mechanism), Project invite, treating Resend 
 ### Awareness
 
 **Author**:
-The user who created the Task (`author_id`), or who currently holds that field after a transfer. Auto-enrolled as a Watcher when set; may Unwatch. Losing Author does not auto-remove Watch.
+The user who created the Task (`author_id`), or who currently holds that field after a transfer. Must be the Team Owner or a Member when set; a user who later leaves the Team stays Author until the field is changed. Auto-enrolled as a Watcher when set; may Unwatch. Losing Author does not auto-remove Watch.
 _Avoid_: reporter, creator (UI copy may say “created by”; the domain term is Author)
 
 **Assignee**:
-The user currently responsible for executing the Task (`assignee_id`), if any. Distinct from the Contributor Role — Contributors may edit any Task; Assignee is an optional person field. Auto-enrolled as a Watcher when set; may Unwatch. Losing Assignee does not auto-remove Watch. Clearing the Assignee (no replacement) always-on notifies the previous Assignee and fans out to Watchers.
+The user currently responsible for executing the Task (`assignee_id`), if any. Distinct from the Contributor Role — Contributors may edit any Task; Assignee is an optional person field. Must be the Team Owner or a Member when set; a user who later leaves the Team stays Assignee until the field is changed. Auto-enrolled as a Watcher when set; may Unwatch. Losing Assignee does not auto-remove Watch. Clearing the Assignee (no replacement) always-on notifies the previous Assignee and fans out to Watchers.
 _Avoid_: executor, owner (Owner is the Team Owner), responsible (too vague)
 
 **Watch**:
@@ -253,7 +253,7 @@ A personal subscription by a user to a Task so they receive Notifications for a 
 _Avoid_: follow, subscribe, favorite, activity (Activity is the Task drawer feed from `activity_log`)
 
 **Watcher**:
-A user who has a Watch on a Task.
+A user who has a Watch on a Task. Watcher Notifications reach only current Team Owners and Members.
 _Avoid_: subscriber, follower
 
 **Mention**:
@@ -265,7 +265,7 @@ The user targeted by a Mention.
 _Avoid_: mentioned user, tagged user
 
 **Notification**:
-An in-app inbox item addressed to one user about a Task event. Watcher kinds: status change, Board move, priority change, deadline change, Assignee set/reassign/clear, Author change, Subtask created or closed on a Parent Task the user Watches (`subtask_change`), Comment, title change, description change, Labels change, Estimate change, Sprint membership change. Always-on kinds (independent of Watch): assignment to the new Assignee, Assignee reassign or clear to the previous Assignee (`assignee_change`), Author transfer to the new Author, and Mention to the Mentionee. On person-field changes, Watchers also receive the corresponding Watcher kind; a recipient who would get both always-on and Watcher delivery for the same change gets a single Notification row. A Comment that also adds Mentions notifies Mentionees with `mention` only (no separate `comment` for them); other Watchers receive `comment`. Editing a Comment creates no Watcher Notification and does not auto-enroll Watch. A Description save that also adds Mentions notifies Mentionees with `mention` only; other Watchers receive `description_change`. Auto-enroll Watch on Comment runs only when a Comment is created, not when it is edited. A Board move that also remaps status produces one `board_move` Notification (status included in context), not a separate `status_change`. A single Task save that changes several fields produces one Notification per changed kind (not one summary row). Never created for the actor of the change. Watcher kinds are not created for archive/restore, git fields, custom fields, or Task type. Global inbox with optional Project filter; unread until opened; bell in AppChrome opens a recent preview sheet; full history/search lives on `/notifications`. Delivered via Realtime to the recipient for badge/sheet freshness. Not email or push in the MVP. Read Notifications older than 30 days may be purged. Unread Notifications may be kept for up to 90 days, then deleted. UI soft-caps the sheet and paginates the page. Leaving a Team does not delete existing Notification rows for that Team's Projects; opening one without access fails safely and may still mark read. Distinct from Activity (per-Task drawer history shared by all viewers).
+An in-app inbox item addressed to one user about a Task event. Watcher kinds: status change, Board move, priority change, deadline change, Assignee set/reassign/clear, Author change, Subtask created or closed on a Parent Task the user Watches (`subtask_change`), Comment, title change, description change, Labels change, Estimate change, Sprint membership change. Always-on kinds (independent of Watch): assignment to the new Assignee, Assignee reassign or clear to the previous Assignee (`assignee_change`), Author transfer to the new Author, and Mention to the Mentionee. On person-field changes, Watchers also receive the corresponding Watcher kind; a recipient who would get both always-on and Watcher delivery for the same change gets a single Notification row. A Comment that also adds Mentions notifies Mentionees with `mention` only (no separate `comment` for them); other Watchers receive `comment`. Editing a Comment creates no Watcher Notification and does not auto-enroll Watch. A Description save that also adds Mentions notifies Mentionees with `mention` only; other Watchers receive `description_change`. Auto-enroll Watch on Comment runs only when a Comment is created, not when it is edited. A Board move that also remaps status produces one `board_move` Notification (status included in context), not a separate `status_change`. A single Task save that changes several fields produces one Notification per changed kind (not one summary row). Never created for the actor of the change. Created by the database together with the change, whatever made it (app, MCP, GitHub merge sync — ADR 0039); a Task created already assigned notifies its Assignee. Watcher kinds are not created for archive/restore, git fields, custom fields, or Task type. Global inbox with optional Project filter; unread until opened; bell in AppChrome opens a recent preview sheet; full history/search lives on `/notifications`. Delivered via Realtime to the recipient for badge/sheet freshness. Not email or push in the MVP. Read Notifications older than 30 days may be purged. Unread Notifications may be kept for up to 90 days, then deleted. UI soft-caps the sheet and paginates the page. Leaving a Team does not delete existing Notification rows for that Team's Projects; opening one without access fails safely and may still mark read. Distinct from Activity (per-Task drawer history shared by all viewers).
 _Avoid_: alert, toast (transient UI only), activity event
 
 ### Navigation

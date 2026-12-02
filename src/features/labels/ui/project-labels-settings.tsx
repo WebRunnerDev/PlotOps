@@ -15,7 +15,7 @@ import type {
     LabelTaggedTask,
     ProjectLabel,
 } from "@/features/labels/model/types";
-import type { Project } from "@/features/projects/model/types";
+import type { Project } from "@/features/projects";
 
 import {
     getLabelChipProperties,
@@ -26,7 +26,7 @@ import {
 } from "@/features/labels/model/constants";
 import { useLabelTaggedTasks } from "@/features/labels/model/use-label-tagged-tasks";
 import { useProjectLabels } from "@/features/labels/model/use-project-labels";
-import { useProjects } from "@/features/projects/model/use-projects";
+import { useProjects } from "@/features/projects";
 import { cn } from "@/shared/lib/utils";
 import { Alert, AlertDescription } from "@/shared/shadcn/ui/alert";
 import {

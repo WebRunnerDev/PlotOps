@@ -2,7 +2,7 @@ import type {
     TaskActivityChange,
     TaskActivityEvent,
     TaskActivityField,
-} from "@/features/tasks/model/types";
+} from "@/entities/task";
 
 import { getGuestSandbox } from "@/features/guest-mode";
 import { TASK_ACTIVITY_FEED_LIMIT } from "@/features/tasks/model/constants";

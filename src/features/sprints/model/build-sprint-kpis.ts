@@ -1,4 +1,4 @@
-import { isTaskEstimate } from "@/features/tasks";
+import { isTaskEstimate } from "@/entities/task";
 
 export type SprintKpiEmptyReason = "no_closed_sprints";
 

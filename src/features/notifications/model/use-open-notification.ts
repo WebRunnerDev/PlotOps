@@ -4,15 +4,15 @@ import { toast } from "sonner";
 
 import type { Notification } from "@/features/notifications/model/types";
 
+import {
+    canPeekTask,
+    useTaskPeekStore,
+    useTasksUiStore,
+} from "@/entities/task";
 import { getGuestSandbox, isGuest } from "@/features/guest-mode";
 import { fetchTaskNavigation } from "@/features/notifications/api/notifications-api";
 import { focusCommentIdFromNotification } from "@/features/notifications/lib/focus-comment-from-notification";
 import { useMarkNotificationRead } from "@/features/notifications/model/use-notifications";
-import {
-    canPeekTask,
-    useTaskPeekStore,
-} from "@/features/tasks/model/task-peek-store";
-import { useTasksUiStore } from "@/features/tasks/model/use-tasks-ui-store";
 import { waitForActiveViewTransition } from "@/shared/lib/page-transitions";
 
 /**

@@ -3,11 +3,11 @@ import type { ReactNode } from "react";
 import { FolderGit2, Group, User } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
+import { type BoardSortPreference } from "@/features/tasks";
 import {
     BoardHideCompletedControl,
     BoardSortControl,
-    type BoardSortPreference,
-} from "@/features/tasks";
+} from "@/features/tasks/ui";
 import { cn } from "@/shared/lib/utils";
 import { Badge } from "@/shared/shadcn/ui/badge";
 import {

@@ -1,12 +1,9 @@
 import { createFileRoute, redirect, useNavigate } from "@tanstack/react-router";
 import { useEffect } from "react";
 
-import { AppShellSeo } from "@/features/app-shell/ui/app-shell-seo";
-import {
-    CompleteProfileForm,
-    isProfileGateRequired,
-    useAuth,
-} from "@/features/auth";
+import { AppShellSeo } from "@/features/app-shell/ui";
+import { isProfileGateRequired, useAuth } from "@/features/auth";
+import { CompleteProfileForm } from "@/features/auth/ui";
 import { isGuest } from "@/features/guest-mode";
 import { AuthPageShell } from "@/widgets/auth-page-shell";
 

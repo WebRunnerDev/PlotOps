@@ -13,7 +13,7 @@ import {
 } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
-import { LegalFooterLinks } from "@/features/legal";
+import { LegalFooterLinks } from "@/features/legal/ui";
 import { PLOTOPS_VERSION } from "@/shared/config/app-version";
 import {
     PLOTOPS_GITHUB_URL,

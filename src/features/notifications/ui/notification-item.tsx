@@ -6,7 +6,7 @@ import type {
     NotificationActor,
 } from "@/features/notifications/model/types";
 
-import { getUserInitials } from "@/features/auth/lib/user-display";
+import { getUserInitials } from "@/features/auth";
 import { formatNotificationContext } from "@/features/notifications/lib/format-notification-context";
 import {
     formatNotificationAbsoluteTime,

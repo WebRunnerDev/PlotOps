@@ -25,8 +25,10 @@ is public.
 
 ## Not covered
 
-- **Storage files** (task images in the `task-media` bucket). The dump keeps only their
-  `storage.objects` rows, not the files.
+- **Storage files** (task images in the private `task-media` bucket). The dump keeps only
+  their `storage.objects` rows, not the files. Files of a deleted Task are removed daily
+  by `.github/workflows/task-media-gc.yml`, so restoring that Task brings its text back
+  but not its images.
 - **pg_cron jobs**. They are created by `cron.schedule()` in migrations and are not in the
   dump; re-run those statements after a restore into a new project.
 - **Edge Function secrets, Auth settings and other dashboard config.**

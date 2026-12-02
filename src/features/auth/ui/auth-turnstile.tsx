@@ -1,10 +1,10 @@
 import { Turnstile } from "@marsidev/react-turnstile";
 
-import { useTheme } from "@/app/model/theme";
 import {
     isTurnstileConfigured,
     turnstileSiteKey,
 } from "@/features/auth/lib/turnstile-config";
+import { useTheme } from "@/shared/lib/theme";
 
 type AuthTurnstileProperties = {
     action: "login" | "signup";

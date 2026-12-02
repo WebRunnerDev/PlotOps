@@ -12,19 +12,18 @@ import { Calendar, User } from "lucide-react";
 import { useEffect, useMemo, useRef } from "react";
 import { useTranslation } from "react-i18next";
 
+import type { ProjectEpic, Task, TaskEstimate } from "@/entities/task";
 import type { ProjectLabel } from "@/features/labels";
-import type { ProjectEpic, Task, TaskEstimate } from "@/features/tasks";
 
-import { TaskLabelChips } from "@/features/labels";
+import { TaskLabelChips } from "@/features/labels/ui";
 import { BacklogEstimatePicker } from "@/features/sprints/ui/backlog-estimate-picker";
 import {
-    EpicBadge,
     formatDeadline,
     isDeadlineOverdue,
     PRIORITY_DOT_CLASS,
     resolveCardEpic,
-    TaskTypeIcon,
 } from "@/features/tasks";
+import { EpicBadge, TaskTypeIcon } from "@/features/tasks/ui";
 import { cn } from "@/shared/lib/utils";
 import { Avatar, AvatarFallback, AvatarImage } from "@/shared/shadcn/ui/avatar";
 import { Checkbox } from "@/shared/shadcn/ui/checkbox";

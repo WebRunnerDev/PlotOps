@@ -1,8 +1,4 @@
-import type {
-    Task,
-    TaskGitLink,
-    TaskPullRequest,
-} from "@/features/tasks/model/types";
+import type { Task, TaskGitLink, TaskPullRequest } from "@/entities/task";
 
 /** What the drawer's "+ Link" menu attaches as a Git link. */
 export type GitLinkAttachKind = "branch" | "pr";
@@ -133,19 +129,6 @@ export function findGitLink(
                 ? link.branchName === match.branchName
                 : link.pr?.number === match.prNumber)
     );
-}
-
-/**
- * The Task as activity diffing should see it for a Git change: `branchName` /
- * `pr` read from the Git link `linkId` (empty for a new one) rather than
- * `gitLinks[0]`.
- */
-export function gitLinkActivityView<
-    T extends Pick<Task, "branchName" | "gitLinks" | "pr">,
->(task: T, linkId?: string): T {
-    if (!linkId) return task;
-    const link = task.gitLinks?.find((item) => item.id === linkId);
-    return { ...task, branchName: link?.branchName, pr: link?.pr };
 }
 
 /**

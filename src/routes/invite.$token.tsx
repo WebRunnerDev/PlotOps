@@ -3,19 +3,19 @@ import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 
-import { AppShellSeo } from "@/features/app-shell/ui/app-shell-seo";
+import { AppShellSeo } from "@/features/app-shell/ui";
 import { useAuth } from "@/features/auth";
 import {
     acceptInviteByToken,
     claimInviteByToken,
     getInviteByToken,
     type InvitePreview,
-} from "@/features/projects/api/members-api";
+} from "@/features/projects";
 import {
     countJoinedTeams,
     TEAM_MEMBERSHIPS_CAP,
-} from "@/features/teams/model/limits";
-import { useTeams } from "@/features/teams/model/use-teams";
+    useTeams,
+} from "@/features/teams";
 import { isCapExceeded } from "@/shared/lib/is-cap-exceeded";
 import { safeRemoveItem, safeSetItem } from "@/shared/lib/safe-storage";
 import { Alert, AlertDescription } from "@/shared/shadcn/ui/alert";

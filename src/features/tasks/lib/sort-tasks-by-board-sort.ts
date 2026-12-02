@@ -1,4 +1,4 @@
-import type { Task, TaskPriority } from "@/features/tasks/model/types";
+import type { Task, TaskPriority } from "@/entities/task";
 
 import { TASK_PRIORITIES } from "@/features/tasks/model/constants";
 

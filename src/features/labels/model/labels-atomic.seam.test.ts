@@ -4,7 +4,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 
-import { taskKeys } from "@/features/tasks";
+import { taskKeys } from "@/entities/task";
 
 import { stripLabelIdFromTaskCaches } from "./invalidate-labels";
 

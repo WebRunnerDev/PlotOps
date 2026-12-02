@@ -1,7 +1,7 @@
 import { GitBranch, GitPullRequest } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
-import type { TaskPullRequest } from "@/features/tasks/model/types";
+import type { TaskPullRequest } from "@/entities/task";
 
 import {
     formatBranchName,

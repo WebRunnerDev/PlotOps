@@ -16,9 +16,9 @@ import { enUS, ru } from "react-day-picker/locale";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 
-import type { ProjectRepository } from "@/features/projects/model/types";
+import type { TaskPriority, TaskStatus } from "@/entities/task";
+import type { ProjectRepository } from "@/features/projects";
 import type { GitLinkRepository } from "@/features/tasks/lib/task-git-links";
-import type { TaskPriority, TaskStatus } from "@/features/tasks/model/types";
 import type {
     MentionCandidate,
     RichTextEditorHandle,
@@ -26,26 +26,33 @@ import type {
 } from "@/shared/ui/rich-text-editor";
 
 import {
+    TASK_ESTIMATE_VALUES,
+    useTaskPeekStore,
+    useTasksUiStore,
+} from "@/entities/task";
+import {
     type BoardColumn,
     boardKeys,
     useBoardColumns,
     useProjectBoards,
 } from "@/features/boards";
-import { resolveBoardsProvider } from "@/features/boards/api/resolve-boards-provider";
+import { resolveBoardsProvider } from "@/features/boards";
 import {
-    TaskCustomFieldsSection,
     useProjectCustomFields,
     useTaskCustomFieldValues,
 } from "@/features/custom-fields";
-import { canFetchTaskGitTab } from "@/features/git-integration/lib/can-fetch-git-data";
-import { TaskGitTab } from "@/features/git-integration/ui/task-git-tab";
+import { TaskCustomFieldsSection } from "@/features/custom-fields/ui";
+import { canFetchTaskGitTab } from "@/features/git-integration";
+import { TaskGitTab } from "@/features/git-integration/ui";
 import { isGuest } from "@/features/guest-mode";
-import { TaskLabelsField, useProjectLabels } from "@/features/labels";
-import { TaskWatchersList } from "@/features/notifications/ui/task-watchers-list";
-import { useProjectAccess } from "@/features/projects/model/use-project-access";
-import { useProjectPeople } from "@/features/projects/model/use-project-people";
-import { useProject } from "@/features/projects/model/use-projects";
-import { useBoardSprints } from "@/features/sprints/model/use-sprints";
+import { useProjectLabels } from "@/features/labels";
+import { TaskLabelsField } from "@/features/labels/ui";
+import { TaskWatchersList } from "@/features/notifications/ui";
+import {
+    useProject,
+    useProjectAccess,
+    useProjectPeople,
+} from "@/features/projects";
 import { uploadTaskMedia } from "@/features/tasks/api/upload-task-media";
 import { buildTaskShareUrl } from "@/features/tasks/lib/build-task-share-url";
 import { isSharedBranch } from "@/features/tasks/lib/format-branch";
@@ -65,7 +72,6 @@ import {
 import { remapTaskStatusForBoard } from "@/features/tasks/lib/remap-task-status-for-board";
 import { resolveCachedTaskBoardId } from "@/features/tasks/lib/resolve-cached-task-board-id";
 import { resolveTaskDrawerPlacement } from "@/features/tasks/lib/resolve-task-drawer-placement";
-import { TASK_ESTIMATE_VALUES } from "@/features/tasks/lib/task-estimate";
 import { gitTabRepositories } from "@/features/tasks/lib/task-git-links";
 import {
     PARENT_GATE_TOAST_KEY,
@@ -81,13 +87,12 @@ import {
 } from "@/features/tasks/model/constants";
 import { resolveTaskSwapAnimation } from "@/features/tasks/model/resolve-task-swap-animation";
 import { useTaskDrawerPreferencesStore } from "@/features/tasks/model/task-drawer-preferences-store";
-import { useTaskPeekStore } from "@/features/tasks/model/task-peek-store";
+import { useTaskSprintsPort } from "@/features/tasks/model/task-sprints-port";
 import { useArchivedTasks } from "@/features/tasks/model/use-archived-tasks";
 import { useBoardTasks } from "@/features/tasks/model/use-board-tasks";
 import { useProjectEpics } from "@/features/tasks/model/use-project-epics";
 import { useProjectTasks } from "@/features/tasks/model/use-project-tasks";
 import { useSyncTaskUrl } from "@/features/tasks/model/use-sync-task-url";
-import { useTasksUiStore } from "@/features/tasks/model/use-tasks-ui-store";
 import { GithubTaskMeta } from "@/features/tasks/ui/github-task-meta";
 import { TaskActivitySection } from "@/features/tasks/ui/task-activity-section";
 import { TaskCommentsSection } from "@/features/tasks/ui/task-comments-section";
@@ -231,7 +236,8 @@ export function TaskDrawer({
         TASK_DRAWER_SNAP_POINTS[0]
     );
     const { columns } = useBoardColumns(projectId, boardId);
-    const { data: boardSprints = [] } = useBoardSprints(boardId);
+    const sprintsPort = useTaskSprintsPort();
+    const { data: boardSprints = [] } = sprintsPort.useBoardSprints(boardId);
     const { labels } = useProjectLabels(projectId);
     const {
         archiveTask,
@@ -370,7 +376,7 @@ export function TaskDrawer({
     const [moveTarget, setMoveTarget] = useState<MoveBoardTarget | null>(null);
     const [isMoving, setIsMoving] = useState(false);
     const [isLoadingMoveColumns, setIsLoadingMoveColumns] = useState(false);
-    const { data: moveTargetSprints = [] } = useBoardSprints(
+    const { data: moveTargetSprints = [] } = sprintsPort.useBoardSprints(
         moveTarget?.boardId ?? ""
     );
     const movePlanningSprints = useMemo(
@@ -795,7 +801,6 @@ export function TaskDrawer({
                 task.id,
                 moveTarget.boardId,
                 moveTarget.columnId,
-                moveToColumnName,
                 canChooseMoveSprint ? moveTarget.sprintId : null
             );
             setMoveTarget(null);

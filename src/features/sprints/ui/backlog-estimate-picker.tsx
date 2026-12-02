@@ -4,7 +4,7 @@ import {
     isTaskEstimate,
     TASK_ESTIMATE_VALUES,
     type TaskEstimate,
-} from "@/features/tasks";
+} from "@/entities/task";
 import { cn } from "@/shared/lib/utils";
 import {
     DropdownMenu,

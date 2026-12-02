@@ -45,24 +45,24 @@ describe("useBoardTasks mutation error + clear seams", () => {
             /priority\?:\s*null\s*\|\s*Task\["priority"\]|priority\?:\s*null\s*\|\s*TaskPriority/
         );
         expect(source).toMatch(/labelIds\?:\s*null\s*\|\s*string\[\]/);
-        expect(source).toMatch(/notifyDeadlineChangeBestEffort/);
-        expect(source).toMatch(/notifySubtaskChangeBestEffort/);
-        expect(source).toMatch(/createTaskNotifications/);
         expect(source).toMatch(/updateTaskDetails\(/);
         expect(source).toMatch(/commitTaskDragGesture/);
         expect(source).toMatch(/persist:\s*false|persist\?:\s*boolean/);
     });
 
-    it("Title and Description saves fan out Watcher notifications", () => {
+    it("leaves Activity and Notification fan-out to the database (ADR 0039)", () => {
         const source = readModel("use-board-tasks.ts");
 
-        expect(source).toMatch(
-            /updateTaskDetailsMutation[\s\S]*notifyTitleChangeBestEffort/
+        expect(source).not.toMatch(/notify\w*BestEffort/);
+        expect(source).not.toMatch(
+            /createNotificationsFor|createTaskNotifications/
         );
-        expect(source).toMatch(
-            /updateTaskDetailsMutation[\s\S]*notifyDescriptionWatchersBestEffort/
+        expect(source).not.toMatch(
+            /insertTaskActivityEvent|recordTaskActivity/
         );
-        expect(source).toMatch(/planTitleWatcherNotification/);
-        expect(source).toMatch(/notifyDescriptionWatchersBestEffort/);
+        expect(source).not.toMatch(/buildTaskActivityChanges/);
+        expect(source).toMatch(
+            /updateTaskDetailsMutation[\s\S]*onSettled:[\s\S]*invalidateTaskActivity/
+        );
     });
 });

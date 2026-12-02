@@ -3,7 +3,7 @@ import type {
     NotificationMetadata,
 } from "@/features/notifications/model/types";
 
-import { formatProfileDisplayName } from "@/features/auth/lib/user-display";
+import { formatProfileDisplayName } from "@/features/auth";
 
 type ActorProfileFields = {
     avatarUrl?: null | string;

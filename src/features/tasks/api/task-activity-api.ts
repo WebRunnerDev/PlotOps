@@ -2,12 +2,10 @@ import type {
     TaskActivityChange,
     TaskActivityEvent,
     TaskActivityMetadata,
-} from "@/features/tasks/model/types";
+} from "@/entities/task";
 
-import { formatProfileDisplayName } from "@/features/auth/lib/user-display";
+import { formatProfileDisplayName } from "@/features/auth";
 import { TASK_ACTIVITY_FEED_LIMIT } from "@/features/tasks/model/constants";
-import { asJson } from "@/shared/api/database";
-import { getSessionUser } from "@/shared/api/session-user";
 import { supabase } from "@/shared/api/supabase";
 
 type DatabaseActivityLog = {
@@ -62,44 +60,6 @@ export async function fetchTaskActivity(
         data: result.data?.map((row) =>
             mapActivity(row as DatabaseActivityLog)
         ),
-    };
-}
-
-export async function insertTaskActivityEvent(input: {
-    action: string;
-    changes: TaskActivityChange[];
-    projectId: string;
-    taskId: string;
-}) {
-    if (input.changes.length === 0) {
-        return { data: null, error: null };
-    }
-
-    const user = await getSessionUser();
-
-    if (!user) {
-        return { data: null, error: new Error("Not authenticated") };
-    }
-
-    const result = await supabase
-        .from("activity_log")
-        .insert({
-            action: input.action,
-            metadata: asJson({
-                changes: input.changes,
-            } satisfies TaskActivityMetadata),
-            project_id: input.projectId,
-            task_id: input.taskId,
-            user_id: user.id,
-        })
-        .select(ACTIVITY_SELECT)
-        .single();
-
-    return {
-        ...result,
-        data: result.data
-            ? mapActivity(result.data as DatabaseActivityLog)
-            : null,
     };
 }
 

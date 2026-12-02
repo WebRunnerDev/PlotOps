@@ -1,4 +1,4 @@
-import type { EpicColor, TaskPriority, TaskType } from "./types";
+import type { EpicColor, TaskPriority, TaskType } from "@/entities/task";
 
 /** Every Task type, hierarchy order (Epic first). */
 export const TASK_TYPES: TaskType[] = ["epic", "story", "task", "bug"];

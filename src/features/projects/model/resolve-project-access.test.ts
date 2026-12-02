@@ -2,8 +2,8 @@ import { describe, expect, it } from "vitest";
 
 import type { TeamAccessState } from "@/features/teams/model/use-team-access";
 
-import { capabilitiesForRole } from "@/features/projects/model/access";
 import { resolveProjectAccess } from "@/features/projects/model/resolve-project-access";
+import { capabilitiesForRole } from "@/features/teams/model/access";
 
 const EMPTY_TEAM: TeamAccessState = {
     ...capabilitiesForRole(null),

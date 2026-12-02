@@ -1,4 +1,4 @@
-import type { EpicColor } from "@/features/tasks/model/types";
+import type { EpicColor } from "@/entities/task";
 
 import {
     DEFAULT_EPIC_COLOR,

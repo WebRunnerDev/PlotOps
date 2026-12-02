@@ -1,4 +1,4 @@
-import type { Task } from "@/features/tasks/model/types";
+import type { Task } from "@/entities/task";
 
 import { parentLinkRefusal } from "@/features/tasks/lib/task-structure";
 

@@ -1,9 +1,8 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
+import { taskKeys } from "@/entities/task";
 import { isGuest } from "@/features/guest-mode";
-import { notifyCommentWatchersBestEffort } from "@/features/notifications/lib/notify-comment-watchers";
-import { notifyNewMentionsBestEffort } from "@/features/notifications/lib/notify-new-mentions";
-import { notificationsKeys } from "@/features/notifications/model/query-keys";
+import { notificationsKeys } from "@/features/notifications";
 import {
     createGuestTaskComment,
     deleteGuestTaskComment,
@@ -16,7 +15,6 @@ import {
     fetchTaskComments,
     updateTaskComment,
 } from "@/features/tasks/api/task-comments-api";
-import { taskKeys } from "@/features/tasks/model/query-keys";
 
 export function useCreateTaskComment(taskId: string, projectId: string) {
     const queryClient = useQueryClient();
@@ -47,21 +45,7 @@ export function useCreateTaskComment(taskId: string, projectId: string) {
             if (error) throw error;
             if (!data) throw new Error("Comment create returned empty");
 
-            await notifyNewMentionsBestEffort({
-                commentId: data.id,
-                nextBody: body,
-                previousBody: "",
-                source: "comment",
-                taskId,
-            });
-
-            await notifyCommentWatchersBestEffort({
-                body,
-                commentId: data.id,
-                projectId,
-                taskId,
-            });
-
+            // `comment` + `mention` fan-out: database trigger (ADR 0039).
             return data;
         },
         onSuccess: () => {
@@ -117,11 +101,7 @@ export function useUpdateTaskComment(taskId: string) {
     const guest = isGuest();
 
     return useMutation({
-        mutationFn: async (input: {
-            body: string;
-            commentId: string;
-            previousBody: string;
-        }) => {
+        mutationFn: async (input: { body: string; commentId: string }) => {
             if (guest) {
                 return updateGuestTaskComment(input.commentId, input.body);
             }
@@ -133,14 +113,7 @@ export function useUpdateTaskComment(taskId: string) {
             if (error) throw error;
             if (!data) throw new Error("Comment update returned empty");
 
-            await notifyNewMentionsBestEffort({
-                commentId: input.commentId,
-                nextBody: input.body,
-                previousBody: input.previousBody,
-                source: "comment",
-                taskId,
-            });
-
+            // New Mentionees are notified by a database trigger (ADR 0039).
             return data;
         },
         onSuccess: () => {

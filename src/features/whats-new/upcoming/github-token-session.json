@@ -1,0 +1,9 @@
+{
+    "changes": [
+        {
+            "kind": "improved",
+            "en": "Your GitHub connection is now kept only while the browser is open: after you reopen it, reconnect GitHub to see branches, pull requests and CI/CD again.",
+            "ru": "Подключение к GitHub теперь хранится, только пока открыт браузер: после повторного запуска подключите GitHub заново, чтобы снова видеть ветки, пул-реквесты и CI/CD."
+        }
+    ]
+}

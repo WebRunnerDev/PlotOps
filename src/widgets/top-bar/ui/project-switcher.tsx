@@ -11,7 +11,7 @@ import {
     TEAM_PROJECTS_CAP,
     useProjects,
 } from "@/features/projects";
-import { AddProjectDialog } from "@/features/projects/ui/add-project-dialog";
+import { AddProjectDialog } from "@/features/projects/ui";
 import { useTeamAccess } from "@/features/teams";
 import { cn } from "@/shared/lib/utils";
 import {

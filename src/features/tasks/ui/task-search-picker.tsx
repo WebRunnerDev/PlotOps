@@ -2,12 +2,11 @@ import { useQueries } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 
+import type { Task } from "@/entities/task";
 import type { BoardColumn } from "@/features/boards";
 import type { ProjectLabel } from "@/features/labels";
-import type { Task } from "@/features/tasks/model/types";
 
-import { resolveBoardsProvider } from "@/features/boards/api/resolve-boards-provider";
-import { boardKeys } from "@/features/boards/model/query-keys";
+import { boardKeys, resolveBoardsProvider } from "@/features/boards";
 import { isGuest } from "@/features/guest-mode";
 import {
     doneColumnIdSet,

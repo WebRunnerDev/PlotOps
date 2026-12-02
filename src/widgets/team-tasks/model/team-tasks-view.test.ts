@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import type { TeamTask } from "@/features/tasks";
+import type { TeamTask } from "@/entities/task";
 
 import {
     ANY_ASSIGNEE_FILTER,

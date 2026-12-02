@@ -1,15 +1,11 @@
 import { describe, expect, it } from "vitest";
 
-import type {
-    TaskGitLink,
-    TaskPullRequest,
-} from "@/features/tasks/model/types";
+import type { TaskGitLink, TaskPullRequest } from "@/entities/task";
 
 import {
     applyGitLinkChange,
     applyGitLinkDetails,
     findGitLink,
-    gitLinkActivityView,
     gitLinkRestoreChange,
     gitTabRepositories,
     groupGitLinksByRepository,
@@ -275,25 +271,6 @@ describe("applyGitLinkDetails", () => {
         expect(
             applyGitLinkDetails({ gitLinks: [apiLink] }, at(apiLink), {})
         ).toEqual({});
-    });
-});
-
-describe("gitLinkActivityView", () => {
-    it("reads branch / PR from the changed Git link", () => {
-        const task = {
-            branchName: webLink.branchName,
-            gitLinks: [webLink, apiLink, webHotfix],
-            pr: webLink.pr,
-        };
-        expect(gitLinkActivityView(task, webHotfix.id)).toMatchObject({
-            branchName: webHotfix.branchName,
-            pr: webHotfix.pr,
-        });
-        expect(gitLinkActivityView(task, "new")).toMatchObject({
-            branchName: undefined,
-            pr: undefined,
-        });
-        expect(gitLinkActivityView(task)).toBe(task);
     });
 });
 

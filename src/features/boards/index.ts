@@ -58,5 +58,3 @@ export {
     useBoardMutations,
     useProjectBoards,
 } from "./model/use-project-boards";
-export { BoardSwitcher } from "./ui/board-switcher";
-export { ProjectBoardsSettings } from "./ui/project-boards-settings";

@@ -3,30 +3,31 @@ import { ArrowLeft } from "lucide-react";
 import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
 
-import { useAuth } from "@/features/auth/model/use-auth";
+import { useTasksUiStore } from "@/entities/task";
+import { useAuth } from "@/features/auth";
 import {
     countTeamPeople,
     isSoloTeam,
-    ProjectBoardsSettings,
     toBoardSettingsRepositories,
     useProjectBoards,
 } from "@/features/boards";
-import {
-    ProjectCustomFieldsSettings,
-    useProjectCustomFields,
-} from "@/features/custom-fields";
+import { ProjectBoardsSettings } from "@/features/boards/ui";
+import { useProjectCustomFields } from "@/features/custom-fields";
+import { ProjectCustomFieldsSettings } from "@/features/custom-fields/ui";
 import { useIsGuest } from "@/features/guest-mode";
-import { ProjectLabelsSettings, useProjectLabels } from "@/features/labels";
-import { projectHasGithubRepo } from "@/features/projects/model/project-github-gate";
-import { useProjectAccess } from "@/features/projects/model/use-project-access";
-import { useProject } from "@/features/projects/model/use-projects";
-import { ProjectNameSettings } from "@/features/projects/ui/project-name-settings";
-import { ProjectRepositoriesSettings } from "@/features/projects/ui/project-repositories-settings";
-import { TaskDrawer, useTasksUiStore } from "@/features/tasks";
+import { useProjectLabels } from "@/features/labels";
+import { ProjectLabelsSettings } from "@/features/labels/ui";
 import {
-    useTeam,
-    useTeamMembers,
-} from "@/features/teams/model/use-team-members";
+    projectHasGithubRepo,
+    useProject,
+    useProjectAccess,
+} from "@/features/projects";
+import {
+    ProjectNameSettings,
+    ProjectRepositoriesSettings,
+} from "@/features/projects/ui";
+import { TaskDrawer } from "@/features/tasks/ui";
+import { useTeam, useTeamMembers } from "@/features/teams";
 import {
     resolveVisibleSettingsSections,
     settingsSectionIds,

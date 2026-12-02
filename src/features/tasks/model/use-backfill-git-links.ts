@@ -1,7 +1,7 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 
-import { backfillGitLinks } from "@/features/git-integration/api/backfill-git-links-api";
-import { taskKeys } from "@/features/tasks/model/query-keys";
+import { taskKeys } from "@/entities/task";
+import { backfillGitLinks } from "@/features/git-integration";
 
 /**
  * Drawer «Refresh» in the GitHub block: link open PRs and branches with a

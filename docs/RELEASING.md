@@ -38,6 +38,28 @@ That is the whole manual part.
    gets the new version and stamped notes back and does not drift behind
    `main`.
 
+The same push to `main` runs the `edge-secrets` job (`supabase-migrate`
+workflow): it compares the Edge Function secrets the code needs with
+`supabase secrets list` and fails on a gap. It does not stop the deploy, but a
+red job means a feature is off in prod: set the named secrets
+(`docs/SUPABASE.md#edge-function-secrets`).
+
+After `migrate` succeeds, the same workflow deploys the Edge Functions
+(`deploy-functions`, then a check that prod serves each one) and the MCP
+Worker (`deploy-mcp`), next to the Cloudflare Pages trigger. Both run on every
+push to `main`, so a failed run is fixed by the next one. A red
+`deploy-functions` or `deploy-mcp` means prod runs older code than `main`:
+rerun the job, or deploy by hand (`docs/SUPABASE.md#edge-functions`,
+`docs/MCP.md#2-deploy-the-worker`).
+
+The `security-advisor` job runs the Supabase Security Advisor on prod after
+`db push` and fails on any ERROR-level finding. It does not stop the deploy
+either: the schema is in prod by then. Each finding is marked as new in this
+release (fix it with a migration) or already in prod before the push (a
+Dashboard edit or a new Supabase lint rule; the `migrate` job warns about
+these before pushing). The PR gate `supabase-migrate-check` runs the same
+advisor on the migrations before merge.
+
 If a bot PR's checks fail, it stays open: the release PR is retried on the
 next merge to `main`; the sync PR needs a look (usually a conflict in `dev`).
 

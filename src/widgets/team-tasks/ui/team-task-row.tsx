@@ -2,13 +2,13 @@ import { Link } from "@tanstack/react-router";
 import { Calendar, User } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
+import { type TeamTask } from "@/entities/task";
 import {
     formatDeadline,
     isDeadlineOverdue,
     PRIORITY_DOT_CLASS,
-    TaskTypeIcon,
-    type TeamTask,
 } from "@/features/tasks";
+import { TaskTypeIcon } from "@/features/tasks/ui";
 import { cn } from "@/shared/lib/utils";
 import { Avatar, AvatarFallback, AvatarImage } from "@/shared/shadcn/ui/avatar";
 import { preloadRichTextEditor } from "@/shared/ui/rich-text-editor";

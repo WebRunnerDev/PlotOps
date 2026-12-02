@@ -2,7 +2,12 @@ import { getSessionUser } from "@/shared/api/session-user";
 import { supabase } from "@/shared/api/supabase";
 import { isImageFile } from "@/shared/ui/rich-text-editor/image-file";
 
-export const TASK_MEDIA_BUCKET = "task-media";
+import {
+    signTaskMediaPath,
+    TASK_MEDIA_BUCKET,
+    taskMediaReferenceUrl,
+} from "./task-media-url";
+
 export const TASK_MEDIA_MAX_BYTES = 5 * 1024 * 1024;
 
 export class TaskMediaUploadError extends Error {
@@ -45,11 +50,10 @@ export async function uploadTaskMedia(
         throw new TaskMediaUploadError(uploadError.message);
     }
 
-    const { data } = supabase.storage
-        .from(TASK_MEDIA_BUCKET)
-        .getPublicUrl(path);
+    // Warm the signed-URL cache so the image shows without a second wait.
+    await signTaskMediaPath(path).catch(() => {});
 
-    return data.publicUrl;
+    return taskMediaReferenceUrl(path);
 }
 
 function contentTypeForFile(file: File): string {

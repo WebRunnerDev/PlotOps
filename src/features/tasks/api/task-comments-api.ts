@@ -1,6 +1,6 @@
-import type { TaskComment } from "@/features/tasks/model/types";
+import type { TaskComment } from "@/entities/task";
 
-import { formatProfileDisplayName } from "@/features/auth/lib/user-display";
+import { formatProfileDisplayName } from "@/features/auth";
 import { getSessionUser } from "@/shared/api/session-user";
 import { supabase } from "@/shared/api/supabase";
 

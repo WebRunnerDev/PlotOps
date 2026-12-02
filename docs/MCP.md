@@ -68,7 +68,18 @@ If the OAuth Server toggle is **missing on this plan**, stop — do not invent a
 
 ### 2. Deploy the Worker
 
-From the repo root (Cloudflare account on the free Workers tier is enough):
+Every push to `main` deploys the Worker: the `deploy-mcp` job in [`supabase-migrate`](../.github/workflows/supabase-migrate.yml) runs `npm run mcp:deploy` after `migrate` succeeds, with the `wrangler` version from `package-lock.json`. PRs bundle it with `npm run mcp:check` (`wrangler deploy --dry-run`, no credentials).
+
+The job needs, in the GitHub environment `production`:
+
+- secret `CLOUDFLARE_API_TOKEN`: a Cloudflare API token from the **Edit Cloudflare Workers** template, limited to the account that hosts `plotops-mcp`;
+- variable `CLOUDFLARE_ACCOUNT_ID`: that account's id (optional when the token can reach only one account).
+
+Without the token the job fails and says so. The Worker's own secrets below are set once with `wrangler secret put` and stay across deploys.
+
+Logs: `[observability]` in `wrangler.toml` turns on Workers Logs (dashboard → Workers → `plotops-mcp` → Logs). A tool call that throws, such as a query on a column a migration dropped, is logged as `{ event: "mcp_tool_error", tool, method, message }`, without the call's arguments.
+
+First setup or a hotfix by hand, from the repo root (Cloudflare account on the free Workers tier is enough):
 
 ```bash
 # one-time: copy example and fill local values

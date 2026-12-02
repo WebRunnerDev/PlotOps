@@ -15,10 +15,10 @@ const template = readFileSync(
 
 function cspOf(source: string): string {
     const [rule] = parseHeadersFile(source);
-    const csp = rule?.headers.find(([name]) =>
-        name.startsWith("Content-Security-Policy")
+    const csp = rule?.headers.find(
+        ([name]) => name === "Content-Security-Policy"
     );
-    if (!csp) throw new Error("CSP header missing");
+    if (!csp) throw new Error("Enforced CSP header missing");
     return csp[1];
 }
 
@@ -81,6 +81,24 @@ describe("public/_headers", () => {
         expect(connect).toContain("https://abc.supabase.co");
         expect(connect).toContain("wss://abc.supabase.co");
         expect(connect).toContain("https://api.github.com");
+    });
+
+    it("enforces CSP and reports violations to the csp-report function", () => {
+        const [rule] = parseHeadersFile(rendered);
+        const names = rule?.headers.map(([name]) => name);
+        const endpoints = rule?.headers.find(
+            ([name]) => name === "Reporting-Endpoints"
+        )?.[1];
+        const csp = cspOf(rendered);
+
+        expect(names).not.toContain("Content-Security-Policy-Report-Only");
+        expect(endpoints).toBe(
+            'csp="https://abc.supabase.co/functions/v1/csp-report"'
+        );
+        expect(csp).toMatch(/; report-to csp(;|$)/);
+        expect(csp).toContain(
+            "report-uri https://abc.supabase.co/functions/v1/csp-report"
+        );
     });
 
     it("keeps each header on one line within the Pages value limit", () => {

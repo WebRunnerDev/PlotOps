@@ -252,48 +252,6 @@ export type Database = {
           to: "boards"
         }
       }
-      create_notifications_for_assignment_change: {
-        Args: {
-          p_metadata: Json
-          p_project_id: string
-          p_recipient_id: string
-          p_task_id: string
-        }
-        Returns: undefined
-      }
-      create_notifications_for_author_change: {
-        Args: {
-          p_metadata: Json
-          p_project_id: string
-          p_recipient_id: string
-          p_task_id: string
-        }
-        Returns: undefined
-      }
-      create_notifications_for_mentions: {
-        Args: {
-          p_actor_name?: string
-          p_comment_id?: string
-          p_mentionee_ids: string[]
-          p_source: string
-          p_task_id: string
-        }
-        Returns: undefined
-      }
-      create_notifications_for_status_change: {
-        Args: { p_metadata: Json; p_project_id: string; p_task_id: string }
-        Returns: undefined
-      }
-      create_notifications_for_watchers: {
-        Args: {
-          p_exclude_recipient_ids?: string[]
-          p_kind: string
-          p_metadata: Json
-          p_project_id: string
-          p_task_id: string
-        }
-        Returns: undefined
-      }
       create_project_with_repositories: {
         Args: {
           p_description?: string
@@ -326,10 +284,6 @@ export type Database = {
         }
         Returns: string
       }
-      create_task_notifications: {
-        Args: { p_events: Json; p_project_id: string; p_task_id: string }
-        Returns: undefined
-      }
       custom_access_token_hook: { Args: { hook_event: Json }; Returns: Json }
       delete_board_column: {
         Args: {
@@ -337,11 +291,25 @@ export type Database = {
           p_column_id: string
           p_move_tasks_to?: string
         }
-        Returns: undefined
+        Returns: number
       }
       delete_task_link: { Args: { p_link_id: string }; Returns: undefined }
       ensure_project_description_field: {
         Args: { p_project_id: string }
+        Returns: undefined
+      }
+      extract_mentionee_ids: { Args: { p_html: string }; Returns: string[] }
+      fan_out_task_mentions: {
+        Args: {
+          p_comment_id?: string
+          p_mentionee_ids: string[]
+          p_source: string
+          p_task_id: string
+        }
+        Returns: undefined
+      }
+      fan_out_task_notifications: {
+        Args: { p_events: Json; p_task_id: string }
         Returns: undefined
       }
       get_board_flow_history: {
@@ -381,6 +349,10 @@ export type Database = {
         }
         Returns: boolean
       }
+      is_parent_task_sprint: {
+        Args: { p_parent_id: string; p_sprint_id: string }
+        Returns: boolean
+      }
       is_project_member: { Args: { project_uuid: string }; Returns: boolean }
       is_project_owner: { Args: { project_uuid: string }; Returns: boolean }
       is_project_participant: {
@@ -415,6 +387,10 @@ export type Database = {
           task_key: string
           task_title: string
         }[]
+      }
+      lock_sprint_for_task_membership: {
+        Args: { p_sprint_id: string }
+        Returns: undefined
       }
       log_mcp_action: {
         Args: {
@@ -484,6 +460,10 @@ export type Database = {
       }
       project_repositories_cap: { Args: never; Returns: number }
       project_team_id: { Args: { project_uuid: string }; Returns: string }
+      record_task_activity: {
+        Args: { p_changes: Json; p_task_id: string }
+        Returns: undefined
+      }
       reorder_board_columns: {
         Args: { p_board_id: string; p_column_ids: string[] }
         Returns: undefined
@@ -526,10 +506,17 @@ export type Database = {
           to: "sprints"
         }
       }
+      task_change_source: { Args: never; Returns: string }
       task_is_archived: { Args: { task_uuid: string }; Returns: boolean }
+      task_label_names: { Args: { p_task_id: string }; Returns: string[] }
       task_media_path_task_id: {
         Args: { object_name: string }
         Returns: string
+      }
+      task_person_reference: { Args: { p_user_id: string }; Returns: Json }
+      task_status_reference: {
+        Args: { p_board_id: string; p_status: string }
+        Returns: Json
       }
       team_member_role_of: {
         Args: { team_uuid: string }
@@ -557,6 +544,15 @@ export type Database = {
       update_task_details: {
         Args: { p_label_ids?: string[]; p_patch?: Json; p_task_id: string }
         Returns: undefined
+      }
+      verified_github_repository: {
+        Args: { p_github_repo_id: number }
+        Returns: {
+          github_default_branch: string
+          github_full_name: string
+          github_html_url: string
+          is_private: boolean
+        }[]
       }
     }
     Tables: {
@@ -811,6 +807,36 @@ export type Database = {
           bucket?: string
           hit_at?: string
           id?: never
+        }
+      }
+      github_repository_verifications: {
+        Insert: {
+          github_default_branch: string
+          github_full_name: string
+          github_html_url: string
+          github_repo_id: number
+          is_private: boolean
+          user_id: string
+          verified_at?: string
+        }
+        Relationships: []
+        Row: {
+          github_default_branch: string
+          github_full_name: string
+          github_html_url: string
+          github_repo_id: number
+          is_private: boolean
+          user_id: string
+          verified_at: string
+        }
+        Update: {
+          github_default_branch?: string
+          github_full_name?: string
+          github_html_url?: string
+          github_repo_id?: number
+          is_private?: boolean
+          user_id?: string
+          verified_at?: string
         }
       }
       labels: {

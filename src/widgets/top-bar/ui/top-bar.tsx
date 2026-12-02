@@ -6,11 +6,11 @@ import {
     DEMO_ACCOUNT_BADGE_I18N_KEY,
     demoAccountBadgeVisible,
 } from "@/features/auth";
-import { CommandPaletteTrigger } from "@/features/command-palette";
+import { CommandPaletteTrigger } from "@/features/command-palette/ui";
 import { useIsGuest } from "@/features/guest-mode";
-import { NotificationDrawer } from "@/features/notifications/ui/notification-drawer";
-import { useProject } from "@/features/projects/model/use-projects";
-import { useTeam } from "@/features/teams/model/use-team-members";
+import { NotificationDrawer } from "@/features/notifications/ui";
+import { useProject } from "@/features/projects";
+import { useTeam } from "@/features/teams";
 import { cn } from "@/shared/lib/utils";
 import { Badge } from "@/shared/shadcn/ui/badge";
 

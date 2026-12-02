@@ -1,9 +1,9 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 
+import { taskKeys } from "@/entities/task";
 import { isGuest } from "@/features/guest-mode";
 import { fetchGuestTaskActivity } from "@/features/tasks/api/guest-task-activity";
 import { fetchTaskActivity } from "@/features/tasks/api/task-activity-api";
-import { taskKeys } from "@/features/tasks/model/query-keys";
 
 export function activityKey(taskId: string) {
     return [...taskKeys.all, "activity", taskId] as const;

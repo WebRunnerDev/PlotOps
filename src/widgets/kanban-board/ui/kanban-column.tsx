@@ -14,17 +14,14 @@ import { toast } from "sonner";
 
 import type { ProjectLabel } from "@/features/labels";
 
+import { type Task, taskKeys, type TaskStatus } from "@/entities/task";
 import { useBoardColumns } from "@/features/boards";
-import { resolveColumnDeleteMoveTarget } from "@/features/boards/model/resolve-column-delete-move-target";
-import { useProjectAccess } from "@/features/projects/model/use-project-access";
+import { useProjectAccess } from "@/features/projects";
 import {
     columnAccentClass,
     columnTaskDropId,
     type SubtaskProgress,
-    type Task,
     type TaskCardEpic,
-    taskKeys,
-    type TaskStatus,
 } from "@/features/tasks";
 import { cn } from "@/shared/lib/utils";
 import {
@@ -199,28 +196,23 @@ export function KanbanColumn({
     };
 
     const handleConfirmDelete = async () => {
-        const moveTasksTo = resolveColumnDeleteMoveTarget({
-            otherColumnId: moveTo,
-            visibleTaskCount: tasks.length,
-        });
-        const movedVisibleTasks = tasks.length > 0;
-
-        let ok = false;
+        // Always send the target: the column may hold Tasks this view hides
+        // (Sprint scope, filters, search) or archived ones (#418).
+        let movedCount: number | undefined;
         try {
-            ok = await deleteColumn(status, moveTasksTo);
+            movedCount = await deleteColumn(status, moveTo);
         } catch {
             return;
         }
 
-        if (!ok) {
+        if (movedCount === undefined) {
             toast.error(t("columns.deleteFailed"));
             return;
         }
 
         setDeleteOpen(false);
 
-        // Remap covers active tasks moved off the deleted column.
-        if (moveTasksTo) {
+        if (movedCount > 0) {
             void queryClient.invalidateQueries({
                 queryKey: [...taskKeys.all, "board", projectId],
             });
@@ -230,14 +222,13 @@ export function KanbanColumn({
         }
 
         toast.success(
-            movedVisibleTasks
+            movedCount > 0
                 ? t("columns.deletedWithMove", {
-                      count: tasks.length,
+                      count: movedCount,
                       name,
                       target:
-                          otherColumns.find(
-                              (column) => column.id === moveTasksTo
-                          )?.name ?? "",
+                          otherColumns.find((column) => column.id === moveTo)
+                              ?.name ?? "",
                   })
                 : t("columns.deleted", { name })
         );
@@ -426,10 +417,7 @@ export function KanbanColumn({
             </section>
 
             <AlertDialog onOpenChange={setDeleteOpen} open={deleteOpen}>
-                <AlertDialogContent
-                    className={tasks.length > 0 ? "sm:max-w-sm" : undefined}
-                    size="sm"
-                >
+                <AlertDialogContent className="sm:max-w-sm" size="sm">
                     <AlertDialogHeader>
                         <AlertDialogTitle>
                             {t("columns.deleteTitle", { name })}
@@ -443,45 +431,43 @@ export function KanbanColumn({
                         </AlertDialogDescription>
                     </AlertDialogHeader>
 
-                    {tasks.length > 0 ? (
-                        <div className="flex flex-col gap-2">
-                            <Label htmlFor={`move-tasks-${status}`}>
-                                {t("columns.moveTasksTo")}
-                            </Label>
-                            <Select
-                                onValueChange={(value) => {
-                                    if (typeof value === "string") {
-                                        setMoveTo(value);
-                                    }
-                                }}
-                                value={moveTo}
+                    <div className="flex flex-col gap-2">
+                        <Label htmlFor={`move-tasks-${status}`}>
+                            {t("columns.moveTasksTo")}
+                        </Label>
+                        <Select
+                            onValueChange={(value) => {
+                                if (typeof value === "string") {
+                                    setMoveTo(value);
+                                }
+                            }}
+                            value={moveTo}
+                        >
+                            <SelectTrigger
+                                className="w-full"
+                                id={`move-tasks-${status}`}
                             >
-                                <SelectTrigger
-                                    className="w-full"
-                                    id={`move-tasks-${status}`}
-                                >
-                                    <span>{moveToColumnName}</span>
-                                </SelectTrigger>
-                                <SelectContent alignItemWithTrigger={false}>
-                                    {otherColumns.map((column) => (
-                                        <SelectItem
-                                            key={column.id}
-                                            value={column.id}
-                                        >
-                                            {column.name}
-                                        </SelectItem>
-                                    ))}
-                                </SelectContent>
-                            </Select>
-                        </div>
-                    ) : undefined}
+                                <span>{moveToColumnName}</span>
+                            </SelectTrigger>
+                            <SelectContent alignItemWithTrigger={false}>
+                                {otherColumns.map((column) => (
+                                    <SelectItem
+                                        key={column.id}
+                                        value={column.id}
+                                    >
+                                        {column.name}
+                                    </SelectItem>
+                                ))}
+                            </SelectContent>
+                        </Select>
+                    </div>
 
                     <AlertDialogFooter>
                         <AlertDialogCancel>
                             {t("columns.deleteCancel")}
                         </AlertDialogCancel>
                         <AlertDialogAction
-                            disabled={tasks.length > 0 && !moveTo}
+                            disabled={!moveTo}
                             onClick={handleConfirmDelete}
                             variant="destructive"
                         >

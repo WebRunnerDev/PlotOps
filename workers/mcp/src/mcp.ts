@@ -145,6 +145,15 @@ async function handleRequest(request: JsonRpcRequest, context: ToolContext) {
         }
         const message =
             error instanceof Error ? error.message : "Internal error";
+        // Workers Logs ([observability] in wrangler.toml). A database error
+        // such as a column a migration dropped lands here; the client only
+        // sees isError. Arguments are left out: they carry user content.
+        console.error({
+            event: "mcp_tool_error",
+            message,
+            method: request.method,
+            tool: toolNameOf(request),
+        });
         return success(id, {
             content: [{ text: message, type: "text" }],
             isError: true,
@@ -168,4 +177,10 @@ function recordParameters(parameters: unknown): Record<string, unknown> {
         return {};
     }
     return parameters as Record<string, unknown>;
+}
+
+function toolNameOf(request: JsonRpcRequest): null | string {
+    if (request.method !== "tools/call") return null;
+    const name = recordParameters(request.params).name;
+    return typeof name === "string" ? name : null;
 }

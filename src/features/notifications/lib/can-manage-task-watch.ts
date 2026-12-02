@@ -1,7 +1,4 @@
-import {
-    capabilitiesForRole,
-    type ProjectAccessRole,
-} from "@/features/projects/model/access";
+import { capabilitiesForRole, type ProjectAccessRole } from "@/features/teams";
 
 export function canManageTaskWatch(input: {
     actorRole: null | ProjectAccessRole;

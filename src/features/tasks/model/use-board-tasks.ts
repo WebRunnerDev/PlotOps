@@ -10,53 +10,25 @@ import { useEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 
-import type { BoardColumn, ProjectBoardRecord } from "@/features/boards";
-import type { TaskEstimate } from "@/features/tasks/lib/task-estimate";
 import type {
+    BoardTasksCache,
     EpicColor,
-    ProjectEpic,
     Task,
-    TaskActivityChange,
+    TaskEstimate,
     TaskLinkKind,
     TaskPriority,
     TaskPullRequest,
     TaskStatus,
     TaskType,
-} from "@/features/tasks/model/types";
+} from "@/entities/task";
+import type { BoardColumn } from "@/features/boards";
 
-import { boardKeys } from "@/features/boards";
-import { resolveBoardsProvider } from "@/features/boards/api/resolve-boards-provider";
+import { taskKeys, taskMoveMutationKey } from "@/entities/task";
+import { boardKeys, resolveBoardsProvider } from "@/features/boards";
 import { isGuest } from "@/features/guest-mode";
-import { resolveLabelNames } from "@/features/labels";
-import {
-    createNotificationsForStatusChange,
-    createNotificationsForWatchers,
-    createTaskNotifications,
-} from "@/features/notifications/api/notifications-api";
-import { notifyDescriptionWatchersBestEffort } from "@/features/notifications/lib/notify-description-watchers";
-import { notifyNewMentionsBestEffort } from "@/features/notifications/lib/notify-new-mentions";
-import { planAssigneeChangeNotifications } from "@/features/notifications/lib/plan-assignee-change-notifications";
-import { planAuthorChangeNotifications } from "@/features/notifications/lib/plan-author-change-notifications";
-import { planBoardMoveWatcherNotification } from "@/features/notifications/lib/plan-board-move-watcher-notification";
-import { planDeadlineWatcherNotification } from "@/features/notifications/lib/plan-deadline-watcher-notification";
-import { planPriorityWatcherNotification } from "@/features/notifications/lib/plan-priority-watcher-notification";
-import { planSubtaskChangeNotification } from "@/features/notifications/lib/plan-subtask-change-notification";
-import { planTitleWatcherNotification } from "@/features/notifications/lib/plan-title-watcher-notification";
-import { notificationsKeys } from "@/features/notifications/model/query-keys";
-import { resolveSprintsProvider } from "@/features/sprints/api/resolve-sprints-provider";
-import { invalidateSprintBoardCaches } from "@/features/sprints/model/invalidate-sprint-board";
-import { planSprintMembershipMove } from "@/features/sprints/model/plan-sprint-membership-move";
+import { notificationsKeys } from "@/features/notifications";
 import { resolveTasksProvider } from "@/features/tasks/api/resolve-tasks-provider";
-import { insertTaskActivityEvent } from "@/features/tasks/api/task-activity-api";
-import {
-    type BoardTasksCache,
-    type TaskRecordPatch,
-} from "@/features/tasks/api/tasks-api";
-import {
-    applyDetailsToSnapshot,
-    buildTaskActivityChanges,
-    toTaskActivitySnapshot,
-} from "@/features/tasks/lib/build-task-activity-changes";
+import { type TaskRecordPatch } from "@/features/tasks/api/tasks-api";
 import {
     EPIC_RULE_TOAST_KEY,
     epicRefusalFromError,
@@ -69,7 +41,6 @@ import {
 } from "@/features/tasks/lib/reorder-tasks-in-memory";
 import {
     applyGitLinkDetails,
-    gitLinkActivityView,
     type GitLinkTarget,
 } from "@/features/tasks/lib/task-git-links";
 import {
@@ -92,10 +63,7 @@ import {
     invalidateTasksSlice,
     setTasksCache,
 } from "@/features/tasks/model/board-query-cache";
-import {
-    taskKeys,
-    taskMoveMutationKey,
-} from "@/features/tasks/model/query-keys";
+import { useTaskSprintsPort } from "@/features/tasks/model/task-sprints-port";
 import {
     createTasksRealtimeInvalidationController,
     type TasksRealtimeInvalidationController,
@@ -114,15 +82,6 @@ const taskInvalidationControllers = new Map<
     string,
     TasksRealtimeInvalidationController
 >();
-
-/** Author transfer for Notification fan-out — not an Activity feed field. */
-type AuthorNotificationChange = {
-    field: "author";
-    from: IdNameSnapshot | null;
-    to: IdNameSnapshot | null;
-};
-
-type IdNameSnapshot = { id: string; name: string };
 
 type TaskDetailsUpdate = Partial<
     Omit<
@@ -187,6 +146,7 @@ export function useBoardTasks(projectId: string, boardId: string) {
     const guest = isGuest();
     const tasksProvider = resolveTasksProvider(guest);
     const boardsProvider = resolveBoardsProvider(guest);
+    const sprintsPort = useTaskSprintsPort();
 
     const tasksQuery = useQuery({
         enabled: Boolean(projectId && boardId),
@@ -202,54 +162,13 @@ export function useBoardTasks(projectId: string, boardId: string) {
 
     const moveTaskMutation = useMutation({
         mutationFn: async ({
-            activities,
-            activity,
             updates,
         }: {
-            activities?: {
-                changes: TaskActivityChange[];
-                taskId: string;
-            }[];
-            activity?: {
-                changes: TaskActivityChange[];
-                taskId: string;
-            };
             previousCache?: BoardTasksCache;
             updates: TaskMoveUpdate[];
         }) => {
+            // Activity + Notifications: database trigger (ADR 0039).
             await tasksProvider.persistTaskMoves(boardId, updates);
-            if (guest) return;
-            const activityEntries = activities ?? (activity ? [activity] : []);
-            const snapshot = getBoardSnapshot(queryClient, projectId, boardId);
-            const doneIds = snapshot
-                ? doneColumnIdSet(snapshot.columns)
-                : new Set<string>();
-            for (const entry of activityEntries) {
-                await notifyStatusChangeBestEffort({
-                    activityChanges: entry.changes,
-                    projectId,
-                    taskId: entry.taskId,
-                });
-                const moved = lookupTaskForNotification(
-                    queryClient,
-                    projectId,
-                    boardId,
-                    entry.taskId
-                );
-                await notifySubtaskChangeBestEffort({
-                    activityChanges: entry.changes,
-                    doneColumnIds: doneIds,
-                    parentId: moved?.parentId,
-                    projectId,
-                    subtaskKey: moved?.key,
-                });
-                await recordTaskActivity({
-                    changes: entry.changes,
-                    projectId,
-                    queryClient,
-                    taskId: entry.taskId,
-                });
-            }
         },
         mutationKey: taskMoveMutationKey(projectId),
         onError: (error, variables) => {
@@ -272,6 +191,7 @@ export function useBoardTasks(projectId: string, boardId: string) {
             );
         },
         onSettled: () => {
+            invalidateTaskActivity(queryClient);
             // Guest has no Realtime — invalidate immediately.
             // Authenticated: coalesce with Realtime echo so drop animation
             // is not followed by a second sortable layout pass.
@@ -290,19 +210,12 @@ export function useBoardTasks(projectId: string, boardId: string) {
 
     const updateTaskDetailsMutation = useMutation({
         mutationFn: async ({
-            activityChanges,
-            authorChange,
             details,
             id,
-            previousDescription,
         }: {
-            activityChanges: TaskActivityChange[];
-            /** Author is not an Activity field (SPEC); still drives fan-out. */
-            authorChange?: AuthorNotificationChange | null;
             details: TaskDetailsUpdate;
             id: string;
             previousCache?: BoardTasksCache;
-            previousDescription?: string;
         }) => {
             const patch: TaskRecordPatch = {};
             if (details.title !== undefined) patch.title = details.title;
@@ -358,6 +271,8 @@ export function useBoardTasks(projectId: string, boardId: string) {
                 patch.author_id = details.author?.id ?? null;
             }
 
+            // Activity + Notifications (Mentions included): database
+            // triggers (ADR 0039).
             await tasksProvider.updateTaskDetails(
                 id,
                 patch,
@@ -365,59 +280,6 @@ export function useBoardTasks(projectId: string, boardId: string) {
                     ? undefined
                     : (details.labelIds ?? [])
             );
-
-            if (guest) {
-                return;
-            }
-
-            if (details.description !== undefined) {
-                const nextBody = details.description ?? "";
-                const previousBody = previousDescription ?? "";
-                await notifyNewMentionsBestEffort({
-                    nextBody,
-                    previousBody,
-                    source: "description",
-                    taskId: id,
-                });
-                await notifyDescriptionWatchersBestEffort({
-                    nextBody,
-                    previousBody,
-                    projectId,
-                    taskId: id,
-                });
-            }
-
-            await notifyTitleChangeBestEffort({
-                activityChanges,
-                projectId,
-                taskId: id,
-            });
-
-            await notifyPriorityChangeBestEffort({
-                activityChanges,
-                projectId,
-                taskId: id,
-            });
-
-            await notifyDeadlineChangeBestEffort({
-                activityChanges,
-                projectId,
-                taskId: id,
-            });
-
-            await notifyPersonFieldChangesBestEffort({
-                activityChanges,
-                authorChange,
-                projectId,
-                taskId: id,
-            });
-
-            await recordTaskActivity({
-                changes: activityChanges,
-                projectId,
-                queryClient,
-                taskId: id,
-            });
         },
         onError: (error, variables) => {
             if (variables.previousCache) {
@@ -435,6 +297,7 @@ export function useBoardTasks(projectId: string, boardId: string) {
         },
         onSettled: (_data, _error, variables) => {
             requestTasksRefresh(queryClient, projectId);
+            invalidateTaskActivity(queryClient);
             // Stake enroll (ADR 0028) mutates task_watchers / Guest sandbox —
             // refresh Watchers UI when Author/Assignee changes.
             if (
@@ -452,52 +315,14 @@ export function useBoardTasks(projectId: string, boardId: string) {
     });
 
     const updateTaskStatusMutation = useMutation({
-        mutationFn: async ({
-            activityChanges,
+        mutationFn: ({
             id,
             status,
         }: {
-            activityChanges: TaskActivityChange[];
             id: string;
             previousCache?: BoardTasksCache;
             status: TaskStatus;
-        }) => {
-            await tasksProvider.updateTaskRecord(id, { status });
-
-            if (guest) {
-                return;
-            }
-
-            await notifyStatusChangeBestEffort({
-                activityChanges,
-                projectId,
-                taskId: id,
-            });
-
-            const snapshot = getBoardSnapshot(queryClient, projectId, boardId);
-            const moved = lookupTaskForNotification(
-                queryClient,
-                projectId,
-                boardId,
-                id
-            );
-            await notifySubtaskChangeBestEffort({
-                activityChanges,
-                doneColumnIds: snapshot
-                    ? doneColumnIdSet(snapshot.columns)
-                    : new Set<string>(),
-                parentId: moved?.parentId,
-                projectId,
-                subtaskKey: moved?.key,
-            });
-
-            await recordTaskActivity({
-                changes: activityChanges,
-                projectId,
-                queryClient,
-                taskId: id,
-            });
-        },
+        }) => tasksProvider.updateTaskRecord(id, { status }),
         onError: (error, variables) => {
             if (variables.previousCache) {
                 queryClient.setQueryData(
@@ -519,20 +344,18 @@ export function useBoardTasks(projectId: string, boardId: string) {
         },
         onSettled: () => {
             requestTasksRefresh(queryClient, projectId);
+            invalidateTaskActivity(queryClient);
         },
     });
 
     const moveTaskToBoardMutation = useMutation({
         mutationFn: async ({
-            activityChanges,
-            sourceBoardId,
             subtaskMoves = [],
             targetBoardId,
             targetSprintId,
             targetStatus,
             taskId,
         }: {
-            activityChanges: TaskActivityChange[];
             sourceBoardId: string;
             subtaskMoves?: Array<{ targetStatus: TaskStatus; taskId: string }>;
             targetBoardId: string;
@@ -556,80 +379,19 @@ export function useBoardTasks(projectId: string, boardId: string) {
             }
 
             if (targetSprintId) {
-                const sprintsProvider = resolveSprintsProvider(guest);
-                const targetSprints =
-                    await sprintsProvider.fetchBoardSprints(targetBoardId);
-                const targetSprint = targetSprints.find(
-                    (sprint) => sprint.id === targetSprintId
-                );
-                if (
-                    !targetSprint ||
-                    (targetSprint.state !== "draft" &&
-                        targetSprint.state !== "active")
-                ) {
-                    throw new Error(
-                        "Target sprint must be a draft or active sprint on the destination board"
-                    );
-                }
-
-                const movedIds = [
-                    taskId,
-                    ...subtaskMoves.map((subtask) => subtask.taskId),
-                ];
                 const targetCache =
                     await tasksProvider.fetchBoardTasks(targetBoardId);
-                const membershipUpdates = planSprintMembershipMove({
+                await sprintsPort.assignMovedTasksToSprint({
+                    guest,
+                    targetBoardId,
                     targetSprintId,
-                    taskIds: movedIds,
-                    tasks: targetCache.tasks,
+                    targetTasks: targetCache.tasks,
+                    taskIds: [
+                        taskId,
+                        ...subtaskMoves.map((subtask) => subtask.taskId),
+                    ],
                 });
-                await sprintsProvider.assignTasksToSprint(membershipUpdates);
             }
-
-            if (guest) {
-                return;
-            }
-
-            await notifyBoardMoveBestEffort({
-                activityChanges,
-                projectId,
-                taskId,
-            });
-
-            const originSnapshot = getBoardSnapshot(
-                queryClient,
-                projectId,
-                sourceBoardId
-            );
-            const targetColumns = queryClient.getQueryData<BoardColumn[]>(
-                boardKeys.columns(projectId, targetBoardId)
-            );
-            const doneIds = new Set<string>([
-                ...(originSnapshot
-                    ? doneColumnIdSet(originSnapshot.columns)
-                    : []),
-                ...(targetColumns ? doneColumnIdSet(targetColumns) : []),
-            ]);
-            const moved = lookupTaskForNotification(
-                queryClient,
-                projectId,
-                sourceBoardId,
-                taskId
-            );
-            await notifySubtaskChangeBestEffort({
-                activityChanges,
-                doneColumnIds: doneIds,
-                parentId: moved?.parentId,
-                projectId,
-                subtaskKey: moved?.key,
-            });
-
-            await recordTaskActivity({
-                changes: activityChanges,
-                projectId,
-                queryClient,
-                taskId,
-            });
         },
         onSuccess: (_, variables) => {
             const removedIds = new Set([
@@ -654,11 +416,12 @@ export function useBoardTasks(projectId: string, boardId: string) {
                 })
             );
             invalidateBoardWorkspace(queryClient, projectId);
+            invalidateTaskActivity(queryClient);
             void queryClient.invalidateQueries({
                 queryKey: boardKeys.list(projectId),
             });
             if (variables.targetSprintId) {
-                invalidateSprintBoardCaches(
+                sprintsPort.invalidateBoardSprints(
                     queryClient,
                     projectId,
                     variables.targetBoardId
@@ -765,14 +528,6 @@ export function useBoardTasks(projectId: string, boardId: string) {
                 void queryClient.invalidateQueries({
                     queryKey: activityKey(task.parentId),
                 });
-                if (!guest) {
-                    void notifySubtaskChangeBestEffort({
-                        action: "created",
-                        parentId: task.parentId,
-                        projectId,
-                        subtaskKey: task.key,
-                    });
-                }
             }
             void queryClient.invalidateQueries({
                 queryKey: activityKey(task.id),
@@ -796,14 +551,6 @@ export function useBoardTasks(projectId: string, boardId: string) {
             void queryClient.invalidateQueries({
                 queryKey: activityKey(variables.parentId),
             });
-            if (!guest) {
-                void notifySubtaskChangeBestEffort({
-                    action: "created",
-                    parentId: variables.parentId,
-                    projectId,
-                    subtaskKey: task.key,
-                });
-            }
         },
     });
 
@@ -915,19 +662,8 @@ export function useBoardTasks(projectId: string, boardId: string) {
     });
 
     const restoreTaskMutation = useMutation({
-        mutationFn: async (taskId: string) => {
-            await tasksProvider.restoreTaskRecord(taskId, boardId);
-            if (guest) {
-                return;
-            }
-            const { error } = await insertTaskActivityEvent({
-                action: "updated",
-                changes: [{ field: "archived", from: true, to: false }],
-                projectId,
-                taskId,
-            });
-            if (error) throw error;
-        },
+        mutationFn: (taskId: string) =>
+            tasksProvider.restoreTaskRecord(taskId, boardId),
         onError: () => {
             requestTasksRefresh(queryClient, projectId);
             void queryClient.invalidateQueries({
@@ -1076,41 +812,6 @@ export function useBoardTasks(projectId: string, boardId: string) {
             dragGestureCacheReference.current = previousCache;
         }
 
-        const activities: {
-            changes: TaskActivityChange[];
-            taskId: string;
-        }[] = [];
-        for (const activeId of activeIds) {
-            const previous = snapshot.tasks.find(
-                (task) => task.id === activeId
-            );
-            const next = result.tasks.find((task) => task.id === activeId);
-            if (!previous || !next || previous.status === next.status) {
-                continue;
-            }
-            const before = toTaskActivitySnapshot(previous, {
-                labelNames: resolveLabelNames(
-                    snapshot.labels,
-                    previous.labelIds
-                ),
-                statusName: resolveStatusName(
-                    snapshot.columns,
-                    previous.status
-                ),
-            });
-            const after = {
-                ...before,
-                status: {
-                    id: next.status,
-                    name: resolveStatusName(snapshot.columns, next.status),
-                },
-            };
-            activities.push({
-                changes: buildTaskActivityChanges(before, after),
-                taskId: activeId,
-            });
-        }
-
         dragDoneRefusalToasted.current = false;
 
         setTasksCache(queryClient, projectId, boardId, (current) =>
@@ -1120,7 +821,6 @@ export function useBoardTasks(projectId: string, boardId: string) {
         if (!persist) return;
 
         moveTaskMutation.mutate({
-            activities,
             previousCache,
             updates: result.updates,
         });
@@ -1138,7 +838,7 @@ export function useBoardTasks(projectId: string, boardId: string) {
         /**
          * Persist the board task cache vs the in-progress drag gesture snapshot.
          * No-op when no live preview ran (same-column-only drags).
-         * Records status activity for every task that changed column.
+         * The database logs each column change (ADR 0039).
          */
         commitTaskDragGesture: () => {
             const previousCache = dragGestureCacheReference.current;
@@ -1157,46 +857,7 @@ export function useBoardTasks(projectId: string, boardId: string) {
             const updates = diffTaskMoveUpdates(previousCache, current);
             if (updates.length === 0) return;
 
-            const snapshot = getBoardSnapshot(queryClient, projectId, boardId);
-            const activities: {
-                changes: TaskActivityChange[];
-                taskId: string;
-            }[] = [];
-            if (snapshot) {
-                for (const next of current.tasks) {
-                    const previous = previousCache.tasks.find(
-                        (task) => task.id === next.id
-                    );
-                    if (!previous || previous.status === next.status) continue;
-                    const before = toTaskActivitySnapshot(previous, {
-                        labelNames: resolveLabelNames(
-                            snapshot.labels,
-                            previous.labelIds
-                        ),
-                        statusName: resolveStatusName(
-                            snapshot.columns,
-                            previous.status
-                        ),
-                    });
-                    const after = {
-                        ...before,
-                        status: {
-                            id: next.status,
-                            name: resolveStatusName(
-                                snapshot.columns,
-                                next.status
-                            ),
-                        },
-                    };
-                    activities.push({
-                        changes: buildTaskActivityChanges(before, after),
-                        taskId: next.id,
-                    });
-                }
-            }
-
             moveTaskMutation.mutate({
-                activities,
                 previousCache,
                 updates,
             });
@@ -1268,7 +929,6 @@ export function useBoardTasks(projectId: string, boardId: string) {
             taskId: string,
             targetBoardId: string,
             targetStatus: TaskStatus,
-            targetStatusName?: string,
             targetSprintId?: null | string
         ) => {
             const snapshot = getBoardSnapshot(queryClient, projectId, boardId);
@@ -1353,34 +1013,7 @@ export function useBoardTasks(projectId: string, boardId: string) {
                       )
                     : [];
 
-            const boards = queryClient.getQueryData<ProjectBoardRecord[]>(
-                boardKeys.list(projectId)
-            );
-            const before = toTaskActivitySnapshot(task, {
-                board: {
-                    id: sourceBoardId,
-                    name: resolveBoardName(boards, sourceBoardId),
-                },
-                labelNames: resolveLabelNames(
-                    snapshot?.labels ?? [],
-                    task.labelIds
-                ),
-                statusName: resolveStatusName(sourceColumns, task.status),
-            });
-            const after = {
-                ...before,
-                board: {
-                    id: targetBoardId,
-                    name: resolveBoardName(boards, targetBoardId),
-                },
-                status: {
-                    id: targetStatus,
-                    name: targetStatusName ?? targetStatus,
-                },
-            };
-
             await moveTaskToBoardMutation.mutateAsync({
-                activityChanges: buildTaskActivityChanges(before, after),
                 sourceBoardId,
                 subtaskMoves,
                 targetBoardId,
@@ -1449,69 +1082,9 @@ export function useBoardTasks(projectId: string, boardId: string) {
         /** True once board tasks have been fetched (including an empty list). */
         tasksReady: tasksQuery.data !== undefined,
         updateTaskDetails: (id: string, details: TaskDetailsUpdate) => {
-            const snapshot = getBoardSnapshot(queryClient, projectId, boardId);
             const previousCache = queryClient.getQueryData<BoardTasksCache>(
                 taskKeys.board(projectId, boardId)
             );
-            const previous = snapshot?.tasks.find((task) => task.id === id);
-            let activityChanges: TaskActivityChange[] = [];
-            let authorChange: AuthorNotificationChange | null = null;
-
-            if (previous && snapshot) {
-                const before = toTaskActivitySnapshot(
-                    gitLinkActivityView(previous, details.gitLink?.linkId),
-                    {
-                        labelNames: resolveLabelNames(
-                            snapshot.labels,
-                            previous.labelIds
-                        ),
-                        statusName: resolveStatusName(
-                            snapshot.columns,
-                            previous.status
-                        ),
-                    }
-                );
-                const epics = queryClient.getQueryData<ProjectEpic[]>(
-                    taskKeys.epics(projectId)
-                );
-                if (details.description !== undefined) {
-                    before.description = previous.description ?? "";
-                }
-                if (details.epicId !== undefined) {
-                    before.epic = toEpicActivityReference(
-                        previous.epicId,
-                        epics
-                    );
-                }
-                const after = applyDetailsToSnapshot(before, {
-                    assignee: details.assignee,
-                    branchName: details.branchName,
-                    deadline: details.deadline,
-                    description: details.description,
-                    epic:
-                        details.epicId === undefined
-                            ? undefined
-                            : toEpicActivityReference(details.epicId, epics),
-                    estimate: details.estimate,
-                    labelNames:
-                        details.labelIds === undefined
-                            ? undefined
-                            : resolveLabelNames(
-                                  snapshot.labels,
-                                  details.labelIds ?? []
-                              ),
-                    pr: details.pr,
-                    priority: details.priority,
-                    title: details.title,
-                    type: details.type,
-                });
-                activityChanges = buildTaskActivityChanges(before, after);
-                authorChange = buildAuthorNotificationChange(
-                    previous.author,
-                    details.author
-                );
-            }
-
             setTasksCache(queryClient, projectId, boardId, (current) => ({
                 ...current,
                 tasks: current.tasks.map((task) => {
@@ -1598,15 +1171,9 @@ export function useBoardTasks(projectId: string, boardId: string) {
                 }),
             }));
             updateTaskDetailsMutation.mutate({
-                activityChanges,
-                authorChange,
                 details,
                 id,
                 previousCache,
-                previousDescription:
-                    details.description === undefined
-                        ? undefined
-                        : (previous?.description ?? ""),
             });
         },
         updateTaskStatus: (id: string, status: TaskStatus) => {
@@ -1633,29 +1200,6 @@ export function useBoardTasks(projectId: string, boardId: string) {
                     return;
                 }
             }
-            let activityChanges: TaskActivityChange[] = [];
-
-            if (previous && snapshot && previous.status !== status) {
-                const before = toTaskActivitySnapshot(previous, {
-                    labelNames: resolveLabelNames(
-                        snapshot.labels,
-                        previous.labelIds
-                    ),
-                    statusName: resolveStatusName(
-                        snapshot.columns,
-                        previous.status
-                    ),
-                });
-                const after = {
-                    ...before,
-                    status: {
-                        id: status,
-                        name: resolveStatusName(snapshot.columns, status),
-                    },
-                };
-                activityChanges = buildTaskActivityChanges(before, after);
-            }
-
             setTasksCache(queryClient, projectId, boardId, (current) => ({
                 ...current,
                 tasks: current.tasks.map((task) =>
@@ -1663,7 +1207,6 @@ export function useBoardTasks(projectId: string, boardId: string) {
                 ),
             }));
             updateTaskStatusMutation.mutate({
-                activityChanges,
                 id,
                 previousCache,
                 status,
@@ -1685,22 +1228,6 @@ function applyTaskUpdates(
         taskPositions: new Map([...cache.taskPositions, ...positionById]),
         tasks,
     };
-}
-
-function buildAuthorNotificationChange(
-    previousAuthor: Task["author"] | undefined,
-    nextAuthor: TaskDetailsUpdate["author"]
-): AuthorNotificationChange | null {
-    if (nextAuthor === undefined) return null;
-
-    const from = previousAuthor
-        ? { id: previousAuthor.id, name: previousAuthor.name }
-        : null;
-    const to = nextAuthor ? { id: nextAuthor.id, name: nextAuthor.name } : null;
-
-    if ((from?.id ?? null) === (to?.id ?? null)) return null;
-
-    return { field: "author", from, to };
 }
 
 function collectCachedTasks(
@@ -1846,231 +1373,11 @@ function ensureTasksInvalidationController(
     return controller;
 }
 
-function extractStatusTransition(
-    activityChanges: TaskActivityChange[]
-): null | { from: IdNameSnapshot; to: IdNameSnapshot } {
-    const change = activityChanges.find((entry) => entry.field === "status");
-    if (!change) return null;
-    if (!isIdNameSnapshot(change.from) || !isIdNameSnapshot(change.to)) {
-        return null;
-    }
-    return { from: change.from, to: change.to };
-}
-
-function isIdNameSnapshot(value: unknown): value is IdNameSnapshot {
-    if (!value || typeof value !== "object") return false;
-    const snapshot = value as { id?: unknown; name?: unknown };
-    return typeof snapshot.id === "string" && typeof snapshot.name === "string";
-}
-
-function lookupTaskForNotification(
-    queryClient: QueryClient,
-    projectId: string,
-    boardId: string,
-    taskId: string
-): Task | undefined {
-    return getBoardSnapshot(queryClient, projectId, boardId)?.tasks.find(
-        (task) => task.id === taskId
-    );
-}
-
-async function notifyBoardMoveBestEffort(input: {
-    activityChanges: TaskActivityChange[];
-    projectId: string;
-    taskId: string;
-}) {
-    const event = planBoardMoveWatcherNotification(input.activityChanges);
-    if (!event) return;
-
-    try {
-        await createNotificationsForWatchers({
-            kind: "board_move",
-            metadata: event.metadata,
-            projectId: input.projectId,
-            taskId: input.taskId,
-        });
-    } catch {
-        // Best-effort: never block the primary task mutation.
-    }
-}
-
-async function notifyDeadlineChangeBestEffort(input: {
-    activityChanges: TaskActivityChange[];
-    projectId: string;
-    taskId: string;
-}) {
-    const event = planDeadlineWatcherNotification(input.activityChanges);
-    if (!event) return;
-
-    try {
-        await createNotificationsForWatchers({
-            kind: "deadline_change",
-            metadata: event.metadata,
-            projectId: input.projectId,
-            taskId: input.taskId,
-        });
-    } catch {
-        // Best-effort: never block the primary task mutation.
-    }
-}
-
-async function notifyPersonFieldChangesBestEffort(input: {
-    activityChanges: TaskActivityChange[];
-    authorChange?: AuthorNotificationChange | null;
-    projectId: string;
-    taskId: string;
-}) {
-    const events = [
-        ...planAssigneeChangeNotifications(input.activityChanges),
-        ...planAuthorChangeNotifications(
-            input.authorChange ? [input.authorChange] : []
-        ),
-    ];
-    if (events.length === 0) return;
-
-    try {
-        await createTaskNotifications({
-            events,
-            projectId: input.projectId,
-            taskId: input.taskId,
-        });
-    } catch {
-        // Best-effort: never block the primary task mutation.
-    }
-}
-
-async function notifyPriorityChangeBestEffort(input: {
-    activityChanges: TaskActivityChange[];
-    projectId: string;
-    taskId: string;
-}) {
-    const event = planPriorityWatcherNotification(input.activityChanges);
-    if (!event) return;
-
-    try {
-        await createNotificationsForWatchers({
-            kind: "priority_change",
-            metadata: event.metadata,
-            projectId: input.projectId,
-            taskId: input.taskId,
-        });
-    } catch {
-        // Best-effort: never block the primary task mutation.
-    }
-}
-
-async function notifyStatusChangeBestEffort(input: {
-    activityChanges: TaskActivityChange[];
-    projectId: string;
-    taskId: string;
-}) {
-    const transition = extractStatusTransition(input.activityChanges);
-    if (!transition) return;
-
-    try {
-        await createNotificationsForStatusChange({
-            metadata: {
-                from: transition.from,
-                source: "app",
-                to: transition.to,
-            },
-            projectId: input.projectId,
-            taskId: input.taskId,
-        });
-    } catch {
-        // Best-effort: never block the primary task mutation.
-    }
-}
-
-async function notifySubtaskChangeBestEffort(input: {
-    action?: "created";
-    activityChanges?: TaskActivityChange[];
-    doneColumnIds?: Set<string>;
-    parentId?: string;
-    projectId: string;
-    subtaskKey?: string;
-}) {
-    const event =
-        input.action === "created"
-            ? planSubtaskChangeNotification({
-                  action: "created",
-                  parentId: input.parentId,
-                  subtaskKey: input.subtaskKey ?? "",
-              })
-            : planSubtaskClosedFromActivity(input);
-    if (!event || !input.parentId) return;
-
-    try {
-        await createTaskNotifications({
-            events: [event],
-            projectId: input.projectId,
-            taskId: input.parentId,
-        });
-    } catch {
-        // Best-effort: never block the primary task mutation.
-    }
-}
-
-async function notifyTitleChangeBestEffort(input: {
-    activityChanges: TaskActivityChange[];
-    projectId: string;
-    taskId: string;
-}) {
-    const event = planTitleWatcherNotification(input.activityChanges);
-    if (!event) return;
-
-    try {
-        await createNotificationsForWatchers({
-            kind: "title_change",
-            metadata: event.metadata,
-            projectId: input.projectId,
-            taskId: input.taskId,
-        });
-    } catch {
-        // Best-effort: never block the primary task mutation.
-    }
-}
-
-function planSubtaskClosedFromActivity(input: {
-    activityChanges?: TaskActivityChange[];
-    doneColumnIds?: Set<string>;
-    parentId?: string;
-    subtaskKey?: string;
-}) {
-    const transition = extractStatusTransition(input.activityChanges ?? []);
-    if (!transition || !input.doneColumnIds) return;
-
-    return planSubtaskChangeNotification({
-        action: "closed",
-        fromDone: input.doneColumnIds.has(transition.from.id),
-        parentId: input.parentId,
-        subtaskKey: input.subtaskKey ?? "",
-        toDone: input.doneColumnIds.has(transition.to.id),
+/** The drawer's Activity feeds: the database wrote their rows with the write. */
+function invalidateTaskActivity(queryClient: QueryClient) {
+    void queryClient.invalidateQueries({
+        queryKey: [...taskKeys.all, "activity"],
     });
-}
-
-async function recordTaskActivity(input: {
-    changes: TaskActivityChange[];
-    projectId: string;
-    queryClient: QueryClient;
-    taskId: string;
-}) {
-    if (input.changes.length === 0) return;
-
-    try {
-        const { error } = await insertTaskActivityEvent({
-            action: "task_updated",
-            changes: input.changes,
-            projectId: input.projectId,
-            taskId: input.taskId,
-        });
-        if (error) return;
-        void input.queryClient.invalidateQueries({
-            queryKey: activityKey(input.taskId),
-        });
-    } catch {
-        // Activity is best-effort — never block the primary task write.
-    }
 }
 
 function releaseTasksChannel(projectId: string) {
@@ -2102,17 +1409,6 @@ function requestTasksRefresh(queryClient: QueryClient, projectId: string) {
         return;
     }
     void invalidateTasksSlice(queryClient, projectId);
-}
-
-function resolveBoardName(
-    boards: ProjectBoardRecord[] | undefined,
-    id: string
-) {
-    return boards?.find((board) => board.id === id)?.name ?? id;
-}
-
-function resolveStatusName(columns: BoardColumn[], status: TaskStatus) {
-    return columns.find((column) => column.id === status)?.name ?? status;
 }
 
 function subscribeTasksChannel(
@@ -2162,14 +1458,4 @@ function subscribeTasksChannel(
 
     taskChannels.set(projectId, { channel, subscribers: 1 });
     return () => releaseTasksChannel(projectId);
-}
-
-/** Activity payload for an Epic membership change. */
-function toEpicActivityReference(
-    epicId: null | string | undefined,
-    epics: readonly ProjectEpic[] | undefined
-): null | { key: string; title: string } {
-    if (!epicId) return null;
-    const epic = epics?.find((item) => item.id === epicId);
-    return epic ? { key: epic.key, title: epic.title } : null;
 }

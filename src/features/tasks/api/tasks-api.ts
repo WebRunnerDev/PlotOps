@@ -1,19 +1,20 @@
-import type { BoardColumn } from "@/features/boards";
-import type { ProjectLabel } from "@/features/labels";
-import type { TaskEstimate } from "@/features/tasks/lib/task-estimate";
 import type {
+    BoardTasksCache,
     EpicColor,
     ProjectEpic,
     Task,
+    TaskEstimate,
     TaskLinkKind,
     TaskPriority,
     TaskStatus,
     TaskType,
     TeamTask,
-} from "@/features/tasks/model/types";
+} from "@/entities/task";
+import type { BoardColumn } from "@/features/boards";
+import type { ProjectLabel } from "@/features/labels";
 
+import { parseTaskEstimate } from "@/entities/task";
 import { fetchBoardColumnIds } from "@/features/boards";
-import { parseTaskEstimate } from "@/features/tasks/lib/task-estimate";
 import { TASK_TITLE_MAX_LENGTH } from "@/features/tasks/model/constants";
 import { resolveRestoreTaskStatus } from "@/features/tasks/model/resolve-restore-task-status";
 import { asJson } from "@/shared/api/database";
@@ -32,11 +33,6 @@ import {
     teamTaskColumnKey,
     withResolvedParentKeys,
 } from "./board-mappers";
-
-export type BoardTasksCache = {
-    taskPositions: Map<string, number>;
-    tasks: Task[];
-};
 
 export type ProjectBoard = {
     columns: BoardColumn[];

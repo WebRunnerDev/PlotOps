@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 
-import { CiCdPage } from "@/features/ci-cd";
+import { CiCdPage } from "@/features/ci-cd/ui";
 
 export const Route = createFileRoute("/(main)/projects/$projectId/ci-cd")({
     component: ProjectCiCdRoute,

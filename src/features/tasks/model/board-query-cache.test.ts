@@ -1,13 +1,13 @@
 import { QueryClient } from "@tanstack/react-query";
 import { describe, expect, it } from "vitest";
 
+import type { Task } from "@/entities/task";
 import type { BoardColumn } from "@/features/boards";
 import type { ProjectLabel } from "@/features/labels";
-import type { Task } from "@/features/tasks";
 
+import { taskKeys } from "@/entities/task";
 import { boardKeys } from "@/features/boards";
 import { labelKeys } from "@/features/labels";
-import { taskKeys } from "@/features/tasks";
 
 import {
     composeProjectBoard,

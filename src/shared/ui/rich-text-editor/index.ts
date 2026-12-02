@@ -4,6 +4,8 @@ export {
     richTextToPlainText,
     toEditorContent,
 } from "./content";
+export type { ImageSourceResolver } from "./image-source";
+export { ImageSourceResolverProvider } from "./image-source";
 export { preloadRichTextEditor, RichTextEditor } from "./lazy-rich-text-editor";
 export type { MentionCandidate } from "./mention-candidate";
 export { MENTION_DISPLAY_CHAR } from "./mention-candidate";

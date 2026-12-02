@@ -3,20 +3,22 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 
-import { fetchGitHubAuthenticatedUser } from "@/features/auth/lib/fetch-github-authenticated-user";
-import { githubLoginFromUser } from "@/features/auth/lib/user-display";
-import { useAuth } from "@/features/auth/model/use-auth";
-import { useTurnstileToken } from "@/features/auth/ui/use-turnstile-token";
+import {
+    fetchGitHubAuthenticatedUser,
+    githubLoginFromUser,
+    useAuth,
+} from "@/features/auth";
+import { useTurnstileToken } from "@/features/auth/ui";
 import { fetchRepoCollaborators } from "@/features/projects/api/github-api";
 import { planCollaboratorSuggestions } from "@/features/projects/lib/plan-collaborator-suggestions";
-import { inviteUrl } from "@/features/teams/api/team-members-api";
 import {
+    inviteUrl,
     useCreateTeamInvite,
     useTeam,
     useTeamInvites,
     useTeamMembers,
     useTeamOwnerProfile,
-} from "@/features/teams/model/use-team-members";
+} from "@/features/teams";
 import { Avatar, AvatarFallback, AvatarImage } from "@/shared/shadcn/ui/avatar";
 import { Badge } from "@/shared/shadcn/ui/badge";
 import { Button } from "@/shared/shadcn/ui/button";
