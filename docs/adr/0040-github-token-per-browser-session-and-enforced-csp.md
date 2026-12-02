@@ -1,0 +1,17 @@
+# GitHub token lives for one browser session; CSP is enforced
+
+The GitHub `provider_token` (OAuth scope `repo read:user`) sat in localStorage with no expiry, and the CSP shipped as `Content-Security-Policy-Report-Only`. Any future XSS (a dependency, a TipTap extension, a render bug) could read `plotops_github_provider_token` and get write access to every private repository of the victim, at any time later. This is TASK-169 (audit SEC-5).
+
+## Decision
+
+- **Token in memory + sessionStorage** (`src/features/auth/model/github-token.ts`). A reload keeps it; closing the browser session drops it. Nothing is written to localStorage, and a token left there by an older build is moved into sessionStorage once, then deleted, so the rollout does not make everyone reconnect.
+- **Handoff between tabs** over a `BroadcastChannel`: a tab that boots without a token asks; a tab holding one for the same PlotOps user answers. A fresh token (GitHub sign-in, reconnect) is pushed to the other tabs. A tab adopts a token only for the user it is signed in as. Any script of the origin can ask, but such a script can already read the token in the tab that holds it, so the handoff adds no exposure. What changes is the window: the token exists only while a PlotOps tab is open.
+- **CSP enforced** (`public/_headers`) with violation reports: `Reporting-Endpoints` + `report-to`, plus `report-uri` for browsers without `report-to`, to the `csp-report` Edge Function (`verify_jwt = false`), which writes one JSON log line per violation and stores nothing. URLs lose query and fragment before logging.
+- **Cloudflare edge injections.** The Web Analytics beacon is allowed (`script-src https://static.cloudflareinsights.com`, `connect-src https://cloudflareinsights.com`). The inline JavaScript-detections script that Bot Fight Mode injects stays blocked. Its contents change per request, so a hash cannot allow it, and a static `_headers` file cannot carry a nonce. Cloudflare documents that a blocked script only marks `js_detection` as not passed ("Enforcement against bots does not occur"), and Bot Fight Mode cannot turn it off, so `csp-report` drops its reports by their `'report-sample'` prefix.
+- **Scopes stay `repo read:user`.** An OAuth App has no narrower scope that still covers private repositories: `repo` is the only one, and ADR 0022 needs write (Open, Merge, Close, Reopen, Approve, Request review). The narrower option is a GitHub App user access token. It is limited to the App's permissions (`pull_requests: write`, `contents: read`, `actions: read`, `metadata`) and to repositories where the App is installed, which ADR 0035 already expects. It also expires after 8 h. That is a separate change, not part of this one: sign-in would move to the App's OAuth credentials (a spike must confirm that Supabase's GitHub provider works with them), and refreshing an expiring token needs the client secret, so an Edge Function has to do it.
+
+## Consequences
+
+- After the browser is closed and reopened, users who signed in with GitHub see the reconnect prompt before Git features work again; the Supabase session itself still persists.
+- A CSP regression now breaks the page instead of logging. `e2e/security-headers.spec.ts` fails on any violation in login, Board, rich-text editor and CI/CD; production violations appear in Supabase Dashboard → Edge Functions → `csp-report` → Logs.
+- Preview deploys only report when their origin is in the `CORS_ALLOWED_ORIGINS` secret: the Reporting API sends a CORS preflight.

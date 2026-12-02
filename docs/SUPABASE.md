@@ -305,12 +305,13 @@ npx supabase functions list --project-ref ijcelrdcygzyzhcijkhe -o json \
   | node scripts/edge-deploy-check.ts --project-ref ijcelrdcygzyzhcijkhe
 ```
 
-| Function            | JWT                        | Purpose                                                                                                                                                             |
-| ------------------- | -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `github-app-status` | On (`verify_jwt = true`)   | GitHub App installed? per Repository for Project Settings → Repositories — see [`docs/github-webhook-setup.md`](github-webhook-setup.md#5-app-status)               |
-| `github-backfill`   | On (`verify_jwt = true`)   | Auto-link open branches / PRs that carry a task key (drawer refresh, Repository connect) — see [`docs/github-webhook-setup.md`](github-webhook-setup.md#6-backfill) |
-| `github-webhook`    | Off (`verify_jwt = false`) | GitHub App PR merge → Task column sync — see [`docs/github-webhook-setup.md`](github-webhook-setup.md)                                                              |
-| `send-team-invite`  | On (`verify_jwt = true`)   | Best-effort Resend email for **email-kind** Team invites (copy-link remains primary)                                                                                |
+| Function            | JWT                        | Purpose                                                                                                                                                                                                                  |
+| ------------------- | -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `csp-report`        | Off (`verify_jwt = false`) | Logs CSP violation reports the browser sends (`report-to` / `report-uri` in `public/_headers`) — one JSON line per violation, nothing stored ([ADR 0040](adr/0040-github-token-per-browser-session-and-enforced-csp.md)) |
+| `github-app-status` | On (`verify_jwt = true`)   | GitHub App installed? per Repository for Project Settings → Repositories — see [`docs/github-webhook-setup.md`](github-webhook-setup.md#5-app-status)                                                                    |
+| `github-backfill`   | On (`verify_jwt = true`)   | Auto-link open branches / PRs that carry a task key (drawer refresh, Repository connect) — see [`docs/github-webhook-setup.md`](github-webhook-setup.md#6-backfill)                                                      |
+| `github-webhook`    | Off (`verify_jwt = false`) | GitHub App PR merge → Task column sync — see [`docs/github-webhook-setup.md`](github-webhook-setup.md)                                                                                                                   |
+| `send-team-invite`  | On (`verify_jwt = true`)   | Best-effort Resend email for **email-kind** Team invites (copy-link remains primary)                                                                                                                                     |
 
 ### Edge Function secrets
 

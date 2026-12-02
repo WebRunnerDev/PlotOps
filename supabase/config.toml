@@ -463,6 +463,11 @@ import_map = "./functions/github-app-status/deno.json"
 verify_jwt = true
 import_map = "./functions/github-backfill/deno.json"
 
+# Browsers POST CSP violation reports without credentials (TASK-169).
+[functions.csp-report]
+verify_jwt = false
+import_map = "./functions/csp-report/deno.json"
+
 # Callers must be signed-in users; JWT verified by the gateway (BUG-163).
 [functions.verify-github-repositories]
 verify_jwt = true
