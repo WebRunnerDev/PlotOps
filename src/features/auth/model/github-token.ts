@@ -8,22 +8,60 @@
  * without a token asks, a tab that holds one for the same PlotOps user
  * answers. A fresh token (GitHub sign-in / reconnect) is pushed to the other
  * tabs as well.
+ *
+ * A GitHub App user token (TASK-180) expires after 8 h and comes with a
+ * single-use refresh token. Both live here, side by side, for the same
+ * browser session. Shortly before expiry the tab refreshes the pair through
+ * the `github-token-refresh` Edge Function (only it holds the App's client
+ * secret) and hands the new pair to the other tabs. A Web Lock lets one tab
+ * refresh at a time, because a spent refresh token never works again.
  */
 const STORAGE_KEY = "plotops_github_provider_token";
 const CHANNEL_NAME = "plotops_github_provider_token";
 const GITHUB_USER_URL = "https://api.github.com/user";
+const REFRESH_LOCK_NAME = "plotops_github_token_refresh";
+/** GitHub App user tokens live 8 h; GitHub does not tell us more at sign-in. */
+export const GITHUB_APP_TOKEN_LIFETIME_MS = 8 * 60 * 60 * 1000;
+/** Refresh this long before expiry, so requests never meet a dead token. */
+export const REFRESH_AHEAD_MS = 10 * 60 * 1000;
+/** After a transient refresh failure (network, GitHub down), try again. */
+export const REFRESH_RETRY_MS = 60 * 1000;
+/** How long a tab whose refresh token was spent waits for another tab's pair. */
+export const HANDOFF_WAIT_MS = 1500;
+
+export type GitHubTokenRefresher = (
+    refreshToken: string
+) => Promise<GitHubTokenRefreshResult>;
+
+export type GitHubTokenRefreshResult =
+    | {
+          accessToken: string;
+          expiresInSec: number;
+          refreshToken: string;
+          status: "refreshed";
+      }
+    | { status: "rejected" | "unavailable" };
 
 type StoredToken = {
+    /** Epoch ms; only for GitHub App tokens, which expire. */
+    expiresAt?: number;
     ownerUserId: string;
+    /** GitHub App refresh token (`ghr_…`); absent for OAuth App tokens. */
+    refreshToken?: string;
     token: string;
 };
 
 type TokenMessage =
-    | { token: string; type: "token"; userId: string }
+    | (Omit<StoredToken, "ownerUserId"> & { type: "token"; userId: string })
     | { type: "request"; userId: string };
 
 let memoryToken: null | string = null;
 let memoryOwnerUserId: null | string = null;
+let memoryRefreshToken: null | string = null;
+let memoryExpiresAt: null | number = null;
+let refresher: GitHubTokenRefresher | null = null;
+let refreshTimer: null | ReturnType<typeof setTimeout> = null;
+let refreshInFlight: null | Promise<null | string> = null;
 /** PlotOps user this tab is signed in as — the only owner it adopts tokens for. */
 let activeUserId: null | string = null;
 let channel: BroadcastChannel | null | undefined;
@@ -33,14 +71,8 @@ const listeners = new Set<() => void>();
 // retainGitHubAccessTokenForUser(currentUserId) / setGitHubAccessToken.
 
 export function clearGitHubAccessToken() {
-    const hadToken = memoryToken !== null || readStoredToken() !== null;
-    memoryToken = null;
-    memoryOwnerUserId = null;
     activeUserId = null;
-    writeStoredToken(null);
-    if (hadToken) {
-        notifyListeners();
-    }
+    dropToken();
 }
 
 export function getGitHubAccessToken(): null | string {
@@ -49,6 +81,24 @@ export function getGitHubAccessToken(): null | string {
 
 export function getGitHubAccessTokenOwnerId(): null | string {
     return memoryOwnerUserId;
+}
+
+/** True while the cached token is a GitHub App token that can be refreshed. */
+export function hasGitHubRefreshToken(): boolean {
+    return memoryRefreshToken !== null;
+}
+
+/**
+ * Trade the refresh token for a new pair (GitHub App tokens only). Resolves
+ * to the token to use, or `null` when there is none: no refresh token, a
+ * transient failure (retried on a timer), or a refresh token GitHub refused,
+ * which also drops the token so the reconnect prompt shows.
+ */
+export function refreshGitHubAccessToken(): Promise<null | string> {
+    refreshInFlight ??= runRefresh().finally(() => {
+        refreshInFlight = null;
+    });
+    return refreshInFlight;
 }
 
 /**
@@ -73,14 +123,35 @@ export function retainGitHubAccessTokenForUser(userId: string): null | string {
     return memoryToken;
 }
 
-export function setGitHubAccessToken(token: string, ownerUserId: string) {
+/**
+ * Store a token fresh from GitHub sign-in or reconnect. Pass the session's
+ * `provider_refresh_token` for a GitHub App token, so it can be refreshed.
+ */
+export function setGitHubAccessToken(
+    token: string,
+    ownerUserId: string,
+    refreshToken?: null | string
+) {
     activeUserId = ownerUserId;
     if (memoryToken === token && memoryOwnerUserId === ownerUserId) {
-        writeStoredToken({ ownerUserId, token });
+        writeStoredToken(currentStoredToken());
         return;
     }
-    adoptToken(token, ownerUserId);
-    postMessage({ token, type: "token", userId: ownerUserId });
+    const pair: StoredToken = refreshToken
+        ? {
+              expiresAt: Date.now() + GITHUB_APP_TOKEN_LIFETIME_MS,
+              ownerUserId,
+              refreshToken,
+              token,
+          }
+        : { ownerUserId, token };
+    adoptToken(pair);
+    broadcastToken(pair);
+}
+
+/** Wired once at app start (`auth-provider`) to the Edge Function call. */
+export function setGitHubTokenRefresher(next: GitHubTokenRefresher | null) {
+    refresher = next;
 }
 
 export function subscribeGitHubAccessToken(listener: () => void): () => void {
@@ -119,11 +190,50 @@ export async function validateGitHubAccessToken(
     }
 }
 
-function adoptToken(token: string, ownerUserId: string) {
-    memoryToken = token;
-    memoryOwnerUserId = ownerUserId;
-    writeStoredToken({ ownerUserId, token });
+function adoptToken(pair: StoredToken) {
+    memoryToken = pair.token;
+    memoryOwnerUserId = pair.ownerUserId;
+    memoryRefreshToken = pair.refreshToken ?? null;
+    memoryExpiresAt = pair.expiresAt ?? null;
+    writeStoredToken(pair);
+    scheduleRefresh();
     notifyListeners();
+}
+
+function broadcastToken(pair: StoredToken) {
+    const { ownerUserId, ...rest } = pair;
+    postMessage({ ...rest, type: "token", userId: ownerUserId });
+}
+
+function cancelScheduledRefresh() {
+    if (refreshTimer !== null) {
+        clearTimeout(refreshTimer);
+        refreshTimer = null;
+    }
+}
+
+function currentStoredToken(): null | StoredToken {
+    if (!memoryToken || !memoryOwnerUserId) return null;
+    return {
+        ownerUserId: memoryOwnerUserId,
+        token: memoryToken,
+        ...(memoryRefreshToken ? { refreshToken: memoryRefreshToken } : {}),
+        ...(memoryExpiresAt === null ? {} : { expiresAt: memoryExpiresAt }),
+    };
+}
+
+/** Forget the token (memory + storage) but stay bound to the active user. */
+function dropToken() {
+    const hadToken = memoryToken !== null || readStoredToken() !== null;
+    memoryToken = null;
+    memoryOwnerUserId = null;
+    memoryRefreshToken = null;
+    memoryExpiresAt = null;
+    cancelScheduledRefresh();
+    writeStoredToken(null);
+    if (hadToken) {
+        notifyListeners();
+    }
 }
 
 /** Lazily opened; `null` where BroadcastChannel does not exist (SSG). */
@@ -147,12 +257,9 @@ function handleMessage(data: unknown) {
     if (!message) return;
 
     if (message.type === "request") {
-        if (memoryToken && memoryOwnerUserId === message.userId) {
-            postMessage({
-                token: memoryToken,
-                type: "token",
-                userId: message.userId,
-            });
+        const current = currentStoredToken();
+        if (current && current.ownerUserId === message.userId) {
+            broadcastToken(current);
         }
         return;
     }
@@ -160,13 +267,20 @@ function handleMessage(data: unknown) {
     if (message.userId !== activeUserId || message.token === memoryToken) {
         return;
     }
-    adoptToken(message.token, message.userId);
+    adoptToken({
+        ...parseRefreshFields(message),
+        ownerUserId: message.userId,
+        token: message.token,
+    });
 }
 
 function hydrateFromStorage() {
     const stored = readStoredToken() ?? migrateLegacyLocalToken();
     memoryToken = stored?.token ?? null;
     memoryOwnerUserId = stored?.ownerUserId ?? null;
+    memoryRefreshToken = stored?.refreshToken ?? null;
+    memoryExpiresAt = stored?.expiresAt ?? null;
+    scheduleRefresh();
 }
 
 /**
@@ -195,13 +309,30 @@ function notifyListeners() {
 
 function parseMessage(data: unknown): null | TokenMessage {
     if (!data || typeof data !== "object") return null;
-    const { token, type, userId } = data as Record<string, unknown>;
+    const record = data as Record<string, unknown>;
+    const { token, type, userId } = record;
     if (typeof userId !== "string" || userId.length === 0) return null;
     if (type === "request") return { type, userId };
     if (type === "token" && typeof token === "string" && token.length > 0) {
-        return { token, type, userId };
+        return { ...parseRefreshFields(record), token, type, userId };
     }
     return null;
+}
+
+/** Optional GitHub App fields; both or neither. */
+function parseRefreshFields(
+    record: Record<string, unknown>
+): Pick<StoredToken, "expiresAt" | "refreshToken"> {
+    const { expiresAt, refreshToken } = record;
+    if (
+        typeof refreshToken === "string" &&
+        refreshToken.length > 0 &&
+        typeof expiresAt === "number" &&
+        Number.isFinite(expiresAt)
+    ) {
+        return { expiresAt, refreshToken };
+    }
+    return {};
 }
 
 function parseStoredToken(raw: null | string): null | StoredToken {
@@ -218,7 +349,11 @@ function parseStoredToken(raw: null | string): null | StoredToken {
             parsed.token.length > 0 &&
             parsed.ownerUserId.length > 0
         ) {
-            return { ownerUserId: parsed.ownerUserId, token: parsed.token };
+            return {
+                ...parseRefreshFields(parsed as Record<string, unknown>),
+                ownerUserId: parsed.ownerUserId,
+                token: parsed.token,
+            };
         }
     } catch {
         // Legacy plain-string tokens are unbound — discard.
@@ -244,6 +379,88 @@ function readStoredToken(): null | StoredToken {
     } catch {
         return null;
     }
+}
+
+async function runRefresh(): Promise<null | string> {
+    const startToken = memoryToken;
+    const owner = memoryOwnerUserId;
+    if (!startToken || !owner || !memoryRefreshToken || !refresher) {
+        return null;
+    }
+    return withRefreshLock(async () => {
+        // Another tab refreshed while this one waited for the lock.
+        if (memoryToken !== startToken) return memoryToken;
+        const refreshToken = memoryRefreshToken;
+        if (!refreshToken || !refresher) return null;
+
+        const result = await refresher(refreshToken);
+        // Signed out, switched account or adopted another tab's pair meanwhile.
+        if (memoryToken !== startToken || memoryOwnerUserId !== owner) {
+            return memoryToken;
+        }
+
+        if (result.status === "refreshed") {
+            const pair: StoredToken = {
+                expiresAt: Date.now() + result.expiresInSec * 1000,
+                ownerUserId: owner,
+                refreshToken: result.refreshToken,
+                token: result.accessToken,
+            };
+            adoptToken(pair);
+            broadcastToken(pair);
+            return pair.token;
+        }
+        if (result.status === "unavailable") {
+            scheduleRefresh(REFRESH_RETRY_MS);
+            return null;
+        }
+        // Rejected: maybe another tab spent this refresh token a moment ago
+        // and its new pair is still on the way.
+        if (await waitForHandoff(owner, startToken)) return memoryToken;
+        if (memoryToken === startToken) dropToken();
+        return null;
+    });
+}
+
+/**
+ * Arm the refresh timer for the current pair: `REFRESH_AHEAD_MS` before
+ * expiry, or after `delayMs` when retrying a failed refresh.
+ */
+function scheduleRefresh(delayMs?: number) {
+    cancelScheduledRefresh();
+    if (memoryExpiresAt === null || !memoryRefreshToken) return;
+    const delay =
+        delayMs ?? Math.max(0, memoryExpiresAt - REFRESH_AHEAD_MS - Date.now());
+    refreshTimer = setTimeout(() => {
+        refreshTimer = null;
+        void refreshGitHubAccessToken();
+    }, delay);
+    // Node (Vitest) would otherwise wait for the timer before exiting.
+    (refreshTimer as { unref?: () => void }).unref?.();
+}
+
+/** Ask the other tabs for their pair; true once a different token arrives. */
+function waitForHandoff(userId: string, previousToken: string) {
+    return new Promise<boolean>((resolve) => {
+        const check = () => {
+            if (memoryToken !== previousToken) finish(true);
+        };
+        const timer = setTimeout(() => finish(false), HANDOFF_WAIT_MS);
+        function finish(handedOver: boolean) {
+            clearTimeout(timer);
+            listeners.delete(check);
+            resolve(handedOver);
+        }
+        listeners.add(check);
+        postMessage({ type: "request", userId });
+    });
+}
+
+/** One refresh at a time across the browser's tabs, where Web Locks exist. */
+async function withRefreshLock<T>(task: () => Promise<T>): Promise<T> {
+    const locks = (globalThis.navigator as Navigator | undefined)?.locks;
+    if (!locks) return task();
+    return locks.request(REFRESH_LOCK_NAME, task);
 }
 
 function writeStoredToken(payload: null | StoredToken) {

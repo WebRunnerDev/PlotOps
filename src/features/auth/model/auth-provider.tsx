@@ -18,12 +18,16 @@ import type {
 } from "@/features/auth/model/types";
 
 import { signOut as signOutApi } from "@/features/auth/api/auth-api";
+import { refreshGitHubTokenPair } from "@/features/auth/api/github-token-refresh-api";
 import {
     ensureUserProfile,
     fetchOwnProfile,
     type UserProfile,
 } from "@/features/auth/api/profile-api";
-import { githubProviderTokenFromSession } from "@/features/auth/lib/github-provider-token";
+import {
+    githubProviderRefreshTokenFromSession,
+    githubProviderTokenFromSession,
+} from "@/features/auth/lib/github-provider-token";
 import { oauthBootSnapshot } from "@/features/auth/lib/oauth-boot-snapshot";
 import { shouldFinishAuthBoot } from "@/features/auth/lib/oauth-callback-url";
 import { isProfileNamesComplete } from "@/features/auth/lib/user-display";
@@ -32,8 +36,11 @@ import { AuthContext } from "@/features/auth/model/auth-context";
 import {
     clearGitHubAccessToken,
     getGitHubAccessToken,
+    hasGitHubRefreshToken,
+    refreshGitHubAccessToken,
     retainGitHubAccessTokenForUser,
     setGitHubAccessToken,
+    setGitHubTokenRefresher,
     subscribeGitHubAccessToken,
     validateGitHubAccessToken,
 } from "@/features/auth/model/github-token";
@@ -71,6 +78,7 @@ export function AuthProvider({
         getGitHubAccessToken,
         () => null
     );
+
     const profileLoadGate = useMemo(() => createAsyncGenerationGate(), []);
     const authEventGate = useMemo(() => createAsyncGenerationGate(), []);
     const identityCacheReset = useMemo(
@@ -218,7 +226,11 @@ export function AuthProvider({
             const githubToken = githubProviderTokenFromSession(nextSession);
 
             if (githubToken) {
-                setGitHubAccessToken(githubToken, userId);
+                setGitHubAccessToken(
+                    githubToken,
+                    userId,
+                    githubProviderRefreshTokenFromSession(nextSession)
+                );
                 return;
             }
 
@@ -229,8 +241,12 @@ export function AuthProvider({
                 cached,
                 abortController.signal
             );
+            if (!mounted || valid) return;
+            // An expired GitHub App token comes back through its refresh token.
+            const refreshed = await refreshGitHubAccessToken();
             if (!mounted) return;
-            if (!valid) {
+            // A refresh that failed only for now keeps the pair; it retries.
+            if (!refreshed && !hasGitHubRefreshToken()) {
                 clearGitHubAccessToken();
             }
         }
@@ -384,6 +400,15 @@ export function AuthProvider({
             subscription.unsubscribe();
         };
     }, [applySessionUser, authEventGate, bootAttempt, loadProfile]);
+
+    // GitHub App tokens expire; the Edge Function holds the secret to refresh
+    // them. Runs in the same commit as the boot effect, before its awaits.
+    useEffect(() => {
+        setGitHubTokenRefresher(refreshGitHubTokenPair);
+        return () => {
+            setGitHubTokenRefresher(null);
+        };
+    }, []);
 
     // Boot without a session never calls applySessionUser: record the settled
     // identity so the first sign-in after it still clears the cache.

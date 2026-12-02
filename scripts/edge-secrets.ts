@@ -56,6 +56,12 @@ export const EDGE_SECRET_FEATURES: EdgeSecretFeature[] = [
         title: "GitHub App slug",
     },
     {
+        need: "optional",
+        note: "github-token-refresh: refreshes GitHub App user tokens once sign-in uses the App (TASK-180).",
+        secrets: ["GITHUB_APP_CLIENT_ID", "GITHUB_APP_CLIENT_SECRET"],
+        title: "GitHub App sign-in",
+    },
+    {
         need: "required",
         note: "send-team-invite: CAPTCHA on every invite send.",
         secrets: ["TURNSTILE_SECRET_KEY"],

@@ -4,8 +4,16 @@ import {
     clearGitHubAccessToken,
     getGitHubAccessToken,
     getGitHubAccessTokenOwnerId,
+    GITHUB_APP_TOKEN_LIFETIME_MS,
+    type GitHubTokenRefresher,
+    HANDOFF_WAIT_MS,
+    hasGitHubRefreshToken,
+    REFRESH_AHEAD_MS,
+    REFRESH_RETRY_MS,
+    refreshGitHubAccessToken,
     retainGitHubAccessTokenForUser,
     setGitHubAccessToken,
+    setGitHubTokenRefresher,
     subscribeGitHubAccessToken,
     validateGitHubAccessToken,
 } from "@/features/auth/model/github-token";
@@ -281,5 +289,189 @@ describe("GitHub access token handoff between tabs", () => {
         });
         expect(listener).toHaveBeenCalledTimes(1);
         unsubscribe();
+    });
+});
+
+describe("GitHub App token refresh (TASK-180)", () => {
+    let refresher: ReturnType<typeof vi.fn<GitHubTokenRefresher>>;
+
+    beforeEach(() => {
+        vi.stubGlobal("localStorage", createMemoryStorage());
+        vi.stubGlobal("sessionStorage", createMemoryStorage());
+        clearGitHubAccessToken();
+        refresher = vi.fn<GitHubTokenRefresher>(async () => ({
+            accessToken: "ghu_2",
+            expiresInSec: 28_800,
+            refreshToken: "ghr_2",
+            status: "refreshed",
+        }));
+        setGitHubTokenRefresher(refresher);
+    });
+
+    afterEach(() => {
+        clearGitHubAccessToken();
+        setGitHubTokenRefresher(null);
+        vi.useRealTimers();
+        vi.unstubAllGlobals();
+    });
+
+    it("keeps the refresh token next to the access token in sessionStorage only", () => {
+        setGitHubAccessToken("ghu_1", "user_a", "ghr_1");
+
+        expect(hasGitHubRefreshToken()).toBe(true);
+        expect(globalThis.sessionStorage.getItem(STORAGE_KEY)).toContain(
+            "ghr_1"
+        );
+        expect(globalThis.localStorage.getItem(STORAGE_KEY)).toBeNull();
+    });
+
+    it("an OAuth App token has nothing to refresh", async () => {
+        setGitHubAccessToken("gho_1", "user_a");
+
+        expect(hasGitHubRefreshToken()).toBe(false);
+        await expect(refreshGitHubAccessToken()).resolves.toBeNull();
+        expect(refresher).not.toHaveBeenCalled();
+        expect(getGitHubAccessToken()).toBe("gho_1");
+    });
+
+    it("swaps in the rotated pair and stores it", async () => {
+        setGitHubAccessToken("ghu_1", "user_a", "ghr_1");
+
+        await expect(refreshGitHubAccessToken()).resolves.toBe("ghu_2");
+
+        expect(refresher).toHaveBeenCalledWith("ghr_1");
+        expect(getGitHubAccessToken()).toBe("ghu_2");
+        const stored = globalThis.sessionStorage.getItem(STORAGE_KEY) ?? "";
+        expect(stored).toContain("ghr_2");
+        expect(stored).not.toContain("ghr_1");
+    });
+
+    it("refreshes once for concurrent callers", async () => {
+        setGitHubAccessToken("ghu_1", "user_a", "ghr_1");
+
+        const results = await Promise.all([
+            refreshGitHubAccessToken(),
+            refreshGitHubAccessToken(),
+        ]);
+
+        expect(results).toEqual(["ghu_2", "ghu_2"]);
+        expect(refresher).toHaveBeenCalledTimes(1);
+    });
+
+    it("refreshes on its own shortly before the token expires", async () => {
+        vi.useFakeTimers();
+        setGitHubAccessToken("ghu_1", "user_a", "ghr_1");
+
+        await vi.advanceTimersByTimeAsync(
+            GITHUB_APP_TOKEN_LIFETIME_MS - REFRESH_AHEAD_MS - 1000
+        );
+        expect(refresher).not.toHaveBeenCalled();
+
+        await vi.advanceTimersByTimeAsync(1000);
+        expect(refresher).toHaveBeenCalledWith("ghr_1");
+        expect(getGitHubAccessToken()).toBe("ghu_2");
+    });
+
+    it("keeps the pair and retries after a transient failure", async () => {
+        vi.useFakeTimers();
+        refresher.mockResolvedValueOnce({ status: "unavailable" });
+        setGitHubAccessToken("ghu_1", "user_a", "ghr_1");
+
+        await expect(refreshGitHubAccessToken()).resolves.toBeNull();
+        expect(getGitHubAccessToken()).toBe("ghu_1");
+        expect(hasGitHubRefreshToken()).toBe(true);
+
+        await vi.advanceTimersByTimeAsync(REFRESH_RETRY_MS);
+        expect(refresher).toHaveBeenCalledTimes(2);
+        expect(getGitHubAccessToken()).toBe("ghu_2");
+    });
+
+    it("drops the token when GitHub refuses the refresh token and no tab has a newer pair", async () => {
+        vi.useFakeTimers();
+        refresher.mockResolvedValueOnce({ status: "rejected" });
+        setGitHubAccessToken("ghu_1", "user_a", "ghr_1");
+
+        const pending = refreshGitHubAccessToken();
+        await vi.advanceTimersByTimeAsync(HANDOFF_WAIT_MS);
+
+        await expect(pending).resolves.toBeNull();
+        expect(getGitHubAccessToken()).toBeNull();
+        expect(globalThis.sessionStorage.getItem(STORAGE_KEY)).toBeNull();
+    });
+
+    it("restores the pair after a reload", () => {
+        setGitHubAccessToken("ghu_1", "user_a", "ghr_1");
+        const stored = globalThis.sessionStorage.getItem(STORAGE_KEY);
+        clearGitHubAccessToken();
+        globalThis.sessionStorage.setItem(STORAGE_KEY, stored ?? "");
+
+        expect(retainGitHubAccessTokenForUser("user_a")).toBe("ghu_1");
+        expect(hasGitHubRefreshToken()).toBe(true);
+    });
+});
+
+describe("GitHub App token refresh across tabs", () => {
+    let peer: BroadcastChannel;
+    let received: unknown[];
+
+    beforeEach(() => {
+        vi.stubGlobal("localStorage", createMemoryStorage());
+        vi.stubGlobal("sessionStorage", createMemoryStorage());
+        clearGitHubAccessToken();
+        received = [];
+        peer = new BroadcastChannel(CHANNEL_NAME);
+        peer.addEventListener("message", (event) => {
+            received.push(event.data);
+        });
+    });
+
+    afterEach(() => {
+        peer.close();
+        clearGitHubAccessToken();
+        setGitHubTokenRefresher(null);
+        vi.unstubAllGlobals();
+    });
+
+    it("hands the rotated pair to the other tabs", async () => {
+        setGitHubTokenRefresher(async () => ({
+            accessToken: "ghu_2",
+            expiresInSec: 28_800,
+            refreshToken: "ghr_2",
+            status: "refreshed",
+        }));
+        setGitHubAccessToken("ghu_1", "user_a", "ghr_1");
+
+        await refreshGitHubAccessToken();
+
+        await vi.waitFor(() => {
+            expect(received).toContainEqual(
+                expect.objectContaining({
+                    refreshToken: "ghr_2",
+                    token: "ghu_2",
+                    type: "token",
+                    userId: "user_a",
+                })
+            );
+        });
+    });
+
+    it("adopts another tab's newer pair when its own refresh token was already spent", async () => {
+        setGitHubTokenRefresher(async () => ({ status: "rejected" }));
+        setGitHubAccessToken("ghu_1", "user_a", "ghr_1");
+        peer.addEventListener("message", (event) => {
+            const data = event.data as { type: string; userId: string };
+            if (data.type === "request") {
+                peer.postMessage({
+                    expiresAt: Date.now() + GITHUB_APP_TOKEN_LIFETIME_MS,
+                    refreshToken: "ghr_2",
+                    token: "ghu_2",
+                    type: "token",
+                    userId: "user_a",
+                });
+            }
+        });
+
+        await expect(refreshGitHubAccessToken()).resolves.toBe("ghu_2");
+        expect(hasGitHubRefreshToken()).toBe(true);
     });
 });
