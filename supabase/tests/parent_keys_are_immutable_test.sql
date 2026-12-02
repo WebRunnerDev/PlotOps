@@ -3,7 +3,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 
-select plan(26);
+select plan(27);
 
 select set_config('test.owner', 'c1681111-1111-1111-1111-111111111111', true);
 select set_config('test.outsider', 'c1682222-2222-2222-2222-222222222222', true);
@@ -241,9 +241,24 @@ select throws_ok(
     current_setting('test.board_2'), current_setting('test.sprint')
   ),
   '42501',
+  'permission denied for table sprints',
+  'a client cannot rewrite sprints.board_id (#442 DB-10: no UPDATE grant on it)'
+);
+
+-- The trigger still covers security definer code, which the grant does not.
+select pg_temp.as_admin();
+
+select throws_ok(
+  format(
+    $$update public.sprints set board_id = %L where id = %L$$,
+    current_setting('test.board_2'), current_setting('test.sprint')
+  ),
+  '42501',
   'sprints.board_id cannot be changed',
   'a Sprint cannot move to another Board'
 );
+
+select pg_temp.as_user(current_setting('test.owner')::uuid);
 
 select lives_ok(
   format(
