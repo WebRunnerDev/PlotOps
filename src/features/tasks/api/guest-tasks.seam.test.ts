@@ -1058,7 +1058,7 @@ describe("guest tasks provider happy path", () => {
         ).toBe(true);
     });
 
-    it("moveTaskToBoard moves a Task and remaps status on another Board", async () => {
+    it("moveTaskTreeToBoard moves a Task and leaves its Sprint", async () => {
         const { getGuestSandbox, startGuestSession, updateGuestSandbox } =
             await import("@/features/guest-mode");
 
@@ -1095,7 +1095,13 @@ describe("guest tasks provider happy path", () => {
             }
         });
 
-        await provider.moveTaskToBoard(created.id, targetBoardId, "todo");
+        await provider.moveTaskTreeToBoard({
+            subtasks: [],
+            targetBoardId,
+            targetSprintId: null,
+            targetStatus: "todo",
+            taskId: created.id,
+        });
 
         const sourceTasks = await provider.fetchBoardTasks(sourceBoard.id);
         expect(sourceTasks.tasks.some((task) => task.id === created.id)).toBe(
@@ -1109,7 +1115,7 @@ describe("guest tasks provider happy path", () => {
         expect(moved?.sprintId).toBeUndefined();
     });
 
-    it("moveTaskToBoard moves Subtasks when the Parent Task moves", async () => {
+    it("moveTaskTreeToBoard moves Subtasks with the Parent Task", async () => {
         const { getGuestSandbox, startGuestSession, updateGuestSandbox } =
             await import("@/features/guest-mode");
 
@@ -1144,8 +1150,13 @@ describe("guest tasks provider happy path", () => {
             "task"
         );
 
-        await provider.moveTaskToBoard(parent.id, targetBoardId, "in_progress");
-        await provider.moveTaskToBoard(child.id, targetBoardId, "todo");
+        await provider.moveTaskTreeToBoard({
+            subtasks: [{ status: "todo", taskId: child.id }],
+            targetBoardId,
+            targetSprintId: null,
+            targetStatus: "in_progress",
+            taskId: parent.id,
+        });
 
         const targetTasks = await provider.fetchBoardTasks(targetBoardId);
         expect(targetTasks.tasks.some((task) => task.id === parent.id)).toBe(
@@ -1154,6 +1165,67 @@ describe("guest tasks provider happy path", () => {
         expect(targetTasks.tasks.some((task) => task.id === child.id)).toBe(
             true
         );
+    });
+
+    it("moveTaskTreeToBoard puts the Parent Task and its Subtasks into a Sprint on the target Board", async () => {
+        const { provider, sourceBoard, targetBoardId, targetSprintId } =
+            await setUpBoardWithSprint("draft");
+        const parent = await provider.createTaskRecord(
+            sourceBoard.projectId,
+            sourceBoard.id,
+            "todo",
+            "Parent"
+        );
+        const child = await provider.createSubtaskRecord(parent.id, "Child");
+
+        await provider.moveTaskTreeToBoard({
+            subtasks: [{ status: "todo", taskId: child.id }],
+            targetBoardId,
+            targetSprintId,
+            targetStatus: "in_progress",
+            taskId: parent.id,
+        });
+
+        const target = await provider.fetchBoardTasks(targetBoardId);
+        const movedParent = target.tasks.find((task) => task.id === parent.id);
+        const movedChild = target.tasks.find((task) => task.id === child.id);
+        expect(movedParent?.status).toBe("in_progress");
+        expect(movedChild?.status).toBe("todo");
+        expect(movedParent?.sprintId).toBe(targetSprintId);
+        expect(movedChild?.sprintId).toBe(targetSprintId);
+    });
+
+    it("moveTaskTreeToBoard into a Sprint that is no longer open moves nothing", async () => {
+        const { provider, sourceBoard, targetBoardId, targetSprintId } =
+            await setUpBoardWithSprint("closed");
+        const parent = await provider.createTaskRecord(
+            sourceBoard.projectId,
+            sourceBoard.id,
+            "todo",
+            "Parent"
+        );
+        const child = await provider.createSubtaskRecord(parent.id, "Child");
+
+        await expect(
+            provider.moveTaskTreeToBoard({
+                subtasks: [{ status: "todo", taskId: child.id }],
+                targetBoardId,
+                targetSprintId,
+                targetStatus: "todo",
+                taskId: parent.id,
+            })
+        ).rejects.toThrow(
+            "Target sprint must be a draft or active sprint on the destination board"
+        );
+
+        const source = await provider.fetchBoardTasks(sourceBoard.id);
+        expect(
+            source.tasks.filter(
+                (task) => task.id === parent.id || task.id === child.id
+            )
+        ).toHaveLength(2);
+        const target = await provider.fetchBoardTasks(targetBoardId);
+        expect(target.tasks).toHaveLength(0);
     });
 
     it("keeps a blocks Task Link after the blocker moves to another Board", async () => {
@@ -1193,7 +1265,13 @@ describe("guest tasks provider happy path", () => {
         );
         await provider.createTaskLinkRecord(blocker.id, blocked.id, "blocks");
 
-        await provider.moveTaskToBoard(blocker.id, targetBoardId, "todo");
+        await provider.moveTaskTreeToBoard({
+            subtasks: [],
+            targetBoardId,
+            targetSprintId: null,
+            targetStatus: "todo",
+            taskId: blocker.id,
+        });
 
         const listed = await provider.fetchBoardTasks(sourceBoard.id);
         const listedBlocked = listed.tasks.find(
@@ -1373,3 +1451,44 @@ describe("guest tasks provider Team Tasks", () => {
         );
     });
 });
+
+/** A second Board (same columns as the first) holding one Sprint. */
+async function setUpBoardWithSprint(state: "closed" | "draft") {
+    const { getGuestSandbox, startGuestSession, updateGuestSandbox } =
+        await import("@/features/guest-mode");
+
+    startGuestSession();
+    const sourceBoard = getGuestSandbox()!.boards[0]!;
+    const targetBoardId = "b0000000-0000-4000-8000-000000000095";
+    const targetSprintId = "s0000000-0000-4000-8000-000000000095";
+    updateGuestSandbox((current) => {
+        current.boards.push({
+            allowedHeadPatterns: [],
+            columns: sourceBoard.columns.map((column) => ({ ...column })),
+            defaultTaskType: "task",
+            id: targetBoardId,
+            isDevelopment: true,
+            name: "Sprinting",
+            position: 5,
+            projectId: sourceBoard.projectId,
+            repositoryBaseBranches: [],
+        });
+        current.sprints.push({
+            boardId: targetBoardId,
+            committedTaskIds: [],
+            completedTaskIds: [],
+            createdAt: "2026-12-01T00:00:00.000Z",
+            id: targetSprintId,
+            name: "Target Sprint",
+            projectId: sourceBoard.projectId,
+            state,
+        });
+    });
+
+    return {
+        provider: resolveTasksProvider(true),
+        sourceBoard,
+        targetBoardId,
+        targetSprintId,
+    };
+}

@@ -338,7 +338,7 @@ export function useBoardTasks(projectId: string, boardId: string) {
     });
 
     const moveTaskToBoardMutation = useMutation({
-        mutationFn: async ({
+        mutationFn: ({
             subtaskMoves = [],
             targetBoardId,
             targetSprintId,
@@ -352,34 +352,33 @@ export function useBoardTasks(projectId: string, boardId: string) {
             targetSprintId?: null | string;
             targetStatus: TaskStatus;
             taskId: string;
-        }) => {
-            await tasksProvider.moveTaskToBoard(
-                taskId,
+        }) =>
+            // One transaction: a refused step moves nothing (#444 CL-4).
+            tasksProvider.moveTaskTreeToBoard({
+                subtasks: subtaskMoves.map((subtask) => ({
+                    status: subtask.targetStatus,
+                    taskId: subtask.taskId,
+                })),
                 targetBoardId,
-                targetStatus
-            );
-
-            for (const subtask of subtaskMoves) {
-                await tasksProvider.moveTaskToBoard(
-                    subtask.taskId,
-                    targetBoardId,
-                    subtask.targetStatus
+                targetSprintId: targetSprintId ?? null,
+                targetStatus,
+                taskId,
+            }),
+        onSettled: (_data, _error, variables) => {
+            // Both Boards (every Board's Tasks query of the Project), their
+            // columns and the Board list; on failure too, so nothing stale
+            // stays on screen.
+            invalidateBoardWorkspace(queryClient, projectId);
+            invalidateTaskActivity(queryClient);
+            void queryClient.invalidateQueries({
+                queryKey: boardKeys.list(projectId),
+            });
+            if (variables.targetSprintId) {
+                sprintsPort.invalidateBoardSprints(
+                    queryClient,
+                    projectId,
+                    variables.targetBoardId
                 );
-            }
-
-            if (targetSprintId) {
-                const targetCache =
-                    await tasksProvider.fetchBoardTasks(targetBoardId);
-                await sprintsPort.assignMovedTasksToSprint({
-                    guest,
-                    targetBoardId,
-                    targetSprintId,
-                    targetTasks: targetCache.tasks,
-                    taskIds: [
-                        taskId,
-                        ...subtaskMoves.map((subtask) => subtask.taskId),
-                    ],
-                });
             }
         },
         onSuccess: (_, variables) => {
@@ -404,18 +403,6 @@ export function useBoardTasks(projectId: string, boardId: string) {
                     ),
                 })
             );
-            invalidateBoardWorkspace(queryClient, projectId);
-            invalidateTaskActivity(queryClient);
-            void queryClient.invalidateQueries({
-                queryKey: boardKeys.list(projectId),
-            });
-            if (variables.targetSprintId) {
-                sprintsPort.invalidateBoardSprints(
-                    queryClient,
-                    projectId,
-                    variables.targetBoardId
-                );
-            }
         },
     });
 

@@ -1103,7 +1103,14 @@ export const guestTasksProvider: TasksProvider = {
             });
     },
 
-    async moveTaskToBoard(taskId, targetBoardId, targetStatus) {
+    async moveTaskTreeToBoard({
+        subtasks,
+        targetBoardId,
+        targetSprintId,
+        targetStatus,
+        taskId,
+    }) {
+        // One sandbox write: a refused step leaves every Task where it was.
         updateGuestSandbox((sandbox) => {
             const board = sandbox.boards.find(
                 (item) => item.id === targetBoardId
@@ -1111,30 +1118,78 @@ export const guestTasksProvider: TasksProvider = {
             if (!board) {
                 throw new Error("Target board not found");
             }
-            if (!board.columns.some((column) => column.id === targetStatus)) {
-                throw new Error(
-                    "Target column is not on the destination board"
+            if (targetSprintId) {
+                const sprint = sandbox.sprints.find(
+                    (item) => item.id === targetSprintId
                 );
+                if (
+                    sprint?.boardId !== targetBoardId ||
+                    (sprint.state !== "draft" && sprint.state !== "active")
+                ) {
+                    throw new Error(
+                        "Target sprint must be a draft or active sprint on the destination board"
+                    );
+                }
             }
 
-            const task = findTaskOrThrow(sandbox.tasks, taskId);
-            assertDoneMoveLegal(sandbox, taskId, targetStatus, targetBoardId);
-            const columnTasks = sandbox.tasks.filter(
-                (item) =>
-                    item.boardId === targetBoardId &&
-                    item.status === targetStatus &&
-                    item.id !== taskId &&
-                    isActiveTask(item)
+            const moves = [
+                { status: targetStatus, taskId },
+                ...subtasks.map((subtask) => {
+                    const stored = findTaskOrThrow(
+                        sandbox.tasks,
+                        subtask.taskId
+                    );
+                    if (stored.parentId !== taskId) {
+                        throw new Error("Task is not a Subtask of this Task");
+                    }
+                    return subtask;
+                }),
+            ];
+
+            for (const move of moves) {
+                if (
+                    !board.columns.some((column) => column.id === move.status)
+                ) {
+                    throw new Error(
+                        "Target column is not on the destination board"
+                    );
+                }
+                const task = findTaskOrThrow(sandbox.tasks, move.taskId);
+                assertDoneMoveLegal(
+                    sandbox,
+                    move.taskId,
+                    move.status,
+                    targetBoardId
+                );
+                const columnTasks = sandbox.tasks.filter(
+                    (item) =>
+                        item.boardId === targetBoardId &&
+                        item.status === move.status &&
+                        item.id !== move.taskId &&
+                        isActiveTask(item)
+                );
+
+                task.boardId = targetBoardId;
+                task.status = move.status;
+                task.position = maxPositionAmong(columnTasks) + 1;
+                delete task.sprintId;
+                delete task.sprintPosition;
+            }
+
+            if (!targetSprintId) return;
+            let sprintPosition = maxSprintPositionAmong(
+                sandbox.tasks.filter(
+                    (item) =>
+                        item.sprintId === targetSprintId && isActiveTask(item)
+                )
             );
-
-            task.boardId = targetBoardId;
-            task.status = targetStatus;
-            task.position = maxPositionAmong(columnTasks) + 1;
-            delete task.sprintId;
-            delete task.sprintPosition;
+            for (const move of moves) {
+                const task = findTaskOrThrow(sandbox.tasks, move.taskId);
+                sprintPosition += 1;
+                task.sprintId = targetSprintId;
+                task.sprintPosition = sprintPosition;
+            }
         });
-
-        return { status: targetStatus };
     },
 
     async persistTaskMoves(boardId, updates) {
