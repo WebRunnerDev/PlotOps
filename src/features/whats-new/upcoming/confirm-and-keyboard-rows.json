@@ -1,0 +1,19 @@
+{
+    "changes": [
+        {
+            "kind": "improved",
+            "en": "Removing a member, making someone the Owner, leaving a Team, deleting a comment and disconnecting a sign-in method now ask for confirmation first.",
+            "ru": "Удаление участника, передача владения, выход из Команды, удаление комментария и отключение способа входа теперь сначала просят подтверждения."
+        },
+        {
+            "kind": "improved",
+            "en": "Removed a Task link by mistake? Click Undo in the notification to bring it back.",
+            "ru": "Случайно убрали связь между задачами? Нажмите «Отменить» в уведомлении, и она вернётся."
+        },
+        {
+            "kind": "fixed",
+            "en": "Tasks on the Backlog, Sprint and Sprint report screens open from the keyboard with Enter or Space.",
+            "ru": "Задачи в Бэклоге, Спринте и отчёте по Спринту открываются с клавиатуры клавишей Enter или пробелом."
+        }
+    ]
+}

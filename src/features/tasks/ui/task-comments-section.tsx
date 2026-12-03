@@ -33,6 +33,7 @@ import { cn } from "@/shared/lib/utils";
 import { Avatar, AvatarFallback, AvatarImage } from "@/shared/shadcn/ui/avatar";
 import { Button } from "@/shared/shadcn/ui/button";
 import { Spinner } from "@/shared/shadcn/ui/spinner";
+import { ConfirmDialog } from "@/shared/ui/confirm-dialog";
 import {
     type MentionCandidate,
     RichTextEditor,
@@ -46,6 +47,12 @@ import {
 import { copyRichTextToClipboard } from "@/shared/ui/rich-text-editor/copy-rich-text";
 
 const COMMENT_HIGHLIGHT_MS = 2400;
+
+/** A comment waiting for delete confirmation; deleting a root also deletes its replies. */
+type CommentDeleteTarget = {
+    commentId: string;
+    replyCount: number;
+};
 
 type TaskCommentItemProperties = {
     canComment: boolean;
@@ -137,6 +144,9 @@ export function TaskCommentsSection({
     const [draft, setDraft] = useState("");
     const [replyDraft, setReplyDraft] = useState("");
     const [replyingToId, setReplyingToId] = useState<string | undefined>();
+    // Kept after close so the dialog's text doesn't blank during its exit animation.
+    const [deleteTarget, setDeleteTarget] = useState<CommentDeleteTarget>();
+    const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false);
     const [highlightedCommentId, setHighlightedCommentId] = useState<
         string | undefined
     >();
@@ -248,10 +258,16 @@ export function TaskCommentsSection({
                 setReplyingToId(undefined);
                 setReplyDraft("");
             }
+            setDeleteConfirmOpen(false);
             toast.success(t("comments.deleted"));
         } catch {
             toast.error(t("comments.deleteFailed"));
         }
+    };
+
+    const askDelete = (target: CommentDeleteTarget) => {
+        setDeleteTarget(target);
+        setDeleteConfirmOpen(true);
     };
 
     const commentPermissions = (comment: TaskComment) => {
@@ -366,7 +382,10 @@ export function TaskCommentsSection({
                                     locale={i18n.language}
                                     mentionCandidates={mentionCandidates}
                                     onDelete={() => {
-                                        void handleDelete(thread.root.id);
+                                        askDelete({
+                                            commentId: thread.root.id,
+                                            replyCount: thread.replies.length,
+                                        });
                                     }}
                                     onReply={
                                         openReply
@@ -415,9 +434,11 @@ export function TaskCommentsSection({
                                                                     mentionCandidates
                                                                 }
                                                                 onDelete={() => {
-                                                                    void handleDelete(
-                                                                        reply.id
-                                                                    );
+                                                                    askDelete({
+                                                                        commentId:
+                                                                            reply.id,
+                                                                        replyCount: 0,
+                                                                    });
                                                                 }}
                                                                 onReply={
                                                                     openReply
@@ -492,6 +513,30 @@ export function TaskCommentsSection({
                     t={t}
                     taskId={taskId}
                     taskMentionCandidates={taskMentionCandidates}
+                />
+            ) : undefined}
+
+            {deleteTarget ? (
+                <ConfirmDialog
+                    cancelLabel={t("comments.cancel")}
+                    confirmLabel={t("comments.deleteConfirm")}
+                    description={
+                        deleteTarget.replyCount > 0
+                            ? t(
+                                  "comments.deleteConfirmDescriptionWithReplies",
+                                  {
+                                      count: deleteTarget.replyCount,
+                                  }
+                              )
+                            : t("comments.deleteConfirmDescription")
+                    }
+                    onCancel={() => setDeleteConfirmOpen(false)}
+                    onConfirm={() => {
+                        void handleDelete(deleteTarget.commentId);
+                    }}
+                    open={deleteConfirmOpen}
+                    pending={deleteComment.isPending}
+                    title={t("comments.deleteConfirmTitle")}
                 />
             ) : undefined}
         </section>

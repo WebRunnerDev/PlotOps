@@ -105,6 +105,10 @@
         "disconnect": "Disconnect",
         "disconnecting": "Disconnecting...",
         "disconnected": "Sign-in method disconnected",
+        "disconnectConfirmTitle": "Disconnect {{provider}}?",
+        "disconnectConfirmDescription": "You won't be able to sign in with {{provider}} until you connect it again.",
+        "disconnectConfirm": "Disconnect",
+        "disconnectCancel": "Cancel",
         "profileDescription": "How you appear to project members. Your username (handle) stays separate.",
         "profileTitle": "Profile",
         "githubIntegration": {

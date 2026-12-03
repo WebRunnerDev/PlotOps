@@ -105,6 +105,10 @@
         "disconnect": "Отключить",
         "disconnecting": "Отключение...",
         "disconnected": "Способ входа отключён",
+        "disconnectConfirmTitle": "Отключить {{provider}}?",
+        "disconnectConfirmDescription": "Войти через {{provider}} не получится, пока вы не подключите его снова.",
+        "disconnectConfirm": "Отключить",
+        "disconnectCancel": "Отмена",
         "profileDescription": "Как вас видят участники проектов. Username (handle) остаётся отдельно.",
         "profileTitle": "Профиль",
         "githubIntegration": {

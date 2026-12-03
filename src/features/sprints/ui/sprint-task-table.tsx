@@ -9,7 +9,7 @@ import {
     useReactTable,
 } from "@tanstack/react-table";
 import { Calendar, User } from "lucide-react";
-import { useEffect, useMemo, useRef } from "react";
+import { type KeyboardEvent, useEffect, useMemo, useRef } from "react";
 import { useTranslation } from "react-i18next";
 
 import type { ProjectEpic, Task, TaskEstimate } from "@/entities/task";
@@ -140,6 +140,8 @@ export function SprintTaskTable({
         return map;
     }, [boardColumns]);
 
+    const canOpenTask = Boolean(onOpenTask);
+
     const columns = useMemo<ColumnDef<Task>[]>(
         () => [
             {
@@ -189,11 +191,15 @@ export function SprintTaskTable({
                         />
                         {row.original.priority ? (
                             <span
-                                aria-hidden
+                                aria-label={t(
+                                    `priority.${row.original.priority}`
+                                )}
                                 className={cn(
                                     "size-1.5 shrink-0 rounded-full",
                                     PRIORITY_DOT_CLASS[row.original.priority]
                                 )}
+                                role="img"
+                                title={t(`priority.${row.original.priority}`)}
                             />
                         ) : null}
                         <span className="truncate text-code text-muted-foreground">
@@ -212,9 +218,20 @@ export function SprintTaskTable({
                         : undefined;
                     return (
                         <span className="flex min-w-0 max-w-md items-center gap-2">
-                            <span className="min-w-0 text-ui sm:truncate">
-                                {row.original.title}
-                            </span>
+                            {canOpenTask ? (
+                                // No onClick: the click bubbles to the row, which
+                                // opens the Task and skips the click after a drag.
+                                <button
+                                    className="min-w-0 text-left text-ui hover:text-primary focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none sm:truncate"
+                                    type="button"
+                                >
+                                    {row.original.title}
+                                </button>
+                            ) : (
+                                <span className="min-w-0 text-ui sm:truncate">
+                                    {row.original.title}
+                                </span>
+                            )}
                             {epic ? (
                                 <EpicBadge
                                     className="max-w-40 shrink-0"
@@ -342,6 +359,7 @@ export function SprintTaskTable({
         ],
         [
             canManage,
+            canOpenTask,
             epicsById,
             i18n.language,
             labelsById,
@@ -525,6 +543,7 @@ function DraggableTaskCard({
                 onOpenTask?.(row.id);
             }}
             onFocus={onOpenTask ? preloadRichTextEditor : undefined}
+            onKeyDown={openTaskOnRowKey(onOpenTask, row.id, isDragging)}
             onPointerEnter={onOpenTask ? preloadRichTextEditor : undefined}
             ref={setNodeRef}
             {...(canDrag ? attributes : {})}
@@ -641,6 +660,7 @@ function DraggableTaskRow({
                 onOpenTask?.(row.id);
             }}
             onFocus={onOpenTask ? preloadRichTextEditor : undefined}
+            onKeyDown={openTaskOnRowKey(onOpenTask, row.id, isDragging)}
             onPointerEnter={onOpenTask ? preloadRichTextEditor : undefined}
             ref={setNodeRef}
             {...(canDrag ? attributes : {})}
@@ -686,6 +706,25 @@ function initials(name: string): string {
     }
 
     return name.slice(0, 2).toUpperCase();
+}
+
+/**
+ * Enter / Space on the row itself opens the Task. A Manager's row is focusable
+ * (dnd-kit makes it the drag handle); keys from the title button or the
+ * checkbox inside it are theirs to handle.
+ */
+function openTaskOnRowKey(
+    onOpenTask: ((taskId: string) => void) | undefined,
+    taskId: string,
+    isDragging: boolean
+) {
+    if (!onOpenTask) return;
+    return (event: KeyboardEvent<HTMLElement>) => {
+        if (event.target !== event.currentTarget || isDragging) return;
+        if (event.key !== "Enter" && event.key !== " ") return;
+        event.preventDefault();
+        onOpenTask(taskId);
+    };
 }
 
 function useTaskDrag({
