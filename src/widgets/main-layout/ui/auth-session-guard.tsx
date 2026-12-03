@@ -1,14 +1,22 @@
 import { useNavigate, useRouterState } from "@tanstack/react-router";
 import { useEffect, useRef } from "react";
 
-import { getVerifiedAuthUser, requireAuthSession } from "@/features/auth";
+import {
+    getVerifiedAuthUser,
+    requireAuthSession,
+    useAuth,
+} from "@/features/auth";
 import { isGuest } from "@/features/guest-mode";
 import { supabase } from "@/shared/api/supabase";
 
 /**
- * Re-check Auth on every settled location under main chrome.
+ * Re-check Auth on every settled location under main chrome, and whenever the
+ * signed-in user changes.
  * Parent `beforeLoad` alone is not enough — sibling navigations often reuse
  * the layout match without re-running it, so a dead JWT left the shell up.
+ * Signing out in another tab ends this tab's session without a navigation:
+ * the user turning `null` sends this tab to `/sign-in` too (#444 CL-6; the
+ * Auth provider already cleared the query cache, #413).
  * `getVerifiedAuthUser` hits the network once per access token, so this adds
  * no round trip per navigation.
  */
@@ -18,6 +26,7 @@ export function AuthSessionGuard() {
         select: (state) =>
             state.resolvedLocation?.pathname ?? state.location.pathname,
     });
+    const userId = useAuth().user?.id;
     const generationReference = useRef(0);
 
     useEffect(() => {
@@ -47,7 +56,7 @@ export function AuthSessionGuard() {
         return () => {
             abort.abort();
         };
-    }, [navigate, pathname]);
+    }, [navigate, pathname, userId]);
 
     return null;
 }
