@@ -52,6 +52,26 @@ export function editTasksOptimistically(
     );
 }
 
+/**
+ * For an edit already shown step by step (a drag gesture's previews): cancel
+ * the Board's in-flight fetch so it cannot land on the shown edit, and return
+ * a rollback to `since`, where the edit started.
+ */
+export function holdOptimisticEdit(
+    queryClient: QueryClient,
+    projectId: string,
+    boardId: string,
+    since: BoardTasksCache
+): TasksCacheRollback {
+    return editTasksOptimistically(
+        queryClient,
+        projectId,
+        boardId,
+        (current) => current,
+        { since }
+    );
+}
+
 function revertTaskFields(current: Task, before: Task, after: Task): Task {
     const keys = new Set([
         ...Object.keys(before),

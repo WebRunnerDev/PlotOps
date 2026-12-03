@@ -7,7 +7,8 @@
 -- "Could not move the task".
 --
 -- move_task_tree_to_board does the same steps in one transaction, so a refused
--- step leaves every Task where it was:
+-- step (Sprint not open, a Done gate, a missing column, a Board outside the
+-- Project, the Role) leaves every Task where it was:
 --   1. the Sprint, when one is given, must be Draft / Active on the target
 --      Board — checked before anything moves;
 --   2. the Task, then each listed Subtask, moves to its column on the target
@@ -15,8 +16,8 @@
 --      membership on the Board move, as before;
 --   3. with a Sprint, the moved Tasks join it at the end, in that order. The
 --      Sprint guard still requires Manager+ for that (CONTEXT.md: Task).
--- The caller remaps each Subtask's column (ADR 0037) and passes it; only Subtasks
--- of the Task can be listed. Only `tasks` rows change: Git links stay keyed by
+-- The caller remaps each Subtask's column (ADR 0037) and passes it; only active
+-- Subtasks of the Task can be listed, each once. Only `tasks` rows change: Git links stay keyed by
 -- Task (ADR 0035). Activity, Notifications and Scope changes come from the
 -- triggers, as for any Board move (ADR 0039).
 
@@ -91,6 +92,16 @@ begin
   v_moves := jsonb_build_array(
     jsonb_build_object('id', p_task_id, 'status', p_target_status)
   ) || p_subtasks;
+
+  if exists (
+    select 1
+    from jsonb_array_elements(v_moves) as m (item)
+    group by m.item ->> 'id'
+    having count(*) > 1
+  ) then
+    raise exception 'A Task is listed more than once'
+      using errcode = 'P0001';
+  end if;
 
   for v_move in select * from jsonb_array_elements(v_moves)
   loop

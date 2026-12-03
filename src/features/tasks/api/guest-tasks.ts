@@ -1139,12 +1139,15 @@ export const guestTasksProvider: TasksProvider = {
                         sandbox.tasks,
                         subtask.taskId
                     );
-                    if (stored.parentId !== taskId) {
+                    if (stored.parentId !== taskId || !isActiveTask(stored)) {
                         throw new Error("Task is not a Subtask of this Task");
                     }
                     return subtask;
                 }),
             ];
+            if (new Set(moves.map((move) => move.taskId)).size < moves.length) {
+                throw new Error("A Task is listed more than once");
+            }
 
             for (const move of moves) {
                 if (

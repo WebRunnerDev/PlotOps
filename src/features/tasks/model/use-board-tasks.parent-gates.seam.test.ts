@@ -19,7 +19,7 @@ describe("useBoardTasks Parent Task Done/archive/delete gates", () => {
         expect(source).toMatch(/toastTaskDoneRefusal/);
         expect(source).toMatch(/PARENT_GATE_TOAST_KEY/);
         expect(source).toMatch(
-            /const moveTasksToColumn = \([\s\S]*taskDoneRefusal[\s\S]*toastTaskDoneRefusal[\s\S]*return;[\s\S]*setTasksCache/
+            /const moveTasksToColumn = \([\s\S]*taskDoneRefusal[\s\S]*toastTaskDoneRefusal[\s\S]*return;[\s\S]*applyMoveResult\(result, persist\)/
         );
         expect(source).toMatch(/dragDoneRefusalToasted/);
         // Empty-gesture commit (Done refusal never staged a preview) must

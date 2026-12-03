@@ -5,7 +5,10 @@ import type { BoardTasksCache, Task } from "@/entities/task";
 
 import { taskKeys } from "@/entities/task";
 
-import { editTasksOptimistically } from "./optimistic-tasks-edit";
+import {
+    editTasksOptimistically,
+    holdOptimisticEdit,
+} from "./optimistic-tasks-edit";
 
 const projectId = "proj_1";
 const boardId = "board_1";
@@ -132,6 +135,24 @@ describe("editTasksOptimistically", () => {
             }),
             { since: dragStart }
         );
+        failed();
+
+        expect(taskById("a")?.status).toBe("todo");
+    });
+
+    it("rolling back a drag committed as previewed returns the Task to where the drag started", () => {
+        const { edit, queryClient, read, taskById } = setup();
+        const dragStart = read();
+        edit("a", { status: "in_progress" }); // previews while dragging
+        edit("a", { status: "done" });
+
+        const failed = holdOptimisticEdit(
+            queryClient,
+            projectId,
+            boardId,
+            dragStart
+        );
+        expect(taskById("a")?.status).toBe("done");
         failed();
 
         expect(taskById("a")?.status).toBe("todo");

@@ -4,7 +4,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 
-select plan(13);
+select plan(16);
 
 select set_config('test.owner', 'd6111111-1111-1111-1111-111111111111', true);
 select set_config('test.contributor', 'd6222222-2222-2222-2222-222222222222', true);
@@ -91,6 +91,10 @@ values
   ('backlog', current_setting('test.target_board')::uuid, current_setting('test.project')::uuid, 'Backlog', 0),
   ('doing', current_setting('test.target_board')::uuid, current_setting('test.project')::uuid, 'Doing', 1);
 
+insert into public.board_columns (id, board_id, project_id, name, position, is_done)
+values
+  ('shipped', current_setting('test.target_board')::uuid, current_setting('test.project')::uuid, 'Shipped', 2, true);
+
 insert into public.sprints (id, board_id, project_id, name, state)
 values
   (
@@ -168,7 +172,7 @@ begin
 end;
 $$;
 
-create or replace function pg_temp.move_tree(
+create or replace function pg_temp.move_tree_sql(
   p_task text,
   p_status text,
   p_subtasks jsonb,
@@ -194,7 +198,7 @@ $$;
 select pg_temp.as_user(current_setting('test.owner')::uuid);
 
 select throws_ok(
-  pg_temp.move_tree(
+  pg_temp.move_tree_sql(
     current_setting('test.parent'),
     'backlog',
     jsonb_build_array(jsonb_build_object('id', current_setting('test.child'), 'status', 'backlog')),
@@ -206,7 +210,7 @@ select throws_ok(
 );
 
 select throws_ok(
-  pg_temp.move_tree(
+  pg_temp.move_tree_sql(
     current_setting('test.parent'),
     'backlog',
     jsonb_build_array(jsonb_build_object('id', current_setting('test.child'), 'status', 'in_progress')),
@@ -218,7 +222,7 @@ select throws_ok(
 );
 
 select throws_ok(
-  pg_temp.move_tree(
+  pg_temp.move_tree_sql(
     current_setting('test.parent'),
     'backlog',
     jsonb_build_array(jsonb_build_object('id', current_setting('test.stranger'), 'status', 'backlog')),
@@ -229,10 +233,50 @@ select throws_ok(
   'Only Subtasks of the Task can move with it'
 );
 
+select throws_ok(
+  pg_temp.move_tree_sql(
+    current_setting('test.parent'),
+    'backlog',
+    jsonb_build_array(
+      jsonb_build_object('id', current_setting('test.child'), 'status', 'backlog'),
+      jsonb_build_object('id', current_setting('test.child'), 'status', 'doing')
+    ),
+    null
+  ),
+  'P0001',
+  'A Task is listed more than once',
+  'A Subtask listed twice refuses the move'
+);
+
+select throws_ok(
+  pg_temp.move_tree_sql(
+    current_setting('test.parent'),
+    'shipped',
+    jsonb_build_array(jsonb_build_object('id', current_setting('test.child'), 'status', 'backlog')),
+    null
+  ),
+  'P0001',
+  'A Parent Task cannot enter Done while Subtasks are not Done',
+  'The Done gate refuses a Parent Task entering Done before its Subtasks'
+);
+
+select throws_ok(
+  format(
+    'select public.move_task_tree_to_board(%L::uuid, %L::uuid, %L, %L::jsonb, null)',
+    current_setting('test.loner'),
+    'd6999999-9999-9999-9999-999999999999',
+    'todo',
+    '[]'
+  ),
+  'P0002',
+  'Target board not found',
+  'A Board outside the Task''s Project refuses the move'
+);
+
 select pg_temp.as_user(current_setting('test.viewer')::uuid);
 
 select throws_ok(
-  pg_temp.move_tree(current_setting('test.loner'), 'backlog', '[]'::jsonb, null),
+  pg_temp.move_tree_sql(current_setting('test.loner'), 'backlog', '[]'::jsonb, null),
   '42501',
   'Only Contributor+ can move Tasks to another Board',
   'A Viewer cannot move a Task to another Board'
@@ -241,7 +285,7 @@ select throws_ok(
 select pg_temp.as_user(current_setting('test.contributor')::uuid);
 
 select throws_ok(
-  pg_temp.move_tree(current_setting('test.loner'), 'backlog', '[]'::jsonb, current_setting('test.draft_sprint')),
+  pg_temp.move_tree_sql(current_setting('test.loner'), 'backlog', '[]'::jsonb, current_setting('test.draft_sprint')),
   '42501',
   'Only managers can change sprint membership',
   'Choosing a Sprint on the target Board stays Manager+'
@@ -252,7 +296,7 @@ select throws_ok(
 -- ---------------------------------------------------------------------------
 
 select lives_ok(
-  pg_temp.move_tree(current_setting('test.loner'), 'doing', '[]'::jsonb, null),
+  pg_temp.move_tree_sql(current_setting('test.loner'), 'doing', '[]'::jsonb, null),
   'A Contributor moves a Task to another Board'
 );
 
@@ -276,7 +320,7 @@ select results_eq(
 select pg_temp.as_user(current_setting('test.owner')::uuid);
 
 select lives_ok(
-  pg_temp.move_tree(
+  pg_temp.move_tree_sql(
     current_setting('test.parent'),
     'doing',
     jsonb_build_array(jsonb_build_object('id', current_setting('test.child'), 'status', 'backlog')),

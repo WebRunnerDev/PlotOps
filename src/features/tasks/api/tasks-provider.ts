@@ -58,15 +58,7 @@ export type TasksProvider = {
      * nothing: a refused step (Sprint no longer open, a Done gate, a missing
      * column, the Role) leaves every Task where it was.
      */
-    moveTaskTreeToBoard(input: {
-        /** Subtasks of `taskId` moving with it, each to its remapped column. */
-        subtasks: Array<{ status: TaskStatus; taskId: string }>;
-        targetBoardId: string;
-        /** Draft / Active Sprint on the target Board; `null` → Backlog. */
-        targetSprintId: null | string;
-        targetStatus: TaskStatus;
-        taskId: string;
-    }): Promise<void>;
+    moveTaskTreeToBoard(move: TaskTreeMove): Promise<void>;
     persistTaskMoves(
         boardId: string,
         updates: Array<{ id: string; position: number; status: TaskStatus }>
@@ -79,4 +71,15 @@ export type TasksProvider = {
         labelIds?: null | string[]
     ): Promise<void>;
     updateTaskRecord(taskId: string, patch: TaskRowPatch): Promise<void>;
+};
+
+/** A Task and the Subtasks moving with it to another Board (`moveTaskTreeToBoard`). */
+export type TaskTreeMove = {
+    /** Subtasks of `taskId` moving with it, each to its remapped column. */
+    subtasks: Array<{ status: TaskStatus; taskId: string }>;
+    targetBoardId: string;
+    /** Draft / Active Sprint on the target Board; `null` → Backlog. */
+    targetSprintId: null | string;
+    targetStatus: TaskStatus;
+    taskId: string;
 };

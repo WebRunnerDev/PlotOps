@@ -12,6 +12,7 @@ import type {
 } from "@/entities/task";
 import type { BoardColumn } from "@/features/boards";
 import type { ProjectLabel } from "@/features/labels";
+import type { TaskTreeMove } from "@/features/tasks/api/tasks-provider";
 
 import { parseTaskEstimate } from "@/entities/task";
 import { fetchBoardColumnIds } from "@/features/boards";
@@ -519,29 +520,19 @@ export async function fetchTeamTasks(teamId: string): Promise<TeamTask[]> {
  * in one transaction: `move_task_tree_to_board`. Only `tasks` rows change —
  * Git links stay keyed by Task (ADR 0035).
  */
-export async function moveTaskTreeToBoard(input: {
-    subtasks: Array<{ status: TaskStatus; taskId: string }>;
-    targetBoardId: string;
-    targetSprintId: null | string;
-    targetStatus: TaskStatus;
-    taskId: string;
-}) {
-    // RPC from migration 20261203140000 — regenerate types after local DB includes it.
-    const { error } = await supabase.rpc(
-        "move_task_tree_to_board" as never,
-        {
-            p_subtasks: asJson(
-                input.subtasks.map((subtask) => ({
-                    id: subtask.taskId,
-                    status: subtask.status,
-                }))
-            ),
-            p_target_board_id: input.targetBoardId,
-            p_target_sprint_id: input.targetSprintId,
-            p_target_status: input.targetStatus,
-            p_task_id: input.taskId,
-        } as never
-    );
+export async function moveTaskTreeToBoard(input: TaskTreeMove) {
+    const { error } = await supabase.rpc("move_task_tree_to_board", {
+        p_subtasks: asJson(
+            input.subtasks.map((subtask) => ({
+                id: subtask.taskId,
+                status: subtask.status,
+            }))
+        ),
+        p_target_board_id: input.targetBoardId,
+        p_target_sprint_id: input.targetSprintId ?? undefined,
+        p_target_status: input.targetStatus,
+        p_task_id: input.taskId,
+    });
 
     if (error) throw error;
 }

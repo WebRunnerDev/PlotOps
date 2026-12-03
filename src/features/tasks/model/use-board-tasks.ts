@@ -22,6 +22,7 @@ import type {
     TaskType,
 } from "@/entities/task";
 import type { BoardColumn } from "@/features/boards";
+import type { TaskTreeMove } from "@/features/tasks/api/tasks-provider";
 
 import { taskKeys, taskMoveMutationKey } from "@/entities/task";
 import { boardKeys, resolveBoardsProvider } from "@/features/boards";
@@ -69,6 +70,7 @@ import {
 } from "@/features/tasks/model/board-query-cache";
 import {
     editTasksOptimistically,
+    holdOptimisticEdit,
     type TasksCacheRollback,
 } from "@/features/tasks/model/optimistic-tasks-edit";
 import { useTaskSprintsPort } from "@/features/tasks/model/task-sprints-port";
@@ -342,32 +344,9 @@ export function useBoardTasks(projectId: string, boardId: string) {
     });
 
     const moveTaskToBoardMutation = useMutation({
-        mutationFn: ({
-            subtaskMoves = [],
-            targetBoardId,
-            targetSprintId,
-            targetStatus,
-            taskId,
-        }: {
-            sourceBoardId: string;
-            subtaskMoves?: Array<{ targetStatus: TaskStatus; taskId: string }>;
-            targetBoardId: string;
-            /** Draft/Active Sprint on the target Board; omit/null → Backlog. */
-            targetSprintId?: null | string;
-            targetStatus: TaskStatus;
-            taskId: string;
-        }) =>
+        mutationFn: (move: TaskTreeMove & { sourceBoardId: string }) =>
             // One transaction: a refused step moves nothing (#444 CL-4).
-            tasksProvider.moveTaskTreeToBoard({
-                subtasks: subtaskMoves.map((subtask) => ({
-                    status: subtask.targetStatus,
-                    taskId: subtask.taskId,
-                })),
-                targetBoardId,
-                targetSprintId: targetSprintId ?? null,
-                targetStatus,
-                taskId,
-            }),
+            tasksProvider.moveTaskTreeToBoard(move),
         onSettled: (_data, _error, variables) => {
             // Both Boards (every Board's Tasks query of the Project), their
             // columns and the Board list; on failure too, so nothing stale
@@ -388,9 +367,7 @@ export function useBoardTasks(projectId: string, boardId: string) {
         onSuccess: (_, variables) => {
             const removedIds = new Set([
                 variables.taskId,
-                ...(variables.subtaskMoves ?? []).map(
-                    (subtask) => subtask.taskId
-                ),
+                ...variables.subtasks.map((subtask) => subtask.taskId),
             ]);
             setTasksCache(
                 queryClient,
@@ -673,7 +650,8 @@ export function useBoardTasks(projectId: string, boardId: string) {
             assertParentArchiveLegal(taskId, gates, { concurrentIds });
         }
 
-        setTasksCache(queryClient, projectId, boardId, (current) => {
+        // Rolled back by the refetch on error, not by the returned rollback.
+        editTasksOptimistically(queryClient, projectId, boardId, (current) => {
             const idSet = new Set(uniqueIds);
             const nextPositions = new Map(current.taskPositions);
             for (const taskId of uniqueIds) {
@@ -699,7 +677,8 @@ export function useBoardTasks(projectId: string, boardId: string) {
 
         const orderedIds = orderTaskIdsChildrenFirst(uniqueIds, gates);
         const idSet = new Set(orderedIds);
-        setTasksCache(queryClient, projectId, boardId, (current) => {
+        // Rolled back by the refetch on error, not by the returned rollback.
+        editTasksOptimistically(queryClient, projectId, boardId, (current) => {
             const nextPositions = new Map(current.taskPositions);
             for (const taskId of orderedIds) {
                 nextPositions.delete(taskId);
@@ -728,6 +707,39 @@ export function useBoardTasks(projectId: string, boardId: string) {
         runEachSettled([...new Set(taskIds.filter(Boolean))], (taskId) =>
             restoreTaskMutation.mutateAsync(taskId)
         );
+
+    /**
+     * Show a Kanban move. A drag preview step (`persist: false`) only shows it
+     * and remembers where the gesture started; a persisted step shows it
+     * optimistically and writes it, rolling back to the gesture start (or to
+     * before this step) if the write fails.
+     */
+    const applyMoveResult = (
+        result: { tasks: Task[]; updates: TaskMoveUpdate[] },
+        persist: boolean
+    ) => {
+        const show = (current: BoardTasksCache) =>
+            applyTaskUpdates(current, result.updates, result.tasks);
+        if (!persist) {
+            dragGestureCacheReference.current ??=
+                queryClient.getQueryData<BoardTasksCache>(
+                    taskKeys.board(projectId, boardId)
+                ) ?? null;
+            setTasksCache(queryClient, projectId, boardId, show);
+            return;
+        }
+
+        const gestureStart = dragGestureCacheReference.current ?? undefined;
+        dragGestureCacheReference.current = null;
+        const rollback = editTasksOptimistically(
+            queryClient,
+            projectId,
+            boardId,
+            show,
+            { since: gestureStart }
+        );
+        moveTaskMutation.mutate({ rollback, updates: result.updates });
+    };
 
     const moveTasksToColumn = (
         activeIds: readonly string[],
@@ -783,29 +795,7 @@ export function useBoardTasks(projectId: string, boardId: string) {
         }
 
         dragDoneRefusalToasted.current = false;
-
-        if (!persist) {
-            dragGestureCacheReference.current ??=
-                queryClient.getQueryData<BoardTasksCache>(
-                    taskKeys.board(projectId, boardId)
-                ) ?? null;
-            setTasksCache(queryClient, projectId, boardId, (current) =>
-                applyTaskUpdates(current, result.updates, result.tasks)
-            );
-            return;
-        }
-
-        const gestureStart = dragGestureCacheReference.current ?? undefined;
-        dragGestureCacheReference.current = null;
-        const rollback = editTasksOptimistically(
-            queryClient,
-            projectId,
-            boardId,
-            (current) =>
-                applyTaskUpdates(current, result.updates, result.tasks),
-            { since: gestureStart }
-        );
-        moveTaskMutation.mutate({ rollback, updates: result.updates });
+        applyMoveResult(result, persist);
     };
 
     return {
@@ -841,12 +831,11 @@ export function useBoardTasks(projectId: string, boardId: string) {
             // The preview is already in the cache: no new edit, but a Board
             // fetch started during the drag must not land on it, and a failed
             // write goes back to where the drag started.
-            const rollback = editTasksOptimistically(
+            const rollback = holdOptimisticEdit(
                 queryClient,
                 projectId,
                 boardId,
-                (cache) => cache,
-                { since: previousCache }
+                previousCache
             );
             moveTaskMutation.mutate({ rollback, updates });
         },
@@ -983,7 +972,7 @@ export function useBoardTasks(projectId: string, boardId: string) {
 
             assertMayEnterDone(taskId, targetStatus);
 
-            const subtaskMoves =
+            const subtasks =
                 task.parentId == undefined
                     ? subtasksOf(taskId, snapshot?.tasks ?? []).map(
                           (subtask) => {
@@ -994,7 +983,7 @@ export function useBoardTasks(projectId: string, boardId: string) {
                               );
                               assertMayEnterDone(subtask.id, remapped);
                               return {
-                                  targetStatus: remapped,
+                                  status: remapped,
                                   taskId: subtask.id,
                               };
                           }
@@ -1003,7 +992,7 @@ export function useBoardTasks(projectId: string, boardId: string) {
 
             await moveTaskToBoardMutation.mutateAsync({
                 sourceBoardId,
-                subtaskMoves,
+                subtasks,
                 targetBoardId,
                 targetSprintId: targetSprintId ?? null,
                 targetStatus,
@@ -1033,26 +1022,8 @@ export function useBoardTasks(projectId: string, boardId: string) {
             );
             if (!result) return;
 
-            if (!persist) {
-                dragGestureCacheReference.current ??= cache;
-                setTasksCache(queryClient, projectId, boardId, (current) =>
-                    applyTaskUpdates(current, result.updates, result.tasks)
-                );
-                return;
-            }
-
-            const gestureStart = dragGestureCacheReference.current ?? undefined;
-            dragGestureCacheReference.current = null;
-            const rollback = editTasksOptimistically(
-                queryClient,
-                projectId,
-                boardId,
-                (current) =>
-                    applyTaskUpdates(current, result.updates, result.tasks),
-                { since: gestureStart }
-            );
             // Position-only reorders are intentionally not logged (SPEC).
-            moveTaskMutation.mutate({ rollback, updates: result.updates });
+            applyMoveResult(result, persist);
         },
         restoreTask: async (taskId: string) => {
             await restoreTaskMutation.mutateAsync(taskId);

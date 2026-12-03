@@ -1228,6 +1228,38 @@ describe("guest tasks provider happy path", () => {
         expect(target.tasks).toHaveLength(0);
     });
 
+    it("moveTaskTreeToBoard refuses a Subtask listed twice and an archived Subtask", async () => {
+        const { provider, sourceBoard, targetBoardId } =
+            await setUpBoardWithSprint("draft");
+        const parent = await provider.createTaskRecord(
+            sourceBoard.projectId,
+            sourceBoard.id,
+            "todo",
+            "Parent"
+        );
+        const child = await provider.createSubtaskRecord(parent.id, "Child");
+        const move = (subtasks: Array<{ status: "todo"; taskId: string }>) =>
+            provider.moveTaskTreeToBoard({
+                subtasks,
+                targetBoardId,
+                targetSprintId: null,
+                targetStatus: "todo",
+                taskId: parent.id,
+            });
+
+        await expect(
+            move([
+                { status: "todo", taskId: child.id },
+                { status: "todo", taskId: child.id },
+            ])
+        ).rejects.toThrow("A Task is listed more than once");
+
+        await provider.archiveTaskRecords([child.id]);
+        await expect(
+            move([{ status: "todo", taskId: child.id }])
+        ).rejects.toThrow("Task is not a Subtask of this Task");
+    });
+
     it("keeps a blocks Task Link after the blocker moves to another Board", async () => {
         const { getGuestSandbox, startGuestSession, updateGuestSandbox } =
             await import("@/features/guest-mode");
