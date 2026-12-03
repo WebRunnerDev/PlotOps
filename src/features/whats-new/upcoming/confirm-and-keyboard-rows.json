@@ -7,13 +7,13 @@
         },
         {
             "kind": "improved",
-            "en": "Removed a Task link by mistake? Click Undo in the notification to bring it back.",
-            "ru": "Случайно убрали связь между задачами? Нажмите «Отменить» в уведомлении, и она вернётся."
+            "en": "Undo in the notification now brings back a Task Link you removed by mistake.",
+            "ru": "Кнопка «Отменить» в уведомлении теперь возвращает случайно убранную связь между задачами."
         },
         {
             "kind": "fixed",
             "en": "Tasks on the Backlog open from the keyboard: Tab to the Task title and press Enter.",
-            "ru": "Задачи в Бэклоге открываются с клавиатуры: перейдите клавишей Tab к названию задачи и нажмите Enter."
+            "ru": "Задачи в бэклоге открываются с клавиатуры: перейдите клавишей Tab к названию задачи и нажмите Enter."
         }
     ]
 }

@@ -9,7 +9,7 @@ import {
     useReactTable,
 } from "@tanstack/react-table";
 import { Calendar, User } from "lucide-react";
-import { useEffect, useMemo, useRef } from "react";
+import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
 
 import type { ProjectEpic, Task, TaskEstimate } from "@/entities/task";
@@ -220,9 +220,10 @@ export function SprintTaskTable({
                         <span className="flex min-w-0 max-w-md items-center gap-2">
                             {canOpenTask ? (
                                 // No onClick: the click bubbles to the row, which
-                                // opens the Task and skips the click after a drag.
+                                // opens the Task. dnd-kit swallows the click that
+                                // ends a drag, so the row needs no flag for it.
                                 <button
-                                    className="min-w-0 text-left text-ui hover:text-primary focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none sm:truncate"
+                                    className="min-w-0 text-left text-ui hover:text-primary focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none sm:truncate"
                                     type="button"
                                 >
                                     {row.original.title}
@@ -492,16 +493,9 @@ function DraggableTaskCard({
     row: Row<Task>;
     rowSelection: RowSelectionState;
 }) {
-    const {
-        canDrag,
-        isSelected,
-        listeners,
-        setNodeRef,
-        suppressClickReference,
-    } = useTaskDrag({
+    const { canDrag, isSelected, listeners, setNodeRef } = useTaskDrag({
         canManage,
         containerId,
-        isDragging,
         row,
         rowSelection,
     });
@@ -528,10 +522,6 @@ function DraggableTaskCard({
             )}
             data-state={isSelected ? "selected" : undefined}
             onClick={(event) => {
-                if (suppressClickReference.current) {
-                    suppressClickReference.current = false;
-                    return;
-                }
                 const target = event.target;
                 if (
                     target instanceof Element &&
@@ -618,16 +608,9 @@ function DraggableTaskRow({
     row: Row<Task>;
     rowSelection: RowSelectionState;
 }) {
-    const {
-        canDrag,
-        isSelected,
-        listeners,
-        setNodeRef,
-        suppressClickReference,
-    } = useTaskDrag({
+    const { canDrag, isSelected, listeners, setNodeRef } = useTaskDrag({
         canManage,
         containerId,
-        isDragging,
         row,
         rowSelection,
     });
@@ -642,10 +625,6 @@ function DraggableTaskRow({
             )}
             data-state={isSelected ? "selected" : undefined}
             onClick={(event) => {
-                if (suppressClickReference.current) {
-                    suppressClickReference.current = false;
-                    return;
-                }
                 const target = event.target;
                 if (
                     target instanceof Element &&
@@ -705,13 +684,11 @@ function initials(name: string): string {
 function useTaskDrag({
     canManage,
     containerId,
-    isDragging,
     row,
     rowSelection,
 }: {
     canManage: boolean;
     containerId: string;
-    isDragging: boolean;
     row: Row<Task>;
     rowSelection: RowSelectionState;
 }) {
@@ -722,14 +699,6 @@ function useTaskDrag({
     );
     const dragTaskIds =
         isSelected && selectedIds.length > 0 ? selectedIds : [row.id];
-    const suppressClickReference = useRef(false);
-
-    useEffect(() => {
-        if (isDragging) {
-            suppressClickReference.current = true;
-        }
-    }, [isDragging]);
-
     // dnd-kit's `attributes` (role="button", tabIndex, keyboard-drag hints) are
     // left off: the Backlog has no KeyboardSensor, so they made each row a
     // focus stop that did nothing, wrapped around the title button (#440).
@@ -751,6 +720,5 @@ function useTaskDrag({
         isSelected,
         listeners,
         setNodeRef,
-        suppressClickReference,
     };
 }

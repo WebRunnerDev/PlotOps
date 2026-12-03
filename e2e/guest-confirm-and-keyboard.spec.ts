@@ -39,6 +39,48 @@ test.describe("Backlog rows open from the keyboard (#440)", () => {
         await expectTaskDrawerOpen(page);
     });
 
+    test("Enter on the Task title opens the drawer after a drag", async ({
+        page,
+    }) => {
+        await enterGuestDemo(page);
+        await openBacklog(page);
+
+        const title = page.getByRole("button", {
+            exact: true,
+            name: SEEDED_TASK_TITLE,
+        });
+        await expect(title).toBeVisible({ timeout: 30_000 });
+        const row = page.locator("tr", { has: title });
+        const keyCell = row.getByText(GUEST_SEEDED_TASK_KEY, { exact: true });
+        // Centre the row so the drag stays clear of the viewport edges, where
+        // dnd-kit auto-scrolls. hover() waits for the reveal to settle.
+        await row.evaluate((element) => {
+            element.scrollIntoView({ block: "center" });
+        });
+        await keyCell.hover();
+        const box = await keyCell.boundingBox();
+        if (!box) throw new Error("Task key cell has no bounding box");
+
+        // Start a drag (past the 6px activation distance), cancel it with
+        // Escape and release off the row: nothing moves, the row stays mounted.
+        const x = box.x + box.width / 2;
+        const y = box.y + box.height / 2;
+        await page.mouse.move(x, y);
+        await page.mouse.down();
+        await page.mouse.move(x + 20, y - 30, { steps: 4 });
+        await page.mouse.move(x + 40, y - 60, { steps: 4 });
+        await expect(row).toHaveClass(/opacity-40/);
+        await page.keyboard.press("Escape");
+        await expect(row).not.toHaveClass(/opacity-40/);
+        await page.mouse.up();
+        await expect(page).not.toHaveURL(/[?&]task=/);
+
+        await title.focus();
+        await page.keyboard.press("Enter");
+
+        await expectTaskDrawerOpen(page);
+    });
+
     test("a Manager row is not a focus stop around the title button", async ({
         page,
     }) => {

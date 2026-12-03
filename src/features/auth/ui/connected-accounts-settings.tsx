@@ -99,6 +99,10 @@ export function ConnectedAccountsSettings() {
         toast.success(t("settings.disconnected"));
     };
 
+    const disconnectProviderName = disconnectSlot
+        ? t(`settings.providers.${disconnectSlot.provider}`)
+        : "";
+
     return (
         <Card className="max-w-none rounded-none border border-border bg-card/60 shadow-none ring-1 ring-primary/15 backdrop-blur-sm">
             <CardHeader className="gap-3 border-b border-border/80 pb-4">
@@ -202,21 +206,19 @@ export function ConnectedAccountsSettings() {
                 <ConfirmDialog
                     cancelLabel={t("settings.disconnectCancel")}
                     confirmLabel={t("settings.disconnectConfirm")}
-                    description={t("settings.disconnectConfirmDescription", {
-                        provider: t(
-                            `settings.providers.${disconnectSlot.provider}`
-                        ),
-                    })}
+                    description={t(
+                        disconnectSlot.provider === "github"
+                            ? "settings.disconnectConfirmDescriptionGitHub"
+                            : "settings.disconnectConfirmDescription",
+                        { provider: disconnectProviderName }
+                    )}
                     onCancel={() => setDisconnectOpen(false)}
                     onConfirm={() => {
                         void handleDisconnect(disconnectSlot);
                     }}
                     open={disconnectOpen}
-                    pending={actionLoading !== null}
                     title={t("settings.disconnectConfirmTitle", {
-                        provider: t(
-                            `settings.providers.${disconnectSlot.provider}`
-                        ),
+                        provider: disconnectProviderName,
                     })}
                 />
             ) : null}
