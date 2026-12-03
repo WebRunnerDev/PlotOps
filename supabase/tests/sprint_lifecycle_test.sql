@@ -124,7 +124,7 @@ as $$
   select t.sprint_id from public.tasks as t where t.id = p_task::uuid;
 $$;
 
-create or replace function pg_temp.assign(p_task text, p_sprint text, p_position integer)
+create or replace function pg_temp.assign_sql(p_task text, p_sprint text, p_position integer)
 returns text
 language sql
 as $$
@@ -143,7 +143,7 @@ $$;
 select pg_temp.as_user(current_setting('test.contributor')::uuid);
 
 select throws_ok(
-  pg_temp.assign(current_setting('test.done'), current_setting('test.sprint'), 0),
+  pg_temp.assign_sql(current_setting('test.done'), current_setting('test.sprint'), 0),
   '42501',
   'Only managers can change sprint membership',
   'A Contributor cannot add a Task to a Sprint'
@@ -152,7 +152,7 @@ select throws_ok(
 select pg_temp.as_user(current_setting('test.other_owner')::uuid);
 
 select throws_ok(
-  pg_temp.assign(current_setting('test.done'), current_setting('test.other_sprint'), 0),
+  pg_temp.assign_sql(current_setting('test.done'), current_setting('test.other_sprint'), 0),
   'P0002',
   'Task not found',
   'The Owner of another Team cannot move this Team''s Task'
@@ -161,7 +161,7 @@ select throws_ok(
 select pg_temp.as_user(current_setting('test.manager')::uuid);
 
 select throws_ok(
-  pg_temp.assign(current_setting('test.done'), current_setting('test.other_sprint'), 0),
+  pg_temp.assign_sql(current_setting('test.done'), current_setting('test.other_sprint'), 0),
   '23503',
   'Sprint not found',
   'A Manager cannot put a Task into another Team''s Sprint'
@@ -363,7 +363,7 @@ select is(
 -- ---------------------------------------------------------------------------
 
 select throws_ok(
-  pg_temp.assign(current_setting('test.to_backlog'), current_setting('test.sprint'), 9),
+  pg_temp.assign_sql(current_setting('test.to_backlog'), current_setting('test.sprint'), 9),
   '23514',
   'Tasks can only join draft or active sprints',
   'A Task cannot be added to a Closed Sprint'

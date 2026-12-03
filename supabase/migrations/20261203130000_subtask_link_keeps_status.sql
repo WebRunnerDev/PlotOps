@@ -9,8 +9,8 @@
 --
 -- Now set_task_parent follows the Board-move rule from CONTEXT.md:
 --   * status: kept on the Parent's Board when that Board has a column with the
---     same id, else the column with the same name (case-insensitive, as the
---     app's Board move remaps), else the first column;
+--     same id, else the column with the same name (case-insensitive; the app's
+--     Board move matches by name only), else the first column;
 --   * position: kept when neither Board nor status changes, else the end of
 --     the column;
 --   * Sprint: the Parent's Draft / Active Sprint, if any (unchanged, #421).
@@ -21,7 +21,9 @@
 -- MCP create_task with parent_id was two calls (create_task, then
 -- set_task_parent), so a refused link left a root Task behind. create_task now
 -- takes parent_id in p_options and links the new Task in the same transaction:
--- if the link is refused, nothing is created.
+-- if the link is refused, nothing is created. The Task is still inserted on
+-- p_board_id first, so a board_id other than the Parent's Board records a Board
+-- move right after creation, as the two calls did.
 
 create or replace function public.set_task_parent(
   p_child_id uuid,

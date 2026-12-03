@@ -1092,7 +1092,7 @@ export const TOOLS: ToolDefinition[] = [
         readOnly: true,
     },
     {
-        description: `Create a task on a board. Status defaults to the first column; type defaults to the board setting; author is the signed-in user. Set relations with fields, not description text: assignee_id (list_members), epic_id (list_epics), parent_id (creates a Subtask on the parent's board in one step: it keeps status if that board has the column, else takes the first column, and joins the parent's open Sprint). Add blocks/relates_to links afterwards with link_tasks. ${GIT_NAMING_DESCRIPTION}`,
+        description: `Create a task on a board. Status defaults to the first column; type defaults to the board setting; author is the signed-in user. Set relations with fields, not description text: assignee_id (list_members), epic_id (list_epics), parent_id (creates a Subtask on the parent's board in one step: status is kept if that board has the same column id or name, else the first column; it joins the parent's open Sprint, or keeps sprint_id on the parent's board when the parent has none). Add blocks/relates_to links afterwards with link_tasks. ${GIT_NAMING_DESCRIPTION}`,
         handler: createTask,
         inputSchema: {
             additionalProperties: false,

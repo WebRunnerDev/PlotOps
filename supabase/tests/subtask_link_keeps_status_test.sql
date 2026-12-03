@@ -3,18 +3,18 @@
 -- Board move (same column id, else same column name, else the first column).
 -- Sprint: the Subtask joins the Parent's Draft / Active Sprint; with none, a
 -- Task on the Parent's Board stays in its own Sprint.
--- create_task (MCP) with parent_id creates the Subtask in one call: a refused
--- link creates nothing.
+-- create_task (MCP) with parent_id creates the Subtask in the same RPC, so a
+-- refused link fails the call instead of leaving a root Task behind.
 begin;
 create extension if not exists pgtap with schema extensions;
 
-select plan(12);
+select plan(11);
 
 select set_config('test.owner', 'd5111111-1111-1111-1111-111111111111', true);
 select set_config('test.contributor', 'd5222222-2222-2222-2222-222222222222', true);
 select set_config('test.team', 'd5444444-4444-4444-4444-444444444444', true);
 select set_config('test.project', 'd5555555-5555-5555-5555-555555555555', true);
-select set_config('test.board2', 'd5888888-8888-8888-8888-888888888881', true);
+select set_config('test.other_board', 'd5888888-8888-8888-8888-888888888881', true);
 select set_config('test.parent', 'd5666666-6666-6666-6666-666666666661', true);
 select set_config('test.same_board', 'd5666666-6666-6666-6666-666666666662', true);
 select set_config('test.by_id', 'd5666666-6666-6666-6666-666666666663', true);
@@ -84,7 +84,7 @@ select set_config(
 
 insert into public.boards (id, project_id, name, position)
 values (
-  current_setting('test.board2')::uuid,
+  current_setting('test.other_board')::uuid,
   current_setting('test.project')::uuid,
   'Second Board',
   1
@@ -92,10 +92,10 @@ values (
 
 insert into public.board_columns (id, board_id, project_id, name, position)
 values
-  ('backlog', current_setting('test.board2')::uuid, current_setting('test.project')::uuid, 'Backlog', 0),
-  ('in_review', current_setting('test.board2')::uuid, current_setting('test.project')::uuid, 'Review', 1),
-  ('doing', current_setting('test.board2')::uuid, current_setting('test.project')::uuid, 'In progress', 2),
-  ('qa', current_setting('test.board2')::uuid, current_setting('test.project')::uuid, 'QA', 3);
+  ('backlog', current_setting('test.other_board')::uuid, current_setting('test.project')::uuid, 'Backlog', 0),
+  ('in_review', current_setting('test.other_board')::uuid, current_setting('test.project')::uuid, 'Review', 1),
+  ('doing', current_setting('test.other_board')::uuid, current_setting('test.project')::uuid, 'In progress', 2),
+  ('qa', current_setting('test.other_board')::uuid, current_setting('test.project')::uuid, 'QA', 3);
 
 insert into public.sprints (id, board_id, project_id, name, state)
 values (
@@ -127,21 +127,21 @@ values
   (
     current_setting('test.by_id')::uuid,
     current_setting('test.project')::uuid,
-    current_setting('test.board2')::uuid,
+    current_setting('test.other_board')::uuid,
     'In Review on another Board', 'in_review', 0,
     current_setting('test.owner')::uuid, 'task', null, null
   ),
   (
     current_setting('test.by_name')::uuid,
     current_setting('test.project')::uuid,
-    current_setting('test.board2')::uuid,
+    current_setting('test.other_board')::uuid,
     'In progress (other id) on another Board', 'doing', 0,
     current_setting('test.owner')::uuid, 'task', null, null
   ),
   (
     current_setting('test.no_match')::uuid,
     current_setting('test.project')::uuid,
-    current_setting('test.board2')::uuid,
+    current_setting('test.other_board')::uuid,
     'In QA on another Board', 'qa', 0,
     current_setting('test.owner')::uuid, 'task', null, null
   ),
@@ -282,21 +282,18 @@ select is(
   'create_task with parent_id keeps the requested status'
 );
 
+-- linked above, so it is now a Subtask
+select set_config('test.a_subtask', current_setting('test.same_board'), true);
+
 select throws_ok(
   format(
     $$select public.create_task(%L::uuid, 'Under a Subtask', %L::jsonb)$$,
     current_setting('test.board'),
-    jsonb_build_object('parent_id', current_setting('test.same_board'))
+    jsonb_build_object('parent_id', current_setting('test.a_subtask'))
   ),
   'P0001',
   'A Subtask cannot have Subtasks',
-  'create_task refuses a parent_id that is itself a Subtask'
-);
-
-select is(
-  (select count(*)::integer from public.tasks as t where t.title = 'Under a Subtask'),
-  0,
-  'A refused parent_id leaves no Task behind'
+  'create_task fails as a whole when the link is refused (parent_id is a Subtask)'
 );
 
 select * from finish();
