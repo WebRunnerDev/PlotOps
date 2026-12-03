@@ -1215,7 +1215,7 @@ describe("guest tasks provider happy path", () => {
                 taskId: parent.id,
             })
         ).rejects.toThrow(
-            "Target sprint must be a draft or active sprint on the destination board"
+            "Target Sprint must be a Draft or Active Sprint on the destination Board"
         );
 
         const source = await provider.fetchBoardTasks(sourceBoard.id);
@@ -1258,6 +1258,132 @@ describe("guest tasks provider happy path", () => {
         await expect(
             move([{ status: "todo", taskId: child.id }])
         ).rejects.toThrow("Task is not a Subtask of this Task");
+    });
+
+    it("moveTaskTreeToBoard refuses an archived Task", async () => {
+        const { provider, sourceBoard, targetBoardId } =
+            await setUpBoardWithSprint("draft");
+        const archived = await provider.createTaskRecord(
+            sourceBoard.projectId,
+            sourceBoard.id,
+            "todo",
+            "Archived"
+        );
+        await provider.archiveTaskRecords([archived.id]);
+
+        await expect(
+            provider.moveTaskTreeToBoard({
+                subtasks: [],
+                targetBoardId,
+                targetSprintId: null,
+                targetStatus: "todo",
+                taskId: archived.id,
+            })
+        ).rejects.toThrow("Task not found");
+    });
+
+    it("moveTaskTreeToBoard refuses a Board in another Project", async () => {
+        const { getGuestSandbox, updateGuestSandbox } =
+            await import("@/features/guest-mode");
+        const { provider, sourceBoard } = await setUpBoardWithSprint("draft");
+        const otherBoardId = "b0000000-0000-4000-8000-000000000094";
+        updateGuestSandbox((current) => {
+            current.boards.push({
+                allowedHeadPatterns: [],
+                columns: sourceBoard.columns.map((column) => ({ ...column })),
+                defaultTaskType: "task",
+                id: otherBoardId,
+                isDevelopment: true,
+                name: "Elsewhere",
+                position: 6,
+                projectId: "p0000000-0000-4000-8000-000000000094",
+                repositoryBaseBranches: [],
+            });
+        });
+        const task = await provider.createTaskRecord(
+            sourceBoard.projectId,
+            sourceBoard.id,
+            "todo",
+            "Stays in its Project"
+        );
+
+        await expect(
+            provider.moveTaskTreeToBoard({
+                subtasks: [],
+                targetBoardId: otherBoardId,
+                targetSprintId: null,
+                targetStatus: "todo",
+                taskId: task.id,
+            })
+        ).rejects.toThrow("Target Board not found");
+        expect(
+            getGuestSandbox()!.tasks.find((item) => item.id === task.id)
+                ?.boardId
+        ).toBe(sourceBoard.id);
+    });
+
+    it("moveTaskTreeToBoard refuses a list that leaves out a Subtask on the source Board", async () => {
+        const { provider, sourceBoard, targetBoardId } =
+            await setUpBoardWithSprint("draft");
+        const parent = await provider.createTaskRecord(
+            sourceBoard.projectId,
+            sourceBoard.id,
+            "todo",
+            "Parent"
+        );
+        const listed = await provider.createSubtaskRecord(parent.id, "Listed");
+        const left = await provider.createSubtaskRecord(parent.id, "Left out");
+
+        await expect(
+            provider.moveTaskTreeToBoard({
+                subtasks: [{ status: "todo", taskId: listed.id }],
+                targetBoardId,
+                targetSprintId: null,
+                targetStatus: "todo",
+                taskId: parent.id,
+            })
+        ).rejects.toThrow(
+            "Every Subtask on the source Board must move with the Task"
+        );
+
+        const source = await provider.fetchBoardTasks(sourceBoard.id);
+        const onSource = new Set(source.tasks.map((task) => task.id));
+        for (const id of [left.id, listed.id, parent.id]) {
+            expect(onSource.has(id)).toBe(true);
+        }
+    });
+
+    it("moveTaskTreeToBoard does not need a Subtask already on another Board", async () => {
+        const { updateGuestSandbox } = await import("@/features/guest-mode");
+        const { provider, sourceBoard, targetBoardId } =
+            await setUpBoardWithSprint("draft");
+        const parent = await provider.createTaskRecord(
+            sourceBoard.projectId,
+            sourceBoard.id,
+            "todo",
+            "Parent"
+        );
+        const elsewhere = await provider.createSubtaskRecord(
+            parent.id,
+            "Already moved"
+        );
+        updateGuestSandbox((current) => {
+            const stored = current.tasks.find(
+                (task) => task.id === elsewhere.id
+            );
+            if (stored) stored.boardId = targetBoardId;
+        });
+
+        await provider.moveTaskTreeToBoard({
+            subtasks: [],
+            targetBoardId,
+            targetSprintId: null,
+            targetStatus: "todo",
+            taskId: parent.id,
+        });
+
+        const target = await provider.fetchBoardTasks(targetBoardId);
+        expect(target.tasks.some((task) => task.id === parent.id)).toBe(true);
     });
 
     it("keeps a blocks Task Link after the blocker moves to another Board", async () => {

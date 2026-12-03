@@ -8,7 +8,7 @@
 --
 -- move_task_tree_to_board does the same steps in one transaction, so a refused
 -- step (Sprint not open, a Done gate, a missing column, a Board outside the
--- Project, the Role) leaves every Task where it was:
+-- Project, the Role, a Subtask left out) leaves every Task where it was:
 --   1. the Sprint, when one is given, must be Draft / Active on the target
 --      Board — checked before anything moves;
 --   2. the Task, then each listed Subtask, moves to its column on the target
@@ -16,10 +16,14 @@
 --      membership on the Board move, as before;
 --   3. with a Sprint, the moved Tasks join it at the end, in that order. The
 --      Sprint guard still requires Manager+ for that (CONTEXT.md: Task).
--- The caller remaps each Subtask's column (ADR 0037) and passes it; only active
--- Subtasks of the Task can be listed, each once. Only `tasks` rows change: Git links stay keyed by
--- Task (ADR 0035). Activity, Notifications and Scope changes come from the
--- triggers, as for any Board move (ADR 0039).
+-- The caller remaps each Subtask's column (CONTEXT.md: Task, Board move remaps
+-- status) and passes it. Only active Subtasks of the Task can be listed, each
+-- once, and every active Subtask on the Task's (source) Board must be listed:
+-- a caller whose list is stale is refused and refetches, so no Subtask stays
+-- behind. Subtasks already on another Board stay where they are. Only `tasks`
+-- rows change: Git links stay keyed by Task (ADR 0035). Activity,
+-- Notifications and Scope changes come from the triggers, as for any Board
+-- move (ADR 0039).
 
 create or replace function public.move_task_tree_to_board(
   p_task_id uuid,
@@ -72,7 +76,7 @@ begin
   where b.id = p_target_board_id;
 
   if v_board_project is distinct from v_task.project_id then
-    raise exception 'Target board not found'
+    raise exception 'Target Board not found'
       using errcode = 'P0002';
   end if;
 
@@ -84,9 +88,14 @@ begin
 
     if v_sprint_board is distinct from p_target_board_id
        or v_sprint_state not in ('draft', 'active') then
-      raise exception 'Target sprint must be a draft or active sprint on the destination board'
+      raise exception 'Target Sprint must be a Draft or Active Sprint on the destination Board'
         using errcode = '23514';
     end if;
+  end if;
+
+  if p_target_status is null then
+    raise exception 'Target status is required'
+      using errcode = 'P0001';
   end if;
 
   v_moves := jsonb_build_array(
@@ -100,6 +109,22 @@ begin
     having count(*) > 1
   ) then
     raise exception 'A Task is listed more than once'
+      using errcode = 'P0001';
+  end if;
+
+  if exists (
+    select 1
+    from public.tasks as t
+    where t.parent_id = p_task_id
+      and t.board_id = v_task.board_id
+      and t.archived_at is null
+      and not exists (
+        select 1
+        from jsonb_array_elements(p_subtasks) as m (item)
+        where m.item ->> 'id' = t.id::text
+      )
+  ) then
+    raise exception 'Every Subtask on the source Board must move with the Task'
       using errcode = 'P0001';
   end if;
 
@@ -130,7 +155,7 @@ begin
       where c.board_id = p_target_board_id
         and c.id = v_move_status
     ) then
-      raise exception 'Target column is not on the destination board'
+      raise exception 'Target column is not on the destination Board'
         using errcode = 'P0001';
     end if;
 

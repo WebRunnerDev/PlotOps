@@ -10,6 +10,7 @@ import {
     parentDoneRefusal,
     type ParentGateTask,
     parentLinkRefusal,
+    subtaskLeftBehindFromError,
     subtasksOf,
     taskDoneRefusal,
     type TaskLinkEdge,
@@ -473,5 +474,24 @@ describe("taskDoneRefusal — open blockers compose with incomplete Subtasks", (
         expect(
             reason === "incomplete_subtasks" || reason === "open_blocker"
         ).toBe(true);
+    });
+});
+
+describe("subtaskLeftBehindFromError — Board move with a stale Subtask list", () => {
+    it("recognises the refusal from the RPC (a PostgREST error object) and from Guest", () => {
+        const message =
+            "Every Subtask on the source Board must move with the Task";
+
+        expect(subtaskLeftBehindFromError({ code: "P0001", message })).toBe(
+            true
+        );
+        expect(subtaskLeftBehindFromError(new Error(message))).toBe(true);
+    });
+
+    it("leaves other move failures alone", () => {
+        expect(
+            subtaskLeftBehindFromError(new Error("Target Board not found"))
+        ).toBe(false);
+        expect(subtaskLeftBehindFromError({ code: "P0001" })).toBe(false);
     });
 });

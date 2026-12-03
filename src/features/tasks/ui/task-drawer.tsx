@@ -76,6 +76,7 @@ import { gitTabRepositories } from "@/features/tasks/lib/task-git-links";
 import {
     PARENT_GATE_TOAST_KEY,
     parentGateRefusalFromError,
+    subtaskLeftBehindFromError,
     subtasksOf,
     taskDoneRefusalFromError,
 } from "@/features/tasks/lib/task-structure";
@@ -826,6 +827,12 @@ export function TaskDrawer({
             const doneReason = taskDoneRefusalFromError(error);
             if (doneReason) {
                 toastTaskDoneRefusal(t, doneReason);
+                return;
+            }
+            if (subtaskLeftBehindFromError(error)) {
+                // The move refetched the Boards on failure: the dialog now
+                // counts the Subtasks that will move.
+                toast.error(t("boards.taskMoveSubtasksChanged"));
                 return;
             }
             const reason = parentGateRefusalFromError(error);

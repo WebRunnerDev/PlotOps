@@ -4,21 +4,26 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 
-select plan(16);
+select plan(21);
 
 select set_config('test.owner', 'd6111111-1111-1111-1111-111111111111', true);
 select set_config('test.contributor', 'd6222222-2222-2222-2222-222222222222', true);
 select set_config('test.viewer', 'd6333333-3333-3333-3333-333333333333', true);
 select set_config('test.team', 'd6444444-4444-4444-4444-444444444444', true);
 select set_config('test.project', 'd6555555-5555-5555-5555-555555555555', true);
+select set_config('test.other_project', 'd6555555-5555-5555-5555-555555555556', true);
 select set_config('test.target_board', 'd6888888-8888-8888-8888-888888888881', true);
 select set_config('test.parent', 'd6666666-6666-6666-6666-666666666661', true);
 select set_config('test.child', 'd6666666-6666-6666-6666-666666666662', true);
 select set_config('test.sprint_member', 'd6666666-6666-6666-6666-666666666663', true);
 select set_config('test.loner', 'd6666666-6666-6666-6666-666666666664', true);
 select set_config('test.stranger', 'd6666666-6666-6666-6666-666666666665', true);
+select set_config('test.second_child', 'd6666666-6666-6666-6666-666666666666', true);
+select set_config('test.archived_child', 'd6666666-6666-6666-6666-666666666667', true);
+select set_config('test.far_child', 'd6666666-6666-6666-6666-666666666668', true);
 select set_config('test.draft_sprint', 'd6777777-7777-7777-7777-777777777771', true);
 select set_config('test.closed_sprint', 'd6777777-7777-7777-7777-777777777772', true);
+select set_config('test.source_sprint', 'd6777777-7777-7777-7777-777777777773', true);
 
 set local role postgres;
 
@@ -59,12 +64,19 @@ values
   (current_setting('test.team')::uuid, current_setting('test.viewer')::uuid, 'viewer');
 
 insert into public.projects (id, team_id, name, slug)
-values (
-  current_setting('test.project')::uuid,
-  current_setting('test.team')::uuid,
-  'Tree Move Fixture',
-  'tree-move-fixture'
-);
+values
+  (
+    current_setting('test.project')::uuid,
+    current_setting('test.team')::uuid,
+    'Tree Move Fixture',
+    'tree-move-fixture'
+  ),
+  (
+    current_setting('test.other_project')::uuid,
+    current_setting('test.team')::uuid,
+    'Tree Move Other Project',
+    'tree-move-other-project'
+  );
 
 -- The Project's default Board: todo, in_progress, in_review, done.
 select set_config(
@@ -73,6 +85,18 @@ select set_config(
     select b.id::text
     from public.boards as b
     where b.project_id = current_setting('test.project')::uuid
+    limit 1
+  ),
+  true
+);
+
+-- A real Board, in another Project of the same Team.
+select set_config(
+  'test.other_board',
+  (
+    select b.id::text
+    from public.boards as b
+    where b.project_id = current_setting('test.other_project')::uuid
     limit 1
   ),
   true
@@ -108,6 +132,12 @@ values
     current_setting('test.target_board')::uuid,
     current_setting('test.project')::uuid,
     'Closed Sprint', 'closed'
+  ),
+  (
+    current_setting('test.source_sprint')::uuid,
+    current_setting('test.board')::uuid,
+    current_setting('test.project')::uuid,
+    'Source Sprint', 'draft'
   );
 
 insert into public.tasks (
@@ -134,8 +164,9 @@ values
     current_setting('test.loner')::uuid,
     current_setting('test.project')::uuid,
     current_setting('test.board')::uuid,
-    'A root Task', 'todo', 1,
-    current_setting('test.owner')::uuid, 'task', null, null
+    'A root Task in a Sprint', 'todo', 1,
+    current_setting('test.owner')::uuid, 'task',
+    current_setting('test.source_sprint')::uuid, 0
   ),
   (
     current_setting('test.stranger')::uuid,
@@ -146,16 +177,42 @@ values
   );
 
 insert into public.tasks (
-  id, project_id, board_id, title, status, position, author_id, task_type, parent_id
+  id, project_id, board_id, title, status, position, author_id, task_type,
+  parent_id, archived_at
 )
-values (
-  current_setting('test.child')::uuid,
-  current_setting('test.project')::uuid,
-  current_setting('test.board')::uuid,
-  'Child', 'in_progress', 0,
-  current_setting('test.owner')::uuid, 'task',
-  current_setting('test.parent')::uuid
-);
+values
+  (
+    current_setting('test.child')::uuid,
+    current_setting('test.project')::uuid,
+    current_setting('test.board')::uuid,
+    'Child', 'in_progress', 0,
+    current_setting('test.owner')::uuid, 'task',
+    current_setting('test.parent')::uuid, null
+  ),
+  (
+    current_setting('test.second_child')::uuid,
+    current_setting('test.project')::uuid,
+    current_setting('test.board')::uuid,
+    'Second Child', 'in_progress', 1,
+    current_setting('test.owner')::uuid, 'task',
+    current_setting('test.parent')::uuid, null
+  ),
+  (
+    current_setting('test.archived_child')::uuid,
+    current_setting('test.project')::uuid,
+    current_setting('test.board')::uuid,
+    'Archived Child', 'todo', 3,
+    current_setting('test.owner')::uuid, 'task',
+    current_setting('test.parent')::uuid, now()
+  ),
+  (
+    current_setting('test.far_child')::uuid,
+    current_setting('test.project')::uuid,
+    current_setting('test.target_board')::uuid,
+    'Child already on the target Board', 'backlog', 0,
+    current_setting('test.owner')::uuid, 'task',
+    current_setting('test.parent')::uuid, null
+  );
 
 create or replace function pg_temp.as_user(uid uuid)
 returns void
@@ -197,15 +254,26 @@ $$;
 
 select pg_temp.as_user(current_setting('test.owner')::uuid);
 
+-- Both active Subtasks on the source Board, in the given columns.
+create or replace function pg_temp.both_children(p_status text, p_second_status text)
+returns jsonb
+language sql
+as $$
+  select jsonb_build_array(
+    jsonb_build_object('id', current_setting('test.child'), 'status', p_status),
+    jsonb_build_object('id', current_setting('test.second_child'), 'status', p_second_status)
+  );
+$$;
+
 select throws_ok(
   pg_temp.move_tree_sql(
     current_setting('test.parent'),
     'backlog',
-    jsonb_build_array(jsonb_build_object('id', current_setting('test.child'), 'status', 'backlog')),
+    pg_temp.both_children('backlog', 'backlog'),
     current_setting('test.closed_sprint')
   ),
   '23514',
-  'Target sprint must be a draft or active sprint on the destination board',
+  'Target Sprint must be a Draft or Active Sprint on the destination Board',
   'A Sprint that is no longer Draft / Active refuses the move'
 );
 
@@ -213,11 +281,35 @@ select throws_ok(
   pg_temp.move_tree_sql(
     current_setting('test.parent'),
     'backlog',
-    jsonb_build_array(jsonb_build_object('id', current_setting('test.child'), 'status', 'in_progress')),
+    pg_temp.both_children('backlog', 'backlog'),
+    current_setting('test.source_sprint')
+  ),
+  '23514',
+  'Target Sprint must be a Draft or Active Sprint on the destination Board',
+  'A Sprint on another Board (the source Board) refuses the move'
+);
+
+select throws_ok(
+  pg_temp.move_tree_sql(
+    current_setting('test.parent'),
+    null,
+    pg_temp.both_children('backlog', 'backlog'),
     null
   ),
   'P0001',
-  'Target column is not on the destination board',
+  'Target status is required',
+  'A move without a target column for the Task names the Task, not a Subtask'
+);
+
+select throws_ok(
+  pg_temp.move_tree_sql(
+    current_setting('test.parent'),
+    'backlog',
+    pg_temp.both_children('in_progress', 'backlog'),
+    null
+  ),
+  'P0001',
+  'Target column is not on the destination Board',
   'A Subtask column missing on the target Board refuses the move (after the Parent moved)'
 );
 
@@ -225,7 +317,8 @@ select throws_ok(
   pg_temp.move_tree_sql(
     current_setting('test.parent'),
     'backlog',
-    jsonb_build_array(jsonb_build_object('id', current_setting('test.stranger'), 'status', 'backlog')),
+    pg_temp.both_children('backlog', 'backlog')
+      || jsonb_build_array(jsonb_build_object('id', current_setting('test.stranger'), 'status', 'backlog')),
     null
   ),
   'P0001',
@@ -237,10 +330,33 @@ select throws_ok(
   pg_temp.move_tree_sql(
     current_setting('test.parent'),
     'backlog',
-    jsonb_build_array(
-      jsonb_build_object('id', current_setting('test.child'), 'status', 'backlog'),
-      jsonb_build_object('id', current_setting('test.child'), 'status', 'doing')
-    ),
+    pg_temp.both_children('backlog', 'backlog')
+      || jsonb_build_array(jsonb_build_object('id', current_setting('test.archived_child'), 'status', 'backlog')),
+    null
+  ),
+  'P0001',
+  'Task is not a Subtask of this Task',
+  'An archived Subtask cannot move with the Task'
+);
+
+select throws_ok(
+  pg_temp.move_tree_sql(
+    current_setting('test.parent'),
+    'backlog',
+    jsonb_build_array(jsonb_build_object('id', current_setting('test.child'), 'status', 'backlog')),
+    null
+  ),
+  'P0001',
+  'Every Subtask on the source Board must move with the Task',
+  'A Subtask on the source Board left out of the list refuses the move'
+);
+
+select throws_ok(
+  pg_temp.move_tree_sql(
+    current_setting('test.parent'),
+    'backlog',
+    pg_temp.both_children('backlog', 'doing')
+      || jsonb_build_array(jsonb_build_object('id', current_setting('test.child'), 'status', 'doing')),
     null
   ),
   'P0001',
@@ -252,7 +368,7 @@ select throws_ok(
   pg_temp.move_tree_sql(
     current_setting('test.parent'),
     'shipped',
-    jsonb_build_array(jsonb_build_object('id', current_setting('test.child'), 'status', 'backlog')),
+    pg_temp.both_children('backlog', 'backlog'),
     null
   ),
   'P0001',
@@ -264,12 +380,12 @@ select throws_ok(
   format(
     'select public.move_task_tree_to_board(%L::uuid, %L::uuid, %L, %L::jsonb, null)',
     current_setting('test.loner'),
-    'd6999999-9999-9999-9999-999999999999',
+    current_setting('test.other_board'),
     'todo',
     '[]'
   ),
   'P0002',
-  'Target board not found',
+  'Target Board not found',
   'A Board outside the Task''s Project refuses the move'
 );
 
@@ -313,8 +429,17 @@ select results_eq(
   'The moved Task lands at the end of its column on the target Board'
 );
 
+select results_eq(
+  format(
+    'select t.sprint_id, t.sprint_position from public.tasks as t where t.id = %L::uuid',
+    current_setting('test.loner')
+  ),
+  'values (null::uuid, null::integer)',
+  'The moved Task leaves the Sprint it was in on the source Board'
+);
+
 -- ---------------------------------------------------------------------------
--- Manager: Parent Task + Subtask into a Draft Sprint
+-- Manager: Parent Task + Subtasks into a Draft Sprint
 -- ---------------------------------------------------------------------------
 
 select pg_temp.as_user(current_setting('test.owner')::uuid);
@@ -323,10 +448,10 @@ select lives_ok(
   pg_temp.move_tree_sql(
     current_setting('test.parent'),
     'doing',
-    jsonb_build_array(jsonb_build_object('id', current_setting('test.child'), 'status', 'backlog')),
+    pg_temp.both_children('backlog', 'doing'),
     current_setting('test.draft_sprint')
   ),
-  'A Manager moves a Parent Task with its Subtask into a Sprint on the target Board'
+  'A Manager moves a Parent Task with its Subtasks into a Sprint on the target Board (an archived Subtask and one already on another Board are not listed)'
 );
 
 select results_eq(
@@ -356,10 +481,11 @@ select results_eq(
     current_setting('test.draft_sprint')
   ),
   format(
-    'values (%L::uuid, 0), (%L::uuid, 1), (%L::uuid, 2)',
+    'values (%L::uuid, 0), (%L::uuid, 1), (%L::uuid, 2), (%L::uuid, 3)',
     current_setting('test.sprint_member'),
     current_setting('test.parent'),
-    current_setting('test.child')
+    current_setting('test.child'),
+    current_setting('test.second_child')
   ),
   'The moved Tasks join the Sprint after its members, Parent first'
 );
@@ -379,10 +505,14 @@ select is(
     select count(*)::integer
     from public.tasks as t
     where t.board_id = current_setting('test.board')::uuid
-      and t.id in (current_setting('test.parent')::uuid, current_setting('test.child')::uuid)
+      and t.id in (
+        current_setting('test.parent')::uuid,
+        current_setting('test.child')::uuid,
+        current_setting('test.second_child')::uuid
+      )
   ),
   0,
-  'Nothing of the tree is left on the source Board'
+  'Nothing of the active tree is left on the source Board'
 );
 
 select * from finish();

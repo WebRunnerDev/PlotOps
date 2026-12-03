@@ -2,8 +2,8 @@
     "changes": [
         {
             "kind": "fixed",
-            "en": "Moving a Task to another Board moves it with its Subtasks and into the chosen Sprint all at once, or not at all if something refuses the move.",
-            "ru": "Перенос задачи на другую доску переносит её вместе с подзадачами и в выбранный спринт целиком, а если что-то мешает переносу, не переносит ничего."
+            "en": "Moving a Task to another Board moves it with its Subtasks on the same Board and into the chosen Sprint all at once, or not at all if something refuses the move.",
+            "ru": "Перенос задачи на другую доску переносит её вместе с подзадачами с той же доски и в выбранный спринт целиком, а если что-то мешает переносу, не переносит ничего."
         },
         {
             "kind": "fixed",

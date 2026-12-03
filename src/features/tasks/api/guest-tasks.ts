@@ -1112,11 +1112,17 @@ export const guestTasksProvider: TasksProvider = {
     }) {
         // One sandbox write: a refused step leaves every Task where it was.
         updateGuestSandbox((sandbox) => {
+            const parent = sandbox.tasks.find(
+                (item) => item.id === taskId && isActiveTask(item)
+            );
+            if (!parent) {
+                throw new Error("Task not found");
+            }
             const board = sandbox.boards.find(
                 (item) => item.id === targetBoardId
             );
-            if (!board) {
-                throw new Error("Target board not found");
+            if (board?.projectId !== parent.projectId) {
+                throw new Error("Target Board not found");
             }
             if (targetSprintId) {
                 const sprint = sandbox.sprints.find(
@@ -1127,7 +1133,7 @@ export const guestTasksProvider: TasksProvider = {
                     (sprint.state !== "draft" && sprint.state !== "active")
                 ) {
                     throw new Error(
-                        "Target sprint must be a draft or active sprint on the destination board"
+                        "Target Sprint must be a Draft or Active Sprint on the destination Board"
                     );
                 }
             }
@@ -1148,13 +1154,27 @@ export const guestTasksProvider: TasksProvider = {
             if (new Set(moves.map((move) => move.taskId)).size < moves.length) {
                 throw new Error("A Task is listed more than once");
             }
+            const listedIds = new Set(moves.map((move) => move.taskId));
+            if (
+                sandbox.tasks.some(
+                    (item) =>
+                        item.parentId === taskId &&
+                        item.boardId === parent.boardId &&
+                        isActiveTask(item) &&
+                        !listedIds.has(item.id)
+                )
+            ) {
+                throw new Error(
+                    "Every Subtask on the source Board must move with the Task"
+                );
+            }
 
             for (const move of moves) {
                 if (
                     !board.columns.some((column) => column.id === move.status)
                 ) {
                     throw new Error(
-                        "Target column is not on the destination board"
+                        "Target column is not on the destination Board"
                     );
                 }
                 const task = findTaskOrThrow(sandbox.tasks, move.taskId);

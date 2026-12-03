@@ -177,7 +177,13 @@ export function BoardArchiveDialog({
                     t("archive.restoredCount", { count: done.length })
                 );
             } else if (done.length === 0) {
-                toast.error(t("archive.restoreFailed"));
+                toast.error(
+                    failed.length === 1
+                        ? t("archive.restoreFailed")
+                        : t("archive.restoreFailedCount", {
+                              count: failed.length,
+                          })
+                );
             } else {
                 toast.warning(
                     t("archive.restoredPartly", {
