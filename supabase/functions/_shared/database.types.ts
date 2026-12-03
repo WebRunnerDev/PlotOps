@@ -361,6 +361,7 @@ export type Database = {
       }
       is_team_member: { Args: { team_uuid: string }; Returns: boolean }
       is_team_owner: { Args: { team_uuid: string }; Returns: boolean }
+      is_trusted_system_call: { Args: never; Returns: boolean }
       list_notifications_for_recipient: {
         Args: {
           p_extra_patterns?: string[]
