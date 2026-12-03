@@ -1,0 +1,14 @@
+{
+    "changes": [
+        {
+            "kind": "fixed",
+            "en": "Making an existing Task a Subtask keeps its status, and when the Parent Task is in no open Sprint, a Task on the same Board stays in its own Sprint.",
+            "ru": "Когда существующую задачу делают подзадачей, её статус сохраняется, а если родительская задача не в открытом спринте, задача с той же доски остаётся в своём спринте."
+        },
+        {
+            "kind": "fixed",
+            "en": "Creating a Subtask through MCP is one step: if the link is refused, no stray Task is left behind.",
+            "ru": "Подзадача через MCP создаётся за один шаг: если связь отклонена, лишняя задача не остаётся."
+        }
+    ]
+}

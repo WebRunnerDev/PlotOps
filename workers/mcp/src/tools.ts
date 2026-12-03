@@ -215,6 +215,8 @@ async function createTask(
             "A Subtask cannot be an Epic or carry epic_id; it belongs to its Parent Task's Epic"
         );
     }
+    // create_task links the Subtask in the same transaction (#442 DB-5).
+    if (parentId) options.parent_id = parentId;
 
     const id = await rpcResult(
         context.supabase.rpc("create_task", {
@@ -225,33 +227,12 @@ async function createTask(
     );
     const resourceId = typeof id === "string" ? id : null;
 
-    let parentError: string | undefined;
-    if (parentId) {
-        const { error } = await context.supabase.rpc("set_task_parent", {
-            p_child_id: id,
-            p_parent_id: parentId,
-        });
-        if (error) parentError = error.message;
-    }
-
     const { data: task, error } = await context.supabase
         .from("tasks")
         .select(TASK_DETAIL_SELECT)
         .eq("id", id)
         .single();
     if (error) throw new Error(error.message);
-
-    if (parentError) {
-        return {
-            isError: true,
-            resourceId,
-            resourceType: "task",
-            text: jsonText({
-                error: `Task was created but not attached to parent_id: ${parentError}`,
-                task,
-            }),
-        };
-    }
 
     return {
         resourceId,
@@ -1111,7 +1092,7 @@ export const TOOLS: ToolDefinition[] = [
         readOnly: true,
     },
     {
-        description: `Create a task on a board. Status defaults to the first column; type defaults to the board setting; author is the signed-in user. Set relations with fields, not description text: assignee_id (list_members), epic_id (list_epics), parent_id (creates a Subtask: it moves to the parent's board, first column and open Sprint). Add blocks/relates_to links afterwards with link_tasks. ${GIT_NAMING_DESCRIPTION}`,
+        description: `Create a task on a board. Status defaults to the first column; type defaults to the board setting; author is the signed-in user. Set relations with fields, not description text: assignee_id (list_members), epic_id (list_epics), parent_id (creates a Subtask on the parent's board in one step: status is kept in the parent's board column with the same id and name, else the same name, else the same id, else the first column; it joins the parent's open Sprint, or keeps sprint_id on the parent's board when the parent has none, so with parent_id pass sprint_id only for a parent without an open Sprint). Add blocks/relates_to links afterwards with link_tasks. ${GIT_NAMING_DESCRIPTION}`,
         handler: createTask,
         inputSchema: {
             additionalProperties: false,

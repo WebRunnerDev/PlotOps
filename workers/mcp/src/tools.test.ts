@@ -344,21 +344,23 @@ describe("rich text descriptions", () => {
 });
 
 describe("task structure fields", () => {
-    it("create_task with parent_id attaches the new task as a Subtask", async () => {
+    it("create_task with parent_id creates the Subtask in one create_task call", async () => {
         const fake = scriptedSupabase({ tasks: [{ id: TASK_ID }] });
         await callTool(
             "create_task",
             { board_id: TASK_ID, parent_id: PARENT_ID, title: "Child" },
             contextWith(fake.supabase)
         );
-        expect(fake.rpcs.map((call) => call.fn)).toEqual([
-            "create_task",
-            "set_task_parent",
+        expect(fake.rpcs).toEqual([
+            {
+                args: {
+                    p_board_id: TASK_ID,
+                    p_options: { parent_id: PARENT_ID },
+                    p_title: "Child",
+                },
+                fn: "create_task",
+            },
         ]);
-        expect(fake.rpcs[1]?.args).toEqual({
-            p_child_id: TASK_ID,
-            p_parent_id: PARENT_ID,
-        });
     });
 
     it("create_task refuses a Subtask that also carries epic_id", async () => {
