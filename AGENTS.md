@@ -42,3 +42,6 @@ users notice, add a bilingual (EN + RU) note file to `src/features/whats-new/upc
 ## Code invariants
 
 - Confirm dialogs use `ConfirmDialog` from `src/shared/ui`, not a hand-rolled `AlertDialog` with its own state (ESLint rule to follow, #499).
+- A pgTAP fixture reused for another case gets a `set_config` alias named for that case.
+- Every pgTAP assertion goes red when the code under test is broken. A refused call is proved by `throws_ok` alone: its subtransaction rolls back, so a state check after it always passes.
+- RPC exception text names Roles as `CONTEXT.md` does (`Contributor+`, `Manager+`).
