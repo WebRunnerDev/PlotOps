@@ -54,8 +54,51 @@ import {
     SelectValue,
 } from "@/shared/shadcn/ui/select";
 import { Spinner } from "@/shared/shadcn/ui/spinner";
+import { ConfirmDialog } from "@/shared/ui/confirm-dialog";
 
 type InviteMode = "email" | "open";
+
+/** An irreversible member action waiting for the user to confirm it. */
+type MemberAction = {
+    kind: MemberActionKind;
+    name: string;
+    userId: string;
+};
+
+type MemberActionKind = "leave" | "remove" | "transfer";
+
+const MEMBER_ACTION_COPY: Record<
+    MemberActionKind,
+    {
+        confirm: string;
+        description: string;
+        failed: string;
+        succeeded: string;
+        title: string;
+    }
+> = {
+    leave: {
+        confirm: "members.confirmLeave",
+        description: "members.confirmLeaveDescription",
+        failed: "members.leaveFailed",
+        succeeded: "members.left",
+        title: "members.confirmLeaveTitle",
+    },
+    remove: {
+        confirm: "members.confirmRemove",
+        description: "members.confirmRemoveDescription",
+        failed: "members.removeFailed",
+        succeeded: "members.removed",
+        title: "members.confirmRemoveTitle",
+    },
+    transfer: {
+        confirm: "members.confirmTransfer",
+        description: "members.confirmTransferDescription",
+        failed: "members.transferFailed",
+        succeeded: "members.ownershipTransferred",
+        title: "members.confirmTransferTitle",
+    },
+};
 
 type TeamMembersSettingsProperties = {
     /** Refresh caches outside `teams` after a membership change (Projects). */
@@ -108,6 +151,11 @@ export function TeamMembersSettings({
     const [ttl, setTtl] = useState<InviteTtlValue>("7");
     const [lastInviteToken, setLastInviteToken] = useState<null | string>(null);
     const [searchQuery, setSearchQuery] = useState("");
+    // Kept after close so the dialog's text doesn't blank during its exit animation.
+    const [memberAction, setMemberAction] = useState<MemberAction>();
+    const [memberActionOpen, setMemberActionOpen] = useState(false);
+    const memberActionPending =
+        removeMember.isPending || transferOwnership.isPending;
 
     const invitableRoles = useMemo(() => {
         if (!actor) return [] as ProjectMemberRole[];
@@ -236,6 +284,28 @@ export function TeamMembersSettings({
             toast.error(t("members.inviteFailed"));
         }
     };
+
+    const runMemberAction = async (action: MemberAction) => {
+        const copy = MEMBER_ACTION_COPY[action.kind];
+        try {
+            await (action.kind === "transfer"
+                ? transferOwnership.mutateAsync(action.userId)
+                : removeMember.mutateAsync(action.userId));
+            setMemberActionOpen(false);
+            toast.success(t(copy.succeeded));
+        } catch {
+            toast.error(t(copy.failed));
+        }
+    };
+
+    const askMemberAction = (action: MemberAction) => {
+        setMemberAction(action);
+        setMemberActionOpen(true);
+    };
+
+    const memberActionCopy = memberAction
+        ? MEMBER_ACTION_COPY[memberAction.kind]
+        : undefined;
 
     const setMode = (mode: InviteMode) => {
         setInviteMode(mode);
@@ -434,21 +504,13 @@ export function TeamMembersSettings({
                                     {canRemove ? (
                                         <Button
                                             className="text-muted-foreground hover:text-destructive"
+                                            disabled={memberActionPending}
                                             onClick={() => {
-                                                void removeMember
-                                                    .mutateAsync(member.user_id)
-                                                    .then(() =>
-                                                        toast.success(
-                                                            t("members.removed")
-                                                        )
-                                                    )
-                                                    .catch(() =>
-                                                        toast.error(
-                                                            t(
-                                                                "members.removeFailed"
-                                                            )
-                                                        )
-                                                    );
+                                                askMemberAction({
+                                                    kind: "remove",
+                                                    name,
+                                                    userId: member.user_id,
+                                                });
                                             }}
                                             type="button"
                                             variant="outline"
@@ -458,26 +520,13 @@ export function TeamMembersSettings({
                                     ) : undefined}
                                     {canMakeOwner ? (
                                         <Button
-                                            disabled={
-                                                transferOwnership.isPending
-                                            }
+                                            disabled={memberActionPending}
                                             onClick={() => {
-                                                void transferOwnership
-                                                    .mutateAsync(member.user_id)
-                                                    .then(() =>
-                                                        toast.success(
-                                                            t(
-                                                                "members.ownershipTransferred"
-                                                            )
-                                                        )
-                                                    )
-                                                    .catch(() =>
-                                                        toast.error(
-                                                            t(
-                                                                "members.transferFailed"
-                                                            )
-                                                        )
-                                                    );
+                                                askMemberAction({
+                                                    kind: "transfer",
+                                                    name,
+                                                    userId: member.user_id,
+                                                });
                                             }}
                                             type="button"
                                             variant="outline"
@@ -487,21 +536,13 @@ export function TeamMembersSettings({
                                     ) : undefined}
                                     {canLeave ? (
                                         <Button
+                                            disabled={memberActionPending}
                                             onClick={() => {
-                                                void removeMember
-                                                    .mutateAsync(member.user_id)
-                                                    .then(() =>
-                                                        toast.success(
-                                                            t("members.left")
-                                                        )
-                                                    )
-                                                    .catch(() =>
-                                                        toast.error(
-                                                            t(
-                                                                "members.leaveFailed"
-                                                            )
-                                                        )
-                                                    );
+                                                askMemberAction({
+                                                    kind: "leave",
+                                                    name,
+                                                    userId: member.user_id,
+                                                });
                                             }}
                                             type="button"
                                             variant="outline"
@@ -890,6 +931,25 @@ export function TeamMembersSettings({
                         </div>
                     ) : undefined}
                 </>
+            ) : undefined}
+
+            {memberAction && memberActionCopy ? (
+                <ConfirmDialog
+                    cancelLabel={t("members.confirmCancel")}
+                    confirmLabel={t(memberActionCopy.confirm)}
+                    description={t(memberActionCopy.description, {
+                        name: memberAction.name,
+                    })}
+                    onCancel={() => setMemberActionOpen(false)}
+                    onConfirm={() => {
+                        void runMemberAction(memberAction);
+                    }}
+                    open={memberActionOpen}
+                    pending={memberActionPending}
+                    title={t(memberActionCopy.title, {
+                        name: memberAction.name,
+                    })}
+                />
             ) : undefined}
         </section>
     );

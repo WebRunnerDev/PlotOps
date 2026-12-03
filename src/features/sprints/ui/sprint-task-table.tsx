@@ -1,4 +1,9 @@
-import { useDraggable, useDroppable } from "@dnd-kit/core";
+import {
+    type DragStartEvent,
+    useDndMonitor,
+    useDraggable,
+    useDroppable,
+} from "@dnd-kit/core";
 import {
     type ColumnDef,
     flexRender,
@@ -9,7 +14,7 @@ import {
     useReactTable,
 } from "@tanstack/react-table";
 import { Calendar, User } from "lucide-react";
-import { useEffect, useMemo, useRef } from "react";
+import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
 
 import type { ProjectEpic, Task, TaskEstimate } from "@/entities/task";
@@ -105,6 +110,43 @@ export {
     sprintSectionId,
 } from "@/features/sprints/model/sprint-dom-ids";
 
+/**
+ * True from the start of a Task drag until the click that ends its pointer
+ * press has been dispatched. dnd-kit swallows that click only for 50 ms after
+ * the drag ends, so a drag cancelled with Escape and released later over the
+ * row would open the Task. Module-level: one pointer drags at a time, and a
+ * row that remounts in another Sprint must still see it.
+ */
+let dragReleaseClickPending = false;
+
+function endDragReleaseGuard(event: Event) {
+    globalThis.removeEventListener("pointerup", endDragReleaseGuard, true);
+    globalThis.removeEventListener("pointercancel", endDragReleaseGuard, true);
+    globalThis.removeEventListener("pointerdown", endDragReleaseGuard, true);
+    if (event.type === "pointerup") {
+        // The click follows pointerup in the same task; clear after it.
+        setTimeout(() => {
+            dragReleaseClickPending = false;
+        }, 0);
+        return;
+    }
+    // pointercancel: no click follows. pointerdown: the release was missed
+    // (e.g. outside the window), and this new press must not be eaten.
+    dragReleaseClickPending = false;
+}
+
+/** Set synchronously from dnd-kit's drag start, while the button is down. */
+function guardDragReleaseClick(event: DragStartEvent) {
+    const data = event.active.data.current as BacklogTaskDragData | undefined;
+    if (data?.type !== "backlog-task" || dragReleaseClickPending) return;
+    dragReleaseClickPending = true;
+    globalThis.addEventListener("pointerup", endDragReleaseGuard, true);
+    globalThis.addEventListener("pointercancel", endDragReleaseGuard, true);
+    globalThis.addEventListener("pointerdown", endDragReleaseGuard, true);
+}
+
+const DRAG_RELEASE_MONITOR = { onDragStart: guardDragReleaseClick };
+
 export function SprintTaskTable({
     canManage,
     columns: boardColumns,
@@ -123,6 +165,7 @@ export function SprintTaskTable({
         disabled: !canManage,
         id: containerId,
     });
+    useDndMonitor(DRAG_RELEASE_MONITOR);
 
     const labelsById = useMemo(() => {
         const map = new Map<string, ProjectLabel>();
@@ -139,6 +182,8 @@ export function SprintTaskTable({
         }
         return map;
     }, [boardColumns]);
+
+    const canOpenTask = Boolean(onOpenTask);
 
     const columns = useMemo<ColumnDef<Task>[]>(
         () => [
@@ -189,11 +234,15 @@ export function SprintTaskTable({
                         />
                         {row.original.priority ? (
                             <span
-                                aria-hidden
+                                aria-label={t(
+                                    `priority.${row.original.priority}`
+                                )}
                                 className={cn(
                                     "size-1.5 shrink-0 rounded-full",
                                     PRIORITY_DOT_CLASS[row.original.priority]
                                 )}
+                                role="img"
+                                title={t(`priority.${row.original.priority}`)}
                             />
                         ) : null}
                         <span className="truncate text-code text-muted-foreground">
@@ -212,9 +261,21 @@ export function SprintTaskTable({
                         : undefined;
                     return (
                         <span className="flex min-w-0 max-w-md items-center gap-2">
-                            <span className="min-w-0 text-ui sm:truncate">
-                                {row.original.title}
-                            </span>
+                            {canOpenTask ? (
+                                // No onClick: the click bubbles to the row, which
+                                // opens the Task and skips the click that ends a
+                                // drag (isDragReleaseClick).
+                                <button
+                                    className="min-w-0 text-left text-ui hover:text-primary focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none sm:truncate"
+                                    type="button"
+                                >
+                                    {row.original.title}
+                                </button>
+                            ) : (
+                                <span className="min-w-0 text-ui sm:truncate">
+                                    {row.original.title}
+                                </span>
+                            )}
                             {epic ? (
                                 <EpicBadge
                                     className="max-w-40 shrink-0"
@@ -342,6 +403,7 @@ export function SprintTaskTable({
         ],
         [
             canManage,
+            canOpenTask,
             epicsById,
             i18n.language,
             labelsById,
@@ -474,17 +536,9 @@ function DraggableTaskCard({
     row: Row<Task>;
     rowSelection: RowSelectionState;
 }) {
-    const {
-        attributes,
-        canDrag,
-        isSelected,
-        listeners,
-        setNodeRef,
-        suppressClickReference,
-    } = useTaskDrag({
+    const { canDrag, isSelected, listeners, setNodeRef } = useTaskDrag({
         canManage,
         containerId,
-        isDragging,
         row,
         rowSelection,
     });
@@ -511,10 +565,7 @@ function DraggableTaskCard({
             )}
             data-state={isSelected ? "selected" : undefined}
             onClick={(event) => {
-                if (suppressClickReference.current) {
-                    suppressClickReference.current = false;
-                    return;
-                }
+                if (isDragReleaseClick(event)) return;
                 const target = event.target;
                 if (
                     target instanceof Element &&
@@ -527,7 +578,6 @@ function DraggableTaskCard({
             onFocus={onOpenTask ? preloadRichTextEditor : undefined}
             onPointerEnter={onOpenTask ? preloadRichTextEditor : undefined}
             ref={setNodeRef}
-            {...(canDrag ? attributes : {})}
             {...(canDrag ? listeners : {})}
         >
             <div className="flex min-w-0 items-start gap-2">
@@ -602,17 +652,9 @@ function DraggableTaskRow({
     row: Row<Task>;
     rowSelection: RowSelectionState;
 }) {
-    const {
-        attributes,
-        canDrag,
-        isSelected,
-        listeners,
-        setNodeRef,
-        suppressClickReference,
-    } = useTaskDrag({
+    const { canDrag, isSelected, listeners, setNodeRef } = useTaskDrag({
         canManage,
         containerId,
-        isDragging,
         row,
         rowSelection,
     });
@@ -627,10 +669,7 @@ function DraggableTaskRow({
             )}
             data-state={isSelected ? "selected" : undefined}
             onClick={(event) => {
-                if (suppressClickReference.current) {
-                    suppressClickReference.current = false;
-                    return;
-                }
+                if (isDragReleaseClick(event)) return;
                 const target = event.target;
                 if (
                     target instanceof Element &&
@@ -643,7 +682,6 @@ function DraggableTaskRow({
             onFocus={onOpenTask ? preloadRichTextEditor : undefined}
             onPointerEnter={onOpenTask ? preloadRichTextEditor : undefined}
             ref={setNodeRef}
-            {...(canDrag ? attributes : {})}
         >
             {row.getVisibleCells().map((cell) => {
                 const isSelectColumn = cell.column.id === "select";
@@ -688,16 +726,19 @@ function initials(name: string): string {
     return name.slice(0, 2).toUpperCase();
 }
 
+/** Mouse click that ended a drag's press; keyboard clicks (detail 0) never are. */
+function isDragReleaseClick(event: React.MouseEvent) {
+    return dragReleaseClickPending && event.detail !== 0;
+}
+
 function useTaskDrag({
     canManage,
     containerId,
-    isDragging,
     row,
     rowSelection,
 }: {
     canManage: boolean;
     containerId: string;
-    isDragging: boolean;
     row: Row<Task>;
     rowSelection: RowSelectionState;
 }) {
@@ -708,15 +749,11 @@ function useTaskDrag({
     );
     const dragTaskIds =
         isSelected && selectedIds.length > 0 ? selectedIds : [row.id];
-    const suppressClickReference = useRef(false);
-
-    useEffect(() => {
-        if (isDragging) {
-            suppressClickReference.current = true;
-        }
-    }, [isDragging]);
-
-    const { attributes, listeners, setNodeRef } = useDraggable({
+    // dnd-kit's `attributes` (role="button", tabIndex, keyboard-drag hints) are
+    // left off: the Backlog has no KeyboardSensor, so they made each row a
+    // focus stop that did nothing, wrapped around the title button (#440).
+    // Keyboard users open a Task through that button; keyboard drag is #439.
+    const { listeners, setNodeRef } = useDraggable({
         data: {
             sourceContainerId: containerId,
             taskId: row.id,
@@ -729,11 +766,9 @@ function useTaskDrag({
     });
 
     return {
-        attributes,
         canDrag,
         isSelected,
         listeners,
         setNodeRef,
-        suppressClickReference,
     };
 }

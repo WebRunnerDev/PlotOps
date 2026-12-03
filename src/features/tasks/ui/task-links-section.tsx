@@ -24,6 +24,7 @@ import {
     collectTaskLinkCandidates,
     mergeTaskCatalogs,
 } from "@/features/tasks/lib/collect-task-link-candidates";
+import { taskLinkEndpoints } from "@/features/tasks/lib/task-link-endpoints";
 import { TASK_LINK_ERROR } from "@/features/tasks/lib/task-structure";
 import { TASK_TITLE_MAX_LENGTH } from "@/features/tasks/model/constants";
 import { useBoardTasks } from "@/features/tasks/model/use-board-tasks";
@@ -196,13 +197,30 @@ export function TaskLinksSection({
         }
     };
 
-    const removeLink = async (linkId: string, otherKey: string) => {
+    /** Remove right away; the toast's Undo recreates the same link. */
+    const removeLink = async (peer: TaskLinkPeer) => {
         try {
-            await deleteTaskLink(linkId);
-            toast.success(t("taskLinks.removed", { key: otherKey }));
+            await deleteTaskLink(peer.id);
         } catch {
             toast.error(t("taskLinks.removeFailed"));
+            return;
         }
+        const { kind, sourceTaskId, targetTaskId } = taskLinkEndpoints(
+            task.id,
+            peer
+        );
+        toast.success(t("taskLinks.removed", { key: peer.otherKey }), {
+            action: {
+                label: t("taskLinks.undo"),
+                onClick: () => {
+                    createTaskLink(sourceTaskId, targetTaskId, kind).catch(
+                        (error: unknown) => {
+                            toast.error(taskLinkErrorMessage(error, t));
+                        }
+                    );
+                },
+            },
+        });
     };
 
     return (
@@ -485,7 +503,7 @@ function LinkGroup({
     canEdit: boolean;
     columnsByBoardId: ReadonlyMap<string, BoardColumn[]>;
     onOpen: (taskId: string) => void;
-    onRemove: (linkId: string, otherKey: string) => Promise<void>;
+    onRemove: (peer: TaskLinkPeer) => Promise<void>;
     peers: TaskLinkPeer[];
     title: string;
     tone: LinkTone;
@@ -559,7 +577,7 @@ function LinkGroup({
                                 })}
                                 className="size-8 shrink-0"
                                 onClick={() => {
-                                    void onRemove(peer.id, peer.otherKey);
+                                    void onRemove(peer);
                                 }}
                                 size="icon"
                                 type="button"

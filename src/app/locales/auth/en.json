@@ -105,6 +105,11 @@
         "disconnect": "Disconnect",
         "disconnecting": "Disconnecting...",
         "disconnected": "Sign-in method disconnected",
+        "disconnectConfirmTitle": "Disconnect {{provider}}?",
+        "disconnectConfirmDescription": "You won't be able to sign in with {{provider}} until you connect it again.",
+        "disconnectConfirmDescriptionGitHub": "You won't be able to sign in with {{provider}} until you connect it again. You'll also lose GitHub access in PlotOps: repositories, pull requests and CI won't load until you connect GitHub again.",
+        "disconnectConfirm": "Disconnect",
+        "disconnectCancel": "Cancel",
         "profileDescription": "How you appear to project members. Your username (handle) stays separate.",
         "profileTitle": "Profile",
         "githubIntegration": {

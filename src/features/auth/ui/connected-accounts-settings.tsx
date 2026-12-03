@@ -27,6 +27,7 @@ import {
     CardHeader,
     CardTitle,
 } from "@/shared/shadcn/ui/card";
+import { ConfirmDialog } from "@/shared/ui/confirm-dialog";
 
 export function ConnectedAccountsSettings() {
     const { t } = useTranslation("auth");
@@ -34,6 +35,9 @@ export function ConnectedAccountsSettings() {
     const [actionLoading, setActionLoading] =
         useState<AuthSignInProvider | null>(null);
     const [error, setError] = useState<null | string>(null);
+    // Kept after close so the dialog's text doesn't blank during its exit animation.
+    const [disconnectSlot, setDisconnectSlot] = useState<SignInProviderSlot>();
+    const [disconnectOpen, setDisconnectOpen] = useState(false);
 
     const providerSlots = useMemo(
         () => (user ? deriveSignInProviderSlots(user) : []),
@@ -64,6 +68,7 @@ export function ConnectedAccountsSettings() {
 
     const handleDisconnect = async (slot: SignInProviderSlot) => {
         setError(null);
+        setDisconnectOpen(false);
 
         if (!slot.identity) {
             setError(t("errors.generic"));
@@ -93,6 +98,10 @@ export function ConnectedAccountsSettings() {
         await refreshAuthUser();
         toast.success(t("settings.disconnected"));
     };
+
+    const disconnectProviderName = disconnectSlot
+        ? t(`settings.providers.${disconnectSlot.provider}`)
+        : "";
 
     return (
         <Card className="max-w-none rounded-none border border-border bg-card/60 shadow-none ring-1 ring-primary/15 backdrop-blur-sm">
@@ -140,7 +149,10 @@ export function ConnectedAccountsSettings() {
                                     disabled={
                                         actionLoading !== null || !unlinkAllowed
                                     }
-                                    onClick={() => handleDisconnect(slot)}
+                                    onClick={() => {
+                                        setDisconnectSlot(slot);
+                                        setDisconnectOpen(true);
+                                    }}
                                     size="sm"
                                     title={
                                         unlinkAllowed
@@ -189,6 +201,27 @@ export function ConnectedAccountsSettings() {
                     ))}
                 </ul>
             </CardContent>
+
+            {disconnectSlot ? (
+                <ConfirmDialog
+                    cancelLabel={t("settings.disconnectCancel")}
+                    confirmLabel={t("settings.disconnectConfirm")}
+                    description={t(
+                        disconnectSlot.provider === "github"
+                            ? "settings.disconnectConfirmDescriptionGitHub"
+                            : "settings.disconnectConfirmDescription",
+                        { provider: disconnectProviderName }
+                    )}
+                    onCancel={() => setDisconnectOpen(false)}
+                    onConfirm={() => {
+                        void handleDisconnect(disconnectSlot);
+                    }}
+                    open={disconnectOpen}
+                    title={t("settings.disconnectConfirmTitle", {
+                        provider: disconnectProviderName,
+                    })}
+                />
+            ) : null}
         </Card>
     );
 }

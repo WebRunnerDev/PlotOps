@@ -105,6 +105,11 @@
         "disconnect": "Отключить",
         "disconnecting": "Отключение...",
         "disconnected": "Способ входа отключён",
+        "disconnectConfirmTitle": "Отключить {{provider}}?",
+        "disconnectConfirmDescription": "Войти через {{provider}} не получится, пока вы не подключите его снова.",
+        "disconnectConfirmDescriptionGitHub": "Войти через {{provider}} не получится, пока вы не подключите его снова. PlotOps также потеряет доступ к GitHub: репозитории, pull request и CI не загрузятся, пока вы снова не подключите GitHub.",
+        "disconnectConfirm": "Отключить",
+        "disconnectCancel": "Отмена",
         "profileDescription": "Как вас видят участники проектов. Username (handle) остаётся отдельно.",
         "profileTitle": "Профиль",
         "githubIntegration": {
