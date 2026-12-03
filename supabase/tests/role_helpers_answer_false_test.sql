@@ -28,10 +28,21 @@ select set_config('test.contributor', 'c1827777-7777-7777-7777-777777777777', tr
 
 set local role postgres;
 
--- No migration grants service_role these tables, and a fresh stack has no
--- default grants (config.toml auto_expose_new_tables); rollback undoes these.
+-- No migration grants service_role these tables, nor the Role helpers and
+-- guard helpers the invoker triggers on tasks call (execute is revoked from
+-- public and granted to authenticated only), and a fresh stack has no default
+-- grants (config.toml auto_expose_new_tables); rollback undoes these.
+-- Postgres checks execute on every function in a guard expression, even one
+-- that `not is_trusted_system_call() and ...` never reaches.
 grant select, insert, update on public.tasks to service_role;
 grant select on public.sprints, public.boards, public.board_columns to service_role;
+grant execute on function
+  public.is_parent_task_sprint(uuid, uuid),
+  public.assert_parent_task_may_archive(uuid),
+  public.can_manage_board(uuid),
+  public.can_create_tasks(uuid),
+  public.can_delete_tasks(uuid)
+to service_role;
 
 insert into auth.users (
   id, aud, role, email, encrypted_password, email_confirmed_at,
@@ -119,11 +130,16 @@ values (
 );
 
 -- A call without a user: the Edge Functions' service_role client.
+-- PL/pgSQL checks execute on a trigger's guard expression once per
+-- transaction, so after the setup and the user calls above it would not check
+-- service_role at all. A request runs in its own transaction: discarding the
+-- cached plans checks service_role the same way.
 create or replace function pg_temp.as_service_role()
 returns void
 language plpgsql
 as $$
 begin
+  discard plans;
   perform set_config('request.jwt.claim.sub', '', true);
   perform set_config('request.jwt.claim.role', '', true);
   perform set_config('request.jwt.claims', json_build_object('role', 'service_role')::text, true);
