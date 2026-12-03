@@ -40,6 +40,10 @@ import {
     type TaskMoveUpdate,
 } from "@/features/tasks/lib/reorder-tasks-in-memory";
 import {
+    type BulkOutcome,
+    runEachSettled,
+} from "@/features/tasks/lib/run-each-settled";
+import {
     applyGitLinkDetails,
     type GitLinkTarget,
 } from "@/features/tasks/lib/task-git-links";
@@ -716,14 +720,14 @@ export function useBoardTasks(projectId: string, boardId: string) {
         }
     };
 
-    const restoreTasks = async (taskIds: string[]) => {
-        const uniqueIds = [...new Set(taskIds.filter(Boolean))];
-        if (uniqueIds.length === 0) return;
-
-        for (const taskId of uniqueIds) {
-            await restoreTaskMutation.mutateAsync(taskId);
-        }
-    };
+    /**
+     * Restore each Task, going on past one that fails (#453 CL-7): the
+     * outcome says which were restored and which were not.
+     */
+    const restoreTasks = (taskIds: string[]): Promise<BulkOutcome> =>
+        runEachSettled([...new Set(taskIds.filter(Boolean))], (taskId) =>
+            restoreTaskMutation.mutateAsync(taskId)
+        );
 
     const moveTasksToColumn = (
         activeIds: readonly string[],
@@ -1051,7 +1055,7 @@ export function useBoardTasks(projectId: string, boardId: string) {
             moveTaskMutation.mutate({ rollback, updates: result.updates });
         },
         restoreTask: async (taskId: string) => {
-            await restoreTasks([taskId]);
+            await restoreTaskMutation.mutateAsync(taskId);
         },
         restoreTasks,
         rollbackTaskDragGesture: () => {

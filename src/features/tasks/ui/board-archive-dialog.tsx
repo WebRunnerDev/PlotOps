@@ -169,11 +169,24 @@ export function BoardArchiveDialog({
         const ids = [...selectedIds];
         setIsBulkBusy(true);
         try {
-            await restoreTasks(ids);
-            setSelectedIds(new Set());
-            toast.success(t("archive.restoredCount", { count: ids.length }));
-        } catch {
-            toast.error(t("archive.restoreFailed"));
+            // Goes on past a Task that fails; those stay selected to retry.
+            const { done, failed } = await restoreTasks(ids);
+            setSelectedIds(new Set(failed));
+            if (failed.length === 0) {
+                toast.success(
+                    t("archive.restoredCount", { count: done.length })
+                );
+            } else if (done.length === 0) {
+                toast.error(t("archive.restoreFailed"));
+            } else {
+                toast.warning(
+                    t("archive.restoredPartly", {
+                        done: done.length,
+                        failed: failed.length,
+                        total: ids.length,
+                    })
+                );
+            }
         } finally {
             setIsBulkBusy(false);
         }

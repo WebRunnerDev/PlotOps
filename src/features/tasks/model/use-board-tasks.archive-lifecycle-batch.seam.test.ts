@@ -12,12 +12,12 @@ describe("useBoardTasks archive lifecycle batch seam", () => {
             "utf8"
         );
 
-        expect(source).toMatch(/const restoreTasks = async/);
+        expect(source).toMatch(/const restoreTasks = \(/);
         expect(source).toMatch(/const deleteTasks = async/);
         expect(source).toMatch(/restoreTasks,/);
         expect(source).toMatch(/deleteTasks,/);
         expect(source).toMatch(
-            /restoreTask:\s*async\s*\(taskId:\s*string\)\s*=>\s*\{\s*await restoreTasks\(\[taskId\]\)/
+            /restoreTask:\s*async\s*\(taskId:\s*string\)\s*=>\s*\{\s*await restoreTaskMutation\.mutateAsync\(taskId\)/
         );
         expect(source).toMatch(
             /deleteTask:\s*async\s*\(taskId:\s*string\)\s*=>\s*\{\s*[\s\S]*?await deleteTasks\(\[taskId\]\)/

@@ -76,6 +76,7 @@
         "restoreSelected": "Восстановить {{count}}",
         "deleteSelected": "Удалить {{count}}",
         "restoredCount": "Восстановлено задач: {{count}}",
+        "restoredPartly": "Восстановлено задач: {{done}} из {{total}}. Не удалось восстановить: {{failed}}, они остались выбранными.",
         "deletedCount": "Удалено задач: {{count}}",
         "bulkDeleteTitle": "Удалить {{count}} задач из архива?",
         "bulkDeleteDescription": "{{count}} задач будут удалены навсегда. Это нельзя отменить."
