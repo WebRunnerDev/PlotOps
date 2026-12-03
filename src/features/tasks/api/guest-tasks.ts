@@ -457,6 +457,27 @@ function maxSprintPositionAmong(tasks: GuestTask[]): number {
     return max;
 }
 
+/** Mirrors set_task_parent: same column id, else same name, else first column. */
+function subtaskLinkStatus(
+    status: string,
+    sourceBoard: undefined | { columns: Array<{ id: string; name: string }> },
+    targetBoard: {
+        columns: Array<{ id: string; name: string; position: number }>;
+    }
+) {
+    if (targetBoard.columns.some((column) => column.id === status)) {
+        return status;
+    }
+    const sourceName = sourceBoard?.columns
+        .find((column) => column.id === status)
+        ?.name.trim()
+        .toLowerCase();
+    const sameName = targetBoard.columns
+        .toSorted((left, right) => left.position - right.position)
+        .find((column) => column.name.trim().toLowerCase() === sourceName);
+    return sameName?.id ?? firstColumnId(targetBoard);
+}
+
 const TASK_KEY_PREFIX: Record<TaskType, string> = {
     bug: "BUG",
     epic: "EPIC",
@@ -1231,28 +1252,41 @@ export const guestTasksProvider: TasksProvider = {
                 toEpicRuleTask(child)
             );
 
-            const status = firstColumnId(board);
+            const sameBoard = child.boardId === parent.boardId;
+            const status = subtaskLinkStatus(
+                child.status,
+                sandbox.boards.find((item) => item.id === child.boardId),
+                board
+            );
+            const keepsPlace = sameBoard && child.status === status;
             const columnTasks = sandbox.tasks.filter(
                 (task) =>
                     task.boardId === parent.boardId &&
                     task.status === status &&
                     isActiveTask(task)
             );
-            const maxPosition = maxPositionAmong(columnTasks);
+            const position = keepsPlace
+                ? child.position
+                : maxPositionAmong(columnTasks) + 1;
 
             const parentSprint = parent.sprintId
                 ? sandbox.sprints.find(
                       (sprint) => sprint.id === parent.sprintId
                   )
                 : undefined;
-            const resolvedSprintId =
+            const parentOpenSprintId =
                 parentSprint?.state === "draft" ||
                 parentSprint?.state === "active"
                     ? parent.sprintId
                     : undefined;
+            // No open Sprint to follow: a Task on the Parent's Board stays put.
+            const resolvedSprintId =
+                parentOpenSprintId ?? (sameBoard ? child.sprintId : undefined);
 
             let sprintPosition: number | undefined;
-            if (resolvedSprintId) {
+            if (resolvedSprintId && resolvedSprintId === child.sprintId) {
+                sprintPosition = child.sprintPosition;
+            } else if (resolvedSprintId) {
                 const sprintTasks = sandbox.tasks.filter(
                     (task) =>
                         task.sprintId === resolvedSprintId && isActiveTask(task)
@@ -1264,7 +1298,7 @@ export const guestTasksProvider: TasksProvider = {
             child.parentId = parent.id;
             // Becoming a Subtask: Epic membership now comes from the Parent.
             delete child.epicId;
-            child.position = maxPosition + 1;
+            child.position = position;
             child.status = status;
             if (resolvedSprintId) {
                 child.sprintId = resolvedSprintId;

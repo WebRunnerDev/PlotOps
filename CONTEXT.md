@@ -127,7 +127,7 @@ A root Task (no `parent_id`) that has one or more Subtasks. At most one hierarch
 _Avoid_: Epic (Epic membership is `epic_id`, not Parent/Subtask — see Epic), issue (Jira term)
 
 **Subtask**:
-A full Task that belongs to exactly one Parent Task within the same Project. Counts toward its Parent Task's Epic; never carries its own Epic. Created (or linked) on the Parent's Board and joins the Parent's Draft or Active Sprint, if any — for any Role that may create Subtasks; may later be moved to another Board in the Project like any Task. Has its own column status, Assignee, Sprint membership, Estimate, and Git branch/PR. Appears on the Kanban as a normal card with a Parent reference badge; viewers may hide Subtasks via a per-viewer Board preference (default: visible). Cannot have its own Subtasks.
+A full Task that belongs to exactly one Parent Task within the same Project. Counts toward its Parent Task's Epic; never carries its own Epic. Created (or linked) on the Parent's Board and joins the Parent's Draft or Active Sprint, if any — for any Role that may create Subtasks; a linked Task keeps its status (remapped like a Board move when it comes from another Board) and, when the Parent has no open Sprint, a Task already on the Parent's Board keeps its own Sprint; may later be moved to another Board in the Project like any Task. Has its own column status, Assignee, Sprint membership, Estimate, and Git branch/PR. Appears on the Kanban as a normal card with a Parent reference badge; viewers may hide Subtasks via a per-viewer Board preference (default: visible). Cannot have its own Subtasks.
 _Avoid_: checklist item, sub-issue (UI-only), child issue (prefer Subtask)
 
 **Subtask visibility**:

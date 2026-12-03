@@ -529,6 +529,52 @@ describe("guest tasks provider happy path", () => {
         ).rejects.toThrow("A Subtask cannot have Subtasks");
     });
 
+    it("setTaskParent keeps the Task's status and Sprint on the Parent's Board", async () => {
+        const { getGuestSandbox, startGuestSession, updateGuestSandbox } =
+            await import("@/features/guest-mode");
+
+        startGuestSession();
+        const sandbox = getGuestSandbox()!;
+        const board = sandbox.boards[0]!;
+        const secondColumn = board.columns.toSorted(
+            (left, right) => left.position - right.position
+        )[1]!;
+        const sprint = sandbox.sprints.find(
+            (item) => item.boardId === board.id && item.state !== "closed"
+        )!;
+        const roots = sandbox.tasks.filter(
+            (task) =>
+                task.boardId === board.id &&
+                !task.parentId &&
+                !task.archivedAt &&
+                task.type !== "epic" &&
+                !sandbox.tasks.some((other) => other.parentId === task.id)
+        );
+        const [parent, child] = roots;
+        updateGuestSandbox((current) => {
+            const storedParent = current.tasks.find(
+                (task) => task.id === parent!.id
+            )!;
+            delete storedParent.sprintId;
+            delete storedParent.sprintPosition;
+            const storedChild = current.tasks.find(
+                (task) => task.id === child!.id
+            )!;
+            storedChild.status = secondColumn.id;
+            storedChild.sprintId = sprint.id;
+            storedChild.sprintPosition = 0;
+        });
+
+        const linked = await resolveTasksProvider(true).setTaskParent(
+            child!.id,
+            parent!.id
+        );
+
+        expect(linked.parentId).toBe(parent!.id);
+        expect(linked.status).toBe(secondColumn.id);
+        expect(linked.sprintId).toBe(sprint.id);
+    });
+
     it("clearTaskParent turns the Subtask into a root Task without deleting it", async () => {
         const { getGuestSandbox, startGuestSession } =
             await import("@/features/guest-mode");
