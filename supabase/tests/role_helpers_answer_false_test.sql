@@ -5,7 +5,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 
-select plan(23);
+select plan(26);
 
 select set_config('test.owner', 'c1821111-1111-1111-1111-111111111111', true);
 select set_config('test.outsider', 'c1822222-2222-2222-2222-222222222222', true);
@@ -20,6 +20,7 @@ select set_config('test.in_sprint', 'c1826666-6666-6666-6666-666666666664', true
 select set_config('test.to_epic', 'c1826666-6666-6666-6666-666666666665', true);
 select set_config('test.by_postgres', 'c1826666-6666-6666-6666-666666666666', true);
 select set_config('test.by_anon', 'c1826666-6666-6666-6666-666666666667', true);
+select set_config('test.by_owner', 'c1826666-6666-6666-6666-666666666668', true);
 
 set local role postgres;
 
@@ -82,7 +83,8 @@ from (
     (current_setting('test.to_archive')::uuid, 'To archive', 1),
     (current_setting('test.to_epic')::uuid, 'To Epic', 2),
     (current_setting('test.by_postgres')::uuid, 'Archived by postgres', 3),
-    (current_setting('test.by_anon')::uuid, 'Archived through anon', 4)
+    (current_setting('test.by_anon')::uuid, 'Archived through anon', 4),
+    (current_setting('test.by_owner')::uuid, 'Archived by the Owner', 7)
 ) as t (id, title, position);
 
 insert into public.tasks (id, project_id, board_id, title, status, position, author_id, task_type, parent_id)
@@ -220,6 +222,26 @@ select is(
   'can_edit_tasks is false for a Project that does not exist'
 );
 
+-- The Role check itself refuses now; before, `if not NULL` passed and only a
+-- later lookup under RLS stopped the call.
+select throws_ok(
+  format(
+    $$select public.create_board_with_columns(%L::uuid, 'Outsider Board', null, false)$$,
+    current_setting('test.project')
+  ),
+  '42501',
+  'Only managers can create boards',
+  'A user outside the Team is refused at the Role check of a security invoker RPC'
+);
+
+-- A Manager+ still passes the same guards.
+select pg_temp.as_user(current_setting('test.owner')::uuid);
+
+select lives_ok(
+  format('update public.tasks set archived_at = now() where id = %L::uuid', current_setting('test.by_owner')),
+  'The Owner can still archive a Task'
+);
+
 -- ---------------------------------------------------------------------------
 -- A call without a user passes the guard triggers on tasks
 -- ---------------------------------------------------------------------------
@@ -262,6 +284,21 @@ select lives_ok(
 select lives_ok(
   format($$update public.tasks set task_type = 'epic' where id = %L::uuid$$, current_setting('test.to_epic')),
   'service_role can convert a Task into an Epic'
+);
+
+-- Merge sync moves the Task it matched, even an archived one.
+select lives_ok(
+  format(
+    $$update public.tasks
+      set status = (
+        select bc.id from public.board_columns as bc
+        where bc.board_id = %L::uuid and bc.id <> 'todo'
+        order by bc.position limit 1
+      )
+      where id = %L::uuid$$,
+    current_setting('test.board'), current_setting('test.to_archive')
+  ),
+  'service_role can move an archived Task to another column'
 );
 
 select pg_temp.as_postgres();

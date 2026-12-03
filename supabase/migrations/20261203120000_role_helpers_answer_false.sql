@@ -50,9 +50,10 @@ $$;
 -- with no JWT. They now pass explicitly.
 --
 -- A trusted system call has no user (auth.uid() is NULL) and either the
--- service_role JWT, or no JWT at all under postgres / service_role. A security
--- definer function runs as postgres; reached with the anon JWT (or an
--- authenticated JWT without a user) it is not a system call.
+-- service_role JWT, or no JWT at all under postgres, service_role or
+-- supabase_admin (the platform's superuser). A security definer function runs
+-- as postgres; reached with the anon JWT (or an authenticated JWT without a
+-- user) it is not a system call.
 --
 -- Security invoker on purpose: current_user must be the caller's, not the
 -- owner's.
@@ -68,13 +69,13 @@ as $$
       (select auth.role()) is not distinct from 'service_role'
       or (
         (select auth.role()) is null
-        and current_user in ('postgres', 'service_role')
+        and current_user in ('postgres', 'service_role', 'supabase_admin')
       )
     );
 $$;
 
 comment on function public.is_trusted_system_call() is
-  'True for a call without a user under a trusted role (service_role JWT, or postgres / service_role without a JWT). Guard triggers on tasks let it past the Role checks.';
+  'True for a call without a user under a trusted role (service_role JWT, or postgres / service_role / supabase_admin without a JWT). Guard triggers on tasks let it past the Role checks.';
 
 -- The guard triggers call it with the caller's privileges.
 revoke all on function public.is_trusted_system_call() from public, anon;
@@ -90,6 +91,7 @@ grant execute on function public.is_trusted_system_call() to authenticated, serv
 create or replace function public.assert_task_epic_rules()
 returns trigger
 language plpgsql
+security invoker
 set search_path = ''
 as $$
 declare
@@ -230,6 +232,7 @@ $$;
 create or replace function public.assert_task_parent_legal()
 returns trigger
 language plpgsql
+security invoker
 set search_path = ''
 as $$
 declare
@@ -293,6 +296,7 @@ $$;
 create or replace function public.enforce_task_estimate_manager()
 returns trigger
 language plpgsql
+security invoker
 set search_path = ''
 as $$
 begin
@@ -313,6 +317,7 @@ $$;
 create or replace function public.tasks_archive_guard()
 returns trigger
 language plpgsql
+security invoker
 set search_path = ''
 as $$
 declare
@@ -440,6 +445,7 @@ $$;
 create or replace function public.tasks_sprint_guard()
 returns trigger
 language plpgsql
+security invoker
 set search_path = ''
 as $$
 declare
@@ -513,6 +519,7 @@ $$;
 create or replace function public.tasks_sprint_insert_guard()
 returns trigger
 language plpgsql
+security invoker
 set search_path = ''
 as $$
 declare
