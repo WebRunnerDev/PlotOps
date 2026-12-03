@@ -1,5 +1,6 @@
 -- BUG-181: security definer functions refuse a user outside the Team.
--- The Role helpers answer NULL for that user, and `if not NULL` did not raise:
+-- The Role helpers answered NULL for that user until TASK-182, and
+-- `if not NULL` did not raise:
 -- they could confirm their own claim of an Invite, and write Activity into any
 -- Task.
 begin;

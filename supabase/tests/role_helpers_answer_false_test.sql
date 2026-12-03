@@ -5,7 +5,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 
-select plan(26);
+select plan(33);
 
 select set_config('test.owner', 'c1821111-1111-1111-1111-111111111111', true);
 select set_config('test.outsider', 'c1822222-2222-2222-2222-222222222222', true);
@@ -19,10 +19,19 @@ select set_config('test.to_archive', 'c1826666-6666-6666-6666-666666666663', tru
 select set_config('test.in_sprint', 'c1826666-6666-6666-6666-666666666664', true);
 select set_config('test.to_epic', 'c1826666-6666-6666-6666-666666666665', true);
 select set_config('test.by_postgres', 'c1826666-6666-6666-6666-666666666666', true);
-select set_config('test.by_anon', 'c1826666-6666-6666-6666-666666666667', true);
+select set_config('test.no_user_jwt', 'c1826666-6666-6666-6666-666666666667', true);
 select set_config('test.by_owner', 'c1826666-6666-6666-6666-666666666668', true);
+select set_config('test.by_contributor', 'c1826666-6666-6666-6666-666666666669', true);
+select set_config('test.in_sprint_pg', 'c1826666-6666-6666-6666-66666666666a', true);
+select set_config('test.subtask_pg', 'c1826666-6666-6666-6666-66666666666b', true);
+select set_config('test.contributor', 'c1827777-7777-7777-7777-777777777777', true);
 
 set local role postgres;
+
+-- No migration grants service_role these tables, and a fresh stack has no
+-- default grants (config.toml auto_expose_new_tables); rollback undoes these.
+grant select, insert, update on public.tasks to service_role;
+grant select on public.sprints, public.boards, public.board_columns to service_role;
 
 insert into auth.users (
   id, aud, role, email, encrypted_password, email_confirmed_at,
@@ -36,14 +45,16 @@ select
 from (
   values
     (current_setting('test.owner')::uuid, 'task182-owner@test.com'),
-    (current_setting('test.outsider')::uuid, 'task182-outsider@test.com')
+    (current_setting('test.outsider')::uuid, 'task182-outsider@test.com'),
+    (current_setting('test.contributor')::uuid, 'task182-contributor@test.com')
 ) as u (id, email)
 on conflict (id) do nothing;
 
 insert into public.profiles (id, username)
 values
   (current_setting('test.owner')::uuid, 'task182-owner'),
-  (current_setting('test.outsider')::uuid, 'task182-outsider')
+  (current_setting('test.outsider')::uuid, 'task182-outsider'),
+  (current_setting('test.contributor')::uuid, 'task182-contributor')
 on conflict (id) do nothing;
 
 insert into public.teams (id, owner_id, name)
@@ -52,6 +63,14 @@ values (
   current_setting('test.owner')::uuid,
   'TASK-182 Team'
 );
+
+insert into public.team_members (team_id, user_id, role)
+values (
+  current_setting('test.team')::uuid,
+  current_setting('test.contributor')::uuid,
+  'contributor'
+)
+on conflict do nothing;
 
 insert into public.projects (id, team_id, name, slug)
 values (
@@ -83,14 +102,19 @@ from (
     (current_setting('test.to_archive')::uuid, 'To archive', 1),
     (current_setting('test.to_epic')::uuid, 'To Epic', 2),
     (current_setting('test.by_postgres')::uuid, 'Archived by postgres', 3),
-    (current_setting('test.by_anon')::uuid, 'Archived through anon', 4),
-    (current_setting('test.by_owner')::uuid, 'Archived by the Owner', 7)
+    (current_setting('test.no_user_jwt')::uuid, 'Archive refused without a user', 4),
+    (current_setting('test.by_owner')::uuid, 'Archived by the Owner', 7),
+    (current_setting('test.by_contributor')::uuid, 'Archive refused to a Contributor', 8)
 ) as t (id, title, position);
 
 insert into public.tasks (id, project_id, board_id, title, status, position, author_id, task_type, parent_id)
 values (
   current_setting('test.subtask')::uuid, current_setting('test.project')::uuid,
   current_setting('test.board')::uuid, 'Subtask', 'todo', 5,
+  current_setting('test.owner')::uuid, 'task', current_setting('test.parent')::uuid
+), (
+  current_setting('test.subtask_pg')::uuid, current_setting('test.project')::uuid,
+  current_setting('test.board')::uuid, 'Subtask cleared by postgres', 'todo', 9,
   current_setting('test.owner')::uuid, 'task', current_setting('test.parent')::uuid
 );
 
@@ -242,6 +266,16 @@ select lives_ok(
   'The Owner can still archive a Task'
 );
 
+-- A Contributor may update Tasks (can_edit_tasks) but not archive them.
+select pg_temp.as_user(current_setting('test.contributor')::uuid);
+
+select throws_ok(
+  format('update public.tasks set archived_at = now() where id = %L::uuid', current_setting('test.by_contributor')),
+  '42501',
+  'Only managers can archive tasks',
+  'A Contributor cannot archive a Task'
+);
+
 -- ---------------------------------------------------------------------------
 -- A call without a user passes the guard triggers on tasks
 -- ---------------------------------------------------------------------------
@@ -308,6 +342,21 @@ select lives_ok(
   'postgres without a JWT can archive a Task'
 );
 
+select lives_ok(
+  format(
+    $$insert into public.tasks (id, project_id, board_id, title, status, position, author_id, task_type, sprint_id, sprint_position)
+      values (%L::uuid, %L::uuid, %L::uuid, 'Created in a Sprint by postgres', 'todo', 10, %L::uuid, 'task', %L::uuid, 1)$$,
+    current_setting('test.in_sprint_pg'), current_setting('test.project'),
+    current_setting('test.board'), current_setting('test.owner'), current_setting('test.sprint')
+  ),
+  'postgres without a JWT can insert a Task straight into a Sprint'
+);
+
+select lives_ok(
+  format('update public.tasks set parent_id = null where id = %L::uuid', current_setting('test.subtask_pg')),
+  'postgres without a JWT can turn a Subtask into a root Task'
+);
+
 select is(
   (
     select array_agg(t.id order by t.id)
@@ -330,6 +379,46 @@ select is(
   'The Subtask is a root Task now'
 );
 
+select is(
+  (
+    select array_agg((t.id, t.sprint_id, t.parent_id)::text order by t.id)
+    from public.tasks as t
+    where t.id in (current_setting('test.in_sprint_pg')::uuid, current_setting('test.subtask_pg')::uuid)
+  ),
+  array[
+    format('(%s,%s,)', current_setting('test.in_sprint_pg'), current_setting('test.sprint')),
+    format('(%s,,)', current_setting('test.subtask_pg'))
+  ],
+  'postgres put the Task in the Sprint and cleared the Subtask''s parent'
+);
+
+-- Restoring an archived Task: postgres without a JWT, then service_role.
+select lives_ok(
+  format('update public.tasks set archived_at = null where id = %L::uuid', current_setting('test.by_postgres')),
+  'postgres without a JWT can restore an archived Task'
+);
+
+select pg_temp.as_service_role();
+
+select lives_ok(
+  format('update public.tasks set archived_at = null where id = %L::uuid', current_setting('test.to_archive')),
+  'service_role can restore an archived Task'
+);
+
+select is(
+  (
+    select count(*)::int
+    from public.tasks as t
+    where t.id in (current_setting('test.to_archive')::uuid, current_setting('test.by_postgres')::uuid)
+      and t.archived_at is null
+      and t.archived_by is null
+  ),
+  2,
+  'Both Tasks are restored'
+);
+
+select pg_temp.as_postgres();
+
 -- ---------------------------------------------------------------------------
 -- A call with no user under any other JWT role does not pass
 -- ---------------------------------------------------------------------------
@@ -339,7 +428,7 @@ select is(
 select set_config('request.jwt.claims', json_build_object('role', 'anon')::text, true);
 
 select throws_ok(
-  format('update public.tasks set archived_at = now() where id = %L::uuid', current_setting('test.by_anon')),
+  format('update public.tasks set archived_at = now() where id = %L::uuid', current_setting('test.no_user_jwt')),
   '42501',
   'Only managers can archive tasks',
   'A call with the anon JWT and no user cannot archive a Task, even as postgres'
@@ -349,7 +438,7 @@ select throws_ok(
 select set_config('request.jwt.claims', json_build_object('role', 'authenticated')::text, true);
 
 select throws_ok(
-  format('update public.tasks set archived_at = now() where id = %L::uuid', current_setting('test.by_anon')),
+  format('update public.tasks set archived_at = now() where id = %L::uuid', current_setting('test.no_user_jwt')),
   '42501',
   'Only managers can archive tasks',
   'A call with the authenticated JWT and no user cannot archive a Task'
