@@ -577,9 +577,14 @@ export function useBoardTasks(projectId: string, boardId: string) {
     });
 
     const deleteTaskMutation = useMutation({
-        mutationFn: (taskId: string) => tasksProvider.deleteTaskRecord(taskId),
-        onError: () => {
-            requestTasksRefresh(queryClient, projectId);
+        mutationFn: ({
+            taskId,
+        }: {
+            rollback: TasksCacheRollback;
+            taskId: string;
+        }) => tasksProvider.deleteTaskRecord(taskId),
+        onError: (_error, variables) => {
+            variables.rollback();
             void queryClient.invalidateQueries({
                 queryKey: taskKeys.archived(projectId, boardId),
             });
@@ -593,19 +598,23 @@ export function useBoardTasks(projectId: string, boardId: string) {
     });
 
     const archiveTaskMutation = useMutation({
-        mutationFn: async (taskIds: string[]) => {
-            const uniqueIds = [...new Set(taskIds.filter(Boolean))];
+        mutationFn: async ({
+            taskIds,
+        }: {
+            rollback: TasksCacheRollback;
+            taskIds: string[];
+        }) => {
             const { archivedCount } =
-                await tasksProvider.archiveTaskRecords(uniqueIds);
-            return { archivedCount, taskIds: uniqueIds };
+                await tasksProvider.archiveTaskRecords(taskIds);
+            return { archivedCount, taskIds };
         },
-        onError: () => {
-            requestTasksRefresh(queryClient, projectId);
+        onError: (_error, variables) => {
+            variables.rollback();
             void queryClient.invalidateQueries({
                 queryKey: taskKeys.archived(projectId, boardId),
             });
         },
-        onSettled: (_data, _error, taskIds) => {
+        onSettled: (_data, _error, { taskIds }) => {
             requestTasksRefresh(queryClient, projectId);
             void queryClient.invalidateQueries({
                 queryKey: taskKeys.archived(projectId, boardId),
@@ -650,19 +659,16 @@ export function useBoardTasks(projectId: string, boardId: string) {
             assertParentArchiveLegal(taskId, gates, { concurrentIds });
         }
 
-        // Rolled back by the refetch on error, not by the returned rollback.
-        editTasksOptimistically(queryClient, projectId, boardId, (current) => {
-            const idSet = new Set(uniqueIds);
-            const nextPositions = new Map(current.taskPositions);
-            for (const taskId of uniqueIds) {
-                nextPositions.delete(taskId);
-            }
-            return {
-                taskPositions: nextPositions,
-                tasks: current.tasks.filter((task) => !idSet.has(task.id)),
-            };
+        const rollback = hideTasksOptimistically(
+            queryClient,
+            projectId,
+            boardId,
+            uniqueIds
+        );
+        return archiveTaskMutation.mutateAsync({
+            rollback,
+            taskIds: uniqueIds,
         });
-        return archiveTaskMutation.mutateAsync(uniqueIds);
     };
 
     const deleteTasks = async (taskIds: string[]) => {
@@ -677,25 +683,24 @@ export function useBoardTasks(projectId: string, boardId: string) {
 
         const orderedIds = orderTaskIdsChildrenFirst(uniqueIds, gates);
         const idSet = new Set(orderedIds);
-        // Rolled back by the refetch on error, not by the returned rollback.
-        editTasksOptimistically(queryClient, projectId, boardId, (current) => {
-            const nextPositions = new Map(current.taskPositions);
-            for (const taskId of orderedIds) {
-                nextPositions.delete(taskId);
-            }
-            return {
-                taskPositions: nextPositions,
-                tasks: current.tasks.filter((task) => !idSet.has(task.id)),
-            };
-        });
+        // One edit per Task: deletes run one by one, so a failure brings back
+        // only the Tasks not deleted yet (this one and the ones after it).
+        const rollbacks = orderedIds.map((taskId) =>
+            hideTasksOptimistically(queryClient, projectId, boardId, [taskId])
+        );
         void queryClient.setQueryData<Task[]>(
             taskKeys.archived(projectId, boardId),
             (current) =>
                 current?.filter((task) => !idSet.has(task.id)) ?? current
         );
 
-        for (const taskId of orderedIds) {
-            await deleteTaskMutation.mutateAsync(taskId);
+        for (const [index, taskId] of orderedIds.entries()) {
+            await deleteTaskMutation.mutateAsync({
+                rollback: () => {
+                    for (const rollback of rollbacks.slice(index)) rollback();
+                },
+                taskId,
+            });
         }
     };
 
@@ -1038,6 +1043,9 @@ export function useBoardTasks(projectId: string, boardId: string) {
                 taskKeys.board(projectId, boardId),
                 previousCache
             );
+            // The drag-start cache may be older than a refetch that landed
+            // during the drag (a failed drop): fetch the Board again.
+            requestTasksRefresh(queryClient, projectId);
         },
         setTaskParent: (childId: string, parentId: string) =>
             setTaskParentMutation.mutateAsync({ childId, parentId }),
@@ -1333,6 +1341,30 @@ function ensureTasksInvalidationController(
     });
     taskInvalidationControllers.set(projectId, controller);
     return controller;
+}
+
+/**
+ * Hide Tasks from the Board at once (archive, delete); the rollback brings
+ * back only these Tasks, in their places.
+ */
+function hideTasksOptimistically(
+    queryClient: QueryClient,
+    projectId: string,
+    boardId: string,
+    taskIds: readonly string[]
+): TasksCacheRollback {
+    const idSet = new Set(taskIds);
+    return editTasksOptimistically(
+        queryClient,
+        projectId,
+        boardId,
+        (current) => ({
+            taskPositions: new Map(
+                [...current.taskPositions].filter(([id]) => !idSet.has(id))
+            ),
+            tasks: current.tasks.filter((task) => !idSet.has(task.id)),
+        })
+    );
 }
 
 /** The drawer's Activity feeds: the database wrote their rows with the write. */

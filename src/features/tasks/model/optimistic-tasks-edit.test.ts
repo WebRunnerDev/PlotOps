@@ -30,7 +30,14 @@ function setup(tasks: Task[] = [task("a"), task("b")]) {
                 item.id === id ? { ...item, ...patch } : item
             ),
         }));
-    return { edit, queryClient, read, taskById };
+    const remove = (...ids: string[]) =>
+        editTasksOptimistically(queryClient, projectId, boardId, (current) => ({
+            taskPositions: new Map(
+                [...current.taskPositions].filter(([id]) => !ids.includes(id))
+            ),
+            tasks: current.tasks.filter((item) => !ids.includes(item.id)),
+        }));
+    return { edit, queryClient, read, remove, taskById };
 }
 
 function task(id: string, overrides: Partial<Task> = {}): Task {
@@ -156,6 +163,59 @@ describe("editTasksOptimistically", () => {
         failed();
 
         expect(taskById("a")?.status).toBe("todo");
+    });
+
+    it("rolling back a removal (archive, delete) puts the Tasks back in their places", () => {
+        const { read, remove } = setup([task("a"), task("b"), task("c")]);
+
+        const failed = remove("a", "c");
+        expect(read().tasks.map((item) => item.id)).toEqual(["b"]);
+        failed();
+
+        expect(read().tasks.map((item) => item.id)).toEqual(["a", "b", "c"]);
+        expect(read().taskPositions.get("a")).toBe(0);
+        expect(read().taskPositions.get("c")).toBe(2);
+    });
+
+    it("rolling back a removal keeps another edit still in flight", () => {
+        const { edit, read, remove, taskById } = setup();
+
+        const failed = remove("a");
+        edit("b", { title: "Renamed" });
+        failed();
+
+        expect(read().tasks.map((item) => item.id)).toEqual(["a", "b"]);
+        expect(taskById("b")?.title).toBe("Renamed");
+    });
+
+    it("rolling back one removal leaves another removal in place", () => {
+        const { read, remove } = setup([task("a"), task("b"), task("c")]);
+
+        remove("a");
+        const failed = remove("b");
+        failed();
+
+        expect(read().tasks.map((item) => item.id)).toEqual(["b", "c"]);
+        expect(read().taskPositions.has("a")).toBe(false);
+        expect(read().taskPositions.get("b")).toBe(1);
+    });
+
+    it("rolling back a removal keeps a Task a refetch already put back", () => {
+        const { queryClient, read, remove, taskById } = setup();
+
+        const failed = remove("a");
+        queryClient.setQueryData<BoardTasksCache>(boardKey, {
+            taskPositions: new Map([
+                ["a", 1],
+                ["b", 0],
+            ]),
+            tasks: [task("b"), task("a", { title: "Fresh" })],
+        });
+        failed();
+
+        expect(read().tasks.map((item) => item.id)).toEqual(["b", "a"]);
+        expect(taskById("a")?.title).toBe("Fresh");
+        expect(read().taskPositions.get("a")).toBe(1);
     });
 
     it("a Board fetch already in flight cannot overwrite the edit", async () => {

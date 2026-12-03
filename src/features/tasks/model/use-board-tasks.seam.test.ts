@@ -25,6 +25,26 @@ describe("useBoardTasks mutation error + clear seams", () => {
         expect(source).toMatch(/previousCache/);
     });
 
+    it("rolls back only the failed archive / delete, not by a whole-Board reload", () => {
+        const source = readModel("use-board-tasks.ts");
+
+        for (const name of ["archiveTaskMutation", "deleteTaskMutation"]) {
+            const onError = new RegExp(
+                String.raw`const ${name} = useMutation\(\{[\s\S]*?onError: \([^)]*\) => \{([\s\S]*?)\n {8}\},`
+            ).exec(source)?.[1];
+            expect(onError, name).toMatch(/variables\.rollback\(\)/);
+            expect(onError, name).not.toMatch(/requestTasksRefresh/);
+        }
+    });
+
+    it("refetches after a drag cancelled with Escape", () => {
+        const source = readModel("use-board-tasks.ts");
+
+        expect(source).toMatch(
+            /rollbackTaskDragGesture: \(\) => \{[\s\S]*?setQueryData\([\s\S]*?previousCache\s*\);(?:\s*\/\/[^\n]*)*\s*requestTasksRefresh\(queryClient, projectId\);\s*\}/
+        );
+    });
+
     it("coalesces Realtime + move settle invalidation to avoid duplicate drag animation", () => {
         const source = readModel("use-board-tasks.ts");
 
