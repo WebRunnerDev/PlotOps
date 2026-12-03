@@ -686,6 +686,15 @@ export function TaskDrawer({
         });
     };
 
+    /**
+     * A #Task mention clicked in the Description: save the text being edited
+     * first, since opening the other Task resets the draft (#444 CL-5).
+     */
+    const openMentionedTask = async (taskId: string) => {
+        await commitDescription();
+        selectTask(taskId);
+    };
+
     const handleArchive = async () => {
         if (!task || isArchiving || isArchived) return;
         const { id, key } = task;
@@ -1101,7 +1110,9 @@ export function TaskDrawer({
                                                     onTaskMentionClick: (
                                                         taskId
                                                     ) => {
-                                                        selectTask(taskId);
+                                                        void openMentionedTask(
+                                                            taskId
+                                                        );
                                                     },
                                                     onUploadImage: canEdit
                                                         ? (file) =>
