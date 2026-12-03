@@ -63,6 +63,10 @@ import {
     invalidateTasksSlice,
     setTasksCache,
 } from "@/features/tasks/model/board-query-cache";
+import {
+    editTasksOptimistically,
+    type TasksCacheRollback,
+} from "@/features/tasks/model/optimistic-tasks-edit";
 import { useTaskSprintsPort } from "@/features/tasks/model/task-sprints-port";
 import {
     createTasksRealtimeInvalidationController,
@@ -164,7 +168,7 @@ export function useBoardTasks(projectId: string, boardId: string) {
         mutationFn: async ({
             updates,
         }: {
-            previousCache?: BoardTasksCache;
+            rollback: TasksCacheRollback;
             updates: TaskMoveUpdate[];
         }) => {
             // Activity + Notifications: database trigger (ADR 0039).
@@ -172,12 +176,7 @@ export function useBoardTasks(projectId: string, boardId: string) {
         },
         mutationKey: taskMoveMutationKey(projectId),
         onError: (error, variables) => {
-            if (variables.previousCache) {
-                queryClient.setQueryData(
-                    taskKeys.board(projectId, boardId),
-                    variables.previousCache
-                );
-            }
+            variables.rollback();
             const reason = parentGateRefusalFromError(error);
             const doneReason = taskDoneRefusalFromError(error);
             if (doneReason) {
@@ -215,7 +214,7 @@ export function useBoardTasks(projectId: string, boardId: string) {
         }: {
             details: TaskDetailsUpdate;
             id: string;
-            previousCache?: BoardTasksCache;
+            rollback: TasksCacheRollback;
         }) => {
             const patch: TaskRecordPatch = {};
             if (details.title !== undefined) patch.title = details.title;
@@ -282,12 +281,7 @@ export function useBoardTasks(projectId: string, boardId: string) {
             );
         },
         onError: (error, variables) => {
-            if (variables.previousCache) {
-                queryClient.setQueryData(
-                    taskKeys.board(projectId, boardId),
-                    variables.previousCache
-                );
-            }
+            variables.rollback();
             const epicReason = epicRefusalFromError(error);
             toast.error(
                 epicReason
@@ -320,16 +314,11 @@ export function useBoardTasks(projectId: string, boardId: string) {
             status,
         }: {
             id: string;
-            previousCache?: BoardTasksCache;
+            rollback: TasksCacheRollback;
             status: TaskStatus;
         }) => tasksProvider.updateTaskRecord(id, { status }),
         onError: (error, variables) => {
-            if (variables.previousCache) {
-                queryClient.setQueryData(
-                    taskKeys.board(projectId, boardId),
-                    variables.previousCache
-                );
-            }
+            variables.rollback();
             const reason = parentGateRefusalFromError(error);
             const doneReason = taskDoneRefusalFromError(error);
             if (doneReason) {
@@ -758,12 +747,6 @@ export function useBoardTasks(projectId: string, boardId: string) {
         const snapshot = getBoardSnapshot(queryClient, projectId, boardId);
         if (!snapshot) return;
 
-        const previousCache =
-            dragGestureCacheReference.current ??
-            queryClient.getQueryData<BoardTasksCache>(
-                taskKeys.board(projectId, boardId)
-            );
-
         const result = moveTasksToColumnInMemory(
             snapshot.tasks,
             snapshot.columns,
@@ -808,23 +791,30 @@ export function useBoardTasks(projectId: string, boardId: string) {
             }
         }
 
-        if (!persist && !dragGestureCacheReference.current && previousCache) {
-            dragGestureCacheReference.current = previousCache;
-        }
-
         dragDoneRefusalToasted.current = false;
 
-        setTasksCache(queryClient, projectId, boardId, (current) =>
-            applyTaskUpdates(current, result.updates, result.tasks)
-        );
+        if (!persist) {
+            dragGestureCacheReference.current ??=
+                queryClient.getQueryData<BoardTasksCache>(
+                    taskKeys.board(projectId, boardId)
+                ) ?? null;
+            setTasksCache(queryClient, projectId, boardId, (current) =>
+                applyTaskUpdates(current, result.updates, result.tasks)
+            );
+            return;
+        }
 
-        if (!persist) return;
-
-        moveTaskMutation.mutate({
-            previousCache,
-            updates: result.updates,
-        });
+        const gestureStart = dragGestureCacheReference.current ?? undefined;
         dragGestureCacheReference.current = null;
+        const rollback = editTasksOptimistically(
+            queryClient,
+            projectId,
+            boardId,
+            (current) =>
+                applyTaskUpdates(current, result.updates, result.tasks),
+            { since: gestureStart }
+        );
+        moveTaskMutation.mutate({ rollback, updates: result.updates });
     };
 
     return {
@@ -857,10 +847,17 @@ export function useBoardTasks(projectId: string, boardId: string) {
             const updates = diffTaskMoveUpdates(previousCache, current);
             if (updates.length === 0) return;
 
-            moveTaskMutation.mutate({
-                previousCache,
-                updates,
-            });
+            // The preview is already in the cache: no new edit, but a Board
+            // fetch started during the drag must not land on it, and a failed
+            // write goes back to where the drag started.
+            const rollback = editTasksOptimistically(
+                queryClient,
+                projectId,
+                boardId,
+                (cache) => cache,
+                { since: previousCache }
+            );
+            moveTaskMutation.mutate({ rollback, updates });
         },
         createSubtask: (
             parentId: string,
@@ -1045,22 +1042,26 @@ export function useBoardTasks(projectId: string, boardId: string) {
             );
             if (!result) return;
 
-            if (!persist && !dragGestureCacheReference.current) {
-                dragGestureCacheReference.current = cache;
+            if (!persist) {
+                dragGestureCacheReference.current ??= cache;
+                setTasksCache(queryClient, projectId, boardId, (current) =>
+                    applyTaskUpdates(current, result.updates, result.tasks)
+                );
+                return;
             }
 
-            setTasksCache(queryClient, projectId, boardId, (current) =>
-                applyTaskUpdates(current, result.updates, result.tasks)
-            );
-
-            if (!persist) return;
-
-            // Position-only reorders are intentionally not logged (SPEC).
-            moveTaskMutation.mutate({
-                previousCache: dragGestureCacheReference.current ?? cache,
-                updates: result.updates,
-            });
+            const gestureStart = dragGestureCacheReference.current ?? undefined;
             dragGestureCacheReference.current = null;
+            const rollback = editTasksOptimistically(
+                queryClient,
+                projectId,
+                boardId,
+                (current) =>
+                    applyTaskUpdates(current, result.updates, result.tasks),
+                { since: gestureStart }
+            );
+            // Position-only reorders are intentionally not logged (SPEC).
+            moveTaskMutation.mutate({ rollback, updates: result.updates });
         },
         restoreTask: async (taskId: string) => {
             await restoreTasks([taskId]);
@@ -1082,105 +1083,103 @@ export function useBoardTasks(projectId: string, boardId: string) {
         /** True once board tasks have been fetched (including an empty list). */
         tasksReady: tasksQuery.data !== undefined,
         updateTaskDetails: (id: string, details: TaskDetailsUpdate) => {
-            const previousCache = queryClient.getQueryData<BoardTasksCache>(
-                taskKeys.board(projectId, boardId)
-            );
-            setTasksCache(queryClient, projectId, boardId, (current) => ({
-                ...current,
-                tasks: current.tasks.map((task) => {
-                    if (task.id !== id) return task;
-                    const {
-                        assignee: nextAssignee,
-                        author: nextAuthor,
-                        branchName: nextBranch,
-                        deadline: nextDeadline,
-                        description: nextDescription,
-                        epicColor: nextEpicColor,
-                        epicId: nextEpicId,
-                        estimate: nextEstimate,
-                        gitLink: nextGitLink,
-                        labelIds: nextLabelIds,
-                        linkedCommitSha: nextLinkedCommit,
-                        pr: nextPr,
-                        priority: nextPriority,
-                        ...rest
-                    } = details;
-                    // Mirror the server's silent clears (assert_task_epic_rules).
-                    const nextType = rest.type ?? task.type;
-                    const epicFields =
-                        nextType === "epic"
-                            ? {
-                                  epicColor:
-                                      nextEpicColor === undefined
-                                          ? task.epicColor
-                                          : (nextEpicColor ?? undefined),
-                                  epicId: undefined,
-                                  estimate: undefined,
-                              }
-                            : {
-                                  epicColor: undefined,
-                                  epicId:
-                                      nextEpicId === undefined
-                                          ? task.epicId
-                                          : (nextEpicId ?? undefined),
-                              };
-                    return {
-                        ...task,
-                        ...rest,
-                        ...epicFields,
-                        ...(nextAssignee === undefined
-                            ? {}
-                            : { assignee: nextAssignee ?? undefined }),
-                        ...(nextAuthor === undefined
-                            ? {}
-                            : { author: nextAuthor ?? undefined }),
-                        ...applyGitLinkDetails(task, nextGitLink, {
+            const rollback = editTasksOptimistically(
+                queryClient,
+                projectId,
+                boardId,
+                (current) => ({
+                    ...current,
+                    tasks: current.tasks.map((task) => {
+                        if (task.id !== id) return task;
+                        const {
+                            assignee: nextAssignee,
+                            author: nextAuthor,
                             branchName: nextBranch,
+                            deadline: nextDeadline,
+                            description: nextDescription,
+                            epicColor: nextEpicColor,
+                            epicId: nextEpicId,
+                            estimate: nextEstimate,
+                            gitLink: nextGitLink,
+                            labelIds: nextLabelIds,
+                            linkedCommitSha: nextLinkedCommit,
                             pr: nextPr,
-                        }),
-                        ...(nextLinkedCommit === undefined
-                            ? {}
-                            : {
-                                  linkedCommitSha:
-                                      nextLinkedCommit ?? undefined,
-                              }),
-                        ...(nextDeadline === undefined
-                            ? {}
-                            : { deadline: nextDeadline ?? undefined }),
-                        ...(nextDescription === undefined
-                            ? {}
-                            : {
-                                  description: nextDescription ?? undefined,
-                              }),
-                        ...(nextEstimate === undefined
-                            ? {}
-                            : { estimate: nextEstimate ?? undefined }),
-                        ...(nextLabelIds === undefined
-                            ? {}
-                            : {
-                                  labelIds:
-                                      nextLabelIds && nextLabelIds.length > 0
-                                          ? nextLabelIds
-                                          : undefined,
-                              }),
-                        ...(nextPriority === undefined
-                            ? {}
-                            : { priority: nextPriority ?? undefined }),
-                        ...(nextType === "epic" ? { estimate: undefined } : {}),
-                    };
-                }),
-            }));
-            updateTaskDetailsMutation.mutate({
-                details,
-                id,
-                previousCache,
-            });
+                            priority: nextPriority,
+                            ...rest
+                        } = details;
+                        // Mirror the server's silent clears (assert_task_epic_rules).
+                        const nextType = rest.type ?? task.type;
+                        const epicFields =
+                            nextType === "epic"
+                                ? {
+                                      epicColor:
+                                          nextEpicColor === undefined
+                                              ? task.epicColor
+                                              : (nextEpicColor ?? undefined),
+                                      epicId: undefined,
+                                      estimate: undefined,
+                                  }
+                                : {
+                                      epicColor: undefined,
+                                      epicId:
+                                          nextEpicId === undefined
+                                              ? task.epicId
+                                              : (nextEpicId ?? undefined),
+                                  };
+                        return {
+                            ...task,
+                            ...rest,
+                            ...epicFields,
+                            ...(nextAssignee === undefined
+                                ? {}
+                                : { assignee: nextAssignee ?? undefined }),
+                            ...(nextAuthor === undefined
+                                ? {}
+                                : { author: nextAuthor ?? undefined }),
+                            ...applyGitLinkDetails(task, nextGitLink, {
+                                branchName: nextBranch,
+                                pr: nextPr,
+                            }),
+                            ...(nextLinkedCommit === undefined
+                                ? {}
+                                : {
+                                      linkedCommitSha:
+                                          nextLinkedCommit ?? undefined,
+                                  }),
+                            ...(nextDeadline === undefined
+                                ? {}
+                                : { deadline: nextDeadline ?? undefined }),
+                            ...(nextDescription === undefined
+                                ? {}
+                                : {
+                                      description: nextDescription ?? undefined,
+                                  }),
+                            ...(nextEstimate === undefined
+                                ? {}
+                                : { estimate: nextEstimate ?? undefined }),
+                            ...(nextLabelIds === undefined
+                                ? {}
+                                : {
+                                      labelIds:
+                                          nextLabelIds &&
+                                          nextLabelIds.length > 0
+                                              ? nextLabelIds
+                                              : undefined,
+                                  }),
+                            ...(nextPriority === undefined
+                                ? {}
+                                : { priority: nextPriority ?? undefined }),
+                            ...(nextType === "epic"
+                                ? { estimate: undefined }
+                                : {}),
+                        };
+                    }),
+                })
+            );
+            updateTaskDetailsMutation.mutate({ details, id, rollback });
         },
         updateTaskStatus: (id: string, status: TaskStatus) => {
             const snapshot = getBoardSnapshot(queryClient, projectId, boardId);
-            const previousCache = queryClient.getQueryData<BoardTasksCache>(
-                taskKeys.board(projectId, boardId)
-            );
             const previous = snapshot?.tasks.find((task) => task.id === id);
             if (
                 snapshot &&
@@ -1200,17 +1199,18 @@ export function useBoardTasks(projectId: string, boardId: string) {
                     return;
                 }
             }
-            setTasksCache(queryClient, projectId, boardId, (current) => ({
-                ...current,
-                tasks: current.tasks.map((task) =>
-                    task.id === id ? { ...task, status } : task
-                ),
-            }));
-            updateTaskStatusMutation.mutate({
-                id,
-                previousCache,
-                status,
-            });
+            const rollback = editTasksOptimistically(
+                queryClient,
+                projectId,
+                boardId,
+                (current) => ({
+                    ...current,
+                    tasks: current.tasks.map((task) =>
+                        task.id === id ? { ...task, status } : task
+                    ),
+                })
+            );
+            updateTaskStatusMutation.mutate({ id, rollback, status });
         },
     };
 }
