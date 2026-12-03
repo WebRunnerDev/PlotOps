@@ -67,6 +67,7 @@
         "view": "View",
         "restore": "Restore",
         "restored": "Task {{key}} restored",
+        "restoreFailed": "Could not restore this task",
         "badge": "Archived",
         "drawerDescription": "This task is archived. Restore it to edit again.",
         "archivedByAt": "Archived by {{name}} · {{when}}",

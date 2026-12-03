@@ -39,7 +39,7 @@ test.describe("Backlog rows open from the keyboard (#440)", () => {
         await expectTaskDrawerOpen(page);
     });
 
-    test("Enter on a focused Manager row opens the drawer", async ({
+    test("a Manager row is not a focus stop around the title button", async ({
         page,
     }) => {
         await enterGuestDemo(page);
@@ -52,10 +52,8 @@ test.describe("Backlog rows open from the keyboard (#440)", () => {
             }),
         });
         await expect(row).toBeVisible({ timeout: 30_000 });
-        await row.focus();
-        await page.keyboard.press("Enter");
-
-        await expectTaskDrawerOpen(page);
+        await expect(row).not.toHaveAttribute("role", "button");
+        await expect(row).not.toHaveAttribute("tabindex");
     });
 
     test("priority dot has an accessible name", async ({ page }) => {

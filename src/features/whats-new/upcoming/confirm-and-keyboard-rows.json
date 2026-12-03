@@ -12,8 +12,8 @@
         },
         {
             "kind": "fixed",
-            "en": "Tasks on the Backlog, Sprint and Sprint report screens open from the keyboard with Enter or Space.",
-            "ru": "Задачи в Бэклоге, Спринте и отчёте по Спринту открываются с клавиатуры клавишей Enter или пробелом."
+            "en": "Tasks on the Backlog open from the keyboard: Tab to the Task title and press Enter.",
+            "ru": "Задачи в Бэклоге открываются с клавиатуры: перейдите клавишей Tab к названию задачи и нажмите Enter."
         }
     ]
 }

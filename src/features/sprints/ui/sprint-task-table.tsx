@@ -9,7 +9,7 @@ import {
     useReactTable,
 } from "@tanstack/react-table";
 import { Calendar, User } from "lucide-react";
-import { type KeyboardEvent, useEffect, useMemo, useRef } from "react";
+import { useEffect, useMemo, useRef } from "react";
 import { useTranslation } from "react-i18next";
 
 import type { ProjectEpic, Task, TaskEstimate } from "@/entities/task";
@@ -493,7 +493,6 @@ function DraggableTaskCard({
     rowSelection: RowSelectionState;
 }) {
     const {
-        attributes,
         canDrag,
         isSelected,
         listeners,
@@ -543,10 +542,8 @@ function DraggableTaskCard({
                 onOpenTask?.(row.id);
             }}
             onFocus={onOpenTask ? preloadRichTextEditor : undefined}
-            onKeyDown={openTaskOnRowKey(onOpenTask, row.id, isDragging)}
             onPointerEnter={onOpenTask ? preloadRichTextEditor : undefined}
             ref={setNodeRef}
-            {...(canDrag ? attributes : {})}
             {...(canDrag ? listeners : {})}
         >
             <div className="flex min-w-0 items-start gap-2">
@@ -622,7 +619,6 @@ function DraggableTaskRow({
     rowSelection: RowSelectionState;
 }) {
     const {
-        attributes,
         canDrag,
         isSelected,
         listeners,
@@ -660,10 +656,8 @@ function DraggableTaskRow({
                 onOpenTask?.(row.id);
             }}
             onFocus={onOpenTask ? preloadRichTextEditor : undefined}
-            onKeyDown={openTaskOnRowKey(onOpenTask, row.id, isDragging)}
             onPointerEnter={onOpenTask ? preloadRichTextEditor : undefined}
             ref={setNodeRef}
-            {...(canDrag ? attributes : {})}
         >
             {row.getVisibleCells().map((cell) => {
                 const isSelectColumn = cell.column.id === "select";
@@ -708,25 +702,6 @@ function initials(name: string): string {
     return name.slice(0, 2).toUpperCase();
 }
 
-/**
- * Enter / Space on the row itself opens the Task. A Manager's row is focusable
- * (dnd-kit makes it the drag handle); keys from the title button or the
- * checkbox inside it are theirs to handle.
- */
-function openTaskOnRowKey(
-    onOpenTask: ((taskId: string) => void) | undefined,
-    taskId: string,
-    isDragging: boolean
-) {
-    if (!onOpenTask) return;
-    return (event: KeyboardEvent<HTMLElement>) => {
-        if (event.target !== event.currentTarget || isDragging) return;
-        if (event.key !== "Enter" && event.key !== " ") return;
-        event.preventDefault();
-        onOpenTask(taskId);
-    };
-}
-
 function useTaskDrag({
     canManage,
     containerId,
@@ -755,7 +730,11 @@ function useTaskDrag({
         }
     }, [isDragging]);
 
-    const { attributes, listeners, setNodeRef } = useDraggable({
+    // dnd-kit's `attributes` (role="button", tabIndex, keyboard-drag hints) are
+    // left off: the Backlog has no KeyboardSensor, so they made each row a
+    // focus stop that did nothing, wrapped around the title button (#440).
+    // Keyboard users open a Task through that button; keyboard drag is #439.
+    const { listeners, setNodeRef } = useDraggable({
         data: {
             sourceContainerId: containerId,
             taskId: row.id,
@@ -768,7 +747,6 @@ function useTaskDrag({
     });
 
     return {
-        attributes,
         canDrag,
         isSelected,
         listeners,

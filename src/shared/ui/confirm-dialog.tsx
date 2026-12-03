@@ -61,7 +61,11 @@ export function ConfirmDialog({
                     </AlertDialogCancel>
                     <AlertDialogAction
                         disabled={pending}
-                        onClick={onConfirm}
+                        onClick={() => {
+                            // The button stays clickable through the exit
+                            // animation; a click then must not run the action again.
+                            if (open) onConfirm();
+                        }}
                         variant="destructive"
                     >
                         {pending ? (

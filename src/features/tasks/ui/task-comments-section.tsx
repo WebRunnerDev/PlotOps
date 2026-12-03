@@ -51,7 +51,8 @@ const COMMENT_HIGHLIGHT_MS = 2400;
 /** A comment waiting for delete confirmation; deleting a root also deletes its replies. */
 type CommentDeleteTarget = {
     commentId: string;
-    replyCount: number;
+    /** Replies the database deletes with a root (`on delete cascade`). */
+    replyIds: string[];
 };
 
 type TaskCommentItemProperties = {
@@ -251,10 +252,17 @@ export function TaskCommentsSection({
         }
     };
 
-    const handleDelete = async (commentId: string) => {
+    const handleDelete = async ({
+        commentId,
+        replyIds,
+    }: CommentDeleteTarget) => {
         try {
             await deleteComment.mutateAsync(commentId);
-            if (replyingToId === commentId) {
+            // The reply composer may target the root or any reply deleted with it.
+            if (
+                replyingToId === commentId ||
+                (replyingToId !== undefined && replyIds.includes(replyingToId))
+            ) {
                 setReplyingToId(undefined);
                 setReplyDraft("");
             }
@@ -384,7 +392,9 @@ export function TaskCommentsSection({
                                     onDelete={() => {
                                         askDelete({
                                             commentId: thread.root.id,
-                                            replyCount: thread.replies.length,
+                                            replyIds: thread.replies.map(
+                                                (reply) => reply.id
+                                            ),
                                         });
                                     }}
                                     onReply={
@@ -437,7 +447,8 @@ export function TaskCommentsSection({
                                                                     askDelete({
                                                                         commentId:
                                                                             reply.id,
-                                                                        replyCount: 0,
+                                                                        replyIds:
+                                                                            [],
                                                                     });
                                                                 }}
                                                                 onReply={
@@ -521,18 +532,18 @@ export function TaskCommentsSection({
                     cancelLabel={t("comments.cancel")}
                     confirmLabel={t("comments.deleteConfirm")}
                     description={
-                        deleteTarget.replyCount > 0
+                        deleteTarget.replyIds.length > 0
                             ? t(
                                   "comments.deleteConfirmDescriptionWithReplies",
                                   {
-                                      count: deleteTarget.replyCount,
+                                      count: deleteTarget.replyIds.length,
                                   }
                               )
                             : t("comments.deleteConfirmDescription")
                     }
                     onCancel={() => setDeleteConfirmOpen(false)}
                     onConfirm={() => {
-                        void handleDelete(deleteTarget.commentId);
+                        void handleDelete(deleteTarget);
                     }}
                     open={deleteConfirmOpen}
                     pending={deleteComment.isPending}

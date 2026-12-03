@@ -212,6 +212,7 @@ export function ConnectedAccountsSettings() {
                         void handleDisconnect(disconnectSlot);
                     }}
                     open={disconnectOpen}
+                    pending={actionLoading !== null}
                     title={t("settings.disconnectConfirmTitle", {
                         provider: t(
                             `settings.providers.${disconnectSlot.provider}`
