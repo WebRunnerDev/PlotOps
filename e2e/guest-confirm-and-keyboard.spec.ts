@@ -1,4 +1,4 @@
-import { expect, type Page, test } from "@playwright/test";
+import { expect, type Locator, type Page, test } from "@playwright/test";
 
 import {
     enterGuestDemo,
@@ -9,6 +9,58 @@ import {
 
 /** Seeded title of FEAT-1 (Sprint 14, first row). */
 const SEEDED_TASK_TITLE = "Wire guest sign-in CTA";
+
+/**
+ * Starts a drag on the FEAT-1 row, cancels it with Escape, comes back to the
+ * row and holds the button well past dnd-kit's 50 ms click guard before
+ * releasing, so the release click lands on the row itself. Asserts the Task
+ * did not open.
+ *
+ * The press lands in the key cell's padding, not on its text: the drag
+ * re-renders the cell's content, and Chromium drops the click when the
+ * pressed node is gone, which would hide the bug.
+ */
+async function cancelDragAndReleaseOverRow(
+    page: Page
+): Promise<{ keyCell: Locator; title: Locator }> {
+    await enterGuestDemo(page);
+    await openBacklog(page);
+
+    const title = page.getByRole("button", {
+        exact: true,
+        name: SEEDED_TASK_TITLE,
+    });
+    await expect(title).toBeVisible({ timeout: 30_000 });
+    const row = page.locator("tr", { has: title });
+    const keyCell = row.getByText(GUEST_SEEDED_TASK_KEY, { exact: true });
+    const keyTd = row.locator("td").filter({
+        has: page.getByText(GUEST_SEEDED_TASK_KEY, { exact: true }),
+    });
+    await row.evaluate((element) => {
+        element.scrollIntoView({ block: "center" });
+    });
+    await keyCell.hover();
+    const box = await keyTd.boundingBox();
+    if (!box) throw new Error("Task key cell has no bounding box");
+
+    const x = box.x + 3;
+    const y = box.y + box.height / 2;
+    await page.mouse.move(x, y);
+    await page.mouse.down();
+    await page.mouse.move(x + 20, y - 30, { steps: 4 });
+    await page.mouse.move(x + 40, y - 60, { steps: 4 });
+    await expect(row).toHaveClass(/opacity-40/);
+    await page.keyboard.press("Escape");
+    await expect(row).not.toHaveClass(/opacity-40/);
+    await page.mouse.move(x, y, { steps: 4 });
+    await page.waitForTimeout(300);
+    await page.mouse.up();
+    // Give a wrongly opened drawer time to put ?task= in the URL.
+    await page.waitForTimeout(500);
+    await expect(page).not.toHaveURL(/[?&]task=/);
+
+    return { keyCell, title };
+}
 
 async function expectTaskDrawerOpen(page: Page): Promise<void> {
     await expect(page).toHaveURL(/[?&]task=/, { timeout: 15_000 });
@@ -78,6 +130,27 @@ test.describe("Backlog rows open from the keyboard (#440)", () => {
         await title.focus();
         await page.keyboard.press("Enter");
 
+        await expectTaskDrawerOpen(page);
+    });
+
+    test("releasing a cancelled drag over its row doesn't open the Task", async ({
+        page,
+    }) => {
+        const { title } = await cancelDragAndReleaseOverRow(page);
+
+        // The guard ends with that press: Enter works on the first try.
+        await title.focus();
+        await page.keyboard.press("Enter");
+        await expectTaskDrawerOpen(page);
+    });
+
+    test("a plain click on a row opens the Task right after a drag", async ({
+        page,
+    }) => {
+        const { keyCell } = await cancelDragAndReleaseOverRow(page);
+
+        // One plain click, no warm-up click first.
+        await keyCell.click();
         await expectTaskDrawerOpen(page);
     });
 

@@ -1,4 +1,9 @@
-import { useDraggable, useDroppable } from "@dnd-kit/core";
+import {
+    type DragStartEvent,
+    useDndMonitor,
+    useDraggable,
+    useDroppable,
+} from "@dnd-kit/core";
 import {
     type ColumnDef,
     flexRender,
@@ -105,6 +110,43 @@ export {
     sprintSectionId,
 } from "@/features/sprints/model/sprint-dom-ids";
 
+/**
+ * True from the start of a Task drag until the click that ends its pointer
+ * press has been dispatched. dnd-kit swallows that click only for 50 ms after
+ * the drag ends, so a drag cancelled with Escape and released later over the
+ * row would open the Task. Module-level: one pointer drags at a time, and a
+ * row that remounts in another Sprint must still see it.
+ */
+let dragReleaseClickPending = false;
+
+function endDragReleaseGuard(event: Event) {
+    globalThis.removeEventListener("pointerup", endDragReleaseGuard, true);
+    globalThis.removeEventListener("pointercancel", endDragReleaseGuard, true);
+    globalThis.removeEventListener("pointerdown", endDragReleaseGuard, true);
+    if (event.type === "pointerup") {
+        // The click follows pointerup in the same task; clear after it.
+        setTimeout(() => {
+            dragReleaseClickPending = false;
+        }, 0);
+        return;
+    }
+    // pointercancel: no click follows. pointerdown: the release was missed
+    // (e.g. outside the window), and this new press must not be eaten.
+    dragReleaseClickPending = false;
+}
+
+/** Set synchronously from dnd-kit's drag start, while the button is down. */
+function guardDragReleaseClick(event: DragStartEvent) {
+    const data = event.active.data.current as BacklogTaskDragData | undefined;
+    if (data?.type !== "backlog-task" || dragReleaseClickPending) return;
+    dragReleaseClickPending = true;
+    globalThis.addEventListener("pointerup", endDragReleaseGuard, true);
+    globalThis.addEventListener("pointercancel", endDragReleaseGuard, true);
+    globalThis.addEventListener("pointerdown", endDragReleaseGuard, true);
+}
+
+const DRAG_RELEASE_MONITOR = { onDragStart: guardDragReleaseClick };
+
 export function SprintTaskTable({
     canManage,
     columns: boardColumns,
@@ -123,6 +165,7 @@ export function SprintTaskTable({
         disabled: !canManage,
         id: containerId,
     });
+    useDndMonitor(DRAG_RELEASE_MONITOR);
 
     const labelsById = useMemo(() => {
         const map = new Map<string, ProjectLabel>();
@@ -220,8 +263,8 @@ export function SprintTaskTable({
                         <span className="flex min-w-0 max-w-md items-center gap-2">
                             {canOpenTask ? (
                                 // No onClick: the click bubbles to the row, which
-                                // opens the Task. dnd-kit swallows the click that
-                                // ends a drag, so the row needs no flag for it.
+                                // opens the Task and skips the click that ends a
+                                // drag (isDragReleaseClick).
                                 <button
                                     className="min-w-0 text-left text-ui hover:text-primary focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none sm:truncate"
                                     type="button"
@@ -522,6 +565,7 @@ function DraggableTaskCard({
             )}
             data-state={isSelected ? "selected" : undefined}
             onClick={(event) => {
+                if (isDragReleaseClick(event)) return;
                 const target = event.target;
                 if (
                     target instanceof Element &&
@@ -625,6 +669,7 @@ function DraggableTaskRow({
             )}
             data-state={isSelected ? "selected" : undefined}
             onClick={(event) => {
+                if (isDragReleaseClick(event)) return;
                 const target = event.target;
                 if (
                     target instanceof Element &&
@@ -679,6 +724,11 @@ function initials(name: string): string {
     }
 
     return name.slice(0, 2).toUpperCase();
+}
+
+/** Mouse click that ended a drag's press; keyboard clicks (detail 0) never are. */
+function isDragReleaseClick(event: React.MouseEvent) {
+    return dragReleaseClickPending && event.detail !== 0;
 }
 
 function useTaskDrag({
