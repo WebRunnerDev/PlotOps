@@ -457,7 +457,10 @@ function maxSprintPositionAmong(tasks: GuestTask[]): number {
     return max;
 }
 
-/** Mirrors set_task_parent: same column id, else same name, else first column. */
+/**
+ * Mirrors set_task_parent: same column id and name, else same name, else same
+ * id, else the first column.
+ */
 function subtaskLinkStatus(
     status: string,
     sourceBoard: undefined | { columns: Array<{ id: string; name: string }> },
@@ -465,17 +468,23 @@ function subtaskLinkStatus(
         columns: Array<{ id: string; name: string; position: number }>;
     }
 ) {
-    if (targetBoard.columns.some((column) => column.id === status)) {
-        return status;
-    }
     const sourceName = sourceBoard?.columns
         .find((column) => column.id === status)
         ?.name.trim()
         .toLowerCase();
-    const sameName = targetBoard.columns
-        .toSorted((left, right) => left.position - right.position)
-        .find((column) => column.name.trim().toLowerCase() === sourceName);
-    return sameName?.id ?? firstColumnId(targetBoard);
+    const ordered = targetBoard.columns.toSorted(
+        (left, right) => left.position - right.position
+    );
+    const hasSourceName = (column: { name: string }) =>
+        sourceName !== undefined &&
+        column.name.trim().toLowerCase() === sourceName;
+    const match =
+        ordered.find(
+            (column) => column.id === status && hasSourceName(column)
+        ) ??
+        ordered.find((column) => hasSourceName(column)) ??
+        ordered.find((column) => column.id === status);
+    return match?.id ?? firstColumnId(targetBoard);
 }
 
 const TASK_KEY_PREFIX: Record<TaskType, string> = {

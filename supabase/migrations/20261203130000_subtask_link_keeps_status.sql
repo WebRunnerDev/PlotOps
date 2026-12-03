@@ -7,10 +7,11 @@
 -- Sprint. For a Contributor that last case failed outright: the Sprint guard
 -- refuses a Sprint membership change below Manager+.
 --
--- Now set_task_parent follows the Board-move rule from CONTEXT.md:
---   * status: kept on the Parent's Board when that Board has a column with the
---     same id, else the column with the same name (case-insensitive; the app's
---     Board move matches by name only), else the first column;
+-- Now set_task_parent keeps what it can:
+--   * status: the Parent's Board column with the same id and name, else the
+--     same name (case-insensitive), else the same id, else the first column
+--     (the order ADR 0037 maps a status from another Board by). A Task already
+--     on the Parent's Board keeps its column;
 --   * position: kept when neither Board nor status changes, else the end of
 --     the column;
 --   * Sprint: the Parent's Draft / Active Sprint, if any (unchanged, #421).
@@ -74,8 +75,8 @@ begin
       using errcode = '42501';
   end if;
 
-  -- Same column id on the Parent's Board, else same column name, else the
-  -- first column.
+  -- The Parent's Board column with the same id and name, else the same name,
+  -- else the same id, else the first column.
   select target.id
     into v_status
   from public.board_columns as target
@@ -84,8 +85,12 @@ begin
    and source.id = v_child.status
   where target.board_id = v_parent.board_id
   order by
-    (target.id = v_child.status) desc,
+    (
+      target.id = v_child.status
+      and lower(btrim(target.name)) = lower(btrim(source.name))
+    ) desc nulls last,
     (lower(btrim(target.name)) = lower(btrim(source.name))) desc nulls last,
+    (target.id = v_child.status) desc,
     target.position
   limit 1;
 

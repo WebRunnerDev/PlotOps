@@ -1,14 +1,16 @@
 -- #442 DB-5: linking a Task as a Subtask (set_task_parent) keeps what it can.
--- Status: kept on the same Board; from another Board it is remapped like a
--- Board move (same column id, else same column name, else the first column).
+-- Status: kept on the same Board; from another Board it takes the Parent's
+-- Board column with the same id and name, else the same name, else the same
+-- id, else the first column.
 -- Sprint: the Subtask joins the Parent's Draft / Active Sprint; with none, a
--- Task on the Parent's Board stays in its own Sprint.
+-- Task on the Parent's Board stays in its own Sprint and a Task from another
+-- Board leaves its Sprint.
 -- create_task (MCP) with parent_id creates the Subtask in the same RPC, so a
 -- refused link fails the call instead of leaving a root Task behind.
 begin;
 create extension if not exists pgtap with schema extensions;
 
-select plan(11);
+select plan(14);
 
 select set_config('test.owner', 'd5111111-1111-1111-1111-111111111111', true);
 select set_config('test.contributor', 'd5222222-2222-2222-2222-222222222222', true);
@@ -22,6 +24,10 @@ select set_config('test.by_name', 'd5666666-6666-6666-6666-666666666664', true);
 select set_config('test.no_match', 'd5666666-6666-6666-6666-666666666665', true);
 select set_config('test.in_sprint', 'd5666666-6666-6666-6666-666666666666', true);
 select set_config('test.sprint', 'd5777777-7777-7777-7777-777777777771', true);
+select set_config('test.other_sprint', 'd5777777-7777-7777-7777-777777777772', true);
+select set_config('test.renamed_board', 'd5888888-8888-8888-8888-888888888882', true);
+select set_config('test.renamed_parent', 'd5666666-6666-6666-6666-666666666667', true);
+select set_config('test.to_renamed', 'd5666666-6666-6666-6666-666666666668', true);
 
 set local role postgres;
 
@@ -97,13 +103,36 @@ values
   ('doing', current_setting('test.other_board')::uuid, current_setting('test.project')::uuid, 'In progress', 2),
   ('qa', current_setting('test.other_board')::uuid, current_setting('test.project')::uuid, 'QA', 3);
 
-insert into public.sprints (id, board_id, project_id, name, state)
+-- A Board whose in_progress column was renamed "Blocked", with a custom column
+-- named "In Progress": the name wins over the id.
+insert into public.boards (id, project_id, name, position)
 values (
-  current_setting('test.sprint')::uuid,
-  current_setting('test.board')::uuid,
+  current_setting('test.renamed_board')::uuid,
   current_setting('test.project')::uuid,
-  'Draft Sprint', 'draft'
+  'Renamed Board',
+  2
 );
+
+insert into public.board_columns (id, board_id, project_id, name, position)
+values
+  ('todo', current_setting('test.renamed_board')::uuid, current_setting('test.project')::uuid, 'To Do', 0),
+  ('in_progress', current_setting('test.renamed_board')::uuid, current_setting('test.project')::uuid, 'Blocked', 1),
+  ('col_x', current_setting('test.renamed_board')::uuid, current_setting('test.project')::uuid, 'In Progress', 2);
+
+insert into public.sprints (id, board_id, project_id, name, state)
+values
+  (
+    current_setting('test.sprint')::uuid,
+    current_setting('test.board')::uuid,
+    current_setting('test.project')::uuid,
+    'Draft Sprint', 'draft'
+  ),
+  (
+    current_setting('test.other_sprint')::uuid,
+    current_setting('test.other_board')::uuid,
+    current_setting('test.project')::uuid,
+    'Draft Sprint on the Second Board', 'draft'
+  );
 
 insert into public.tasks (
   id, project_id, board_id, title, status, position, author_id, task_type,
@@ -128,8 +157,9 @@ values
     current_setting('test.by_id')::uuid,
     current_setting('test.project')::uuid,
     current_setting('test.other_board')::uuid,
-    'In Review on another Board', 'in_review', 0,
-    current_setting('test.owner')::uuid, 'task', null, null
+    'In Review in a Sprint on another Board', 'in_review', 0,
+    current_setting('test.owner')::uuid, 'task',
+    current_setting('test.other_sprint')::uuid, 0
   ),
   (
     current_setting('test.by_name')::uuid,
@@ -152,6 +182,20 @@ values
     'In a Draft Sprint on the Parent''s Board', 'in_progress', 1,
     current_setting('test.owner')::uuid, 'task',
     current_setting('test.sprint')::uuid, 0
+  ),
+  (
+    current_setting('test.renamed_parent')::uuid,
+    current_setting('test.project')::uuid,
+    current_setting('test.renamed_board')::uuid,
+    'Parent on the Renamed Board', 'todo', 0,
+    current_setting('test.owner')::uuid, 'task', null, null
+  ),
+  (
+    current_setting('test.to_renamed')::uuid,
+    current_setting('test.project')::uuid,
+    current_setting('test.board')::uuid,
+    'In Progress, linked under a Parent on the Renamed Board', 'in_progress', 2,
+    current_setting('test.owner')::uuid, 'task', null, null
   );
 
 create or replace function pg_temp.as_user(uid uuid)
@@ -190,6 +234,12 @@ select is(
   'A Task on the Parent''s Board keeps its status'
 );
 
+select is(
+  (select t.position from public.tasks as t where t.id = current_setting('test.same_board')::uuid),
+  0,
+  'A Task on the Parent''s Board keeps its place in the column'
+);
+
 select public.set_task_parent(current_setting('test.by_id')::uuid, current_setting('test.parent')::uuid);
 
 select is(
@@ -204,6 +254,14 @@ select is(
   pg_temp.status_of(current_setting('test.by_name')),
   'in_progress',
   'A Task from another Board moves to the Parent''s column with the same name'
+);
+
+select public.set_task_parent(current_setting('test.to_renamed')::uuid, current_setting('test.renamed_parent')::uuid);
+
+select is(
+  pg_temp.status_of(current_setting('test.to_renamed')),
+  'col_x',
+  'The same column name wins over the same column id'
 );
 
 select public.set_task_parent(current_setting('test.no_match')::uuid, current_setting('test.parent')::uuid);
@@ -227,6 +285,12 @@ select is(
   ),
   3,
   'A Task from another Board moves onto the Parent''s Board'
+);
+
+select is(
+  (select t.sprint_id from public.tasks as t where t.id = current_setting('test.by_id')::uuid),
+  null::uuid,
+  'A Task from another Board leaves its Sprint when the Parent has no open Sprint'
 );
 
 -- ---------------------------------------------------------------------------

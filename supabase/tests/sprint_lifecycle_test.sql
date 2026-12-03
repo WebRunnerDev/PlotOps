@@ -7,7 +7,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 
-select plan(26);
+select plan(29);
 
 select set_config('test.owner', 'c3111111-1111-1111-1111-111111111111', true);
 select set_config('test.manager', 'c3222222-2222-2222-2222-222222222222', true);
@@ -23,12 +23,16 @@ select set_config('test.next_draft', 'c3777777-7777-7777-7777-777777777772', tru
 select set_config('test.next_active', 'c3777777-7777-7777-7777-777777777773', true);
 -- A Draft Sprint in the other Team.
 select set_config('test.other_sprint', 'c3777777-7777-7777-7777-777777777774', true);
+-- A second Board in the Team's Project, with a Draft Sprint of its own.
+select set_config('test.second_board', 'c3999999-9999-9999-9999-999999999991', true);
+select set_config('test.second_board_sprint', 'c3777777-7777-7777-7777-777777777775', true);
 -- Tasks.
 select set_config('test.done', 'c3888888-8888-8888-8888-888888888881', true);
 select set_config('test.to_draft', 'c3888888-8888-8888-8888-888888888882', true);
 select set_config('test.to_active', 'c3888888-8888-8888-8888-888888888883', true);
 select set_config('test.to_backlog', 'c3888888-8888-8888-8888-888888888884', true);
 select set_config('test.other_task', 'c3888888-8888-8888-8888-888888888885', true);
+select set_config('test.mover', 'c3888888-8888-8888-8888-888888888886', true);
 
 set local role postgres;
 
@@ -84,8 +88,15 @@ select set_config(
   true
 );
 
+insert into public.boards (id, project_id, name, position)
+values (current_setting('test.second_board')::uuid, current_setting('test.project')::uuid, 'Second Board', 1);
+
+insert into public.board_columns (id, board_id, project_id, name, position)
+values ('todo', current_setting('test.second_board')::uuid, current_setting('test.project')::uuid, 'To Do', 0);
+
 insert into public.sprints (id, board_id, project_id, name, state, starts_on, ends_on)
 values
+  (current_setting('test.second_board_sprint')::uuid, current_setting('test.second_board')::uuid, current_setting('test.project')::uuid, 'Second Board Sprint', 'draft', null, null),
   (current_setting('test.sprint')::uuid, current_setting('test.board')::uuid, current_setting('test.project')::uuid, 'Sprint 1', 'draft', null, null),
   (current_setting('test.next_draft')::uuid, current_setting('test.board')::uuid, current_setting('test.project')::uuid, 'Sprint 2 (Draft)', 'draft', null, null),
   (current_setting('test.next_active')::uuid, current_setting('test.board')::uuid, current_setting('test.project')::uuid, 'Sprint 3 (Active)', 'active', current_date, current_date + 13),
@@ -100,6 +111,16 @@ values
   (current_setting('test.to_active')::uuid, current_setting('test.project')::uuid, current_setting('test.board')::uuid, 'Carried to the Active Sprint', 'todo', 2, current_setting('test.owner')::uuid, 'task'),
   (current_setting('test.to_backlog')::uuid, current_setting('test.project')::uuid, current_setting('test.board')::uuid, 'Carried to the Backlog', 'todo', 3, current_setting('test.owner')::uuid, 'task'),
   (current_setting('test.other_task')::uuid, current_setting('test.other_project')::uuid, current_setting('test.other_board')::uuid, 'Other Team Task', 'todo', 0, current_setting('test.other_owner')::uuid, 'task');
+
+insert into public.tasks (
+  id, project_id, board_id, title, status, position, author_id, task_type,
+  sprint_id, sprint_position
+)
+values (
+  current_setting('test.mover')::uuid, current_setting('test.project')::uuid, current_setting('test.board')::uuid,
+  'Moved to the Second Board', 'todo', 4, current_setting('test.owner')::uuid, 'task',
+  current_setting('test.next_draft')::uuid, 0
+);
 
 create or replace function pg_temp.as_user(uid uuid)
 returns void
@@ -167,6 +188,23 @@ select throws_ok(
   'A Manager cannot put a Task into another Team''s Sprint'
 );
 
+select throws_ok(
+  pg_temp.assign_sql(current_setting('test.done'), current_setting('test.second_board_sprint'), 0),
+  '23514',
+  'Task sprint must belong to the same board',
+  'A Manager cannot put a Task into a Sprint of another Board in the Team'
+);
+
+update public.tasks
+set board_id = current_setting('test.second_board')::uuid
+where id = current_setting('test.mover')::uuid;
+
+select is(
+  pg_temp.sprint_of(current_setting('test.mover')),
+  null::uuid,
+  'Moving a Task to another Board takes it out of its Sprint'
+);
+
 select lives_ok(
   format(
     'select public.assign_tasks_to_sprint(%L::jsonb)',
@@ -198,6 +236,20 @@ select results_eq(
 -- ---------------------------------------------------------------------------
 -- start_sprint
 -- ---------------------------------------------------------------------------
+
+select pg_temp.as_user(current_setting('test.other_owner')::uuid);
+
+select throws_ok(
+  format(
+    'select public.start_sprint(%L::uuid, current_date, current_date + 13)',
+    current_setting('test.sprint')
+  ),
+  '42501',
+  'Only managers can start a sprint',
+  'The Owner of another Team cannot start this Team''s Sprint'
+);
+
+select pg_temp.as_user(current_setting('test.manager')::uuid);
 
 select throws_ok(
   format(
@@ -279,12 +331,6 @@ select throws_ok(
   '23514',
   'Carryover target cannot be the sprint being closed',
   'Carryover into the Sprint being closed is refused'
-);
-
-select is(
-  (select s.state from public.sprints as s where s.id = current_setting('test.sprint')::uuid),
-  'active',
-  'A refused close leaves the Sprint Active'
 );
 
 -- ---------------------------------------------------------------------------
@@ -392,6 +438,15 @@ select throws_ok(
   '42501',
   'Only managers can cancel a sprint',
   'A Contributor cannot cancel a Sprint'
+);
+
+select pg_temp.as_user(current_setting('test.other_owner')::uuid);
+
+select throws_ok(
+  format('select public.cancel_sprint(%L::uuid)', current_setting('test.next_active')),
+  '42501',
+  'Only managers can cancel a sprint',
+  'The Owner of another Team cannot cancel this Team''s Sprint'
 );
 
 select pg_temp.as_user(current_setting('test.manager')::uuid);

@@ -575,6 +575,72 @@ describe("guest tasks provider happy path", () => {
         expect(linked.sprintId).toBe(sprint.id);
     });
 
+    it("setTaskParent from another Board prefers the same column name over the same id", async () => {
+        const { getGuestSandbox, startGuestSession, updateGuestSandbox } =
+            await import("@/features/guest-mode");
+
+        startGuestSession();
+        const sandbox = getGuestSandbox()!;
+        const board = sandbox.boards[0]!;
+        const secondColumn = board.columns.toSorted(
+            (left, right) => left.position - right.position
+        )[1]!;
+        const roots = sandbox.tasks.filter(
+            (task) =>
+                task.boardId === board.id &&
+                !task.parentId &&
+                !task.archivedAt &&
+                task.type !== "epic" &&
+                !sandbox.tasks.some((other) => other.parentId === task.id)
+        );
+        const [parent, child] = roots;
+        const renamedBoardId = "guest-board-renamed";
+        // The child's column id is renamed "Blocked" on the Parent's Board,
+        // and a custom column carries the child's column name.
+        updateGuestSandbox((current) => {
+            current.boards.push({
+                ...board,
+                columns: [
+                    { id: "todo", isDone: false, name: "To Do", position: 0 },
+                    {
+                        id: secondColumn.id,
+                        isDone: false,
+                        name: "Blocked",
+                        position: 1,
+                    },
+                    {
+                        id: "col_x",
+                        isDone: false,
+                        name: secondColumn.name,
+                        position: 2,
+                    },
+                ],
+                id: renamedBoardId,
+                name: "Renamed Board",
+                position: board.position + 1,
+            });
+            const storedParent = current.tasks.find(
+                (task) => task.id === parent!.id
+            )!;
+            storedParent.boardId = renamedBoardId;
+            storedParent.status = "todo";
+            delete storedParent.sprintId;
+            delete storedParent.sprintPosition;
+            const storedChild = current.tasks.find(
+                (task) => task.id === child!.id
+            )!;
+            storedChild.status = secondColumn.id;
+        });
+
+        const linked = await resolveTasksProvider(true).setTaskParent(
+            child!.id,
+            parent!.id
+        );
+
+        expect(linked.boardId).toBe(renamedBoardId);
+        expect(linked.status).toBe("col_x");
+    });
+
     it("clearTaskParent turns the Subtask into a root Task without deleting it", async () => {
         const { getGuestSandbox, startGuestSession } =
             await import("@/features/guest-mode");
