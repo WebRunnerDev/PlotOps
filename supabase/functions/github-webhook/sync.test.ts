@@ -495,6 +495,33 @@ describe("github-webhook auto-link by task key (#351)", () => {
         expect(status(tables, "t2")).toBe("done");
     });
 
+    // BUG-178: LMS#308 merged, one of its three Tasks got `merged`, two kept `open`.
+    it("updates every Task bound to the merged PR when one Task's write fails", async () => {
+        addTask(tables, "t1", "TASK-1");
+        addTask(tables, "t2", "TASK-2");
+        addTask(tables, "t3", "TASK-3");
+        for (const taskId of ["t1", "t2", "t3"]) {
+            addLink(tables, taskId, WEB, { pr_number: 8, pr_state: "open" });
+        }
+        fake = createFakeSupabase(tables, {
+            failUpdate: (table, row) =>
+                table === "task_git_links" && row.task_id === "t2",
+        });
+
+        const sync = syncMergedPullRequest(
+            fake.client,
+            payload(WEB, { head: "shared-login", number: 8 }),
+            log
+        );
+
+        // Still a failed delivery, so a redelivery can finish TASK-2.
+        await expect(sync).rejects.toBeDefined();
+        expect(link(tables, "t1", WEB)?.pr_state).toBe("merged");
+        expect(link(tables, "t2", WEB)?.pr_state).toBe("open");
+        expect(link(tables, "t3", WEB)?.pr_state).toBe("merged");
+        expect(status(tables, "t3")).toBe("done");
+    });
+
     it("does not relink a PR after a manual unlink", async () => {
         addTask(tables, "t1", "TASK-1");
         // The person unlinked PR #8 (the DB trigger remembered it).

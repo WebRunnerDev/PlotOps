@@ -14,6 +14,13 @@ export type GithubPullRequest = {
     title: string;
 };
 
+/** One PR as GitHub has it now, closed or not. */
+export type GithubPullRequestState = GithubPullRequest & {
+    baseRef: null | string;
+    merged: boolean;
+    state: "closed" | "open";
+};
+
 const GITHUB_API = "https://api.github.com";
 
 /** Open PRs: 3 pages × 100. Branches: 10 pages × 100. */
@@ -54,6 +61,47 @@ export async function createRepositoryToken(
     if (!token.ok) return null;
     const body = (await token.json()) as { token?: unknown };
     return typeof body.token === "string" ? body.token : null;
+}
+
+/** One PR by number; null when GitHub no longer has it (404). */
+export async function fetchPullRequestState(
+    token: string,
+    fullName: string,
+    prNumber: number,
+    fetchImpl: typeof fetch = fetch
+): Promise<GithubPullRequestState | null> {
+    const path = repoPath(fullName);
+    if (!path) throw new Error("invalid_repository_name");
+
+    const response = await fetchImpl(
+        `${GITHUB_API}/repos/${path}/pulls/${prNumber}`,
+        { headers: githubHeaders(token) }
+    );
+    if (response.status === 404) return null;
+    if (!response.ok) throw new Error(`github_${response.status}`);
+    const pr = (await response.json()) as {
+        base?: { ref?: unknown };
+        body?: unknown;
+        head?: { ref?: unknown };
+        html_url?: unknown;
+        merged_at?: unknown;
+        number?: unknown;
+        state?: unknown;
+        title?: unknown;
+    };
+    if (typeof pr.number !== "number" || typeof pr.head?.ref !== "string") {
+        throw new TypeError("github_unexpected_body");
+    }
+    return {
+        baseRef: typeof pr.base?.ref === "string" ? pr.base.ref : null,
+        body: typeof pr.body === "string" ? pr.body : null,
+        headRef: pr.head.ref,
+        htmlUrl: typeof pr.html_url === "string" ? pr.html_url : null,
+        merged: typeof pr.merged_at === "string",
+        number: pr.number,
+        state: pr.state === "open" ? "open" : "closed",
+        title: typeof pr.title === "string" ? pr.title : "",
+    };
 }
 
 export async function listBranches(

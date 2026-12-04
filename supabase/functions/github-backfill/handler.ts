@@ -20,16 +20,19 @@ import {
 import { createAppJwt } from "../github-app-status/github-app.ts";
 import { loadCandidateTasks } from "../github-webhook/git-links.ts";
 import {
+    syncClosedPullRequest,
     syncCreatedBranch,
+    syncMergedPullRequest,
     syncOpenedPullRequest,
     type SyncResult,
 } from "../github-webhook/sync.ts";
 import {
     createRepositoryToken,
+    fetchPullRequestState,
     listBranches,
     listOpenPullRequests,
 } from "./github-repo-api.ts";
-import { planBackfill } from "./plan-backfill.ts";
+import { planBackfill, stalePullNumbers } from "./plan-backfill.ts";
 
 export const BACKFILL_MAX_BODY_BYTES = 1024;
 
@@ -212,10 +215,11 @@ export function createGithubBackfillHandler(
                     ),
                     listBranches(token, row.github_full_name, fetchImpl),
                 ]);
-                const plan = planBackfill(
-                    await loadCandidateTasks(serviceClient, repository),
-                    { branches, pulls }
+                const tasks = await loadCandidateTasks(
+                    serviceClient,
+                    repository
                 );
+                const plan = planBackfill(tasks, { branches, pulls });
                 const githubRepository = {
                     full_name: row.github_full_name,
                     id: row.github_repo_id,
@@ -257,6 +261,38 @@ export function createGithubBackfillHandler(
                             log,
                             { repository }
                         )
+                    );
+                }
+
+                // A Git link still `open` for a PR GitHub merged or closed:
+                // replay the missed delivery by the webhook's own rules.
+                for (const prNumber of stalePullNumbers(tasks, pulls)) {
+                    const pr = await fetchPullRequestState(
+                        token,
+                        row.github_full_name,
+                        prNumber,
+                        fetchImpl
+                    );
+                    if (!pr || pr.state === "open") continue;
+                    const event = {
+                        action: "closed",
+                        pull_request: {
+                            base: { ref: pr.baseRef ?? undefined },
+                            body: pr.body,
+                            head: { ref: pr.headRef },
+                            html_url: pr.htmlUrl ?? undefined,
+                            merged: pr.merged,
+                            number: pr.number,
+                            state: "closed",
+                            title: pr.title,
+                        },
+                        repository: githubRepository,
+                    };
+                    const replay = pr.merged
+                        ? syncMergedPullRequest
+                        : syncClosedPullRequest;
+                    linked += count(
+                        await replay(serviceClient, event, log, { repository })
                     );
                 }
 

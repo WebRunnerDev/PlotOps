@@ -1,0 +1,14 @@
+{
+    "changes": [
+        {
+            "kind": "fixed",
+            "en": "A Task whose branch was deleted on GitHub after merge opens without a 404 and still lists that pull request's commits.",
+            "ru": "Задача, чья ветка удалена на GitHub после мержа, открывается без ошибки 404 и по-прежнему показывает коммиты её pull request."
+        },
+        {
+            "kind": "fixed",
+            "en": "A merged pull request no longer stays open on a Task's card when GitHub's notice was missed: the drawer's refresh button brings it up to date.",
+            "ru": "Влитый pull request больше не остаётся открытым на карточке задачи, если уведомление от GitHub потерялось: кнопка обновления в задаче приводит его в актуальное состояние."
+        }
+    ]
+}

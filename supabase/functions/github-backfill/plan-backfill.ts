@@ -41,3 +41,30 @@ export function planBackfill(
 
     return { branches, pulls };
 }
+
+/** PRs re-read per Repository and run; the newest go first. */
+export const MAX_STALE_PULLS = 20;
+
+/**
+ * PR numbers a Git link still stores as `open` although GitHub no longer
+ * lists them open: their merge / close delivery was missed or failed, and
+ * nothing else would ever correct them.
+ */
+export function stalePullNumbers(
+    tasks: CandidateTask[],
+    openPulls: GithubPullRequest[]
+): number[] {
+    const open = new Set(openPulls.map((pr) => pr.number));
+    const stale = new Set(
+        tasks.flatMap((task) =>
+            task.git_links.flatMap((link) =>
+                link.pr_number != undefined &&
+                link.pr_state === "open" &&
+                !open.has(link.pr_number)
+                    ? [link.pr_number]
+                    : []
+            )
+        )
+    );
+    return [...stale].toSorted((a, b) => b - a).slice(0, MAX_STALE_PULLS);
+}

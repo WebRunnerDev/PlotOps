@@ -320,7 +320,9 @@ export async function syncReopenedPullRequest(
 /**
  * Run `apply` for each match in turn. Skipped when every match skipped (the
  * first skip reason wins); otherwise the first change, listing every Task
- * changed.
+ * changed. One Task's failure does not stop the others: it is rethrown after
+ * the rest are applied, so the delivery still fails and a redelivery (which
+ * skips the Tasks already synced) can finish it.
  */
 async function applyEach(
     matches: TaskMatch[],
@@ -331,8 +333,16 @@ async function applyEach(
     }
 
     const results: SyncResult[] = [];
+    const failures: unknown[] = [];
     for (const match of matches) {
-        results.push(await apply(match));
+        try {
+            results.push(await apply(match));
+        } catch (error) {
+            failures.push(error);
+        }
+    }
+    if (failures.length > 0) {
+        throw failures[0];
     }
 
     const changed = results.flatMap((result) =>

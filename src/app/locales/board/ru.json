@@ -923,7 +923,7 @@
     "github": {
         "title": "GitHub",
         "refreshLinks": "Найти ветки и PR по ключу задачи",
-        "refreshLinksHint": "Найти на GitHub открытые ветки и pull request с ключом задачи и привязать их",
+        "refreshLinksHint": "Найти на GitHub открытые ветки и pull request с ключом задачи и привязать их, а также обновить статус уже привязанных pull request, которые влиты или закрыты",
         "refreshLinksLinked_one": "Привязана {{count}} задача по ключу",
         "refreshLinksLinked_few": "Привязаны {{count}} задачи по ключу",
         "refreshLinksLinked_many": "Привязано {{count}} задач по ключу",

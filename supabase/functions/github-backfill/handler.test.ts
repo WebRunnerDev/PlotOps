@@ -197,6 +197,97 @@ describe("github-backfill handler", () => {
         expect(tables.activity_log).toHaveLength(2);
     });
 
+    // BUG-178: LMS#308 merged on GitHub, its Git link kept `open` for good.
+    it("brings a Git link stored open up to GitHub's merged or closed state", async () => {
+        const pulls: Record<string, unknown> = {
+            "/pulls/9": {
+                base: { ref: "main" },
+                body: null,
+                head: { ref: "fix/review" },
+                html_url: "https://github.com/acme/web/pull/9",
+                merged: true,
+                merged_at: "2026-11-27T09:51:48Z",
+                number: 9,
+                state: "closed",
+                title: "Review fixes",
+            },
+            "/pulls/10": {
+                base: { ref: "main" },
+                body: null,
+                head: { ref: "spike" },
+                html_url: "https://github.com/acme/web/pull/10",
+                merged: false,
+                merged_at: null,
+                number: 10,
+                state: "closed",
+                title: "Spike",
+            },
+        };
+        const open = github();
+        const fetchImpl = vi.fn(async (url: string) => {
+            const pull = Object.entries(pulls).find(([path]) =>
+                url.endsWith(`/repos/acme/web${path}`)
+            );
+            return pull ? reply(pull[1]) : open(url);
+        }) as unknown as typeof fetch;
+        const { handler, tables } = setup({ fetchImpl });
+        Object.assign(tables, {
+            board_columns: [
+                {
+                    board_id: "board-1",
+                    id: "todo",
+                    is_done: false,
+                    position: 0,
+                },
+                { board_id: "board-1", id: "done", is_done: true, position: 1 },
+            ],
+            board_repositories: [
+                {
+                    base_branch: "main",
+                    board_id: "board-1",
+                    repository_id: "repo-web",
+                },
+            ],
+            boards: [
+                {
+                    id: "board-1",
+                    merge_target_column_id: null,
+                    merge_target_mode: "last_column",
+                },
+            ],
+        });
+        for (const [id, taskKey, pr] of [
+            ["t4", "TASK-4", 9],
+            ["t5", "TASK-5", 10],
+        ] as const) {
+            tables.tasks.push({
+                archived_at: null,
+                board_id: "board-1",
+                id,
+                parent_id: null,
+                project_id: "project-1",
+                status: "done",
+                task_key: taskKey,
+            });
+            tables.task_git_links.push({
+                branch_name: null,
+                id: `${id}-link`,
+                pr_number: pr,
+                pr_state: "open",
+                pr_url: null,
+                project_id: "project-1",
+                repository_id: "repo-web",
+                task_id: id,
+            });
+        }
+
+        const response = await handler(request());
+
+        expect(response.status).toBe(200);
+        expect(linkOf(tables, "t4")?.pr_state).toBe("merged");
+        expect(linkOf(tables, "t5")?.pr_state).toBe("closed");
+    });
+
     it("reports a Repository without the App as not installed", async () => {
         const { handler, tables } = setup({
             fetchImpl: github({ installed: false }),
