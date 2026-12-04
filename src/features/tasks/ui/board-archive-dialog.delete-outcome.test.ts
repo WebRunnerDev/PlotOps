@@ -35,17 +35,28 @@ describe("bulk delete outcome (#453)", () => {
     it("reports deleted, partly deleted or failed, and keeps the failed Tasks selected", () => {
         const { body } = bulkDeleteHandler();
 
+        const { source } = bulkDeleteHandler();
+
         const run = body.indexOf("await deleteTasks(ids)");
         expect(run, "bulk delete").toBeGreaterThan(-1);
         const after = body.slice(run);
         expect(
-            after.indexOf("setSelectedIds(new Set(failed))")
+            after.indexOf("setSelectedIds(new Set(outcome.failed))")
         ).toBeGreaterThan(-1);
-        expect(after.indexOf('t("archive.deletedCount"')).toBeGreaterThan(-1);
-        expect(after.indexOf('t("archive.deletedPartly"')).toBeGreaterThan(-1);
-        expect(after.indexOf('t("archive.deleteFailedCount"')).toBeGreaterThan(
-            -1
+        expect(
+            after.indexOf(
+                "toastBulkOutcome(t, outcome, BULK_DELETE_TOAST_KEYS)"
+            )
+        ).toBeGreaterThan(-1);
+
+        const keys = source.slice(
+            source.indexOf("const BULK_DELETE_TOAST_KEYS"),
+            source.indexOf("};", source.indexOf("const BULK_DELETE_TOAST_KEYS"))
         );
+        expect(keys).toContain('done: "archive.deletedCount"');
+        expect(keys).toContain('failedCount: "archive.deleteFailedCount"');
+        expect(keys).toContain('failedOne: "tasks.deleteFailed"');
+        expect(keys).toContain('partly: "archive.deletedPartly"');
     });
 
     it("asks with the shared ConfirmDialog", () => {

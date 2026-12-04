@@ -21,15 +21,24 @@ function translator(lng: "en" | "ru") {
 }
 
 describe("bulk restore where every Task fails", () => {
-    it("uses the singular only for one Task, the count otherwise", () => {
+    it("reports the outcome through the shared bulk toast, with the restore texts", () => {
         const source = readFileSync(
             path.join(dirname, "board-archive-dialog.tsx"),
             "utf8"
         );
-
-        expect(source).toMatch(
-            /failed\.length === 1\s*\?\s*t\("archive\.restoreFailed"\)\s*:\s*t\("archive\.restoreFailedCount",\s*\{\s*count:\s*failed\.length/
+        const start = source.indexOf("const handleBulkRestore = async");
+        const end = source.indexOf("const handleConfirmDelete", start);
+        expect(start, "handleBulkRestore").toBeGreaterThan(-1);
+        expect(source.slice(start, end)).toContain(
+            "toastBulkOutcome(t, outcome, BULK_RESTORE_TOAST_KEYS)"
         );
+
+        const keysStart = source.indexOf("const BULK_RESTORE_TOAST_KEYS");
+        const keys = source.slice(keysStart, source.indexOf("};", keysStart));
+        expect(keys).toContain('done: "archive.restoredCount"');
+        expect(keys).toContain('failedCount: "archive.restoreFailedCount"');
+        expect(keys).toContain('failedOne: "archive.restoreFailed"');
+        expect(keys).toContain('partly: "archive.restoredPartly"');
     });
 
     it("counts several failed Tasks, in EN and RU", () => {
@@ -52,18 +61,6 @@ describe("bulk restore where every Task fails", () => {
     });
 
     it("names one restored or failed Task in the singular, in EN and RU", () => {
-        const source = readFileSync(
-            path.join(dirname, "board-archive-dialog.tsx"),
-            "utf8"
-        );
-        const partly = source.indexOf('t("archive.restoredPartly", {');
-        expect(partly, "partial restore toast").toBeGreaterThan(-1);
-        const callEnd = source.indexOf("})", partly);
-        expect(
-            source.slice(partly, callEnd).indexOf("count: failed.length"),
-            "plural picked by the failed count"
-        ).toBeGreaterThan(-1);
-
         const en = translator("en");
         const ru = translator("ru");
 

@@ -9,6 +9,10 @@ import {
     PARENT_GATE_TOAST_KEY,
     parentGateRefusalFromError,
 } from "@/features/tasks/lib/task-structure";
+import {
+    type BulkOutcomeToastKeys,
+    toastBulkOutcome,
+} from "@/features/tasks/lib/toast-bulk-outcome";
 import { useArchivedTasks } from "@/features/tasks/model/use-archived-tasks";
 import { useBoardTasks } from "@/features/tasks/model/use-board-tasks";
 import { Button } from "@/shared/shadcn/ui/button";
@@ -36,6 +40,18 @@ type DeleteTarget =
 
 const EMPTY_ARCHIVED: never[] = [];
 const EMPTY_ARCHIVED_IDS: string[] = [];
+const BULK_RESTORE_TOAST_KEYS: BulkOutcomeToastKeys = {
+    done: "archive.restoredCount",
+    failedCount: "archive.restoreFailedCount",
+    failedOne: "archive.restoreFailed",
+    partly: "archive.restoredPartly",
+};
+const BULK_DELETE_TOAST_KEYS: BulkOutcomeToastKeys = {
+    done: "archive.deletedCount",
+    failedCount: "archive.deleteFailedCount",
+    failedOne: "tasks.deleteFailed",
+    partly: "archive.deletedPartly",
+};
 
 export function BoardArchiveDialog({
     boardId,
@@ -161,30 +177,9 @@ export function BoardArchiveDialog({
         setIsBulkBusy(true);
         try {
             // Goes on past a Task that fails; those stay selected to retry.
-            const { done, failed } = await restoreTasks(ids);
-            setSelectedIds(new Set(failed));
-            if (failed.length === 0) {
-                toast.success(
-                    t("archive.restoredCount", { count: done.length })
-                );
-            } else if (done.length === 0) {
-                toast.error(
-                    failed.length === 1
-                        ? t("archive.restoreFailed")
-                        : t("archive.restoreFailedCount", {
-                              count: failed.length,
-                          })
-                );
-            } else {
-                toast.warning(
-                    t("archive.restoredPartly", {
-                        count: failed.length,
-                        done: done.length,
-                        failed: failed.length,
-                        total: ids.length,
-                    })
-                );
-            }
+            const outcome = await restoreTasks(ids);
+            setSelectedIds(new Set(outcome.failed));
+            toastBulkOutcome(t, outcome, BULK_RESTORE_TOAST_KEYS);
         } finally {
             setIsBulkBusy(false);
         }
@@ -210,31 +205,10 @@ export function BoardArchiveDialog({
 
             // Goes on past a Task that fails; those stay selected to retry.
             const { ids } = deleteTarget;
-            const { done, failed } = await deleteTasks(ids);
-            setSelectedIds(new Set(failed));
+            const outcome = await deleteTasks(ids);
+            setSelectedIds(new Set(outcome.failed));
             setDeleteTarget(null);
-            if (failed.length === 0) {
-                toast.success(
-                    t("archive.deletedCount", { count: done.length })
-                );
-            } else if (done.length === 0) {
-                toast.error(
-                    failed.length === 1
-                        ? t("tasks.deleteFailed")
-                        : t("archive.deleteFailedCount", {
-                              count: failed.length,
-                          })
-                );
-            } else {
-                toast.warning(
-                    t("archive.deletedPartly", {
-                        count: failed.length,
-                        done: done.length,
-                        failed: failed.length,
-                        total: ids.length,
-                    })
-                );
-            }
+            toastBulkOutcome(t, outcome, BULK_DELETE_TOAST_KEYS);
         } catch (error) {
             const reason = parentGateRefusalFromError(error);
             toast.error(

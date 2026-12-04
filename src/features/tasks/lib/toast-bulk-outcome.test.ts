@@ -1,0 +1,92 @@
+import i18next from "i18next";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+import boardEn from "@/app/locales/board/en.json";
+import boardRu from "@/app/locales/board/ru.json";
+
+const toastSuccess = vi.fn();
+const toastError = vi.fn();
+const toastWarning = vi.fn();
+
+vi.mock("sonner", () => ({
+    toast: {
+        error: (...arguments_: unknown[]) => toastError(...arguments_),
+        success: (...arguments_: unknown[]) => toastSuccess(...arguments_),
+        warning: (...arguments_: unknown[]) => toastWarning(...arguments_),
+    },
+}));
+
+import {
+    type BulkOutcomeToastKeys,
+    toastBulkOutcome,
+} from "./toast-bulk-outcome";
+
+const RESTORE_KEYS: BulkOutcomeToastKeys = {
+    done: "archive.restoredCount",
+    failedCount: "archive.restoreFailedCount",
+    failedOne: "archive.restoreFailed",
+    partly: "archive.restoredPartly",
+};
+
+function translator(lng: "en" | "ru") {
+    const instance = i18next.createInstance();
+    void instance.init({
+        defaultNS: "board",
+        initAsync: false,
+        lng,
+        resources: { en: { board: boardEn }, ru: { board: boardRu } },
+    });
+    return (key: string, options?: Record<string, unknown>) =>
+        instance.t(key, options);
+}
+
+describe("toastBulkOutcome", () => {
+    beforeEach(() => {
+        toastSuccess.mockClear();
+        toastError.mockClear();
+        toastWarning.mockClear();
+    });
+
+    it("reports success when every Task went through", () => {
+        toastBulkOutcome(
+            translator("en"),
+            { done: ["a"], failed: [] },
+            RESTORE_KEYS
+        );
+
+        expect(toastSuccess).toHaveBeenCalledWith("Restored 1 task");
+        expect(toastError).not.toHaveBeenCalled();
+        expect(toastWarning).not.toHaveBeenCalled();
+    });
+
+    it("reports an error for one or several Tasks when none went through", () => {
+        const en = translator("en");
+
+        toastBulkOutcome(en, { done: [], failed: ["a"] }, RESTORE_KEYS);
+        toastBulkOutcome(en, { done: [], failed: ["a", "b"] }, RESTORE_KEYS);
+
+        expect(toastError.mock.calls.map((call) => call[0])).toEqual([
+            "Could not restore this task",
+            "Could not restore 2 tasks",
+        ]);
+        expect(toastSuccess).not.toHaveBeenCalled();
+    });
+
+    it("reports the counts when some failed, in the singular for one", () => {
+        toastBulkOutcome(
+            translator("en"),
+            { done: ["a", "b"], failed: ["c"] },
+            RESTORE_KEYS
+        );
+        toastBulkOutcome(
+            translator("ru"),
+            { done: ["a"], failed: ["b", "c"] },
+            RESTORE_KEYS
+        );
+
+        expect(toastWarning.mock.calls.map((call) => call[0])).toEqual([
+            "Restored 2 of 3 tasks. 1 could not be restored and stays selected.",
+            "Восстановлено задач: 1 из 3. Не удалось восстановить: 2 — выделение сохранено.",
+        ]);
+    });
+});
