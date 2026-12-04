@@ -20,6 +20,17 @@ export const gitKeys = {
             repoFullName,
             branchName,
         ] as const,
+    /** Under `commits`: a deleted branch falls back to its PR's commits. */
+    linkedBranchCommits: (
+        authFingerprint: string,
+        repoFullName: string,
+        branchName: string,
+        prNumber?: number
+    ) =>
+        [
+            ...gitKeys.commits(authFingerprint, repoFullName, branchName),
+            prNumber ?? null,
+        ] as const,
     prChecks: (
         authFingerprint: string,
         repoFullName: string,

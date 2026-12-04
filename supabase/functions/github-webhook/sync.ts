@@ -39,8 +39,15 @@ export type CreateBranchPayload = {
     repository?: { full_name?: string; id?: number };
 };
 
-/** `repository` limits the run to one Repository (backfill of one Project). */
-export type SyncOptions = { repository?: RepositoryReference };
+/**
+ * `repository` limits the run to one Repository (backfill of one Project).
+ * `stateOnly` replays a missed merge / close: only Tasks bound to the PR by
+ * number take its state, and no Task changes column (BUG-178).
+ */
+export type SyncOptions = {
+    repository?: RepositoryReference;
+    stateOnly?: boolean;
+};
 
 /**
  * `taskId` / `status` describe the first Task the event changed; `taskIds`
@@ -144,6 +151,15 @@ type Move = {
     to: { id: string; name: string };
 };
 
+/** PostgREST errors are plain objects, not `Error`s — keep their message. */
+export function describeError(error: unknown): string {
+    if (error instanceof Error) return error.message;
+    if (error && typeof error === "object" && "message" in error) {
+        return String((error as { message: unknown }).message);
+    }
+    return typeof error === "object" ? JSON.stringify(error) : String(error);
+}
+
 /**
  * Closed without merge — `pr_state=closed`. The PR leaves the merge set, so
  * the Task moves when its remaining PRs are all merged.
@@ -201,7 +217,7 @@ export async function syncCreatedBranch(
                 { headRef: branchName }
             );
 
-            return applyEach(matches, async (match) => {
+            return applyEach(matches, log, async (match) => {
                 const binding = planGitLinkBinding(match, {
                     headRef: branchName,
                 });
@@ -282,7 +298,7 @@ export async function syncMergedPullRequest(
     }
 
     return forEachRepository(supabase, event, log, options, (repository) =>
-        syncMergedInRepository(supabase, event, repository, log)
+        syncMergedInRepository(supabase, event, repository, log, options)
     );
 }
 
@@ -320,10 +336,13 @@ export async function syncReopenedPullRequest(
 /**
  * Run `apply` for each match in turn. Skipped when every match skipped (the
  * first skip reason wins); otherwise the first change, listing every Task
- * changed.
+ * changed. One Task's failure does not stop the others: each is logged, and
+ * the first is rethrown after the rest are applied, so the delivery still
+ * fails and a redelivery (which skips the Tasks already synced) can finish it.
  */
 async function applyEach(
     matches: TaskMatch[],
+    log: Log,
     apply: (match: TaskMatch) => Promise<SyncResult>
 ): Promise<SyncResult> {
     if (matches.length === 0) {
@@ -331,8 +350,21 @@ async function applyEach(
     }
 
     const results: SyncResult[] = [];
+    const failures: unknown[] = [];
     for (const match of matches) {
-        results.push(await apply(match));
+        try {
+            results.push(await apply(match));
+        } catch (error) {
+            log({
+                error: describeError(error),
+                reason: "task_sync_failed",
+                taskId: match.task.id,
+            });
+            failures.push(error);
+        }
+    }
+    if (failures.length > 0) {
+        throw failures[0];
     }
 
     const changed = results.flatMap((result) =>
@@ -359,6 +391,8 @@ async function applyPrEvent(
         headRef: string;
         log: Log;
         match: TaskMatch;
+        /** False for a `stateOnly` replay: the Task keeps its column. */
+        mayMove: boolean;
         prUpdate: null | PrUpdate;
         repository: RepositoryReference;
         syncedReason: string;
@@ -380,10 +414,14 @@ async function applyPrEvent(
           ]
         : storedLinks;
 
-    const move = await planMove(supabase, task, links, log);
+    const move = input.mayMove
+        ? await planMove(supabase, task, links, log)
+        : undefined;
 
     if (!prUpdate && !move) {
-        const reason = move === null ? "already_synced" : "pending_prs";
+        // A state-only replay plans no move: no PR change means already synced.
+        const reason =
+            move === null || !input.mayMove ? "already_synced" : "pending_prs";
         log({ reason, taskId: task.id });
         return { ok: true, reason, skipped: true };
     }
@@ -609,18 +647,29 @@ function readPullRequestEvent(
     };
 }
 
+/** A `stateOnly` replay touches only Tasks bound to the PR by number. */
+function replayableMatches(
+    matches: TaskMatch[],
+    options: SyncOptions
+): TaskMatch[] {
+    return options.stateOnly
+        ? matches.filter((match) => match.by === "pr")
+        : matches;
+}
+
 async function syncMergedInRepository(
     supabase: DatabaseClient,
     event: PullRequestEvent,
     repository: RepositoryReference,
-    log: Log
+    log: Log,
+    options: SyncOptions
 ): Promise<SyncResult> {
-    const matches = matchTasks(
-        await loadCandidateTasks(supabase, repository),
-        event
+    const matches = replayableMatches(
+        matchTasks(await loadCandidateTasks(supabase, repository), event),
+        options
     );
 
-    return applyEach(matches, async (match) => {
+    return applyEach(matches, log, async (match) => {
         const binding = planGitLinkBinding(match, event);
         if (binding === "dismissed") {
             log({ reason: "dismissed", taskId: match.task.id });
@@ -650,6 +699,7 @@ async function syncMergedInRepository(
             headRef: event.headRef,
             log,
             match,
+            mayMove: !options.stateOnly,
             prUpdate:
                 binding === "linked" && match.link?.pr_state === "merged"
                     ? null
@@ -683,12 +733,15 @@ async function syncPrState(
         log,
         options,
         async (repository) => {
-            const matches = matchTasks(
-                await loadCandidateTasks(supabase, repository),
-                event
+            const matches = replayableMatches(
+                matchTasks(
+                    await loadCandidateTasks(supabase, repository),
+                    event
+                ),
+                options
             );
 
-            return applyEach(matches, async (match) => {
+            return applyEach(matches, log, async (match) => {
                 const plan = sync.plan(match, {
                     headRef: event.headRef,
                     prHtmlUrl: event.prHtmlUrl,
@@ -705,6 +758,7 @@ async function syncPrState(
                     headRef: event.headRef,
                     log,
                     match,
+                    mayMove: !options.stateOnly,
                     prUpdate: plan.update,
                     repository,
                     syncedReason: sync.syncedReason,

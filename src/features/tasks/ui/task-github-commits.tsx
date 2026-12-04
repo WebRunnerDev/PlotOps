@@ -18,6 +18,8 @@ export type TaskCommitsRepository = {
     branchName: string | undefined;
     fullName: string;
     id: string;
+    /** PR of that branch's Git link: its commits stand in for a deleted branch. */
+    prNumber?: number;
 };
 
 type TaskGithubCommitsProperties = {

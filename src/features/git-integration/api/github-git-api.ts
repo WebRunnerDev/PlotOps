@@ -443,6 +443,31 @@ export async function fetchCommitFiles(
     };
 }
 
+/**
+ * Commits of a Task's linked branch. GitHub deletes a PR's head branch after
+ * merge and then answers list-commits with 404, so a gone branch falls back to
+ * its PR's commits, or to none when the link has no PR.
+ */
+export async function fetchLinkedBranchCommits(
+    repoFullName: string,
+    link: { branchName: string; prNumber: number | undefined },
+    token: string
+): Promise<GitCommit[]> {
+    try {
+        return await fetchBranchCommits(repoFullName, link.branchName, token);
+    } catch (error) {
+        if (!isGitHubApiError(error) || error.status !== 404) throw error;
+    }
+    if (link.prNumber === undefined) return [];
+
+    const { commits } = await fetchPullRequestCommits(
+        repoFullName,
+        link.prNumber,
+        token
+    );
+    return commits;
+}
+
 /** Single pull request by number. */
 export async function fetchPullRequest(
     repoFullName: string,

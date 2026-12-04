@@ -10,8 +10,12 @@ type QueryResult = { data: unknown; error: null | { code: string } };
  * insert, update, upsert on `task_id,repository_id,pr_number`, and rpc.
  * `task_git_links` rows get an id, and a second branch-only row for the same
  * Task × Repository × branch fails with 23505 like the unique index.
+ * `failUpdate` makes an `update` on the rows it picks fail, like a DB error.
  */
-export function createFakeSupabase(tables: Tables) {
+export function createFakeSupabase(
+    tables: Tables,
+    options: { failUpdate?: (table: string, row: Row) => boolean } = {}
+) {
     const rpcCalls: { args: Row; name: string }[] = [];
     let nextLinkId = 1;
     const withLinkDefaults = (table: string, payload: Row): Row =>
@@ -116,7 +120,11 @@ export function createFakeSupabase(tables: Tables) {
             }
 
             if (this.op === "update") {
-                for (const row of this.rows()) Object.assign(row, this.payload);
+                const rows = this.rows();
+                if (rows.some((row) => options.failUpdate?.(this.table, row))) {
+                    return { data: null, error: { code: "57014" } };
+                }
+                for (const row of rows) Object.assign(row, this.payload);
                 return { data: null, error: null };
             }
 
