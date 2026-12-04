@@ -43,8 +43,8 @@ export type TasksRealtimeInvalidationController = {
     dispose: () => void;
     /**
      * Call when a drag starts. Until the returned release is called no
-     * refetch runs; one asked for meanwhile (or already waiting) runs after
-     * the release, unless a move is saving: its settle refreshes anyway.
+     * refetch runs; one asked for meanwhile (or already waiting, or in
+     * flight: the drag cancels it) runs after the release, unless a move is saving: its settle refreshes anyway.
      * Release after the drop's move mutation started.
      */
     holdForDrag: () => () => void;
@@ -151,8 +151,10 @@ export function createTasksRealtimeInvalidationController(
         holdForDrag: () => {
             if (disposed) return () => {};
             dragHolds += 1;
-            if (cancelScheduled) {
-                // A refresh waiting on its timer would land mid-drag.
+            if (cancelScheduled || inFlight) {
+                // A refresh waiting on its timer would land mid-drag; one in
+                // flight is cancelled by the drag (its answer predates it).
+                // Either runs after the release.
                 clearScheduled();
                 firstRequestAt = undefined;
                 heldRefresh = true;

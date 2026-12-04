@@ -278,6 +278,34 @@ describe("createTasksRealtimeInvalidationController", () => {
             expect(invalidate).toHaveBeenCalledOnce();
         });
 
+        it("reruns a refetch the drag cancelled at its start", async () => {
+            let cancelled!: () => void;
+            const invalidate = vi.fn(
+                () =>
+                    new Promise<void>((_resolve, reject) => {
+                        cancelled = () => reject(new Error("cancelled"));
+                    })
+            );
+            const { advance, controller } = harness({ invalidate });
+
+            controller.requestInvalidation();
+            advance(250);
+            expect(invalidate).toHaveBeenCalledOnce();
+
+            // The drag cancels the Board's fetch, then holds refreshes.
+            const release = controller.holdForDrag();
+            cancelled();
+            await Promise.resolve();
+            await Promise.resolve();
+            await Promise.resolve();
+            advance(1000);
+            expect(invalidate).toHaveBeenCalledOnce();
+
+            release();
+            advance(250);
+            expect(invalidate).toHaveBeenCalledTimes(2);
+        });
+
         it("refreshes nothing after a drag no event came in during", () => {
             const invalidate = vi.fn();
             const { advance, controller } = harness({ invalidate });
