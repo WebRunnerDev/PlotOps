@@ -708,7 +708,9 @@ export function useBoardTasks(projectId: string, boardId: string) {
      */
     const deleteTasks = async (taskIds: string[]): Promise<BulkOutcome> => {
         const uniqueIds = [...new Set(taskIds.filter(Boolean))];
-        if (uniqueIds.length === 0) return { done: [], failed: [] };
+        if (uniqueIds.length === 0) {
+            return { done: [], errors: new Map(), failed: [] };
+        }
 
         const gates = collectParentGateTasks(queryClient, projectId, boardId);
         const concurrentIds = new Set(uniqueIds);
@@ -717,18 +719,16 @@ export function useBoardTasks(projectId: string, boardId: string) {
         }
 
         const rollbacks = hideTasksForDelete(uniqueIds);
-        const { done, failed, skipped } = await runEachSettledChildrenFirst(
-            uniqueIds,
-            gates,
-            (taskId) =>
+        const { done, errors, failed, skipped } =
+            await runEachSettledChildrenFirst(uniqueIds, gates, (taskId) =>
                 deleteTaskMutation.mutateAsync({
                     rollback: rollbacks.get(taskId)!,
                     taskId,
                 })
-        );
+            );
         // Never tried, so no onError brought these back.
         for (const taskId of skipped) rollbacks.get(taskId)!();
-        return { done, failed };
+        return { done, errors, failed };
     };
 
     /**

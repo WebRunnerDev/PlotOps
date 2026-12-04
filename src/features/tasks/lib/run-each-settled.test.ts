@@ -15,7 +15,18 @@ describe("runEachSettled", () => {
         });
 
         expect(attempted).toEqual(["a", "b", "c"]);
-        expect(outcome).toEqual({ done: ["a", "c"], failed: ["b"] });
+        expect(outcome.done).toEqual(["a", "c"]);
+        expect(outcome.failed).toEqual(["b"]);
+    });
+
+    it("keeps the error of each failed id, so the caller can say why", async () => {
+        const refusal = new Error("refused");
+
+        const outcome = await runEachSettled(["a", "b"], async (id) => {
+            if (id === "b") throw refusal;
+        });
+
+        expect([...outcome.errors]).toEqual([["b", refusal]]);
     });
 
     it("runs one at a time, in order", async () => {
@@ -63,6 +74,7 @@ describe("runEachSettledChildrenFirst (bulk delete, #453)", () => {
             "parent",
         ]);
         expect(outcome.failed).toEqual(["other"]);
+        expect(outcome.errors.get("other")).toEqual(new Error("refused"));
         expect(outcome.skipped).toEqual([]);
     });
 

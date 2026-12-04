@@ -4,7 +4,12 @@ import {
 } from "@/features/tasks/lib/task-structure";
 
 /** Which ids a bulk action went through for, and which it failed for. */
-export type BulkOutcome = { done: string[]; failed: string[] };
+export type BulkOutcome = {
+    done: string[];
+    /** Why each failed id failed: the error its step threw. */
+    errors: ReadonlyMap<string, unknown>;
+    failed: string[];
+};
 
 /** A bulk outcome where some failed ids were never tried. */
 export type BulkOutcomeWithSkipped = BulkOutcome & {
@@ -21,16 +26,19 @@ export async function runEachSettled(
     ids: readonly string[],
     step: (id: string) => Promise<unknown>
 ): Promise<BulkOutcome> {
-    const outcome: BulkOutcome = { done: [], failed: [] };
+    const done: string[] = [];
+    const failed: string[] = [];
+    const errors = new Map<string, unknown>();
     for (const id of ids) {
         try {
             await step(id);
-            outcome.done.push(id);
-        } catch {
-            outcome.failed.push(id);
+            done.push(id);
+        } catch (error) {
+            failed.push(id);
+            errors.set(id, error);
         }
     }
-    return outcome;
+    return { done, errors, failed };
 }
 
 /**
