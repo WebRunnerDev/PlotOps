@@ -9,6 +9,8 @@ select plan(21);
 select set_config('test.owner', 'd6111111-1111-1111-1111-111111111111', true);
 select set_config('test.contributor', 'd6222222-2222-2222-2222-222222222222', true);
 select set_config('test.viewer', 'd6333333-3333-3333-3333-333333333333', true);
+-- A team member with the manager Role: not the Owner (who is Manager+ too).
+select set_config('test.manager', 'd6999999-9999-9999-9999-999999999999', true);
 select set_config('test.team', 'd6444444-4444-4444-4444-444444444444', true);
 select set_config('test.project', 'd6555555-5555-5555-5555-555555555555', true);
 select set_config('test.other_project', 'd6555555-5555-5555-5555-555555555556', true);
@@ -40,7 +42,8 @@ from (
   values
     (current_setting('test.owner')::uuid, 'tree-move-owner@test.com'),
     (current_setting('test.contributor')::uuid, 'tree-move-contributor@test.com'),
-    (current_setting('test.viewer')::uuid, 'tree-move-viewer@test.com')
+    (current_setting('test.viewer')::uuid, 'tree-move-viewer@test.com'),
+    (current_setting('test.manager')::uuid, 'tree-move-manager@test.com')
 ) as u (id, email)
 on conflict (id) do nothing;
 
@@ -48,7 +51,8 @@ insert into public.profiles (id, username)
 values
   (current_setting('test.owner')::uuid, 'tree-move-owner'),
   (current_setting('test.contributor')::uuid, 'tree-move-contributor'),
-  (current_setting('test.viewer')::uuid, 'tree-move-viewer')
+  (current_setting('test.viewer')::uuid, 'tree-move-viewer'),
+  (current_setting('test.manager')::uuid, 'tree-move-manager')
 on conflict (id) do nothing;
 
 insert into public.teams (id, owner_id, name)
@@ -61,7 +65,8 @@ values (
 insert into public.team_members (team_id, user_id, role)
 values
   (current_setting('test.team')::uuid, current_setting('test.contributor')::uuid, 'contributor'),
-  (current_setting('test.team')::uuid, current_setting('test.viewer')::uuid, 'viewer');
+  (current_setting('test.team')::uuid, current_setting('test.viewer')::uuid, 'viewer'),
+  (current_setting('test.team')::uuid, current_setting('test.manager')::uuid, 'manager');
 
 insert into public.projects (id, team_id, name, slug)
 values
@@ -442,7 +447,7 @@ select results_eq(
 -- Manager: Parent Task + Subtasks into a Draft Sprint
 -- ---------------------------------------------------------------------------
 
-select pg_temp.as_user(current_setting('test.owner')::uuid);
+select pg_temp.as_user(current_setting('test.manager')::uuid);
 
 select lives_ok(
   pg_temp.move_tree_sql(
