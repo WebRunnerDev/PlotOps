@@ -580,21 +580,22 @@ export function TaskGithubPanel({
     };
     const canRefreshLinks = canEdit && !isGuest();
 
-    // Several Git links in one Repository: commits follow the newest own branch.
+    // Several Git links in one Repository: commits follow the newest own
+    // branch; its PR's commits stand in once GitHub deletes that branch.
     const commitRepositories = gitTabRepositories(
         repositories,
         task.gitLinks
-    ).map(({ links, repository }) => ({
-        branchName: links
-            .flatMap((link) =>
-                link.branchName && !isSharedBranch(link.branchName)
-                    ? [link.branchName]
-                    : []
-            )
-            .at(-1),
-        fullName: repository.fullName,
-        id: repository.id,
-    }));
+    ).map(({ links, repository }) => {
+        const branchLink = links.findLast(
+            (link) => link.branchName && !isSharedBranch(link.branchName)
+        );
+        return {
+            branchName: branchLink?.branchName ?? undefined,
+            fullName: repository.fullName,
+            id: repository.id,
+            prNumber: branchLink?.pr?.number,
+        };
+    });
 
     return (
         <>

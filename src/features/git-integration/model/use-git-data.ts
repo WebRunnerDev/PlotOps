@@ -18,6 +18,7 @@ import {
     fetchBranchPullRequests,
     fetchCommitBySha,
     fetchCommitFiles,
+    fetchLinkedBranchCommits,
     fetchPullRequestChecks,
     fetchPullRequestCommits,
     fetchPullRequestFiles,
@@ -56,6 +57,8 @@ type TaskCommitsRepository = {
     branchName: string | undefined;
     fullName: string;
     id: string;
+    /** PR of that branch's Git link: its commits stand in for a deleted branch. */
+    prNumber?: number;
 };
 
 type TaskKeyCommitsOptions = {
@@ -324,6 +327,7 @@ export function useTaskCommits<R extends TaskCommitsRepository>({
     const queries = repositories.flatMap((repository) => {
         const repoFullName = repository.fullName;
         const branchName = repository.branchName;
+        const prNumber = repository.prNumber;
         return [
             {
                 enabled: canFetchTaskGitTab({
@@ -353,12 +357,19 @@ export function useTaskCommits<R extends TaskCommitsRepository>({
                 queryFn: () =>
                     guest
                         ? fetchFixtureBranchCommits(repoFullName, branchName!)
-                        : fetchBranchCommits(repoFullName, branchName!, token!),
-                queryKey: gitKeys.commits(
-                    authFingerprint,
-                    repoFullName,
-                    branchName ?? ""
-                ),
+                        : fetchLinkedBranchCommits(
+                              repoFullName,
+                              { branchName: branchName!, prNumber },
+                              token!
+                          ),
+                queryKey: [
+                    ...gitKeys.commits(
+                        authFingerprint,
+                        repoFullName,
+                        branchName ?? ""
+                    ),
+                    prNumber ?? null,
+                ] as const,
                 staleTime: 60_000,
             },
             {
