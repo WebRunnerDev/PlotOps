@@ -1,9 +1,0 @@
-{
-    "changes": [
-        {
-            "kind": "fixed",
-            "en": "Dragging a Task on the Board while another Member or an agent changes other Tasks no longer loses your drop or moves a Task they moved back where it was, and cancelling the drag keeps their changes; they appear once you drop or cancel.",
-            "ru": "Перетаскивание задачи на доске, пока другой участник или агент меняет другие задачи, больше не теряет ваш перенос и не возвращает перенесённую ими задачу на прежнее место, а отмена перетаскивания сохраняет их правки; они появляются, когда вы отпускаете карточку или отменяете перенос."
-        }
-    ]
-}
