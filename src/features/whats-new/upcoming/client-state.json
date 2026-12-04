@@ -17,6 +17,11 @@
         },
         {
             "kind": "fixed",
+            "en": "Closing a Task or clicking a #Task mention no longer saves a Description you did not edit, so it adds no Activity entry or Notifications.",
+            "ru": "Закрытие задачи или клик по #упоминанию задачи больше не сохраняет описание, которое вы не меняли, поэтому не появляется запись в активности и уведомления."
+        },
+        {
+            "kind": "fixed",
             "en": "After you sign out in one tab, your other tabs go to the sign-in page instead of showing stale data.",
             "ru": "После выхода в одной вкладке остальные вкладки переходят на страницу входа, а не показывают устаревшие данные."
         },
