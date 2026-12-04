@@ -457,6 +457,36 @@ function maxSprintPositionAmong(tasks: GuestTask[]): number {
     return max;
 }
 
+/**
+ * Mirrors set_task_parent: same column id and name, else same name, else same
+ * id, else the first column.
+ */
+function subtaskLinkStatus(
+    status: string,
+    sourceBoard: undefined | { columns: Array<{ id: string; name: string }> },
+    targetBoard: {
+        columns: Array<{ id: string; name: string; position: number }>;
+    }
+) {
+    const sourceName = sourceBoard?.columns
+        .find((column) => column.id === status)
+        ?.name.trim()
+        .toLowerCase();
+    const ordered = targetBoard.columns.toSorted(
+        (left, right) => left.position - right.position
+    );
+    const hasSourceName = (column: { name: string }) =>
+        sourceName !== undefined &&
+        column.name.trim().toLowerCase() === sourceName;
+    const match =
+        ordered.find(
+            (column) => column.id === status && hasSourceName(column)
+        ) ??
+        ordered.find((column) => hasSourceName(column)) ??
+        ordered.find((column) => column.id === status);
+    return match?.id ?? firstColumnId(targetBoard);
+}
+
 const TASK_KEY_PREFIX: Record<TaskType, string> = {
     bug: "BUG",
     epic: "EPIC",
@@ -1073,38 +1103,116 @@ export const guestTasksProvider: TasksProvider = {
             });
     },
 
-    async moveTaskToBoard(taskId, targetBoardId, targetStatus) {
+    async moveTaskTreeToBoard({
+        subtasks,
+        targetBoardId,
+        targetSprintId,
+        targetStatus,
+        taskId,
+    }) {
+        // One sandbox write: a refused step leaves every Task where it was.
         updateGuestSandbox((sandbox) => {
+            const parent = sandbox.tasks.find(
+                (item) => item.id === taskId && isActiveTask(item)
+            );
+            if (!parent) {
+                throw new Error("Task not found");
+            }
             const board = sandbox.boards.find(
                 (item) => item.id === targetBoardId
             );
-            if (!board) {
-                throw new Error("Target board not found");
+            if (board?.projectId !== parent.projectId) {
+                throw new Error("Target Board not found");
             }
-            if (!board.columns.some((column) => column.id === targetStatus)) {
+            if (targetSprintId) {
+                const sprint = sandbox.sprints.find(
+                    (item) => item.id === targetSprintId
+                );
+                if (
+                    sprint?.boardId !== targetBoardId ||
+                    (sprint.state !== "draft" && sprint.state !== "active")
+                ) {
+                    throw new Error(
+                        "Target Sprint must be a Draft or Active Sprint on the destination Board"
+                    );
+                }
+            }
+
+            const moves = [
+                { status: targetStatus, taskId },
+                ...subtasks.map((subtask) => {
+                    const stored = findTaskOrThrow(
+                        sandbox.tasks,
+                        subtask.taskId
+                    );
+                    if (stored.parentId !== taskId || !isActiveTask(stored)) {
+                        throw new Error("Task is not a Subtask of this Task");
+                    }
+                    return subtask;
+                }),
+            ];
+            if (new Set(moves.map((move) => move.taskId)).size < moves.length) {
+                throw new Error("A Task is listed more than once");
+            }
+            const listedIds = new Set(moves.map((move) => move.taskId));
+            if (
+                sandbox.tasks.some(
+                    (item) =>
+                        item.parentId === taskId &&
+                        item.boardId === parent.boardId &&
+                        isActiveTask(item) &&
+                        !listedIds.has(item.id)
+                )
+            ) {
                 throw new Error(
-                    "Target column is not on the destination board"
+                    "Every Subtask on the source Board must move with the Task"
                 );
             }
 
-            const task = findTaskOrThrow(sandbox.tasks, taskId);
-            assertDoneMoveLegal(sandbox, taskId, targetStatus, targetBoardId);
-            const columnTasks = sandbox.tasks.filter(
-                (item) =>
-                    item.boardId === targetBoardId &&
-                    item.status === targetStatus &&
-                    item.id !== taskId &&
-                    isActiveTask(item)
+            for (const move of moves) {
+                if (
+                    !board.columns.some((column) => column.id === move.status)
+                ) {
+                    throw new Error(
+                        "Target column is not on the destination Board"
+                    );
+                }
+                const task = findTaskOrThrow(sandbox.tasks, move.taskId);
+                assertDoneMoveLegal(
+                    sandbox,
+                    move.taskId,
+                    move.status,
+                    targetBoardId
+                );
+                const columnTasks = sandbox.tasks.filter(
+                    (item) =>
+                        item.boardId === targetBoardId &&
+                        item.status === move.status &&
+                        item.id !== move.taskId &&
+                        isActiveTask(item)
+                );
+
+                task.boardId = targetBoardId;
+                task.status = move.status;
+                task.position = maxPositionAmong(columnTasks) + 1;
+                delete task.sprintId;
+                delete task.sprintPosition;
+            }
+
+            if (!targetSprintId) return;
+            let sprintPosition = maxSprintPositionAmong(
+                sandbox.tasks.filter(
+                    (item) =>
+                        item.sprintId === targetSprintId && isActiveTask(item)
+                )
             );
-
-            task.boardId = targetBoardId;
-            task.status = targetStatus;
-            task.position = maxPositionAmong(columnTasks) + 1;
-            delete task.sprintId;
-            delete task.sprintPosition;
+            for (const move of moves) {
+                const task = findTaskOrThrow(sandbox.tasks, move.taskId);
+                sprintPosition += 1;
+                task.sprintId = targetSprintId;
+                task.sprintPosition = sprintPosition;
+            }
         });
-
-        return { status: targetStatus };
     },
 
     async persistTaskMoves(boardId, updates) {
@@ -1115,6 +1223,13 @@ export const guestTasksProvider: TasksProvider = {
                 const task = findTaskOrThrow(sandbox.tasks, update.id);
                 if (task.boardId !== boardId) {
                     throw new Error("Task is not on this board");
+                }
+                if (update.keepStatus) {
+                    // Only renumbered (#424): as `persist_task_moves`.
+                    if (task.status === update.status) {
+                        task.position = update.position;
+                    }
+                    continue;
                 }
                 if (task.status !== update.status) {
                     assertDoneMoveLegal(
@@ -1231,28 +1346,41 @@ export const guestTasksProvider: TasksProvider = {
                 toEpicRuleTask(child)
             );
 
-            const status = firstColumnId(board);
+            const sameBoard = child.boardId === parent.boardId;
+            const status = subtaskLinkStatus(
+                child.status,
+                sandbox.boards.find((item) => item.id === child.boardId),
+                board
+            );
+            const keepsPlace = sameBoard && child.status === status;
             const columnTasks = sandbox.tasks.filter(
                 (task) =>
                     task.boardId === parent.boardId &&
                     task.status === status &&
                     isActiveTask(task)
             );
-            const maxPosition = maxPositionAmong(columnTasks);
+            const position = keepsPlace
+                ? child.position
+                : maxPositionAmong(columnTasks) + 1;
 
             const parentSprint = parent.sprintId
                 ? sandbox.sprints.find(
                       (sprint) => sprint.id === parent.sprintId
                   )
                 : undefined;
-            const resolvedSprintId =
+            const parentOpenSprintId =
                 parentSprint?.state === "draft" ||
                 parentSprint?.state === "active"
                     ? parent.sprintId
                     : undefined;
+            // No open Sprint to follow: a Task on the Parent's Board stays put.
+            const resolvedSprintId =
+                parentOpenSprintId ?? (sameBoard ? child.sprintId : undefined);
 
             let sprintPosition: number | undefined;
-            if (resolvedSprintId) {
+            if (resolvedSprintId && resolvedSprintId === child.sprintId) {
+                sprintPosition = child.sprintPosition;
+            } else if (resolvedSprintId) {
                 const sprintTasks = sandbox.tasks.filter(
                     (task) =>
                         task.sprintId === resolvedSprintId && isActiveTask(task)
@@ -1264,7 +1392,7 @@ export const guestTasksProvider: TasksProvider = {
             child.parentId = parent.id;
             // Becoming a Subtask: Epic membership now comes from the Parent.
             delete child.epicId;
-            child.position = maxPosition + 1;
+            child.position = position;
             child.status = status;
             if (resolvedSprintId) {
                 child.sprintId = resolvedSprintId;

@@ -32,6 +32,6 @@ describe("backlog move serialization seam", () => {
         expect(backlogSource).toMatch(/moveTasks\.isPending/);
         expect(hookSource).toMatch(/createMutationQueue/);
         expect(hookSource).toMatch(/planSprintMembershipMove/);
-        expect(hookSource).toMatch(/applySprintMembershipUpdates/);
+        expect(hookSource).toMatch(/showSprintMembershipMove/);
     });
 });

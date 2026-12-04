@@ -22,7 +22,40 @@ describe("useBoardTasks mutation error + clear seams", () => {
         expect(source).toMatch(
             /moveTaskMutation[\s\S]*onError:[\s\S]*toast\.error/
         );
-        expect(source).toMatch(/previousCache/);
+    });
+
+    it("rolls back only the failed archive / delete, not by a whole-Board reload", () => {
+        const source = readModel("use-board-tasks.ts");
+
+        for (const name of ["archiveTaskMutation", "deleteTaskMutation"]) {
+            const onError = new RegExp(
+                String.raw`const ${name} = useMutation\(\{[\s\S]*?onError: \([^)]*\) => \{([\s\S]*?)\n {8}\},`
+            ).exec(source)?.[1];
+            expect(onError, name).toMatch(/variables\.rollback\(\)/);
+            expect(onError, name).not.toMatch(/requestTasksRefresh/);
+        }
+    });
+
+    it("refetches after a drag cancelled with Escape", () => {
+        const source = readModel("use-board-tasks.ts");
+
+        const head = "rollbackTaskDragGesture: () => {";
+        const start = source.indexOf(head);
+        expect(start, head).toBeGreaterThan(-1);
+        // The method closes at the first "}," indented like its own first line.
+        const lineStart = source.lastIndexOf("\n", start) + 1;
+        const indent = source.slice(lineStart, start);
+        const end = source.indexOf(`\n${indent}},`, start);
+        expect(end, "end of rollbackTaskDragGesture").toBeGreaterThan(start);
+        const body = source.slice(start + head.length, end);
+
+        // The gesture takes back only its own moves (task-drag-gesture.test).
+        const cancel = body.indexOf("gesture?.cancel()");
+        const refresh = body.indexOf(
+            "requestTasksRefresh(queryClient, projectId);"
+        );
+        expect(cancel, "gesture cancel").toBeGreaterThan(-1);
+        expect(refresh, "refresh after the cancel").toBeGreaterThan(cancel);
     });
 
     it("coalesces Realtime + move settle invalidation to avoid duplicate drag animation", () => {

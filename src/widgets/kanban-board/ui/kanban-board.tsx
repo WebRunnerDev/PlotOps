@@ -234,6 +234,7 @@ export function KanbanBoard({
     const { columns } = columnsApi;
     const { labels } = labelsApi;
     const {
+        beginTaskDragGesture,
         commitTaskDragGesture,
         moveTasksToColumn,
         reorderTaskWithin,
@@ -435,6 +436,8 @@ export function KanbanBoard({
 
         if (type === "task") {
             if (!canEdit) return;
+            // Hold Realtime refetches until the drop or cancel (#424).
+            beginTaskDragGesture();
             const activeId = String(event.active.id);
             const dragIds = resolveCrossColumnDragTaskIds({
                 activeId,

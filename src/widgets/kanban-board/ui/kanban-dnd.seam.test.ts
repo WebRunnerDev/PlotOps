@@ -30,6 +30,21 @@ describe("kanban board DnD persist seams", () => {
         expect(source).toMatch(/horizontalListSortingStrategy/);
     });
 
+    it("starts the Task drag gesture on drag start, so Realtime waits for the drop (#424)", () => {
+        const source = readUi("kanban-board.tsx");
+        const start = source.indexOf("const handleDragStart = (");
+        const end = source.indexOf("const handleDragOver = (", start);
+        expect(start, "handleDragStart").toBeGreaterThan(-1);
+        const handler = source.slice(start, end);
+
+        const taskBranch = handler.indexOf('if (type === "task") {');
+        const canEdit = handler.indexOf("if (!canEdit) return;", taskBranch);
+        const begin = handler.indexOf("beginTaskDragGesture();", canEdit);
+        expect(taskBranch, "task branch").toBeGreaterThan(-1);
+        expect(canEdit, "editors only").toBeGreaterThan(taskBranch);
+        expect(begin, "begin after the editor check").toBeGreaterThan(canEdit);
+    });
+
     it("does not live-reorder columns on dragOver", () => {
         const source = readUi("kanban-board.tsx");
         const dragOverHandler = source.match(

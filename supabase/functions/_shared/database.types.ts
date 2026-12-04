@@ -361,6 +361,7 @@ export type Database = {
       }
       is_team_member: { Args: { team_uuid: string }; Returns: boolean }
       is_team_owner: { Args: { team_uuid: string }; Returns: boolean }
+      is_trusted_system_call: { Args: never; Returns: boolean }
       list_notifications_for_recipient: {
         Args: {
           p_extra_patterns?: string[]
@@ -413,6 +414,16 @@ export type Database = {
       }
       move_project_label: {
         Args: { p_label_id: string; p_target_project_id: string }
+        Returns: undefined
+      }
+      move_task_tree_to_board: {
+        Args: {
+          p_subtasks?: Json
+          p_target_board_id: string
+          p_target_sprint_id?: string
+          p_target_status: string
+          p_task_id: string
+        }
         Returns: undefined
       }
       notification_always_on_kinds: { Args: never; Returns: string[] }

@@ -121,7 +121,6 @@ export type {
     TaskStructureNode,
 } from "./lib/task-structure";
 export { useBoardCompletedVisibilityStore } from "./model/board-completed-visibility-store";
-export { setTasksCache } from "./model/board-query-cache";
 export { useBoardSortStore } from "./model/board-sort-store";
 export { useBoardSubtaskVisibilityStore } from "./model/board-subtask-visibility-store";
 export {
@@ -141,6 +140,10 @@ export {
     TASK_TYPES,
     WORK_ITEM_TASK_TYPES,
 } from "./model/constants";
+export {
+    editTasksOptimistically,
+    type TasksCacheRollback,
+} from "./model/optimistic-tasks-edit";
 export { parseTaskBoardSearch } from "./model/task-board-search";
 export type { TaskBoardSearch } from "./model/task-board-search";
 export { useTaskDrawerPreferencesStore } from "./model/task-drawer-preferences-store";
