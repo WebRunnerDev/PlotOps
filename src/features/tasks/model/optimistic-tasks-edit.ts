@@ -1,5 +1,7 @@
 import type { QueryClient } from "@tanstack/react-query";
 
+import { hashKey } from "@tanstack/react-query";
+
 import type { BoardTasksCache, Task } from "@/entities/task";
 
 import { taskKeys } from "@/entities/task";
@@ -37,7 +39,7 @@ const inFlightEdits = new WeakMap<QueryClient, Map<string, InFlightEdit[]>>();
 /** Changes this edit could not undo: something changed them since. */
 type Overwritten = {
     fields: Array<{ key: keyof Task; taskId: string }>;
-    positions: string[];
+    positionTaskIds: string[];
 };
 
 /**
@@ -50,6 +52,8 @@ type Overwritten = {
  * - returns a rollback that undoes only this edit (Tasks it removed come
  *   back), so a failed write leaves other optimistic edits still in flight
  *   alone.
+ *
+ * Call `settle()` when the write goes through, `rollback()` when it fails.
  *
  * No cache yet (Board not loaded): nothing to edit, nothing to cancel.
  */
@@ -111,7 +115,7 @@ function boardEdits(queryClient: QueryClient, queryKey: readonly unknown[]) {
         byBoard = new Map();
         inFlightEdits.set(queryClient, byBoard);
     }
-    const hash = JSON.stringify(queryKey);
+    const hash = hashKey(queryKey);
     let edits = byBoard.get(hash);
     if (!edits) {
         edits = [];
@@ -130,7 +134,8 @@ function boardEdits(queryClient: QueryClient, queryKey: readonly unknown[]) {
 
 /**
  * A failed edit whose change a later in-flight edit overwrote: that later
- * edit started from this edit's value, which the server refused. Pass it
+ * edit started from this edit's value (or would restore it, handed down
+ * by an edit that failed before), which the server refused. Pass it
  * this edit's own starting value, so if it fails too it goes back to that.
  * A later value that did not start from this edit's (a refetch landed in
  * between) gets nothing.
@@ -149,7 +154,7 @@ function handDown(
                 before !== undefined &&
                 after !== undefined &&
                 !Object.is(before[key], after[key]) &&
-                Object.is(before[key], failedValue)
+                Object.is(restoredField(edit, taskId, key), failedValue)
             );
         });
         if (!next) continue;
@@ -161,15 +166,14 @@ function handDown(
         handed.set(key, restoredField(failed, taskId, key));
     }
 
-    for (const taskId of overwritten.positions) {
+    for (const taskId of overwritten.positionTaskIds) {
         const failedPosition = failed.after.taskPositions.get(taskId);
-        const next = later.find((edit) => {
-            const before = edit.before.taskPositions.get(taskId);
-            return (
-                before !== edit.after.taskPositions.get(taskId) &&
-                before === failedPosition
-            );
-        });
+        const next = later.find(
+            (edit) =>
+                edit.before.taskPositions.get(taskId) !==
+                    edit.after.taskPositions.get(taskId) &&
+                restoredPosition(edit, taskId) === failedPosition
+        );
         next?.handedDown.positions.set(
             taskId,
             restoredPosition(failed, taskId)
@@ -181,8 +185,7 @@ function handDown(
 function restoredField(edit: InFlightEdit, taskId: string, key: keyof Task) {
     const handed = edit.handedDown.fields.get(taskId);
     if (handed?.has(key)) return handed.get(key);
-    const before = edit.before.tasks.find((task) => task.id === taskId);
-    return before?.[key];
+    return taskIn(edit.before, taskId)?.[key];
 }
 
 function restoredPosition(edit: InFlightEdit, taskId: string) {
@@ -281,7 +284,7 @@ function revertTasksCacheEdit(
         const beforePosition = before.taskPositions.get(id);
         if (beforePosition === afterPosition) continue;
         if (current.taskPositions.get(id) !== afterPosition) {
-            overwritten.positions.push(id);
+            overwritten.positionTaskIds.push(id);
             continue;
         }
         if (taskPositions === current.taskPositions) {
@@ -346,7 +349,10 @@ function tasksCacheRollback(
     const rollback = () => {
         const current = queryClient.getQueryData<BoardTasksCache>(queryKey);
         if (current) {
-            const overwritten: Overwritten = { fields: [], positions: [] };
+            const overwritten: Overwritten = {
+                fields: [],
+                positionTaskIds: [],
+            };
             queryClient.setQueryData(
                 queryKey,
                 revertTasksCacheEdit(current, edit, overwritten)

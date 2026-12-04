@@ -173,6 +173,60 @@ describe("editTasksOptimistically", () => {
         });
     });
 
+    describe("three edits of one field in flight, all fail in any order", () => {
+        const orders = [
+            [0, 1, 2],
+            [0, 2, 1],
+            [1, 0, 2],
+            [1, 2, 0],
+            [2, 0, 1],
+            [2, 1, 0],
+        ];
+
+        it.each(orders)(
+            "low → medium → high → urgent, failing %i, %i, %i: the server's value comes back",
+            (...order) => {
+                const { edit, taskById } = setup([
+                    task("a", { priority: "low" }),
+                ]);
+                const edits = [
+                    edit("a", { priority: "medium" }),
+                    edit("a", { priority: "high" }),
+                    edit("a", { priority: "urgent" }),
+                ];
+
+                for (const index of order) edits[index]!();
+
+                expect(taskById("a")?.priority).toBe("low");
+            }
+        );
+
+        it.each(orders)(
+            "moves 0 → 5 → 9 → 12, failing %i, %i, %i: the Task goes back to where it started",
+            (...order) => {
+                const { queryClient, read } = setup([task("a"), task("b")]);
+                const moveTo = (position: number) =>
+                    editTasksOptimistically(
+                        queryClient,
+                        projectId,
+                        boardId,
+                        (current) => ({
+                            ...current,
+                            taskPositions: new Map([
+                                ...current.taskPositions,
+                                ["a", position],
+                            ]),
+                        })
+                    );
+                const moves = [moveTo(5), moveTo(9), moveTo(12)];
+
+                for (const index of order) moves[index]!();
+
+                expect(read().taskPositions.get("a")).toBe(0);
+            }
+        );
+    });
+
     it("rolling back clears a field the edit set", () => {
         const { edit, taskById } = setup();
 
