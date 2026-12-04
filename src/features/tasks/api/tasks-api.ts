@@ -539,11 +539,18 @@ export async function moveTaskTreeToBoard(input: TaskTreeMove) {
 
 export async function persistTaskMoves(
     boardId: string,
-    updates: Array<{ id: string; position: number; status: TaskStatus }>
+    updates: Array<{
+        id: string;
+        keepStatus?: true;
+        position: number;
+        status: TaskStatus;
+    }>
 ) {
     if (updates.length === 0) return;
 
     // RPC from migration 20260731182459 — regenerate types after local DB includes it.
+    // `keep_status` (20261204120000): only the position, and only while the
+    // Task still has `status` (#424).
     const { error } = await supabase.rpc(
         "persist_task_moves" as never,
         {
@@ -551,6 +558,7 @@ export async function persistTaskMoves(
             p_updates: asJson(
                 updates.map((item) => ({
                     id: item.id,
+                    ...(item.keepStatus ? { keep_status: true } : {}),
                     position: item.position,
                     status: item.status,
                 }))

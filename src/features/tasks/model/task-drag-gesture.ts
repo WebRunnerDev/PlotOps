@@ -24,8 +24,9 @@ export type TaskDragDrop = {
  * which moves are its own, so:
  *
  * - the drop saves only those: the status of each dragged Task and the
- *   positions the drag renumbered (sent with the status the Board shows,
- *   since the write needs one), never a status this drag did not set;
+ *   positions the drag renumbered (`keepStatus`: saved only while the Task
+ *   still has the status the Board shows), never a status this drag did not
+ *   set;
  * - cancel and a refused drop take back only those, keeping the rest.
  */
 export type TaskDragGesture = {
@@ -121,6 +122,9 @@ export function startTaskDragGesture(
             }
             updates.push({
                 id: item.id,
+                // Only renumbered: the write keeps whatever status the Task
+                // has by then, so another Member's move is not reverted.
+                ...(ownStatus.has(item.id) ? {} : { keepStatus: true }),
                 position: position ?? 0,
                 status: item.status,
             });

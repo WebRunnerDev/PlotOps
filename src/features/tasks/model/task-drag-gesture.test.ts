@@ -111,17 +111,19 @@ function task(id: string, status = "todo"): Task {
 }
 
 describe("startTaskDragGesture", () => {
-    it("saves the dragged Task and the positions its move renumbered", () => {
+    it("saves the dragged Task's status and only the positions its move renumbered", () => {
         const kit = setup();
 
         kit.dragOver(["a"], "c");
         const saved = kit.drop();
 
+        // A renumbered Task keeps whatever status it has by then (#424): its
+        // status only says where the drag expects it.
         expect(byId(saved?.updates)).toEqual([
             { id: "a", position: 0, status: "done" },
-            { id: "b", position: 0, status: "todo" },
-            { id: "c", position: 1, status: "done" },
-            { id: "e", position: 1, status: "todo" },
+            { id: "b", keepStatus: true, position: 0, status: "todo" },
+            { id: "c", keepStatus: true, position: 1, status: "done" },
+            { id: "e", keepStatus: true, position: 1, status: "todo" },
         ]);
         expect(kit.releaseHold).toHaveBeenCalledOnce();
     });
@@ -136,8 +138,8 @@ describe("startTaskDragGesture", () => {
 
         expect(byId(saved?.updates)).toEqual([
             { id: "a", position: 0, status: "done" },
-            { id: "b", position: 0, status: "todo" },
-            { id: "c", position: 1, status: "done" },
+            { id: "b", keepStatus: true, position: 0, status: "todo" },
+            { id: "c", keepStatus: true, position: 1, status: "done" },
         ]);
     });
 

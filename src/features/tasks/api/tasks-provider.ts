@@ -59,9 +59,19 @@ export type TasksProvider = {
      * column, the Role) leaves every Task where it was.
      */
     moveTaskTreeToBoard(move: TaskTreeMove): Promise<void>;
+    /**
+     * Save Board moves. An update with `keepStatus` was only renumbered: it
+     * takes its position only while the Task still has `status`, and its
+     * status is never written (#424).
+     */
     persistTaskMoves(
         boardId: string,
-        updates: Array<{ id: string; position: number; status: TaskStatus }>
+        updates: Array<{
+            id: string;
+            keepStatus?: true;
+            position: number;
+            status: TaskStatus;
+        }>
     ): Promise<void>;
     restoreTaskRecord(taskId: string, boardId: string): Promise<void>;
     setTaskParent(childId: string, parentId: string): Promise<Task>;

@@ -1224,6 +1224,13 @@ export const guestTasksProvider: TasksProvider = {
                 if (task.boardId !== boardId) {
                     throw new Error("Task is not on this board");
                 }
+                if (update.keepStatus) {
+                    // Only renumbered (#424): as `persist_task_moves`.
+                    if (task.status === update.status) {
+                        task.position = update.position;
+                    }
+                    continue;
+                }
                 if (task.status !== update.status) {
                     assertDoneMoveLegal(
                         sandbox,

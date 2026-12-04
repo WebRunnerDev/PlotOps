@@ -1545,6 +1545,51 @@ describe("guest tasks provider happy path", () => {
     });
 });
 
+describe("guest tasks provider renumbered Tasks (#424)", () => {
+    it("moves a renumbered Task only while it still has the expected status, never writing it", async () => {
+        const { getGuestSandbox, startGuestSession } =
+            await import("@/features/guest-mode");
+
+        startGuestSession();
+        const sandbox = getGuestSandbox()!;
+        const provider = resolveTasksProvider(true);
+        const [still, movedAway] = sandbox.tasks.filter(
+            (task) => task.archivedAt == undefined && task.type !== "epic"
+        );
+        const board = sandbox.boards.find(
+            (item) => item.id === movedAway!.boardId
+        )!;
+        const otherColumn = board.columns.find(
+            (column) => column.id !== movedAway!.status
+        )!;
+        const find = (id: string) =>
+            getGuestSandbox()!.tasks.find((task) => task.id === id)!;
+        const movedAwayBefore = find(movedAway!.id);
+
+        await provider.persistTaskMoves(still!.boardId, [
+            {
+                id: still!.id,
+                keepStatus: true,
+                position: 41,
+                status: still!.status,
+            },
+        ]);
+        await provider.persistTaskMoves(movedAway!.boardId, [
+            {
+                id: movedAway!.id,
+                keepStatus: true,
+                position: 42,
+                status: otherColumn.id,
+            },
+        ]);
+
+        expect(find(still!.id).position).toBe(41);
+        expect(find(still!.id).status).toBe(still!.status);
+        expect(find(movedAway!.id).status).toBe(movedAwayBefore.status);
+        expect(find(movedAway!.id).position).toBe(movedAwayBefore.position);
+    });
+});
+
 describe("guest tasks provider Team Tasks", () => {
     it("lists active non-Epic Tasks of every Project in the Team with names", async () => {
         const { getGuestSandbox, startGuestSession, updateGuestSandbox } =
