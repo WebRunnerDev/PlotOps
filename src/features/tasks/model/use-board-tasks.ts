@@ -53,6 +53,7 @@ import {
     assertParentArchiveLegal,
     assertParentDeleteLegal,
     PARENT_GATE_TOAST_KEY,
+    parentDeleteRefusalError,
     parentGateRefusalFromError,
     type ParentGateTask,
     subtasksOf,
@@ -705,8 +706,9 @@ export function useBoardTasks(projectId: string, boardId: string) {
     /**
      * Delete each Task, Subtasks before their Parent Task, going on past one
      * that fails (#453): the outcome says which were deleted and which were
-     * not. A failed Task comes back, and so does a Parent Task not tried
-     * because its Subtask failed.
+     * not. A Parent Task the client gate refuses (a Subtask not selected) is
+     * not tried nor hidden, and fails with that reason. A failed Task comes
+     * back, and so does a Parent Task not tried because its Subtask failed.
      */
     const deleteTasks = async (taskIds: string[]): Promise<BulkOutcome> => {
         const uniqueIds = [...new Set(taskIds.filter(Boolean))];
@@ -716,19 +718,29 @@ export function useBoardTasks(projectId: string, boardId: string) {
 
         const gates = collectParentGateTasks(queryClient, projectId, boardId);
         const concurrentIds = new Set(uniqueIds);
+        const refusals = new Map<string, Error>();
         for (const taskId of uniqueIds) {
-            assertParentDeleteLegal(taskId, gates, { concurrentIds });
+            const refusal = parentDeleteRefusalError(taskId, gates, {
+                concurrentIds,
+            });
+            if (refusal) refusals.set(taskId, refusal);
         }
 
         const rollbacks = new Map(
-            uniqueIds.map((taskId) => [taskId, hideTaskForDelete(taskId)])
+            uniqueIds
+                .filter((taskId) => !refusals.has(taskId))
+                .map((taskId) => [taskId, hideTaskForDelete(taskId)])
         );
         const { done, errors, failed, skipped } =
-            await runEachSettledChildrenFirst(uniqueIds, gates, (taskId) =>
-                deleteTaskMutation.mutateAsync({
-                    rollback: rollbacks.get(taskId)!,
-                    taskId,
-                })
+            await runEachSettledChildrenFirst(
+                uniqueIds,
+                gates,
+                (taskId) =>
+                    deleteTaskMutation.mutateAsync({
+                        rollback: rollbacks.get(taskId)!,
+                        taskId,
+                    }),
+                { refuse: (taskId) => refusals.get(taskId) }
             );
         // Never tried, so no onError brought these back.
         for (const taskId of skipped) rollbacks.get(taskId)?.();

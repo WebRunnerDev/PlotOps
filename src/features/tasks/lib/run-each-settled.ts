@@ -13,7 +13,10 @@ export type BulkOutcome = {
 
 /** A bulk outcome where some failed ids were never tried. */
 export type BulkOutcomeWithSkipped = BulkOutcome & {
-    /** Failed without being tried: a Parent Task whose Subtask failed. */
+    /**
+     * Failed without being tried: a Parent Task whose Subtask failed, or an
+     * id the client gate refused.
+     */
     skipped: string[];
 };
 
@@ -45,12 +48,15 @@ export async function runEachSettled(
  * `runEachSettled` for Parent Tasks and their Subtasks (bulk delete): each
  * Subtask runs before its Parent Task. A Parent Task whose Subtask failed is
  * not tried, since the server refuses to delete a Parent Task while Subtasks
- * exist: it counts as failed and is listed in `skipped`.
+ * exist: it counts as failed and is listed in `skipped`. So does an id
+ * `refuse` (the client gate) returns an error for, with that error; the
+ * rest go on.
  */
 export async function runEachSettledChildrenFirst(
     ids: readonly string[],
     tasks: readonly Pick<ParentGateTask, "id" | "parentId">[],
-    step: (id: string) => Promise<unknown>
+    step: (id: string) => Promise<unknown>,
+    options?: { refuse?: (id: string) => unknown }
 ): Promise<BulkOutcomeWithSkipped> {
     const parentIdById = new Map(tasks.map((task) => [task.id, task.parentId]));
     const failed = new Set<string>();
@@ -67,6 +73,12 @@ export async function runEachSettledChildrenFirst(
                 throw new Error(
                     "Skipped: a Subtask of this Parent Task failed"
                 );
+            }
+            const refusal = options?.refuse?.(id);
+            if (refusal !== undefined) {
+                skipped.push(id);
+                failed.add(id);
+                throw refusal;
             }
             try {
                 return await step(id);

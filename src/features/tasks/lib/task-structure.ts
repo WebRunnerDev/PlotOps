@@ -138,10 +138,8 @@ export function assertParentDeleteLegal(
     tasks: readonly ParentGateTask[],
     options?: ParentGateBatchOptions
 ): void {
-    const reason = parentDeleteRefusal(taskId, tasks, options);
-    if (reason) {
-        throw new Error(PARENT_GATE_ERROR[reason]);
-    }
+    const refusal = parentDeleteRefusalError(taskId, tasks, options);
+    if (refusal) throw refusal;
 }
 
 export function assertParentDoneLegal(
@@ -259,6 +257,19 @@ export function parentDeleteRefusal(
         return "subtasks_exist";
     }
     return null;
+}
+
+/**
+ * The client delete gate's refusal as the error the server sends for it
+ * (`parentGateRefusalFromError` reads both), or undefined when legal.
+ */
+export function parentDeleteRefusalError(
+    taskId: string,
+    tasks: readonly ParentGateTask[],
+    options?: ParentGateBatchOptions
+): Error | undefined {
+    const reason = parentDeleteRefusal(taskId, tasks, options);
+    return reason ? new Error(PARENT_GATE_ERROR[reason]) : undefined;
 }
 
 export function parentDoneRefusal(

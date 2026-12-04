@@ -97,4 +97,24 @@ describe("runEachSettledChildrenFirst (bulk delete, #453)", () => {
         expect(outcome.failed.toSorted()).toEqual(["child_1", "parent"]);
         expect(outcome.skipped).toEqual(["parent"]);
     });
+
+    it("does not try a Task its client gate refuses: it fails with the gate's error and the rest go on", async () => {
+        const attempted: string[] = [];
+        const refusal = new Error("refused by the client gate");
+
+        const outcome = await runEachSettledChildrenFirst(
+            ["parent", "child_1", "other"],
+            tasks,
+            async (id) => {
+                attempted.push(id);
+            },
+            { refuse: (id) => (id === "parent" ? refusal : undefined) }
+        );
+
+        expect(attempted.toSorted()).toEqual(["child_1", "other"]);
+        expect(outcome.done.toSorted()).toEqual(["child_1", "other"]);
+        expect(outcome.failed).toEqual(["parent"]);
+        expect(outcome.errors.get("parent")).toBe(refusal);
+        expect(outcome.skipped).toEqual(["parent"]);
+    });
 });

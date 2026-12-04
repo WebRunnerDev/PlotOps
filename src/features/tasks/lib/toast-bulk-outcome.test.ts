@@ -16,6 +16,8 @@ vi.mock("sonner", () => ({
     },
 }));
 
+import { runEachSettledChildrenFirst } from "./run-each-settled";
+import { parentDeleteRefusalError } from "./task-structure";
 import {
     type BulkOutcomeToastKeys,
     toastBulkOutcome,
@@ -142,6 +144,42 @@ describe("toastBulkOutcome", () => {
             description: "A Parent Task cannot be deleted while Subtasks exist",
         });
         expect(toastSuccess).not.toHaveBeenCalled();
+    });
+
+    it("bulk delete goes on past a Parent Task the client gate refused, and says why (#453)", async () => {
+        // The Parent's Subtask "child_2" is not in the selection.
+        const tasks = [
+            { id: "parent", isDone: false },
+            { id: "child_1", isDone: false, parentId: "parent" },
+            { id: "child_2", isDone: false, parentId: "parent" },
+            { id: "other", isDone: false },
+        ];
+        const selected = ["parent", "child_1", "other"];
+        const concurrentIds = new Set(selected);
+
+        const { done, errors, failed } = await runEachSettledChildrenFirst(
+            selected,
+            tasks,
+            async () => {},
+            {
+                refuse: (id) =>
+                    parentDeleteRefusalError(id, tasks, { concurrentIds }),
+            }
+        );
+        toastBulkOutcome(
+            translator("en"),
+            { done, errors, failed },
+            DELETE_KEYS
+        );
+
+        expect(failed).toEqual(["parent"]);
+        expect(toastWarning).toHaveBeenCalledWith(
+            "Deleted 2 of 3 tasks. 1 could not be deleted and stays selected.",
+            {
+                description:
+                    "A Parent Task cannot be deleted while Subtasks exist",
+            }
+        );
     });
 
     it("adds no reason when no failure was a Parent Task refusal", () => {
