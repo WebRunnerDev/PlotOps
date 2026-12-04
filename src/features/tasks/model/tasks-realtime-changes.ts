@@ -12,6 +12,11 @@ import {
     withTaskColumns,
     withTaskGitLink,
 } from "@/features/tasks/api/board-mappers";
+import {
+    byManualOrder,
+    byNewestFirst,
+    type TaskOrderColumns,
+} from "@/features/tasks/lib/task-order";
 
 export type ApplyTaskRealtimeChangesOptions = {
     /** Read Tasks again by id: one request for the whole run. */
@@ -74,6 +79,9 @@ const ORDER_FIELDS = new Set<TaskField>([
     "sprintPosition",
 ]);
 
+/** A Task as a cache holds it: on a Board (with its position) or in a list. */
+type CachedTask = { boardId?: string; position?: number; task: Task };
+
 /** What a run writes into each cache. */
 type CacheEdit = {
     /** Not archived Tasks read again → the Tasks each one blocks. */
@@ -82,6 +90,20 @@ type CacheEdit = {
     goneBlockers: ReadonlySet<string>;
     removals: ReadonlySet<string>;
     upserts: ReadonlyMap<string, Upsert>;
+};
+
+/** A Task's events in one run, as far as the run reads them. */
+type TaskRun = {
+    /** The last event: rows are whole, so it wins. */
+    change: TaskRealtimeChange;
+    /** The first event, checked against the cache. */
+    first: TaskRealtimeChange;
+    inserted: boolean;
+    /**
+     * An UPDATE that repeats the row before it: a write that changed nothing
+     * in `tasks`, such as a Labels change (`update_task_details`).
+     */
+    silentRepeat: boolean;
 };
 
 /**
@@ -94,7 +116,10 @@ type CacheEdit = {
  * - Any other change to a Task a Board shows, or a Task new to this client:
  *   that Task is read again by id (all of a run's Tasks in one request). The
  *   payload has no Labels, people or Git links, and a Labels change arrives
- *   as an UPDATE of an unchanged `tasks` row.
+ *   as an UPDATE of an unchanged `tasks` row: such an UPDATE anywhere in a
+ *   run gets the Task read, even when a move follows it.
+ * - A Task no cache holds: read when a loaded Board or list shows it, or a
+ *   cached Subtask names it as Parent. Archived, it stops blocking.
  * - The echo of a Task this client created already shows: patched only.
  * - A Git link event: patched from the payload, no request.
  * - Epics refetch only when a change can move an Epic's rollup.
@@ -117,15 +142,16 @@ export async function applyTaskRealtimeChanges(
     /** Tasks whose drawer details (or peers' details) may be stale. */
     const detailsIds = new Set<string>();
     const gitLinkChanges: TaskRealtimeChange[] = [];
-    let epics = false;
+    let epicsChanged = false;
 
-    for (const [id, { change, inserted }] of lastChangePerTask(changes)) {
+    for (const [id, run] of lastChangePerTask(changes)) {
+        const { change, inserted } = run;
         const cached = caches.lookup(id);
         if (change.event === "DELETE") {
             removals.add(id);
             goneBlockers.add(id);
             detailsIds.add(id);
-            epics ||= cached ? inEpics(cached.task) : true;
+            epicsChanged ||= cached ? inEpics(cached.task) : true;
             continue;
         }
 
@@ -134,7 +160,7 @@ export async function applyTaskRealtimeChanges(
             // Realtime's payload limit dropped a column: read the Task.
             toRead.add(id);
             detailsIds.add(id);
-            epics = true;
+            epicsChanged = true;
             continue;
         }
         const active = row.archived_at === null;
@@ -142,23 +168,40 @@ export async function applyTaskRealtimeChanges(
         const inLoadedList = caches.hasList(active);
 
         if (!cached) {
-            if (onLoadedBoard || inLoadedList) toRead.add(id);
+            // A loaded Board may still list it as a blocker: Board queries
+            // carry blockers from every Board.
+            if (!active) goneBlockers.add(id);
+            // A cached Subtask takes its Parent's key and Epic from the read.
+            if (onLoadedBoard || inLoadedList || caches.namedAsParent(id)) {
+                toRead.add(id);
+            }
             detailsIds.add(id);
-            epics ||= inserted ? rowInEpics(row) : true;
+            epicsChanged ||= inserted ? rowInEpics(row) : true;
             continue;
         }
 
         const patched = withTaskColumns(cached.task, row);
         // An INSERT found cached is this client's own new Task: its create
         // refreshed Epics already (`showCreatedTask`).
-        epics ||= touchesEpics(cached.task, patched);
+        epicsChanged ||= touchesEpics(cached.task, patched);
         if (!active && !cached.task.archivedAt) goneBlockers.add(id);
 
-        const changed = changedFields(cached.task, patched);
-        if (cached.position !== undefined && cached.position !== row.position) {
-            changed.add("position");
-        }
-        if (!isSubsetOf(changed, ORDER_FIELDS) || changed.size === 0) {
+        const changed = changedFields(cached, row);
+        // An earlier event of the run that changed nothing in the row: a
+        // Labels change, which a later move would hide.
+        const firstRow =
+            run.first !== change && run.first.event === "UPDATE"
+                ? parseTaskColumns(run.first.record)
+                : undefined;
+        const silentEarlier =
+            run.silentRepeat ||
+            (firstRow !== undefined &&
+                changedFields(cached, firstRow).size === 0);
+        if (
+            !isSubsetOf(changed, ORDER_FIELDS) ||
+            changed.size === 0 ||
+            silentEarlier
+        ) {
             detailsIds.add(id);
         }
 
@@ -170,11 +213,11 @@ export async function applyTaskRealtimeChanges(
         const shownOnBoard = cached.boardId !== undefined || onLoadedBoard;
         const placementOnly =
             changed.size > 0 && isSubsetOf(changed, PLACEMENT_FIELDS);
-        const read = newEmbeds
+        const needsRead = newEmbeds
             ? onLoadedBoard || inLoadedList
-            : !inserted && shownOnBoard && !placementOnly;
+            : shownOnBoard && (silentEarlier || (!inserted && !placementOnly));
 
-        if (read) {
+        if (needsRead) {
             toRead.add(id);
         } else {
             upserts.set(id, { position: row.position, task: patched });
@@ -207,13 +250,13 @@ export async function applyTaskRealtimeChanges(
     });
 
     if (toRead.size > 0) {
-        const read = await options.fetchChangedTasks([...toRead]);
+        const readTasks = await options.fetchChangedTasks([...toRead]);
         if (options.signal.aborted) return;
 
         const readUpserts = new Map<string, Upsert>();
         const blocks = new Map<string, string[]>();
         const readGone = new Set<string>();
-        for (const { blocksTaskIds, position, task } of read) {
+        for (const { blocksTaskIds, position, task } of readTasks) {
             readUpserts.set(task.id, { position, task });
             if (task.archivedAt) {
                 readGone.add(task.id);
@@ -221,7 +264,7 @@ export async function applyTaskRealtimeChanges(
                 blocks.set(task.id, blocksTaskIds);
             }
             const before = caches.lookup(task.id)?.task;
-            epics ||= before ? touchesEpics(before, task) : false;
+            epicsChanged ||= before ? touchesEpics(before, task) : false;
         }
         const missing = new Set(
             [...toRead].filter((id) => !readUpserts.has(id))
@@ -235,12 +278,7 @@ export async function applyTaskRealtimeChanges(
         });
     }
 
-    if (epics) {
-        void queryClient.invalidateQueries({
-            exact: true,
-            queryKey: taskKeys.epics(projectId),
-        });
-    }
+    if (epicsChanged) refetchEpics(queryClient, projectId);
     invalidateDetails(queryClient, projectId, detailsIds);
 }
 
@@ -267,12 +305,7 @@ export function showCreatedTask(
             (current) => current && editList(current, includeArchived, edit)
         );
     }
-    if (inEpics(task)) {
-        void queryClient.invalidateQueries({
-            exact: true,
-            queryKey: taskKeys.epics(projectId),
-        });
-    }
+    if (inEpics(task)) refetchEpics(queryClient, projectId);
 }
 
 /** One `postgres_changes` payload → a {@link TaskRealtimeChange}. */
@@ -291,7 +324,22 @@ export function taskRealtimeChange(
     return { event: payload.eventType, kind, record: payload.new };
 }
 
-function changedFields(before: Task, after: Task): Set<TaskField> {
+/** What `row` changes in a cached Task, its position on its Board included. */
+function changedFields(
+    cached: CachedTask,
+    row: DatabaseBoardTaskColumns
+): Set<TaskField> {
+    const changed = changedTaskFields(
+        cached.task,
+        withTaskColumns(cached.task, row)
+    );
+    if (cached.position !== undefined && cached.position !== row.position) {
+        changed.add("position");
+    }
+    return changed;
+}
+
+function changedTaskFields(before: Task, after: Task): Set<TaskField> {
     const keys = new Set([
         ...Object.keys(before),
         ...Object.keys(after),
@@ -303,24 +351,6 @@ function changedFields(before: Task, after: Task): Set<TaskField> {
         }
     }
     return changed;
-}
-
-/** Manual order: position, then the oldest Task, then id (`byManualOrder`). */
-function compareOnBoard(
-    left: Task,
-    right: Task,
-    positions: ReadonlyMap<string, number>
-): number {
-    return (
-        (positions.get(left.id) ?? 0) - (positions.get(right.id) ?? 0) ||
-        Date.parse(left.createdAt) - Date.parse(right.createdAt) ||
-        compareText(left.id, right.id)
-    );
-}
-
-function compareText(left: string, right: string): number {
-    if (left === right) return 0;
-    return left < right ? -1 : 1;
 }
 
 function editBoard(
@@ -467,12 +497,11 @@ function inEpics(task: Task): boolean {
     );
 }
 
-/** Project list order: the newest Task first, then by id (`byNewestFirst`). */
+/** Project list order: the newest Task first, then by id. */
 function insertNewestFirst(tasks: Task[], task: Task) {
+    const columns = orderColumns(task);
     const index = tasks.findIndex(
-        (item) =>
-            (Date.parse(item.createdAt) - Date.parse(task.createdAt) ||
-                compareText(task.id, item.id)) < 0
+        (item) => byNewestFirst(columns, orderColumns(item)) < 0
     );
     tasks.splice(index === -1 ? tasks.length : index, 0, task);
 }
@@ -486,10 +515,11 @@ function insertOnBoard(
     task: Task,
     positions: ReadonlyMap<string, number>
 ) {
+    const columns = orderColumns(task, positions);
     let lastBefore = -1;
     for (const [index, item] of tasks.entries()) {
         if (item.status !== task.status) continue;
-        if (compareOnBoard(item, task, positions) > 0) {
+        if (byManualOrder(orderColumns(item, positions), columns) > 0) {
             tasks.splice(index, 0, task);
             return;
         }
@@ -524,20 +554,23 @@ function isSubsetOf<T>(values: ReadonlySet<T>, of: ReadonlySet<T>) {
     return true;
 }
 
-/** The last event per Task wins (rows are whole); remember an INSERT. */
+/** Each Task's events of a run, in the order its Tasks first changed last. */
 function lastChangePerTask(changes: readonly TaskRealtimeChange[]) {
-    const byTask = new Map<
-        string,
-        { change: TaskRealtimeChange; inserted: boolean }
-    >();
+    const byTask = new Map<string, TaskRun>();
     for (const change of changes) {
         if (change.kind !== "task") continue;
         const id = change.event === "DELETE" ? change.taskId : change.record.id;
         if (typeof id !== "string") continue;
-        const inserted =
-            change.event === "INSERT" || (byTask.get(id)?.inserted ?? false);
+        const before = byTask.get(id);
         byTask.delete(id);
-        byTask.set(id, { change, inserted });
+        byTask.set(id, {
+            change,
+            first: before?.first ?? change,
+            inserted: change.event === "INSERT" || (before?.inserted ?? false),
+            silentRepeat:
+                (before?.silentRepeat ?? false) ||
+                (before !== undefined && repeatsRow(before.change, change)),
+        });
     }
     return byTask;
 }
@@ -604,9 +637,7 @@ function readCaches(queryClient: QueryClient, projectId: string) {
         return data ? [{ data, includeArchived, queryKey }] : [];
     });
 
-    const lookup = (
-        id: string
-    ): undefined | { boardId?: string; position?: number; task: Task } => {
+    const lookup = (id: string): CachedTask | undefined => {
         for (const { boardId, data } of boards) {
             const task = data.tasks.find((item) => item.id === id);
             if (task) {
@@ -624,12 +655,12 @@ function readCaches(queryClient: QueryClient, projectId: string) {
         return undefined;
     };
 
-    /** Write `next` unless the query is mid-fetch: then refetch it. */
+    /** Write `next` unless the query is mid-fetch: then read it again. */
     const put = <T>(queryKey: QueryKey, current: T, next: T) => {
         if (next === current) return;
         if (queryClient.getQueryState(queryKey)?.fetchStatus === "fetching") {
-            // Its answer may predate the event: read it again instead.
-            void queryClient.invalidateQueries({ exact: true, queryKey });
+            // Its answer may predate the event.
+            refetchWithoutCancel(queryClient, queryKey);
             return;
         }
         queryClient.setQueryData(queryKey, next);
@@ -642,6 +673,12 @@ function readCaches(queryClient: QueryClient, projectId: string) {
         hasList: (active: boolean) =>
             lists.some((entry) => active || entry.includeArchived),
         lookup,
+        /** A cached Task names this one as its Parent. */
+        namedAsParent: (id: string) =>
+            boards.some(({ data }) =>
+                data.tasks.some((item) => item.parentId === id)
+            ) ||
+            lists.some(({ data }) => data.some((item) => item.parentId === id)),
         write: (edit: CacheEdit) => {
             for (const { boardId, data, queryKey } of boards) {
                 put(queryKey, data, editBoard(data, boardId, edit));
@@ -651,6 +688,76 @@ function readCaches(queryClient: QueryClient, projectId: string) {
             }
         },
     };
+}
+
+/** The Project's Epics, read again (their rollups moved). */
+function refetchEpics(queryClient: QueryClient, projectId: string) {
+    refetchWithoutCancel(queryClient, taskKeys.epics(projectId));
+}
+
+/** `next` is an UPDATE whose `tasks` columns equal those of `previous`. */
+function repeatsRow(
+    previous: TaskRealtimeChange,
+    next: TaskRealtimeChange
+): boolean {
+    if (previous.event === "DELETE" || next.event !== "UPDATE") return false;
+    const previousRow = parseTaskColumns(previous.record);
+    const nextRow = parseTaskColumns(next.record);
+    return (
+        previousRow !== undefined &&
+        nextRow !== undefined &&
+        sameValue(previousRow, nextRow)
+    );
+}
+
+/** Queries waiting for their fetch under way to settle, per client. */
+const refetchesAfterFetch = new WeakMap<QueryClient, Set<string>>();
+
+/** The columns a Task list sorts by, its position read from `positions`. */
+function orderColumns(
+    task: Task,
+    positions?: ReadonlyMap<string, number>
+): TaskOrderColumns {
+    return {
+        created_at: task.createdAt,
+        id: task.id,
+        position: positions?.get(task.id) ?? 0,
+    };
+}
+
+/**
+ * Read a query again without cancelling a fetch under way: TanStack's
+ * `invalidateQueries` cancels it and starts over, so a steady stream of
+ * events never lets a big Board finish. That fetch's answer may predate the
+ * event, so the query is read again once it settles (once, however many
+ * runs ask meanwhile).
+ */
+function refetchWithoutCancel(queryClient: QueryClient, queryKey: QueryKey) {
+    const queryCache = queryClient.getQueryCache();
+    const query = queryCache.find({ exact: true, queryKey });
+    if (query?.state.fetchStatus !== "fetching") {
+        void queryClient.invalidateQueries(
+            { exact: true, queryKey },
+            { cancelRefetch: false }
+        );
+        return;
+    }
+    const waiting = refetchesAfterFetch.get(queryClient) ?? new Set<string>();
+    refetchesAfterFetch.set(queryClient, waiting);
+    if (waiting.has(query.queryHash)) return;
+    waiting.add(query.queryHash);
+    const unsubscribe = queryCache.subscribe((event) => {
+        if (event.query !== query) return;
+        const removed = event.type === "removed";
+        if (!removed && query.state.fetchStatus === "fetching") return;
+        unsubscribe();
+        waiting.delete(query.queryHash);
+        if (removed) return;
+        void queryClient.invalidateQueries(
+            { exact: true, queryKey },
+            { cancelRefetch: false }
+        );
+    });
 }
 
 /** A new Task's row puts it in an Epic's rollup (or is an Epic). */

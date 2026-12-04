@@ -1,4 +1,4 @@
-import { QueryClient } from "@tanstack/react-query";
+import { QueryClient, QueryObserver } from "@tanstack/react-query";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type {
@@ -172,7 +172,7 @@ describe("applyTaskRealtimeChanges", () => {
         expect(fetchChangedTasks).not.toHaveBeenCalled();
         expect(column(boardA, "todo")).toEqual(["b"]);
         expect(column(boardA, "done")).toEqual(["a", "c"]);
-        // Labels and people the event does not carry stay on the card.
+        // Labels and people the event does not carry stay on the Task.
         expect(board(boardA)?.tasks[0]?.labelIds).toEqual(["label-1"]);
     });
 
@@ -210,6 +210,46 @@ describe("applyTaskRealtimeChanges", () => {
             queryClient.getQueryState(taskKeys.board(projectId, boardB))
                 ?.isInvalidated
         ).toBe(false);
+    });
+
+    it("reads the Task again when a Labels change is followed by a move in the same burst", async () => {
+        const a = task("a");
+        seedBoard(boardA, [a]);
+        server.set("a", {
+            blocksTaskIds: [],
+            position: 0,
+            task: { ...a, labelIds: ["label-2"], status: "done" },
+        });
+
+        // `update_task_details` writes the unchanged row, then the Labels;
+        // a status change comes right after it.
+        await apply([update(a, 0), update(a, 0, { status: "done" })]);
+
+        expect(fetchChangedTasks).toHaveBeenCalledOnce();
+        expect(fetchChangedTasks.mock.calls[0]?.[0]).toEqual(["a"]);
+        expect(board(boardA)?.tasks[0]?.labelIds).toEqual(["label-2"]);
+    });
+
+    it("reads the Task again when a Labels change sits between two moves", async () => {
+        const a = task("a");
+        seedBoard(boardA, [a, task("b", { status: "done" })]);
+        server.set("a", {
+            blocksTaskIds: [],
+            position: 1,
+            task: { ...a, labelIds: ["label-2"], status: "done" },
+        });
+
+        await apply([
+            update(a, 0, { status: "done" }),
+            update(a, 0, { status: "done" }),
+            update(a, 1, { status: "done" }),
+        ]);
+
+        expect(fetchChangedTasks).toHaveBeenCalledOnce();
+        expect(column(boardA, "done")).toEqual(["b", "a"]);
+        expect(
+            board(boardA)?.tasks.find((item) => item.id === "a")?.labelIds
+        ).toEqual(["label-2"]);
     });
 
     it("reads every Task of a burst of events in one request", async () => {
@@ -411,6 +451,31 @@ describe("applyTaskRealtimeChanges", () => {
             expect(epicsInvalidated()).toBe(false);
         });
 
+        it("reach Subtasks when their Parent on a Board not loaded changes Epic", async () => {
+            seedBoard(boardA, [
+                task("s", {
+                    parentEpicId: "e1",
+                    parentId: "p",
+                    parentKey: "P",
+                }),
+            ]);
+            const parent = task("p", { boardId: boardB, epicId: "e1" });
+            server.set("p", {
+                blocksTaskIds: [],
+                position: 0,
+                task: { ...parent, epicId: "e2" },
+            });
+
+            await apply([update(parent, 0, { epic_id: "e2" })]);
+
+            expect(fetchChangedTasks).toHaveBeenCalledOnce();
+            expect(fetchChangedTasks.mock.calls[0]?.[0]).toEqual(["p"]);
+            expect(board(boardA)?.tasks).toMatchObject([
+                { id: "s", parentEpicId: "e2" },
+            ]);
+            expect(board(boardB)).toBeUndefined();
+        });
+
         it("stay when a Task outside any Epic changes status", async () => {
             const a = task("a");
             seedBoard(boardA, [a]);
@@ -443,6 +508,26 @@ describe("applyTaskRealtimeChanges", () => {
             expect(board(boardA)?.tasks[0]?.blockerIds).toBeUndefined();
         });
 
+        it("clears the blocker badge when a blocker on a Board not loaded is archived", async () => {
+            seedBoard(boardA, [
+                task("y", { blockerIds: ["x"], hasOpenBlocker: true }),
+            ]);
+            const blocker = task("x", { boardId: boardB });
+
+            await apply([
+                update(blocker, 0, {
+                    archived_at: "2026-11-03T00:00:00+00:00",
+                    archived_by: "user-1",
+                }),
+            ]);
+
+            expect(board(boardA)?.tasks[0]).toMatchObject({
+                blockerIds: undefined,
+                hasOpenBlocker: false,
+            });
+            expect(fetchChangedTasks).not.toHaveBeenCalled();
+        });
+
         it("drops the badge when the blocker, read again, no longer blocks the Task", async () => {
             const blocker = task("a");
             const blocked = task("b", {
@@ -458,9 +543,11 @@ describe("applyTaskRealtimeChanges", () => {
 
             await apply([update(blocker, 0, { title: "Renamed" })]);
 
-            const card = board(boardA)?.tasks.find((item) => item.id === "b");
-            expect(card?.blockerIds).toBeUndefined();
-            expect(card?.hasOpenBlocker).toBe(false);
+            const blockedTask = board(boardA)?.tasks.find(
+                (item) => item.id === "b"
+            );
+            expect(blockedTask?.blockerIds).toBeUndefined();
+            expect(blockedTask?.hasOpenBlocker).toBe(false);
         });
 
         it("brings the badge back when the blocker is restored", async () => {
@@ -475,13 +562,15 @@ describe("applyTaskRealtimeChanges", () => {
 
             await apply([update(restored, 1)]);
 
-            const card = board(boardA)?.tasks.find((item) => item.id === "b");
-            expect(card?.blockerIds).toEqual(["a"]);
-            expect(card?.hasOpenBlocker).toBe(true);
+            const blockedTask = board(boardA)?.tasks.find(
+                (item) => item.id === "b"
+            );
+            expect(blockedTask?.blockerIds).toEqual(["a"]);
+            expect(blockedTask?.hasOpenBlocker).toBe(true);
         });
     });
 
-    it("shows a colleague's new branch on the card from the event alone", async () => {
+    it("shows a colleague's new branch on the Task from the event alone", async () => {
         seedBoard(boardA, [task("a")]);
 
         await apply([
@@ -594,6 +683,45 @@ describe("applyTaskRealtimeChanges", () => {
         expect(ids(false)).toEqual(["b"]);
         expect(ids(true)).toEqual(["b", "a"]);
         expect(fetchChangedTasks).toHaveBeenCalledOnce();
+    });
+
+    it("lets a Board's fetch under way finish, then reads the Board again for the events", async () => {
+        const a = task("a");
+        seedBoard(boardA, [a]);
+        const fetches: Array<{
+            resolve: (data: BoardTasksCache) => void;
+            signal: AbortSignal;
+        }> = [];
+        const observer = new QueryObserver<BoardTasksCache>(queryClient, {
+            queryFn: ({ signal }) =>
+                new Promise<BoardTasksCache>((resolve) => {
+                    fetches.push({ resolve, signal });
+                }),
+            queryKey: taskKeys.board(projectId, boardA),
+            staleTime: Infinity,
+        });
+        const unsubscribe = observer.subscribe(() => {});
+        void observer.refetch();
+        expect(fetches).toHaveLength(1);
+
+        await apply([update(a, 0, { status: "done" })]);
+        await apply([update(a, 0, { status: "done" })]);
+
+        // The answer under way predates the events: kept, then read again.
+        expect(fetches[0]?.signal.aborted).toBe(false);
+        expect(fetches).toHaveLength(1);
+        fetches[0]?.resolve({
+            taskPositions: new Map([["a", 0]]),
+            tasks: [a],
+        });
+        await vi.waitFor(() => expect(fetches).toHaveLength(2));
+        fetches[1]?.resolve({
+            taskPositions: new Map([["a", 0]]),
+            tasks: [{ ...a, status: "done" }],
+        });
+        await vi.waitFor(() => expect(column(boardA, "done")).toEqual(["a"]));
+        expect(fetches).toHaveLength(2);
+        unsubscribe();
     });
 
     it("leaves a pending optimistic edit's rollback working (#506)", async () => {

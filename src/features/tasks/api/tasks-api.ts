@@ -18,6 +18,12 @@ import type { TaskTreeMove } from "@/features/tasks/api/tasks-provider";
 
 import { parseTaskEstimate } from "@/entities/task";
 import { fetchBoardColumnIds } from "@/features/boards";
+import {
+    byManualOrder,
+    byNewestFirst,
+    compareIds,
+    compareTimestamps,
+} from "@/features/tasks/lib/task-order";
 import { TASK_TITLE_MAX_LENGTH } from "@/features/tasks/model/constants";
 import { resolveRestoreTaskStatus } from "@/features/tasks/model/resolve-restore-task-status";
 import { asJson } from "@/shared/api/database";
@@ -90,50 +96,6 @@ function byArchivedLatestFirst(
         compareTimestamps(right.archived_at ?? "", left.archived_at ?? "") ||
         compareIds(left.id, right.id)
     );
-}
-
-/**
- * Board order: Manual order (`position`), then the oldest Task first, then
- * by id — what the Board query asked the server for before keyset pages.
- */
-function byManualOrder(
-    left: DatabaseBoardTask,
-    right: DatabaseBoardTask
-): number {
-    return (
-        left.position - right.position ||
-        compareTimestamps(left.created_at, right.created_at) ||
-        compareIds(left.id, right.id)
-    );
-}
-
-/**
- * Project and Team Tasks order: the newest Task first, then by id — what
- * those queries asked the server for before keyset pages.
- */
-function byNewestFirst(
-    left: { created_at: string; id: string },
-    right: { created_at: string; id: string }
-): number {
-    return (
-        compareTimestamps(right.created_at, left.created_at) ||
-        compareIds(left.id, right.id)
-    );
-}
-
-/** Code-unit order: how Postgres orders `uuid` (lowercase hex) keys. */
-function compareIds(left: string, right: string): number {
-    if (left === right) return 0;
-    return left < right ? -1 : 1;
-}
-
-/**
- * Order of two PostgREST timestamps. `Date` stops at milliseconds; within
- * one millisecond the text decides, since PostgREST writes every value of a
- * column with the same offset and trims trailing zeros of the fraction.
- */
-function compareTimestamps(left: string, right: string): number {
-    return Date.parse(left) - Date.parse(right) || compareIds(left, right);
 }
 
 /**
@@ -667,7 +629,6 @@ export async function fetchChangedTasks(
             openBlockerIdsByTask(
                 blocksLinks(row.incoming_links).map((link) => ({
                     ...link,
-                    id: `${link.source_task_id}:${row.id}`,
                     target_task_id: row.id,
                 }))
             ).get(row.id)

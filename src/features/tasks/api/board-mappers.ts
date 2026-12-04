@@ -192,32 +192,50 @@ function toTaskType(value: null | string): TaskType {
 
 const PR_STATES = new Set<string>(["closed", "merged", "open"]);
 
-const TASK_TEXT_COLUMNS = [
-    "board_id",
-    "created_at",
-    "id",
-    "project_id",
-    "status",
-    "task_key",
-    "task_type",
-    "title",
-] as const;
+/** How a payload column is checked, from its type in the row. */
+type TaskColumnType<Value> = [Value] extends [string]
+    ? "text"
+    : [Value] extends [number]
+      ? "number"
+      : [Value] extends [null | string | undefined]
+        ? "nullable text"
+        : [Value] extends [null | number | undefined]
+          ? "nullable number"
+          : never;
 
-const TASK_NULLABLE_TEXT_COLUMNS = [
-    "archived_at",
-    "archived_by",
-    "assignee_id",
-    "author_id",
-    "deadline",
-    "epic_color",
-    "epic_id",
-    "linked_commit_sha",
-    "parent_id",
-    "priority",
-    "sprint_id",
-] as const;
-
-const TASK_NULLABLE_NUMBER_COLUMNS = ["estimate", "sprint_position"] as const;
+/**
+ * Every column of {@link DatabaseBoardTaskColumns} and the type a payload
+ * value of it must have: the type makes a column added there show up here.
+ * Optional columns must still be present (as `null`).
+ */
+const TASK_COLUMN_TYPES: {
+    readonly [Column in keyof DatabaseBoardTaskColumns]-?: TaskColumnType<
+        DatabaseBoardTaskColumns[Column]
+    >;
+} = {
+    archived_at: "nullable text",
+    archived_by: "nullable text",
+    assignee_id: "nullable text",
+    author_id: "nullable text",
+    board_id: "text",
+    created_at: "text",
+    deadline: "nullable text",
+    epic_color: "nullable text",
+    epic_id: "nullable text",
+    estimate: "nullable number",
+    id: "text",
+    linked_commit_sha: "nullable text",
+    parent_id: "nullable text",
+    position: "number",
+    priority: "nullable text",
+    project_id: "text",
+    sprint_id: "nullable text",
+    sprint_position: "nullable number",
+    status: "text",
+    task_key: "text",
+    task_type: "text",
+    title: "text",
+};
 
 /**
  * List row → {@link Task}. `blockerIds` come from the blockers lookup
@@ -320,7 +338,10 @@ export function mapDatabaseTeamTask(
  * blocker the Kanban card showed when lists still embedded Task Links.
  */
 export function openBlockerIdsByTask(
-    rows: readonly DatabaseTaskBlockerLink[]
+    rows: readonly Pick<
+        DatabaseTaskBlockerLink,
+        "source" | "source_task_id" | "target_task_id"
+    >[]
 ): Map<string, string[]> {
     const blockers = new Map<string, string[]>();
     for (const row of rows) {
@@ -347,27 +368,22 @@ export function parentIdsMissingFromRows(
 }
 
 /**
- * The `tasks` columns of a Realtime payload (#427), or `undefined` when one
- * is missing or of another type: over Realtime's payload limit a record
- * keeps only values of at most 64 bytes, so a long title can be absent.
+ * The `tasks` columns of a Realtime payload (#427), and no other (such as
+ * `description`), or `undefined` when one is missing or of another type:
+ * over Realtime's payload limit a record keeps only values of at most 64
+ * bytes, so a long title can be absent.
  */
 export function parseTaskColumns(
     record: Readonly<Record<string, unknown>> | undefined
 ): DatabaseBoardTaskColumns | undefined {
     if (!record) return undefined;
-    for (const key of TASK_TEXT_COLUMNS) {
-        if (typeof record[key] !== "string") return undefined;
+    const columns: Record<string, unknown> = {};
+    for (const [column, type] of Object.entries(TASK_COLUMN_TYPES)) {
+        const value = record[column];
+        if (!isTaskColumnValue(value, type)) return undefined;
+        columns[column] = value;
     }
-    for (const key of TASK_NULLABLE_TEXT_COLUMNS) {
-        const value = record[key];
-        if (value !== null && typeof value !== "string") return undefined;
-    }
-    for (const key of TASK_NULLABLE_NUMBER_COLUMNS) {
-        const value = record[key];
-        if (value !== null && typeof value !== "number") return undefined;
-    }
-    if (typeof record.position !== "number") return undefined;
-    return record as DatabaseBoardTaskColumns;
+    return columns as DatabaseBoardTaskColumns;
 }
 
 /**
@@ -495,6 +511,26 @@ function firstPeer(
 ): DatabaseTaskLinkPeer | undefined {
     if (!value) return undefined;
     return Array.isArray(value) ? value[0] : value;
+}
+
+function isTaskColumnValue(
+    value: unknown,
+    type: (typeof TASK_COLUMN_TYPES)[keyof DatabaseBoardTaskColumns]
+): boolean {
+    switch (type) {
+        case "nullable number": {
+            return value === null || typeof value === "number";
+        }
+        case "nullable text": {
+            return value === null || typeof value === "string";
+        }
+        case "number": {
+            return typeof value === "number";
+        }
+        case "text": {
+            return typeof value === "string";
+        }
+    }
 }
 
 function sameInstant(
