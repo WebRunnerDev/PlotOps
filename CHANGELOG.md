@@ -4,6 +4,45 @@ Technical log of every release, written by release-please from Conventional
 Commits. The user-facing story lives on the **What's new** page
 (`/whats-new`, notes in `src/features/whats-new/`).
 
+## [1.4.1](https://github.com/WebRunnerDev/PlotOps/compare/v1.4.0...v1.4.1) (2026-12-04)
+
+
+### Bug Fixes
+
+* a Board drag saves and takes back only its own moves (BUG-186, [#424](https://github.com/WebRunnerDev/PlotOps/issues/424)) ([d91a1d1](https://github.com/WebRunnerDev/PlotOps/commit/d91a1d1a9edab110c21486b98b0efb8f4db805b4))
+* a drop no longer saves a stale status for renumbered Tasks (BUG-186, [#424](https://github.com/WebRunnerDev/PlotOps/issues/424)) ([e2bad44](https://github.com/WebRunnerDev/PlotOps/commit/e2bad44c5162258856f16d52698b379d40c48014))
+* a refetch the drag cancels at its start runs after the drop (BUG-186, [#424](https://github.com/WebRunnerDev/PlotOps/issues/424)) ([14086d2](https://github.com/WebRunnerDev/PlotOps/commit/14086d27c4de53c3f5cd429cb275855181a1777c))
+* archive and delete roll back only their edit; Escape refetches (TASK-184, [#444](https://github.com/WebRunnerDev/PlotOps/issues/444)) ([833fc96](https://github.com/WebRunnerDev/PlotOps/commit/833fc96a42e8d0b33ad2e842cb44cb422e729c81))
+* Board move refuses a stale Subtask list; Guest matches the RPC (TASK-184, [#444](https://github.com/WebRunnerDev/PlotOps/issues/444)) ([9c275cd](https://github.com/WebRunnerDev/PlotOps/commit/9c275cd54ba75b1e626abc8e9112cbefb107718e))
+* bulk delete goes on past a failed Task and reports the result (TASK-184, [#444](https://github.com/WebRunnerDev/PlotOps/issues/444), [#453](https://github.com/WebRunnerDev/PlotOps/issues/453)) ([4f64ac2](https://github.com/WebRunnerDev/PlotOps/commit/4f64ac2480376287d98a36a1f072940beda609fc))
+* bulk delete goes on past a Parent Task the client gate refuses (TASK-184, [#444](https://github.com/WebRunnerDev/PlotOps/issues/444), [#453](https://github.com/WebRunnerDev/PlotOps/issues/453)) ([9f52578](https://github.com/WebRunnerDev/PlotOps/commit/9f525782bb1a6236e7e46e6ec3cb7ac7a3791e68))
+* bulk delete names the refused Parent Task and keeps hidden Tasks hidden (TASK-184, [#444](https://github.com/WebRunnerDev/PlotOps/issues/444), [#453](https://github.com/WebRunnerDev/PlotOps/issues/453)) ([9427db6](https://github.com/WebRunnerDev/PlotOps/commit/9427db60484f1bc6eff65811cf8513389ee9f1d6))
+* bulk delete refreshes the archive once, after the run (TASK-184, [#444](https://github.com/WebRunnerDev/PlotOps/issues/444), [#453](https://github.com/WebRunnerDev/PlotOps/issues/453)) ([c8921a5](https://github.com/WebRunnerDev/PlotOps/commit/c8921a5501cc2faabf5287d21c4c1ba296f8a39b))
+* bulk delete says why the server refused a Parent Task (TASK-184, [#444](https://github.com/WebRunnerDev/PlotOps/issues/444), [#453](https://github.com/WebRunnerDev/PlotOps/issues/453)) ([e6a514b](https://github.com/WebRunnerDev/PlotOps/commit/e6a514b7f9506defaaad44d5d9765278752afee3))
+* bulk restore and delete texts agree with one Task (TASK-184, [#444](https://github.com/WebRunnerDev/PlotOps/issues/444), [#453](https://github.com/WebRunnerDev/PlotOps/issues/453)) ([40b398c](https://github.com/WebRunnerDev/PlotOps/commit/40b398cc59ba53777c7e3edfe448b1f9e70a7f18))
+* bulk restore goes on past a Task that fails and reports the outcome (TASK-184, [#444](https://github.com/WebRunnerDev/PlotOps/issues/444), [#453](https://github.com/WebRunnerDev/PlotOps/issues/453)) ([4e447ff](https://github.com/WebRunnerDev/PlotOps/commit/4e447fff141c8dca5cdc2713052e5c01f1d9971b))
+* cancel the Board fetch and roll back only the failed edit on optimistic Board writes (TASK-184, [#444](https://github.com/WebRunnerDev/PlotOps/issues/444)) ([22a4c66](https://github.com/WebRunnerDev/PlotOps/commit/22a4c661a9db910543b48f9ef1c7ef186d0e2695))
+* cancelled drag release doesn't open the Task ([#441](https://github.com/WebRunnerDev/PlotOps/issues/441), [#440](https://github.com/WebRunnerDev/PlotOps/issues/440)) ([698d80c](https://github.com/WebRunnerDev/PlotOps/commit/698d80c4c5cee7e4087c77101981d728be69e97d))
+* cancelling a drag keeps a change that landed between its previews (BUG-186, [#424](https://github.com/WebRunnerDev/PlotOps/issues/424)) ([bf94838](https://github.com/WebRunnerDev/PlotOps/commit/bf94838cb5285621a40b10095d23655437e5ad43))
+* confirm destructive actions, keyboard-open backlog rows ([#441](https://github.com/WebRunnerDev/PlotOps/issues/441), [#440](https://github.com/WebRunnerDev/PlotOps/issues/440)) ([518618f](https://github.com/WebRunnerDev/PlotOps/commit/518618fa0bdb84474993c93011cd9b0f7aa14eb9))
+* confirm destructive actions, keyboard-open backlog rows ([#441](https://github.com/WebRunnerDev/PlotOps/issues/441), [#440](https://github.com/WebRunnerDev/PlotOps/issues/440)) ([f33a7e2](https://github.com/WebRunnerDev/PlotOps/commit/f33a7e28411b55a0bac37442dcbd147b1f400415))
+* Description saves only after an edit (TASK-184, [#444](https://github.com/WebRunnerDev/PlotOps/issues/444)) ([4326383](https://github.com/WebRunnerDev/PlotOps/commit/4326383a97890464107ff38a1cc773c84e2afb23))
+* keyboard open after drag, GitHub disconnect copy, review nits ([#441](https://github.com/WebRunnerDev/PlotOps/issues/441), [#440](https://github.com/WebRunnerDev/PlotOps/issues/440)) ([08b5031](https://github.com/WebRunnerDev/PlotOps/commit/08b5031da6acc0010007a2bdce4a31a3dbd8134c))
+* linking a Subtask keeps its status and Sprint, MCP create_task links it in one RPC (TASK-183, [#442](https://github.com/WebRunnerDev/PlotOps/issues/442)) ([4411e87](https://github.com/WebRunnerDev/PlotOps/commit/4411e87cca942ef4255636ae53c5b02e0e943300))
+* move a Task with its Subtasks and into the chosen Sprint in one transaction (TASK-184, [#444](https://github.com/WebRunnerDev/PlotOps/issues/444)) ([2f940a3](https://github.com/WebRunnerDev/PlotOps/commit/2f940a33c0fa6b8ec3c58b2e6e531db7c3dac3b5))
+* Realtime refetches wait for the end of a Board drag (BUG-186, [#424](https://github.com/WebRunnerDev/PlotOps/issues/424)) ([e514884](https://github.com/WebRunnerDev/PlotOps/commit/e5148845d4242d1321e2e4131dfcd17a4b19d344))
+* review findings on confirm dialogs and backlog rows ([#441](https://github.com/WebRunnerDev/PlotOps/issues/441), [#440](https://github.com/WebRunnerDev/PlotOps/issues/440)) ([7e3fd05](https://github.com/WebRunnerDev/PlotOps/commit/7e3fd052b851a9a390a2bbfe6fb3f855f9b995ae))
+* review findings on Subtask column matching and sprint tests (TASK-183, [#442](https://github.com/WebRunnerDev/PlotOps/issues/442), [#433](https://github.com/WebRunnerDev/PlotOps/issues/433)) ([e0031b2](https://github.com/WebRunnerDev/PlotOps/commit/e0031b28f7d4fbac19798a113917474cf329ffc2))
+* review findings on TASK-182 guards and tests (TASK-182) ([ef02e36](https://github.com/WebRunnerDev/PlotOps/commit/ef02e36ace45495292a8941c8332d34b87dae8c3))
+* review findings on the Board move RPC and optimistic edits (TASK-184, [#444](https://github.com/WebRunnerDev/PlotOps/issues/444)) ([018e696](https://github.com/WebRunnerDev/PlotOps/commit/018e696ad30d5aee63091be3b9c275194cb69fad))
+* review findings on the Subtask link tests and MCP docs (TASK-183, [#442](https://github.com/WebRunnerDev/PlotOps/issues/442)) ([1807ec2](https://github.com/WebRunnerDev/PlotOps/commit/1807ec2ee5ab980b6e7994280eac9080fcf65eaa))
+* role helpers return false for non-members, system calls pass guards explicitly (TASK-182) ([da6c78e](https://github.com/WebRunnerDev/PlotOps/commit/da6c78eb4078c23f2363f8206b9dde6fc1337f16))
+* save the Description before following a #Task mention in it (TASK-184, [#444](https://github.com/WebRunnerDev/PlotOps/issues/444)) ([39fe37d](https://github.com/WebRunnerDev/PlotOps/commit/39fe37d3ae8afbb8ac8c11c709878a4b2763adc2))
+* send a tab to /sign-in when the user signs out in another tab (TASK-184, [#444](https://github.com/WebRunnerDev/PlotOps/issues/444)) ([1a11855](https://github.com/WebRunnerDev/PlotOps/commit/1a11855b7b77eb12f49b78af7087d19e687a4373))
+* Sprint move rolls back only its own edit (TASK-184, [#444](https://github.com/WebRunnerDev/PlotOps/issues/444)) ([27f63cd](https://github.com/WebRunnerDev/PlotOps/commit/27f63cd71abf5f01395ed7a7168df6e566ec6c46))
+* three failed edits of one field restore the server value (TASK-184, [#444](https://github.com/WebRunnerDev/PlotOps/issues/444)) ([a693df5](https://github.com/WebRunnerDev/PlotOps/commit/a693df5e7d35d29cfa2bad1d4c2448f09a81f31b))
+* two failed edits of one field restore the server value (TASK-184, [#444](https://github.com/WebRunnerDev/PlotOps/issues/444)) ([2c47554](https://github.com/WebRunnerDev/PlotOps/commit/2c47554fb2c7cc7a18b24ae857bc96e07ab18d19))
+
 ## [1.4.0](https://github.com/WebRunnerDev/PlotOps/compare/v1.3.1...v1.4.0) (2026-12-02)
 
 
