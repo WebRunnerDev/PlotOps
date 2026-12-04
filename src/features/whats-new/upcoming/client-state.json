@@ -7,8 +7,8 @@
         },
         {
             "kind": "fixed",
-            "en": "A failed edit on the Board now undoes only that edit, and Tasks no longer jump back while a change is saving.",
-            "ru": "Неудачная правка на доске теперь отменяет только себя, а задачи больше не прыгают назад, пока изменение сохраняется."
+            "en": "A failed edit on the Board or in the Backlog (such as moving a Task into a Sprint) now undoes only that edit, and Tasks no longer jump back while a change is saving.",
+            "ru": "Неудачная правка на доске или в бэклоге (например, перенос задачи в спринт) теперь отменяет только себя, а задачи больше не прыгают назад, пока изменение сохраняется."
         },
         {
             "kind": "fixed",

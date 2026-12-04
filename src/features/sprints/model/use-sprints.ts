@@ -8,12 +8,10 @@ import { isGuest } from "@/features/guest-mode";
 import { resolveSprintsProvider } from "@/features/sprints/api/resolve-sprints-provider";
 import { createMutationQueue } from "@/features/sprints/model/create-mutation-queue";
 import { invalidateSprintBoardCaches } from "@/features/sprints/model/invalidate-sprint-board";
-import {
-    applySprintMembershipUpdates,
-    planSprintMembershipMove,
-} from "@/features/sprints/model/plan-sprint-membership-move";
+import { planSprintMembershipMove } from "@/features/sprints/model/plan-sprint-membership-move";
 import { sprintKeys } from "@/features/sprints/model/query-keys";
-import { setTasksCache } from "@/features/tasks";
+import { showSprintMembershipMove } from "@/features/sprints/model/show-sprint-membership-move";
+import { type TasksCacheRollback } from "@/features/tasks";
 
 export function useBoardSprints(boardId: string) {
     const provider = resolveSprintsProvider(isGuest());
@@ -100,29 +98,22 @@ export function useSprintMutations(projectId: string, boardId: string) {
             sprintPosition: null | number;
             taskId: string;
         }>,
-        { previous?: BoardTasksCache }
+        { rollback: TasksCacheRollback }
     >({
         mutationFn: (updates) => provider.assignTasksToSprint(updates),
-        onError: (_error, _updates, context) => {
-            if (context?.previous) {
-                queryClient.setQueryData(
-                    taskKeys.board(projectId, boardId),
-                    context.previous
-                );
-            }
-        },
+        // Undo only this move: another edit still in flight stays (#444 CL-3).
+        onError: (_error, _updates, context) => context?.rollback(),
         onMutate: async (updates) => {
             await queryClient.cancelQueries({
                 queryKey: taskKeys.board(projectId, boardId),
             });
-            const previous = queryClient.getQueryData<BoardTasksCache>(
-                taskKeys.board(projectId, boardId)
+            const rollback = showSprintMembershipMove(
+                queryClient,
+                projectId,
+                boardId,
+                updates
             );
-            setTasksCache(queryClient, projectId, boardId, (current) => ({
-                ...current,
-                tasks: applySprintMembershipUpdates(current.tasks, updates),
-            }));
-            return { previous };
+            return { rollback };
         },
         onSettled: () => {
             invalidateSprintBoardCaches(queryClient, projectId, boardId);
