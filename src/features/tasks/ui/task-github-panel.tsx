@@ -564,9 +564,7 @@ export function TaskGithubPanel({
                 toast.error(t("github.refreshLinksFailed"));
             },
             onSuccess: (result) => {
-                if (!result.configured) {
-                    toast.error(t("github.refreshLinksNotConfigured"));
-                } else if (result.linked > 0 || result.updated > 0) {
+                if (result.configured) {
                     if (result.linked > 0) {
                         toast.success(
                             t("github.refreshLinksLinked", {
@@ -581,10 +579,14 @@ export function TaskGithubPanel({
                             })
                         );
                     }
-                } else if (result.unavailable > 0) {
-                    toast.warning(t("github.refreshLinksUnavailable"));
+                    // Shown next to a success too: some Repository was skipped.
+                    if (result.unavailable > 0) {
+                        toast.warning(t("github.refreshLinksUnavailable"));
+                    } else if (result.linked === 0 && result.updated === 0) {
+                        toast.message(t("github.refreshLinksNone"));
+                    }
                 } else {
-                    toast.message(t("github.refreshLinksNone"));
+                    toast.error(t("github.refreshLinksNotConfigured"));
                 }
             },
         });

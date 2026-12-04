@@ -899,7 +899,7 @@
     },
     "github": {
         "title": "GitHub",
-        "refreshLinks": "Find branches and PRs by task key",
+        "refreshLinks": "Sync branches and PRs with GitHub",
         "refreshLinksHint": "Look on GitHub for open branches and pull requests that carry a task key and link them, and update linked pull requests that were merged or closed",
         "refreshLinksLinked_one": "Linked {{count}} Task by key",
         "refreshLinksLinked_other": "Linked {{count}} Tasks by key",

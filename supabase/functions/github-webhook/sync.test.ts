@@ -522,6 +522,50 @@ describe("github-webhook auto-link by task key (#351)", () => {
         expect(status(tables, "t3")).toBe("done");
     });
 
+    it("logs every Task whose write failed, not just the first", async () => {
+        addTask(tables, "t1", "TASK-1");
+        addTask(tables, "t2", "TASK-2");
+        addTask(tables, "t3", "TASK-3");
+        for (const taskId of ["t1", "t2", "t3"]) {
+            addLink(tables, taskId, WEB, { pr_number: 8, pr_state: "open" });
+        }
+        fake = createFakeSupabase(tables, {
+            failUpdate: (table, row) =>
+                table === "task_git_links" && row.task_id !== "t2",
+        });
+
+        await expect(
+            syncMergedPullRequest(
+                fake.client,
+                payload(WEB, { head: "shared-login", number: 8 }),
+                log
+            )
+        ).rejects.toBeDefined();
+
+        expect(
+            logs
+                .filter((entry) => entry.reason === "task_sync_failed")
+                .map((entry) => entry.taskId)
+        ).toEqual(["t1", "t3"]);
+    });
+
+    it("reports a state-only replay of an already merged link as already synced", async () => {
+        addTask(tables, "t1", "TASK-1");
+        addLink(tables, "t1", WEB, { pr_number: 8, pr_state: "merged" });
+
+        const result = await syncMergedPullRequest(
+            fake.client,
+            payload(WEB, { head: "shared-login", number: 8 }),
+            log,
+            { stateOnly: true }
+        );
+
+        expect(result).toMatchObject({
+            reason: "already_synced",
+            skipped: true,
+        });
+    });
+
     it("does not relink a PR after a manual unlink", async () => {
         addTask(tables, "t1", "TASK-1");
         // The person unlinked PR #8 (the DB trigger remembered it).

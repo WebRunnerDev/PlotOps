@@ -151,6 +151,15 @@ type Move = {
     to: { id: string; name: string };
 };
 
+/** PostgREST errors are plain objects, not `Error`s — keep their message. */
+export function describeError(error: unknown): string {
+    if (error instanceof Error) return error.message;
+    if (error && typeof error === "object" && "message" in error) {
+        return String((error as { message: unknown }).message);
+    }
+    return typeof error === "object" ? JSON.stringify(error) : String(error);
+}
+
 /**
  * Closed without merge — `pr_state=closed`. The PR leaves the merge set, so
  * the Task moves when its remaining PRs are all merged.
@@ -208,7 +217,7 @@ export async function syncCreatedBranch(
                 { headRef: branchName }
             );
 
-            return applyEach(matches, async (match) => {
+            return applyEach(matches, log, async (match) => {
                 const binding = planGitLinkBinding(match, {
                     headRef: branchName,
                 });
@@ -327,12 +336,13 @@ export async function syncReopenedPullRequest(
 /**
  * Run `apply` for each match in turn. Skipped when every match skipped (the
  * first skip reason wins); otherwise the first change, listing every Task
- * changed. One Task's failure does not stop the others: it is rethrown after
- * the rest are applied, so the delivery still fails and a redelivery (which
- * skips the Tasks already synced) can finish it.
+ * changed. One Task's failure does not stop the others: each is logged, and
+ * the first is rethrown after the rest are applied, so the delivery still
+ * fails and a redelivery (which skips the Tasks already synced) can finish it.
  */
 async function applyEach(
     matches: TaskMatch[],
+    log: Log,
     apply: (match: TaskMatch) => Promise<SyncResult>
 ): Promise<SyncResult> {
     if (matches.length === 0) {
@@ -345,6 +355,11 @@ async function applyEach(
         try {
             results.push(await apply(match));
         } catch (error) {
+            log({
+                error: describeError(error),
+                reason: "task_sync_failed",
+                taskId: match.task.id,
+            });
             failures.push(error);
         }
     }
@@ -404,7 +419,9 @@ async function applyPrEvent(
         : undefined;
 
     if (!prUpdate && !move) {
-        const reason = move === null ? "already_synced" : "pending_prs";
+        // A state-only replay plans no move: no PR change means already synced.
+        const reason =
+            move === null || !input.mayMove ? "already_synced" : "pending_prs";
         log({ reason, taskId: task.id });
         return { ok: true, reason, skipped: true };
     }
@@ -652,7 +669,7 @@ async function syncMergedInRepository(
         options
     );
 
-    return applyEach(matches, async (match) => {
+    return applyEach(matches, log, async (match) => {
         const binding = planGitLinkBinding(match, event);
         if (binding === "dismissed") {
             log({ reason: "dismissed", taskId: match.task.id });
@@ -724,7 +741,7 @@ async function syncPrState(
                 options
             );
 
-            return applyEach(matches, async (match) => {
+            return applyEach(matches, log, async (match) => {
                 const plan = sync.plan(match, {
                     headRef: event.headRef,
                     prHtmlUrl: event.prHtmlUrl,

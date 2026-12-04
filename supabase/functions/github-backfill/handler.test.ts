@@ -163,7 +163,7 @@ const linkOf = (tables: Tables, taskId: string) =>
  * TASK-4 stores PR #9 and TASK-5 stores PR #10 as `open`; GitHub has #9
  * merged into the Base branch and #10 closed without merge.
  */
-function setupStalePulls() {
+function setupStalePulls(options: { githubFails?: number } = {}) {
     const pulls: Record<string, unknown> = {
         "/pulls/9": {
             base: { ref: "main" },
@@ -188,6 +188,9 @@ function setupStalePulls() {
     };
     const openPullsFetch = github();
     const fetchImpl = vi.fn(async (url: string) => {
+        if (url.endsWith(`/repos/acme/web/pulls/${options.githubFails}`)) {
+            return reply({ message: "Server Error" }, 502);
+        }
         const pull = Object.entries(pulls).find(([path]) =>
             url.endsWith(`/repos/acme/web${path}`)
         );
@@ -313,6 +316,45 @@ describe("github-backfill handler", () => {
             "todo"
         );
         expect(linkOf(tables, "t6")).toBeUndefined();
+    });
+
+    it("counts a Task healed through two PRs once", async () => {
+        const { handler, tables } = setupStalePulls();
+        // TASK-4 is also bound to #10, next to TASK-5.
+        tables.task_git_links.push({
+            branch_name: null,
+            id: "t4-link-10",
+            pr_number: 10,
+            pr_state: "open",
+            pr_url: null,
+            project_id: "project-1",
+            repository_id: "repo-web",
+            task_id: "t4",
+        });
+
+        const response = await handler(request());
+
+        expect(await response.json()).toMatchObject({ updated: 2 });
+        expect(
+            tables.task_git_links
+                .filter((row) => row.task_id === "t4")
+                .map((row) => row.pr_state)
+                .toSorted()
+        ).toEqual(["closed", "merged"]);
+    });
+
+    it("heals the other stale PRs when GitHub fails on one", async () => {
+        // #10 is healed first (newest first) and GitHub answers 502 for it.
+        const { handler, tables } = setupStalePulls({ githubFails: 10 });
+
+        const response = await handler(request());
+
+        expect(await response.json()).toMatchObject({
+            repositories: [{ id: "repo-web", status: "synced" }],
+            updated: 1,
+        });
+        expect(linkOf(tables, "t4")?.pr_state).toBe("merged");
+        expect(linkOf(tables, "t5")?.pr_state).toBe("open");
     });
 
     it("skips stale links of archived Tasks", async () => {

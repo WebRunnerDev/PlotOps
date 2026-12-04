@@ -922,7 +922,7 @@
     },
     "github": {
         "title": "GitHub",
-        "refreshLinks": "Найти ветки и PR по ключу задачи",
+        "refreshLinks": "Синхронизировать ветки и PR с GitHub",
         "refreshLinksHint": "Найти на GitHub открытые ветки и pull request с ключом задачи и привязать их, а также обновить статус уже привязанных pull request, которые слиты или закрыты",
         "refreshLinksLinked_one": "Привязана {{count}} задача по ключу",
         "refreshLinksLinked_few": "Привязаны {{count}} задачи по ключу",
