@@ -672,31 +672,28 @@ export function useBoardTasks(projectId: string, boardId: string) {
     };
 
     /**
-     * Hide the Tasks about to be deleted, each as its own edit, so a failed
-     * delete brings back only that Task.
+     * Hide a Task about to be deleted, from the Board and the archive, as its
+     * own edit, so a failed delete brings back only that Task.
      */
-    const hideTasksForDelete = (taskIds: readonly string[]) => {
-        const rollbacks = new Map(
-            taskIds.map((taskId) => [
-                taskId,
-                hideTasksOptimistically(queryClient, projectId, boardId, [
-                    taskId,
-                ]),
-            ])
+    const hideTaskForDelete = (taskId: string): TasksCacheRollback => {
+        const rollback = hideTasksOptimistically(
+            queryClient,
+            projectId,
+            boardId,
+            [taskId]
         );
-        const idSet = new Set(taskIds);
         void queryClient.setQueryData<Task[]>(
             taskKeys.archived(projectId, boardId),
             (current) =>
-                current?.filter((task) => !idSet.has(task.id)) ?? current
+                current?.filter((task) => task.id !== taskId) ?? current
         );
-        return rollbacks;
+        return rollback;
     };
 
     const deleteTask = async (taskId: string) => {
         const gates = collectParentGateTasks(queryClient, projectId, boardId);
         assertParentDeleteLegal(taskId, gates);
-        const rollback = hideTasksForDelete([taskId]).get(taskId)!;
+        const rollback = hideTaskForDelete(taskId);
         await deleteTaskMutation.mutateAsync({ rollback, taskId });
     };
 
@@ -718,16 +715,18 @@ export function useBoardTasks(projectId: string, boardId: string) {
             assertParentDeleteLegal(taskId, gates, { concurrentIds });
         }
 
-        const rollbacks = hideTasksForDelete(uniqueIds);
+        const rollbacks = new Map(
+            uniqueIds.map((taskId) => [taskId, hideTaskForDelete(taskId)])
+        );
         const { done, errors, failed, skipped } =
             await runEachSettledChildrenFirst(uniqueIds, gates, (taskId) =>
                 deleteTaskMutation.mutateAsync({
-                    rollback: rollbacks.get(taskId)!,
+                    rollback: () => rollbacks.get(taskId)?.(),
                     taskId,
                 })
             );
         // Never tried, so no onError brought these back.
-        for (const taskId of skipped) rollbacks.get(taskId)!();
+        for (const taskId of skipped) rollbacks.get(taskId)?.();
         return { done, errors, failed };
     };
 
