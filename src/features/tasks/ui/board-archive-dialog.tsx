@@ -11,16 +11,6 @@ import {
 } from "@/features/tasks/lib/task-structure";
 import { useArchivedTasks } from "@/features/tasks/model/use-archived-tasks";
 import { useBoardTasks } from "@/features/tasks/model/use-board-tasks";
-import {
-    AlertDialog,
-    AlertDialogAction,
-    AlertDialogCancel,
-    AlertDialogContent,
-    AlertDialogDescription,
-    AlertDialogFooter,
-    AlertDialogHeader,
-    AlertDialogTitle,
-} from "@/shared/shadcn/ui/alert-dialog";
 import { Button } from "@/shared/shadcn/ui/button";
 import { Checkbox } from "@/shared/shadcn/ui/checkbox";
 import {
@@ -33,6 +23,7 @@ import {
 } from "@/shared/shadcn/ui/dialog";
 import { ScrollArea } from "@/shared/shadcn/ui/scroll-area";
 import { Spinner } from "@/shared/shadcn/ui/spinner";
+import { ConfirmDialog } from "@/shared/ui/confirm-dialog";
 
 type BoardArchiveDialogProperties = {
     boardId: string;
@@ -216,11 +207,33 @@ export function BoardArchiveDialog({
                 return;
             }
 
-            const { count, ids } = deleteTarget;
-            await deleteTasks(ids);
-            setSelectedIds(new Set());
+            // Goes on past a Task that fails; those stay selected to retry.
+            const { ids } = deleteTarget;
+            const { done, failed } = await deleteTasks(ids);
+            setSelectedIds(new Set(failed));
             setDeleteTarget(null);
-            toast.success(t("archive.deletedCount", { count }));
+            if (failed.length === 0) {
+                toast.success(
+                    t("archive.deletedCount", { count: done.length })
+                );
+            } else if (done.length === 0) {
+                toast.error(
+                    failed.length === 1
+                        ? t("tasks.deleteFailed")
+                        : t("archive.deleteFailedCount", {
+                              count: failed.length,
+                          })
+                );
+            } else {
+                toast.warning(
+                    t("archive.deletedPartly", {
+                        count: failed.length,
+                        done: done.length,
+                        failed: failed.length,
+                        total: ids.length,
+                    })
+                );
+            }
         } catch (error) {
             const reason = parentGateRefusalFromError(error);
             toast.error(
@@ -492,49 +505,34 @@ export function BoardArchiveDialog({
                 </DialogContent>
             </Dialog>
 
-            <AlertDialog
-                onOpenChange={(next) => {
-                    if (!next && !isDeleting) setDeleteTarget(null);
+            <ConfirmDialog
+                cancelLabel={t("tasks.deleteCancel")}
+                confirmLabel={t("tasks.deleteConfirm")}
+                description={
+                    deleteTarget?.mode === "bulk"
+                        ? t("archive.bulkDeleteDescription", {
+                              count: deleteTarget.count,
+                          })
+                        : t("tasks.deleteDescription", {
+                              title: deleteTarget?.title ?? "",
+                          })
+                }
+                onCancel={() => setDeleteTarget(null)}
+                onConfirm={() => {
+                    void handleConfirmDelete();
                 }}
                 open={deleteTarget !== null}
-            >
-                <AlertDialogContent size="sm">
-                    <AlertDialogHeader>
-                        <AlertDialogTitle>
-                            {deleteTarget?.mode === "bulk"
-                                ? t("archive.bulkDeleteTitle", {
-                                      count: deleteTarget.count,
-                                  })
-                                : t("tasks.deleteTitle", {
-                                      key: deleteTarget?.key ?? "",
-                                  })}
-                        </AlertDialogTitle>
-                        <AlertDialogDescription>
-                            {deleteTarget?.mode === "bulk"
-                                ? t("archive.bulkDeleteDescription", {
-                                      count: deleteTarget.count,
-                                  })
-                                : t("tasks.deleteDescription", {
-                                      title: deleteTarget?.title ?? "",
-                                  })}
-                        </AlertDialogDescription>
-                    </AlertDialogHeader>
-                    <AlertDialogFooter>
-                        <AlertDialogCancel disabled={isDeleting}>
-                            {t("tasks.deleteCancel")}
-                        </AlertDialogCancel>
-                        <AlertDialogAction
-                            disabled={isDeleting}
-                            onClick={() => {
-                                void handleConfirmDelete();
-                            }}
-                            variant="destructive"
-                        >
-                            {t("tasks.deleteConfirm")}
-                        </AlertDialogAction>
-                    </AlertDialogFooter>
-                </AlertDialogContent>
-            </AlertDialog>
+                pending={isDeleting}
+                title={
+                    deleteTarget?.mode === "bulk"
+                        ? t("archive.bulkDeleteTitle", {
+                              count: deleteTarget.count,
+                          })
+                        : t("tasks.deleteTitle", {
+                              key: deleteTarget?.key ?? "",
+                          })
+                }
+            />
         </>
     );
 }

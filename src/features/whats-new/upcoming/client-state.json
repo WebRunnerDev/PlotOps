@@ -22,8 +22,8 @@
         },
         {
             "kind": "fixed",
-            "en": "Restoring several archived Tasks goes on past one that cannot be restored and tells you how many came back.",
-            "ru": "Восстановление нескольких задач из архива не останавливается на той, что не восстанавливается, и сообщает, сколько задач вернулось."
+            "en": "Restoring or deleting several archived Tasks goes on past one that fails and tells you how many went through; the ones that failed stay selected.",
+            "ru": "Восстановление или удаление нескольких задач из архива не останавливается на той, что не проходит, и сообщает, сколько задач обработано; не прошедшие остаются выбранными."
         }
     ]
 }

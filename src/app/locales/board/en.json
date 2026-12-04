@@ -80,6 +80,10 @@
         "restoredCount": "Restored {{count}} tasks",
         "restoredPartly": "Restored {{done}} of {{total}} tasks. {{failed}} could not be restored and stay selected.",
         "deletedCount": "Deleted {{count}} tasks",
+        "deletedPartly_one": "Deleted {{done}} of {{total}} tasks. {{failed}} could not be deleted and stays selected.",
+        "deletedPartly_other": "Deleted {{done}} of {{total}} tasks. {{failed}} could not be deleted and stay selected.",
+        "deleteFailedCount_one": "Could not delete {{count}} task",
+        "deleteFailedCount_other": "Could not delete {{count}} tasks",
         "bulkDeleteTitle": "Delete {{count}} archived tasks?",
         "bulkDeleteDescription": "{{count}} tasks will be permanently removed. This cannot be undone."
     },

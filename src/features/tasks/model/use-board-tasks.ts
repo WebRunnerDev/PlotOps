@@ -43,6 +43,7 @@ import {
 import {
     type BulkOutcome,
     runEachSettled,
+    runEachSettledChildrenFirst,
 } from "@/features/tasks/lib/run-each-settled";
 import {
     applyGitLinkDetails,
@@ -51,7 +52,6 @@ import {
 import {
     assertParentArchiveLegal,
     assertParentDeleteLegal,
-    orderTaskIdsChildrenFirst,
     PARENT_GATE_TOAST_KEY,
     parentGateRefusalFromError,
     type ParentGateTask,
@@ -671,9 +671,44 @@ export function useBoardTasks(projectId: string, boardId: string) {
         });
     };
 
-    const deleteTasks = async (taskIds: string[]) => {
+    /**
+     * Hide the Tasks about to be deleted, each as its own edit, so a failed
+     * delete brings back only that Task.
+     */
+    const hideTasksForDelete = (taskIds: readonly string[]) => {
+        const rollbacks = new Map(
+            taskIds.map((taskId) => [
+                taskId,
+                hideTasksOptimistically(queryClient, projectId, boardId, [
+                    taskId,
+                ]),
+            ])
+        );
+        const idSet = new Set(taskIds);
+        void queryClient.setQueryData<Task[]>(
+            taskKeys.archived(projectId, boardId),
+            (current) =>
+                current?.filter((task) => !idSet.has(task.id)) ?? current
+        );
+        return rollbacks;
+    };
+
+    const deleteTask = async (taskId: string) => {
+        const gates = collectParentGateTasks(queryClient, projectId, boardId);
+        assertParentDeleteLegal(taskId, gates);
+        const rollback = hideTasksForDelete([taskId]).get(taskId)!;
+        await deleteTaskMutation.mutateAsync({ rollback, taskId });
+    };
+
+    /**
+     * Delete each Task, Subtasks before their Parent Task, going on past one
+     * that fails (#453): the outcome says which were deleted and which were
+     * not. A failed Task comes back, and so does a Parent Task not tried
+     * because its Subtask failed.
+     */
+    const deleteTasks = async (taskIds: string[]): Promise<BulkOutcome> => {
         const uniqueIds = [...new Set(taskIds.filter(Boolean))];
-        if (uniqueIds.length === 0) return;
+        if (uniqueIds.length === 0) return { done: [], failed: [] };
 
         const gates = collectParentGateTasks(queryClient, projectId, boardId);
         const concurrentIds = new Set(uniqueIds);
@@ -681,27 +716,19 @@ export function useBoardTasks(projectId: string, boardId: string) {
             assertParentDeleteLegal(taskId, gates, { concurrentIds });
         }
 
-        const orderedIds = orderTaskIdsChildrenFirst(uniqueIds, gates);
-        const idSet = new Set(orderedIds);
-        // One edit per Task: deletes run one by one, so a failure brings back
-        // only the Tasks not deleted yet (this one and the ones after it).
-        const rollbacks = orderedIds.map((taskId) =>
-            hideTasksOptimistically(queryClient, projectId, boardId, [taskId])
+        const rollbacks = hideTasksForDelete(uniqueIds);
+        const { done, failed, skipped } = await runEachSettledChildrenFirst(
+            uniqueIds,
+            gates,
+            (taskId) =>
+                deleteTaskMutation.mutateAsync({
+                    rollback: rollbacks.get(taskId)!,
+                    taskId,
+                })
         );
-        void queryClient.setQueryData<Task[]>(
-            taskKeys.archived(projectId, boardId),
-            (current) =>
-                current?.filter((task) => !idSet.has(task.id)) ?? current
-        );
-
-        for (const [index, taskId] of orderedIds.entries()) {
-            await deleteTaskMutation.mutateAsync({
-                rollback: () => {
-                    for (const rollback of rollbacks.slice(index)) rollback();
-                },
-                taskId,
-            });
-        }
+        // Never tried, so no onError brought these back.
+        for (const taskId of skipped) rollbacks.get(taskId)!();
+        return { done, failed };
     };
 
     /**
@@ -891,9 +918,7 @@ export function useBoardTasks(projectId: string, boardId: string) {
                 sourceTaskId,
                 targetTaskId,
             }),
-        deleteTask: async (taskId: string) => {
-            await deleteTasks([taskId]);
-        },
+        deleteTask,
         deleteTaskLink: (linkId: string) =>
             deleteTaskLinkMutation.mutateAsync(linkId),
         deleteTasks,

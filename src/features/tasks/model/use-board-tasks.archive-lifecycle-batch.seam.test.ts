@@ -19,8 +19,15 @@ describe("useBoardTasks archive lifecycle batch seam", () => {
         expect(source).toMatch(
             /restoreTask:\s*async\s*\(taskId:\s*string\)\s*=>\s*\{\s*await restoreTaskMutation\.mutateAsync\(taskId\)/
         );
-        expect(source).toMatch(
-            /deleteTask:\s*async\s*\(taskId:\s*string\)\s*=>\s*\{\s*[\s\S]*?await deleteTasks\(\[taskId\]\)/
+        // A single delete throws its own error (the drawer toasts the
+        // refusal); the bulk one reports an outcome instead.
+        const single = source.indexOf(
+            "const deleteTask = async (taskId: string)"
         );
+        expect(single, "deleteTask").toBeGreaterThan(-1);
+        expect(
+            source.indexOf("await deleteTaskMutation.mutateAsync(", single)
+        ).toBeGreaterThan(single);
+        expect(source).toMatch(/deleteTask,/);
     });
 });

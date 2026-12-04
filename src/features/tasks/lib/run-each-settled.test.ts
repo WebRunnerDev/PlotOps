@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest";
 
-import { runEachSettled } from "./run-each-settled";
+import {
+    runEachSettled,
+    runEachSettledChildrenFirst,
+} from "./run-each-settled";
 
 describe("runEachSettled", () => {
     it("keeps going after a failure and reports which ids failed", async () => {
@@ -25,5 +28,61 @@ describe("runEachSettled", () => {
         });
 
         expect(events).toEqual(["start a", "end a", "start b", "end b"]);
+    });
+});
+
+describe("runEachSettledChildrenFirst (bulk delete, #453)", () => {
+    const tasks = [
+        { id: "parent" },
+        { id: "child_1", parentId: "parent" },
+        { id: "child_2", parentId: "parent" },
+        { id: "other" },
+    ];
+
+    it("runs Subtasks before their Parent Task and keeps going after a failure", async () => {
+        const attempted: string[] = [];
+
+        const outcome = await runEachSettledChildrenFirst(
+            ["parent", "other", "child_1", "child_2"],
+            tasks,
+            async (id) => {
+                attempted.push(id);
+                if (id === "other") throw new Error("refused");
+            }
+        );
+
+        expect(attempted.indexOf("child_1")).toBeLessThan(
+            attempted.indexOf("parent")
+        );
+        expect(attempted.indexOf("child_2")).toBeLessThan(
+            attempted.indexOf("parent")
+        );
+        expect(outcome.done.toSorted()).toEqual([
+            "child_1",
+            "child_2",
+            "parent",
+        ]);
+        expect(outcome.failed).toEqual(["other"]);
+        expect(outcome.skipped).toEqual([]);
+    });
+
+    it("does not try a Parent Task whose Subtask failed: it is skipped and counted as failed", async () => {
+        const attempted: string[] = [];
+
+        const outcome = await runEachSettledChildrenFirst(
+            ["parent", "child_1", "child_2", "other"],
+            tasks,
+            async (id) => {
+                attempted.push(id);
+                if (id === "child_1") throw new Error("refused");
+            }
+        );
+
+        expect(attempted).not.toContain("parent");
+        expect(attempted).toContain("child_2");
+        expect(attempted).toContain("other");
+        expect(outcome.done.toSorted()).toEqual(["child_2", "other"]);
+        expect(outcome.failed.toSorted()).toEqual(["child_1", "parent"]);
+        expect(outcome.skipped).toEqual(["parent"]);
     });
 });
