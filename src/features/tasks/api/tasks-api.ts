@@ -51,12 +51,6 @@ export type ChangedTask = {
     task: Task;
 };
 
-/** Parent fields a Subtask's badge and Epic read, by Parent id. */
-export type KnownParents = ReadonlyMap<
-    string,
-    { epic_id: null | string; task_key: string }
->;
-
 export type ProjectBoard = {
     columns: BoardColumn[];
     labels: ProjectLabel[];
@@ -76,6 +70,13 @@ type ListQuery = {
     limit(count: number): PromiseLike<{ data: unknown; error: unknown }>;
     order(column: "id", options: { ascending: true }): ListQuery;
 };
+
+/** The `blocks` Task Links of an embed (the others are `relates_to`). */
+function blocksLinks<T extends { kind: string }>(
+    links: null | readonly T[]
+): T[] {
+    return (links ?? []).filter((link) => link.kind === "blocks");
+}
 
 /**
  * Archive order: the latest archived Task first, then by id — what the
@@ -348,18 +349,24 @@ const TASK_DETAILS_SELECT = `
 `;
 
 /**
- * A list row plus its `blocks` Task Links both ways (#427): what a Realtime
- * event cannot tell about a Task, in one request.
+ * A list row plus its Parent and its Task Links both ways (#427): what a
+ * Realtime event cannot tell about a Task, in one request. `parent_id(…)`
+ * names the column, so the self-reference embeds the Parent (many-to-one),
+ * not the Subtasks.
  */
 const CHANGED_TASK_SELECT = `${BOARD_TASK_SELECT},
-  blocked_by:task_links!task_links_target_task_id_fkey (
+  parent:parent_id (
+    task_key,
+    epic_id
+  ),
+  incoming_links:task_links!task_links_target_task_id_fkey (
     kind,
     source_task_id,
     source:tasks!task_links_source_task_id_fkey (
       archived_at
     )
   ),
-  blocks:task_links!task_links_source_task_id_fkey (
+  outgoing_links:task_links!task_links_source_task_id_fkey (
     kind,
     target_task_id
   )
@@ -367,12 +374,12 @@ const CHANGED_TASK_SELECT = `${BOARD_TASK_SELECT},
 
 /** Row of `CHANGED_TASK_SELECT`. */
 type DatabaseChangedTask = DatabaseBoardTask & {
-    blocked_by: Array<
+    incoming_links: Array<
         Omit<DatabaseTaskBlockerLink, "id" | "target_task_id"> & {
             kind: string;
         }
     > | null;
-    blocks: Array<{ kind: string; target_task_id: string }> | null;
+    outgoing_links: Array<{ kind: string; target_task_id: string }> | null;
 };
 
 /** Ids a by-id read puts in one `in` filter, so its URL stays short. */
@@ -628,12 +635,11 @@ export async function fetchBoardTasks(
 
 /**
  * Tasks a Realtime event changed (#427), by id: one request per 100 ids,
- * plus one for Parents neither these rows nor `knownParents` hold. A Task the
- * caller can no longer read (deleted, or out of RLS) is simply absent.
+ * Parent and blockers embedded. A Task the caller can no longer read
+ * (deleted, or out of RLS) is simply absent.
  */
 export async function fetchChangedTasks(
-    taskIds: readonly string[],
-    knownParents: KnownParents
+    taskIds: readonly string[]
 ): Promise<ChangedTask[]> {
     const rows: DatabaseChangedTask[] = [];
     for (
@@ -651,35 +657,19 @@ export async function fetchChangedTasks(
         if (error) throw error;
         rows.push(...((data ?? []) as unknown as DatabaseChangedTask[]));
     }
-    if (rows.length === 0) return [];
-
-    const parentIds = parentIdsMissingFromRows(rows);
-    const known = parentIds.flatMap((id) => {
-        const parent = knownParents.get(id);
-        return parent ? [{ ...parent, id }] : [];
-    });
-    const extraParents = [
-        ...known,
-        ...(await fetchParentReferences(
-            parentIds.filter((id) => !knownParents.has(id))
-        )),
-    ];
-    const resolved = withResolvedParentKeys(rows, extraParents);
-    return rows.map((row, index) => ({
-        blocksTaskIds: (row.blocks ?? [])
-            .filter((link) => link.kind === "blocks")
-            .map((link) => link.target_task_id),
+    return rows.map((row) => ({
+        blocksTaskIds: blocksLinks(row.outgoing_links).map(
+            (link) => link.target_task_id
+        ),
         position: row.position,
         task: mapDatabaseBoardTask(
-            resolved[index]!,
+            row,
             openBlockerIdsByTask(
-                (row.blocked_by ?? [])
-                    .filter((link) => link.kind === "blocks")
-                    .map((link) => ({
-                        ...link,
-                        id: `${link.source_task_id}:${row.id}`,
-                        target_task_id: row.id,
-                    }))
+                blocksLinks(row.incoming_links).map((link) => ({
+                    ...link,
+                    id: `${link.source_task_id}:${row.id}`,
+                    target_task_id: row.id,
+                }))
             ).get(row.id)
         ),
     }));

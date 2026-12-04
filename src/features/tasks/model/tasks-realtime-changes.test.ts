@@ -15,6 +15,7 @@ import { taskKeys } from "@/entities/task";
 import { editTasksOptimistically } from "./optimistic-tasks-edit";
 import {
     applyTaskRealtimeChanges,
+    showCreatedTask,
     type TaskRealtimeChange,
     taskRealtimeChange,
 } from "./tasks-realtime-changes";
@@ -41,7 +42,10 @@ beforeEach(() => {
     fetchChangedTasks.mockClear();
 });
 
-function apply(changes: TaskRealtimeChange[], signal?: AbortSignal) {
+function apply(
+    changes: TaskRealtimeChange[],
+    signal = new AbortController().signal
+) {
     return applyTaskRealtimeChanges(queryClient, projectId, changes, {
         fetchChangedTasks,
         signal,
@@ -382,6 +386,31 @@ describe("applyTaskRealtimeChanges", () => {
             expect(epicsInvalidated()).toBe(false);
         });
 
+        it("refetch once for a Task this client creates in an Epic, not again for its echo", async () => {
+            const created = task("n", { epicId: "epic-1" });
+            seedBoard(boardA, [created]);
+            seedEpics();
+
+            showCreatedTask(queryClient, projectId, created);
+            expect(epicsInvalidated()).toBe(true);
+
+            seedEpics();
+            await apply([
+                { event: "INSERT", kind: "task", record: row(created, 0) },
+            ]);
+
+            expect(fetchChangedTasks).not.toHaveBeenCalled();
+            expect(epicsInvalidated()).toBe(false);
+        });
+
+        it("stay when this client creates a Task outside any Epic", () => {
+            seedEpics();
+
+            showCreatedTask(queryClient, projectId, task("n"));
+
+            expect(epicsInvalidated()).toBe(false);
+        });
+
         it("stay when a Task outside any Epic changes status", async () => {
             const a = task("a");
             seedBoard(boardA, [a]);
@@ -412,6 +441,26 @@ describe("applyTaskRealtimeChanges", () => {
             expect(column(boardA, "todo")).toEqual(["b"]);
             expect(board(boardA)?.tasks[0]?.hasOpenBlocker).toBe(false);
             expect(board(boardA)?.tasks[0]?.blockerIds).toBeUndefined();
+        });
+
+        it("drops the badge when the blocker, read again, no longer blocks the Task", async () => {
+            const blocker = task("a");
+            const blocked = task("b", {
+                blockerIds: ["a"],
+                hasOpenBlocker: true,
+            });
+            seedBoard(boardA, [blocker, blocked]);
+            server.set("a", {
+                blocksTaskIds: [],
+                position: 0,
+                task: { ...blocker, title: "Renamed" },
+            });
+
+            await apply([update(blocker, 0, { title: "Renamed" })]);
+
+            const card = board(boardA)?.tasks.find((item) => item.id === "b");
+            expect(card?.blockerIds).toBeUndefined();
+            expect(card?.hasOpenBlocker).toBe(false);
         });
 
         it("brings the badge back when the blocker is restored", async () => {
@@ -496,6 +545,21 @@ describe("applyTaskRealtimeChanges", () => {
         expect(detailsInvalidated("a")).toBe(true);
         expect(detailsInvalidated("peer")).toBe(true);
         expect(detailsInvalidated("unrelated")).toBe(false);
+    });
+
+    it("puts a Task this client created in the Project lists, newest first, with no request", () => {
+        const older = task("a");
+        queryClient.setQueryData(taskKeys.project(projectId, false), [older]);
+        const created = task("n", { createdAt: "2026-11-05T00:00:00.000Z" });
+
+        showCreatedTask(queryClient, projectId, created);
+
+        expect(
+            queryClient
+                .getQueryData<Task[]>(taskKeys.project(projectId, false))
+                ?.map((item) => item.id)
+        ).toEqual(["n", "a"]);
+        expect(fetchChangedTasks).not.toHaveBeenCalled();
     });
 
     it("keeps the Project lists (palette) in step, archived ones in the archive list only", async () => {

@@ -1,7 +1,7 @@
 import type { QueryClient, QueryKey } from "@tanstack/react-query";
 
 import type { BoardTasksCache, Task, TaskDetails } from "@/entities/task";
-import type { ChangedTask, KnownParents } from "@/features/tasks/api/tasks-api";
+import type { ChangedTask } from "@/features/tasks/api/tasks-api";
 
 import { taskKeys } from "@/entities/task";
 import {
@@ -15,18 +15,18 @@ import {
 
 export type ApplyTaskRealtimeChangesOptions = {
     /** Read Tasks again by id: one request for the whole run. */
-    fetchChangedTasks: (
-        taskIds: readonly string[],
-        knownParents: KnownParents
-    ) => Promise<ChangedTask[]>;
+    fetchChangedTasks: (taskIds: readonly string[]) => Promise<ChangedTask[]>;
     /** Aborted when a drag starts: then the run writes nothing more. */
-    signal?: AbortSignal;
+    signal: AbortSignal;
 };
 
 /**
  * What one Supabase `postgres_changes` event on `tasks` or `task_git_links`
  * says (#427). INSERT and UPDATE carry the whole new row; DELETE only the
- * primary key, since the tables keep the default REPLICA IDENTITY.
+ * primary key, since the tables keep the default REPLICA IDENTITY. With
+ * that identity a DELETE filtered on `project_id` (as the Board's channel
+ * is) never arrives: the DELETE variants only matter if the identity
+ * becomes `full`.
  */
 export type TaskRealtimeChange =
     | {
@@ -52,11 +52,14 @@ type RealtimePayload = {
     old: Readonly<Record<string, unknown>>;
 };
 
+/** A Task field, or its position on its Board (kept beside the Task). */
+type TaskField = "position" | keyof Task;
+
 /** A Task as it should now be, where its position on its Board. */
 type Upsert = { position: number; task: Task };
 
 /** Task fields a move or Sprint planning writes, and nothing else does with them. */
-const PLACEMENT_FIELDS = new Set<string>([
+const PLACEMENT_FIELDS = new Set<TaskField>([
     "boardId",
     "position",
     "sprintId",
@@ -65,7 +68,7 @@ const PLACEMENT_FIELDS = new Set<string>([
 ]);
 
 /** Changes that only reorder: the drawer of the Task shows none of them. */
-const ORDER_FIELDS = new Set<string>([
+const ORDER_FIELDS = new Set<TaskField>([
     "position",
     "sprintId",
     "sprintPosition",
@@ -103,7 +106,7 @@ export async function applyTaskRealtimeChanges(
     changes: readonly TaskRealtimeChange[],
     options: ApplyTaskRealtimeChangesOptions
 ): Promise<void> {
-    if (options.signal?.aborted) return;
+    if (options.signal.aborted) return;
     const caches = readCaches(queryClient, projectId);
 
     const upserts = new Map<string, Upsert>();
@@ -146,6 +149,8 @@ export async function applyTaskRealtimeChanges(
         }
 
         const patched = withTaskColumns(cached.task, row);
+        // An INSERT found cached is this client's own new Task: its create
+        // refreshed Epics already (`showCreatedTask`).
         epics ||= touchesEpics(cached.task, patched);
         if (!active && !cached.task.archivedAt) goneBlockers.add(id);
 
@@ -202,11 +207,8 @@ export async function applyTaskRealtimeChanges(
     });
 
     if (toRead.size > 0) {
-        const read = await options.fetchChangedTasks(
-            [...toRead],
-            caches.knownParents()
-        );
-        if (options.signal?.aborted) return;
+        const read = await options.fetchChangedTasks([...toRead]);
+        if (options.signal.aborted) return;
 
         const readUpserts = new Map<string, Upsert>();
         const blocks = new Map<string, string[]>();
@@ -242,6 +244,37 @@ export async function applyTaskRealtimeChanges(
     invalidateDetails(queryClient, projectId, detailsIds);
 }
 
+/**
+ * A Task this client just created, already on its Board's cache (#427): put
+ * it in the Project lists, and refresh Epics only when it joins one. So a
+ * create costs the RPC and one select, with no refetch of the slice; its
+ * Realtime echo then finds it cached and costs no request.
+ */
+export function showCreatedTask(
+    queryClient: QueryClient,
+    projectId: string,
+    task: Task
+) {
+    const edit: CacheEdit = {
+        gitLinkChanges: [],
+        goneBlockers: new Set(),
+        removals: new Set(),
+        upserts: new Map([[task.id, { position: 0, task }]]),
+    };
+    for (const includeArchived of [false, true]) {
+        queryClient.setQueryData<Task[]>(
+            taskKeys.project(projectId, includeArchived),
+            (current) => current && editList(current, includeArchived, edit)
+        );
+    }
+    if (inEpics(task)) {
+        void queryClient.invalidateQueries({
+            exact: true,
+            queryKey: taskKeys.epics(projectId),
+        });
+    }
+}
+
 /** One `postgres_changes` payload → a {@link TaskRealtimeChange}. */
 export function taskRealtimeChange(
     table: "task_git_links" | "tasks",
@@ -258,18 +291,21 @@ export function taskRealtimeChange(
     return { event: payload.eventType, kind, record: payload.new };
 }
 
-function changedFields(before: Task, after: Task): Set<string> {
-    const keys = new Set([...Object.keys(before), ...Object.keys(after)]);
-    const changed = new Set<string>();
+function changedFields(before: Task, after: Task): Set<TaskField> {
+    const keys = new Set([
+        ...Object.keys(before),
+        ...Object.keys(after),
+    ]) as Set<keyof Task>;
+    const changed = new Set<TaskField>();
     for (const key of keys) {
-        if (!sameValue(before[key as keyof Task], after[key as keyof Task])) {
+        if (!sameValue(before[key], after[key])) {
             changed.add(key);
         }
     }
     return changed;
 }
 
-/** Board order: position, then the oldest Task, then id (`byManualOrder`). */
+/** Manual order: position, then the oldest Task, then id (`byManualOrder`). */
 function compareOnBoard(
     left: Task,
     right: Task,
@@ -396,11 +432,7 @@ function editRelated(tasks: Task[], edit: CacheEdit): Task[] {
         for (const change of edit.gitLinkChanges) {
             next = withGitLinkChange(next, change);
         }
-        const blockerIds = nextBlockerIds(
-            next.blockerIds ?? [],
-            edit.goneBlockers,
-            blockersOf.get(next.id) ?? []
-        );
+        const blockerIds = nextBlockerIds(next, edit, blockersOf);
         if (blockerIds) {
             next = {
                 ...next,
@@ -485,7 +517,7 @@ function invalidateDetails(
     }
 }
 
-function isSubsetOf(values: ReadonlySet<string>, of: ReadonlySet<string>) {
+function isSubsetOf<T>(values: ReadonlySet<T>, of: ReadonlySet<T>) {
     for (const value of values) {
         if (!of.has(value)) return false;
     }
@@ -531,14 +563,25 @@ function mergeTask(current: Task, next: Task): Task {
     return (merged as Task | undefined) ?? current;
 }
 
-/** Open blockers after the run, or `undefined` when they stay as they are. */
+/**
+ * Open blockers of `task` after the run, or `undefined` when they stay as
+ * they are. A blocker goes when it was archived or deleted, or when it was
+ * read again and no longer blocks `task` (its Task Link was removed).
+ */
 function nextBlockerIds(
-    current: readonly string[],
-    gone: ReadonlySet<string>,
-    added: readonly string[]
+    task: Task,
+    edit: CacheEdit,
+    blockersOf: ReadonlyMap<string, readonly string[]>
 ): string[] | undefined {
-    const kept = current.filter((id) => !gone.has(id));
-    const fresh = added.filter((id) => !kept.includes(id) && !gone.has(id));
+    const current = task.blockerIds ?? [];
+    const kept = current.filter(
+        (id) =>
+            !edit.goneBlockers.has(id) &&
+            (edit.blocks?.get(id)?.includes(task.id) ?? true)
+    );
+    const fresh = (blockersOf.get(task.id) ?? []).filter(
+        (id) => !kept.includes(id)
+    );
     if (kept.length === current.length && fresh.length === 0) return undefined;
     return [...kept, ...fresh];
 }
@@ -598,23 +641,6 @@ function readCaches(queryClient: QueryClient, projectId: string) {
         /** A Project list that holds Tasks with this archive state. */
         hasList: (active: boolean) =>
             lists.some((entry) => active || entry.includeArchived),
-        knownParents: (): KnownParents => {
-            const parents = new Map<
-                string,
-                { epic_id: null | string; task_key: string }
-            >();
-            const all = [
-                ...boards.flatMap(({ data }) => data.tasks),
-                ...lists.flatMap(({ data }) => data),
-            ];
-            for (const task of all) {
-                parents.set(task.id, {
-                    epic_id: task.epicId ?? null,
-                    task_key: task.key,
-                });
-            }
-            return parents;
-        },
         lookup,
         write: (edit: CacheEdit) => {
             for (const { boardId, data, queryKey } of boards) {

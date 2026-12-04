@@ -474,6 +474,25 @@ describe("createTasksRealtimeInvalidationController", () => {
             expect(applyChanges.mock.calls[1]?.[0]).toEqual(["a", "b"]);
         });
 
+        it("refetches the whole slice once when reading the changed Tasks fails", async () => {
+            const invalidate = vi.fn();
+            const applyChanges = vi.fn(() =>
+                Promise.reject(new Error("network"))
+            );
+            const { advance, controller } = harness({
+                applyChanges,
+                invalidate,
+            });
+
+            controller.requestChanges(["a"]);
+            advance(250);
+            await settle();
+            advance(250);
+
+            expect(invalidate).toHaveBeenCalledOnce();
+            expect(applyChanges).toHaveBeenCalledOnce();
+        });
+
         it("applies waiting events when the Board is left", () => {
             const applyChanges = vi.fn();
             const { controller } = harness({

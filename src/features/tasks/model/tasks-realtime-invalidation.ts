@@ -124,7 +124,13 @@ export function createTasksRealtimeInvalidationController<Change>(
         const flight = { abort, work };
         inFlight = flight;
         void Promise.resolve(result)
-            .catch(() => {})
+            .catch(() => {
+                // A failed read of the changed Tasks leaves them stale:
+                // fall back to the whole slice once.
+                if (work.full || inFlight !== flight) return;
+                pending.full = true;
+                rerunAfterFlight = true;
+            })
             .finally(() => {
                 // A run a drag cut short is no longer the one in flight.
                 if (inFlight !== flight) return;
@@ -135,7 +141,7 @@ export function createTasksRealtimeInvalidationController<Change>(
                     runPending();
                     return;
                 }
-                scheduleInvalidate();
+                scheduleRun();
             });
     };
 
@@ -146,7 +152,7 @@ export function createTasksRealtimeInvalidationController<Change>(
         start(work.full ? { changes: [], full: true } : work);
     };
 
-    const runInvalidate = () => {
+    const runWhenIdle = () => {
         clearScheduled();
         firstRequestAt = undefined;
 
@@ -157,7 +163,7 @@ export function createTasksRealtimeInvalidationController<Change>(
         runPending();
     };
 
-    const scheduleInvalidate = () => {
+    const scheduleRun = () => {
         if (dragHolds > 0) {
             heldRefresh = true;
             return;
@@ -167,7 +173,7 @@ export function createTasksRealtimeInvalidationController<Change>(
         const remaining = maxWaitMs - (requestedAt - firstRequestAt);
         clearScheduled();
         cancelScheduled = schedule(
-            runInvalidate,
+            runWhenIdle,
             Math.max(0, Math.min(debounceMs, remaining))
         );
     };
@@ -228,7 +234,7 @@ export function createTasksRealtimeInvalidationController<Change>(
                     pending.full = true;
                     return;
                 }
-                scheduleInvalidate();
+                scheduleRun();
             };
         },
         onMoveSettled: () => {
@@ -237,7 +243,7 @@ export function createTasksRealtimeInvalidationController<Change>(
             if (options.pendingMoveCount() > 1) {
                 return;
             }
-            scheduleInvalidate();
+            scheduleRun();
         },
         requestChanges: (changes) => {
             if (changes.length === 0) return;
@@ -248,7 +254,7 @@ export function createTasksRealtimeInvalidationController<Change>(
             }
             // A local move is saving: its settle refreshes the whole slice.
             if (options.pendingMoveCount() > 0) return;
-            scheduleInvalidate();
+            scheduleRun();
         },
         requestInvalidation: () => {
             pending.full = true;
@@ -259,7 +265,7 @@ export function createTasksRealtimeInvalidationController<Change>(
             if (options.pendingMoveCount() > 0) {
                 return;
             }
-            scheduleInvalidate();
+            scheduleRun();
         },
     };
 }

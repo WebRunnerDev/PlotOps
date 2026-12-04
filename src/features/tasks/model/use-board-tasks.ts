@@ -87,6 +87,7 @@ import {
 import { useTaskSprintsPort } from "@/features/tasks/model/task-sprints-port";
 import {
     applyTaskRealtimeChanges,
+    showCreatedTask,
     type TaskRealtimeChange,
     taskRealtimeChange,
 } from "@/features/tasks/model/tasks-realtime-changes";
@@ -467,9 +468,20 @@ export function useBoardTasks(projectId: string, boardId: string) {
                         current.taskPositions.get(withLabels.id) ?? 0,
                     ],
                 ]),
-                tasks: [...current.tasks, withLabels],
+                // The Realtime echo may have read it in already (#427).
+                tasks: current.tasks.some((item) => item.id === withLabels.id)
+                    ? current.tasks.map((item) =>
+                          item.id === withLabels.id ? withLabels : item
+                      )
+                    : [...current.tasks, withLabels],
             }));
-            requestTasksRefresh(queryClient, projectId);
+            // With Realtime live, the new Task's echo places it and costs no
+            // request: no refetch of the slice (#427). Guest refetches.
+            if (guest || !taskInvalidationControllers.has(projectId)) {
+                requestTasksRefresh(queryClient, projectId);
+            } else {
+                showCreatedTask(queryClient, projectId, withLabels);
+            }
 
             if (labelIds && labelIds.length > 0) {
                 void tasksProvider

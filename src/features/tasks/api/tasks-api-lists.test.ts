@@ -369,11 +369,11 @@ describe("fetchBoardTasks", () => {
 });
 
 describe("fetchChangedTasks", () => {
-    it("reads Tasks changed by Realtime events in one request, with their blocks links (#427)", async () => {
+    it("reads Tasks changed by Realtime events in one request, Parent and blocks links included (#427)", async () => {
         const rows = [
             {
                 ...boardRow(0),
-                blocked_by: [
+                incoming_links: [
                     {
                         kind: "blocks",
                         source: { archived_at: null },
@@ -390,10 +390,11 @@ describe("fetchChangedTasks", () => {
                         source_task_id: "related",
                     },
                 ],
-                blocks: [
+                outgoing_links: [
                     { kind: "blocks", target_task_id: "blocked" },
                     { kind: "relates_to", target_task_id: "related" },
                 ],
+                parent: { epic_id: "epic-1", task_key: "TASK-90" },
                 parent_id: "parent-1",
                 position: 7,
             },
@@ -403,13 +404,12 @@ describe("fetchChangedTasks", () => {
                 ? serve(request, rows)
                 : serve(request, []);
 
-        const [changed] = await fetchChangedTasks(
-            ["task-0"],
-            new Map([["parent-1", { epic_id: "epic-1", task_key: "TASK-90" }]])
-        );
+        const [changed] = await fetchChangedTasks(["task-0"]);
 
         expect(requests).toHaveLength(1);
         expect(argumentsOf(requests[0]!, "in")).toEqual(["id", ["task-0"]]);
+        // The Parent comes many-to-one by its column, not as Subtasks.
+        expect(selectOf(requests[0]!)).toMatch(/parent:parent_id \(/);
         expect(changed?.position).toBe(7);
         expect(changed?.blocksTaskIds).toEqual(["blocked"]);
         expect(changed?.task.blockerIds).toEqual(["open-blocker"]);
@@ -418,58 +418,25 @@ describe("fetchChangedTasks", () => {
         expect(changed?.task.parentEpicId).toBe("epic-1");
     });
 
-    it("looks up only Parents it was not told about", async () => {
-        const rows = [
-            {
-                ...boardRow(0),
-                blocked_by: [],
-                blocks: [],
-                parent_id: "parent-2",
-            },
-        ];
-        respond = (request) =>
-            (argumentsOf(request, "in")?.[1] as string[]).includes("task-0")
-                ? serve(request, rows)
-                : {
-                      data: [
-                          {
-                              epic_id: null,
-                              id: "parent-2",
-                              task_key: "TASK-50",
-                          },
-                      ],
-                      error: null,
-                  };
-
-        const [changed] = await fetchChangedTasks(["task-0"], new Map());
-
-        expect(requests).toHaveLength(2);
-        expect(argumentsOf(requests[1]!, "in")).toEqual(["id", ["parent-2"]]);
-        expect(changed?.task.parentKey).toBe("TASK-50");
-    });
-
     it("splits many ids over requests of at most 100", async () => {
         const rows = Array.from({ length: 150 }, (_, index) => ({
             ...boardRow(index),
-            blocked_by: [],
-            blocks: [],
+            incoming_links: [],
+            outgoing_links: [],
         }));
         respond = (request) => {
             const ids = new Set(argumentsOf(request, "in")?.[1] as string[]);
             return { data: rows.filter((row) => ids.has(row.id)), error: null };
         };
 
-        const changed = await fetchChangedTasks(
-            rows.map((row) => row.id),
-            new Map()
-        );
+        const changed = await fetchChangedTasks(rows.map((row) => row.id));
 
         expect(requests).toHaveLength(2);
         expect(changed).toHaveLength(150);
     });
 
     it("asks for nothing when no Task changed", async () => {
-        expect(await fetchChangedTasks([], new Map())).toEqual([]);
+        expect(await fetchChangedTasks([])).toEqual([]);
         expect(requests).toHaveLength(0);
     });
 });
