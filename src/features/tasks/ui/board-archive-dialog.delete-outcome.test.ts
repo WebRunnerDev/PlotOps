@@ -94,25 +94,58 @@ describe("bulk delete outcome (#453)", () => {
         ).toBe(
             "Deleted 1 of 3 tasks. 2 could not be deleted and stay selected."
         );
-        expect(
-            ru("archive.deletedPartly", {
-                count: 1,
-                done: 2,
-                failed: 1,
-                total: 3,
-            })
-        ).toBe(
-            "Удалено задач: 2 из 3. Не удалось удалить: 1, она осталась выбранной."
+        // No pronoun: "она" would also be picked for 21, 31, 101...
+        for (const failed of [1, 2, 5, 21]) {
+            expect(
+                ru("archive.deletedPartly", {
+                    count: failed,
+                    done: 30,
+                    failed,
+                    total: 30 + failed,
+                })
+            ).toBe(
+                `Удалено задач: 30 из ${30 + failed}. Не удалось удалить: ${failed} — выделение сохранено.`
+            );
+        }
+    });
+
+    it("names one deleted Task in the singular, in EN and RU", () => {
+        const en = translator("en");
+        const ru = translator("ru");
+
+        expect(en("archive.deletedCount", { count: 1 })).toBe("Deleted 1 task");
+        expect(en("archive.deletedCount", { count: 3 })).toBe(
+            "Deleted 3 tasks"
         );
-        expect(
-            ru("archive.deletedPartly", {
-                count: 2,
-                done: 1,
-                failed: 2,
-                total: 3,
-            })
-        ).toBe(
-            "Удалено задач: 1 из 3. Не удалось удалить: 2, они остались выбранными."
+        expect(en("archive.bulkDeleteTitle", { count: 1 })).toBe(
+            "Delete 1 archived task?"
+        );
+        expect(en("archive.bulkDeleteTitle", { count: 2 })).toBe(
+            "Delete 2 archived tasks?"
+        );
+        expect(en("archive.bulkDeleteDescription", { count: 1 })).toBe(
+            "1 task will be permanently removed. This cannot be undone."
+        );
+        expect(en("archive.bulkDeleteDescription", { count: 2 })).toBe(
+            "2 tasks will be permanently removed. This cannot be undone."
+        );
+        expect(ru("archive.bulkDeleteTitle", { count: 21 })).toBe(
+            "Удалить 21 задачу из архива?"
+        );
+        expect(ru("archive.bulkDeleteTitle", { count: 3 })).toBe(
+            "Удалить 3 задачи из архива?"
+        );
+        expect(ru("archive.bulkDeleteTitle", { count: 5 })).toBe(
+            "Удалить 5 задач из архива?"
+        );
+        expect(ru("archive.bulkDeleteDescription", { count: 21 })).toBe(
+            "21 задача будет удалена навсегда. Это нельзя отменить."
+        );
+        expect(ru("archive.bulkDeleteDescription", { count: 3 })).toBe(
+            "3 задачи будут удалены навсегда. Это нельзя отменить."
+        );
+        expect(ru("archive.bulkDeleteDescription", { count: 5 })).toBe(
+            "5 задач будут удалены навсегда. Это нельзя отменить."
         );
     });
 });

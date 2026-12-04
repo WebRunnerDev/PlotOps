@@ -28,10 +28,10 @@ describe("BoardArchiveDialog multi-select seam", () => {
             expect(locale).toMatch(/"selectAll"/);
             expect(locale).toMatch(/"restoreSelected"/);
             expect(locale).toMatch(/"deleteSelected"/);
-            expect(locale).toMatch(/"restoredCount"/);
-            expect(locale).toMatch(/"deletedCount"/);
-            expect(locale).toMatch(/"bulkDeleteTitle"/);
-            expect(locale).toMatch(/"bulkDeleteDescription"/);
+            expect(locale).toMatch(/"restoredCount(_one)?"/);
+            expect(locale).toMatch(/"deletedCount(_one)?"/);
+            expect(locale).toMatch(/"bulkDeleteTitle(_one)?"/);
+            expect(locale).toMatch(/"bulkDeleteDescription(_one)?"/);
         }
     });
 });

@@ -178,6 +178,7 @@ export function BoardArchiveDialog({
             } else {
                 toast.warning(
                     t("archive.restoredPartly", {
+                        count: failed.length,
                         done: done.length,
                         failed: failed.length,
                         total: ids.length,
