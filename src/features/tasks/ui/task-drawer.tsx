@@ -72,6 +72,7 @@ import {
 import { remapTaskStatusForBoard } from "@/features/tasks/lib/remap-task-status-for-board";
 import { resolveCachedTaskBoardId } from "@/features/tasks/lib/resolve-cached-task-board-id";
 import { resolveDescriptionCommit } from "@/features/tasks/lib/resolve-description-commit";
+import { resolveTaskDetailsState } from "@/features/tasks/lib/resolve-task-details-state";
 import { resolveTaskDrawerPlacement } from "@/features/tasks/lib/resolve-task-drawer-placement";
 import { gitTabRepositories } from "@/features/tasks/lib/task-git-links";
 import {
@@ -302,8 +303,13 @@ export function TaskDrawer({
     );
     const task = boardTask ?? archivedTask;
     // Lists carry no Description or Task Links (#426): loaded here by id.
-    const { data: taskDetails } = useTaskDetails(projectId, task?.id);
-    const detailsLoaded = taskDetails !== undefined;
+    const taskDetailsQuery = useTaskDetails(projectId, task?.id);
+    const taskDetails = taskDetailsQuery.data;
+    const detailsState = resolveTaskDetailsState(taskDetailsQuery);
+    const detailsLoaded = detailsState === "ready";
+    const retryDetails = () => {
+        void taskDetailsQuery.refetch();
+    };
     const savedDescription = taskDetails?.description ?? "";
     const relatedTasks = useMemo(
         () => taskDetails?.relatedTasks ?? [],
@@ -540,7 +546,8 @@ export function TaskDrawer({
     };
 
     const handleCopyTaskText = async () => {
-        if (!task) return;
+        // Description and Task Links are not in the copy until they load.
+        if (!task || !detailsLoaded) return;
 
         const labelNames = (task.labelIds ?? [])
             .map(
@@ -1049,6 +1056,9 @@ export function TaskDrawer({
                                                                 "shrink-0",
                                                                 DRAWER_ACTION_CLASS
                                                             )}
+                                                            disabled={
+                                                                !detailsLoaded
+                                                            }
                                                             onClick={() => {
                                                                 void handleCopyTaskText();
                                                             }}
@@ -1117,6 +1127,7 @@ export function TaskDrawer({
                                                     dirty: descriptionDirty,
                                                     editorReference:
                                                         descriptionEditorReference,
+                                                    loadState: detailsState,
                                                     maxLength:
                                                         TASK_DESCRIPTION_MAX_LENGTH,
                                                     mentionCandidates: canEdit
@@ -1132,6 +1143,7 @@ export function TaskDrawer({
                                                         );
                                                         setDescription(value);
                                                     },
+                                                    onRetry: retryDetails,
                                                     onTaskMentionClick: (
                                                         taskId
                                                     ) => {
@@ -1194,6 +1206,8 @@ export function TaskDrawer({
                                             <TaskLinksSection
                                                 boardId={boardId}
                                                 canEdit={canEdit}
+                                                detailsState={detailsState}
+                                                onRetryDetails={retryDetails}
                                                 projectId={projectId}
                                                 relatedTasks={relatedTasks}
                                                 task={task}

@@ -8,6 +8,7 @@ import { toast } from "sonner";
 
 import type { Task, TaskLinkKind, TaskLinkPeer } from "@/entities/task";
 import type { BoardColumn } from "@/features/boards";
+import type { TaskDetailsState } from "@/features/tasks/lib/resolve-task-details-state";
 
 import { taskKeys, useTasksUiStore } from "@/entities/task";
 import {
@@ -40,6 +41,7 @@ import {
     SelectItem,
     SelectTrigger,
 } from "@/shared/shadcn/ui/select";
+import { Skeleton } from "@/shared/shadcn/ui/skeleton";
 
 type AddKind = "blocked_by" | "blocks" | "relates_to";
 
@@ -50,6 +52,9 @@ type LinkTone = "blockedBy" | "blocks" | "relates";
 type TaskLinksSectionProperties = {
     boardId: string;
     canEdit: boolean;
+    /** Whether `relatedTasks` has loaded; until then they are not known. */
+    detailsState: TaskDetailsState;
+    onRetryDetails: () => void;
     projectId: string;
     /** The Task's Task Link peers, from the drawer's details (#426). */
     relatedTasks: readonly TaskLinkPeer[];
@@ -59,6 +64,8 @@ type TaskLinksSectionProperties = {
 export function TaskLinksSection({
     boardId,
     canEdit,
+    detailsState,
+    onRetryDetails,
     projectId,
     relatedTasks,
     task,
@@ -108,6 +115,8 @@ export function TaskLinksSection({
     const skipBlurClose = useRef(false);
 
     const peers = relatedTasks;
+    // Candidates leave out linked Tasks: offer none before the peers load.
+    const canAdd = canEdit && detailsState === "ready";
     const blockedBy = peers.filter(
         (peer) => peer.kind === "blocks" && peer.direction === "incoming"
     );
@@ -234,7 +243,7 @@ export function TaskLinksSection({
                         ? t("taskLinks.linkTitle")
                         : t("taskLinks.title")}
                 </h3>
-                {canEdit ? (
+                {canAdd ? (
                     open ? (
                         <Button
                             className="h-8 px-2 text-muted-foreground"
@@ -265,7 +274,7 @@ export function TaskLinksSection({
                 ) : undefined}
             </div>
 
-            {canEdit && open ? (
+            {canAdd && open ? (
                 <div className="flex flex-col gap-2" ref={addFormReference}>
                     <Select
                         onValueChange={(value) => {
@@ -404,7 +413,28 @@ export function TaskLinksSection({
                 </div>
             ) : undefined}
 
-            {peers.length === 0 && !open ? (
+            {detailsState === "loading" ? (
+                <div aria-busy="true" className="flex flex-col gap-1">
+                    <Skeleton className="h-8 w-full" />
+                    <Skeleton className="h-8 w-2/3" />
+                </div>
+            ) : detailsState === "error" ? (
+                <div className="flex flex-col items-start gap-2">
+                    <p className="text-ui text-destructive">
+                        {t("taskLinks.loadFailed")}
+                    </p>
+                    <Button
+                        onClick={() => {
+                            onRetryDetails();
+                        }}
+                        size="sm"
+                        type="button"
+                        variant="outline"
+                    >
+                        {t("taskLinks.retry")}
+                    </Button>
+                </div>
+            ) : peers.length === 0 && !open ? (
                 <p className="text-ui text-muted-foreground">
                     {t("taskLinks.empty")}
                 </p>

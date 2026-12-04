@@ -1,6 +1,7 @@
 import { type QueryClient, useQuery } from "@tanstack/react-query";
 
 import type { TaskDetails } from "@/entities/task";
+import type { TasksProvider } from "@/features/tasks/api/tasks-provider";
 
 import { taskKeys } from "@/entities/task";
 import { isGuest } from "@/features/guest-mode";
@@ -32,20 +33,36 @@ export function editTaskDescriptionOptimistically(
     return () => queryClient.invalidateQueries({ exact: true, queryKey });
 }
 
+/** The deep link's lookup of a Task by key, archived included. */
+export function taskByKeyQueryOptions(
+    provider: Pick<TasksProvider, "fetchTaskByKey">,
+    projectId: string,
+    taskKey: string
+) {
+    const key = taskKey.trim().toUpperCase();
+    return {
+        enabled: Boolean(projectId && key),
+        // Not kept once the route leaves: a link opened again resolves only
+        // from a fresh lookup, not a Task since deleted or moved. Invalidation
+        // would not do: an unwatched query serves its old data first.
+        gcTime: 0,
+        queryFn: () => provider.fetchTaskByKey(projectId, key),
+        queryKey: taskKeys.byKey(projectId, key),
+    };
+}
+
 /** A Task by key, archived included — the deep link's single lookup. */
 export function useTaskByKey(
     projectId: string,
     taskKey: string,
     enabled = true
 ) {
-    const provider = resolveTasksProvider(isGuest());
-    const key = taskKey.trim().toUpperCase();
-
-    return useQuery({
-        enabled: Boolean(projectId && key) && enabled,
-        queryFn: () => provider.fetchTaskByKey(projectId, key),
-        queryKey: taskKeys.byKey(projectId, key),
-    });
+    const options = taskByKeyQueryOptions(
+        resolveTasksProvider(isGuest()),
+        projectId,
+        taskKey
+    );
+    return useQuery({ ...options, enabled: options.enabled && enabled });
 }
 
 /**

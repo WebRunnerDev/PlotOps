@@ -636,7 +636,8 @@ export async function fetchTeamTasks(teamId: string): Promise<TeamTask[]> {
             .range(from, to)
     );
 
-    return rows.map((row) => mapDatabaseTeamTask(row, columns));
+    // Newest first: a Task created mid-read repeats a row on the next page.
+    return uniqueRowsById(rows).map((row) => mapDatabaseTeamTask(row, columns));
 }
 
 /**

@@ -1,11 +1,14 @@
 import { QueryClient, QueryObserver } from "@tanstack/react-query";
 import { describe, expect, it } from "vitest";
 
-import type { TaskDetails } from "@/entities/task";
+import type { TaskDetails, TaskKeyMatch } from "@/entities/task";
 
 import { taskKeys } from "@/entities/task";
 
-import { editTaskDescriptionOptimistically } from "./use-task-details";
+import {
+    editTaskDescriptionOptimistically,
+    taskByKeyQueryOptions,
+} from "./use-task-details";
 
 const key = taskKeys.details("project-1", "task-1");
 
@@ -61,5 +64,36 @@ describe("editTaskDescriptionOptimistically", () => {
             "<p>a</p>"
         );
         unsubscribe();
+    });
+});
+
+describe("taskByKeyQueryOptions", () => {
+    it("a deep link opened again does not resolve from the earlier lookup", async () => {
+        // The app's client: data counts as fresh for 30 s.
+        const queryClient = new QueryClient({
+            defaultOptions: { queries: { staleTime: 30_000 } },
+        });
+        let server: null | TaskKeyMatch = {
+            boardId: "board-1",
+            id: "task-1",
+            key: "TASK-1",
+        };
+        const options = taskByKeyQueryOptions(
+            { fetchTaskByKey: () => Promise.resolve(server) },
+            "project-1",
+            "task-1"
+        );
+
+        const first = new QueryObserver(queryClient, options);
+        const unsubscribe = first.subscribe(() => {});
+        await queryClient.refetchQueries({ queryKey: options.queryKey });
+        expect(first.getCurrentResult().data?.boardId).toBe("board-1");
+        unsubscribe();
+        // The route has navigated on; the Task is then deleted.
+        await new Promise((resolve) => setTimeout(resolve, 0));
+        server = null;
+
+        const second = new QueryObserver(queryClient, options);
+        expect(second.getCurrentResult().data).toBeUndefined();
     });
 });

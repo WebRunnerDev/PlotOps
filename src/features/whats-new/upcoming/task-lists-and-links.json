@@ -7,7 +7,7 @@
         },
         {
             "kind": "fixed",
-            "en": "A Task link opens archived Tasks too, and when the Task cannot be loaded it shows an error with a Try again button instead of loading forever.",
+            "en": "A link to a Task opens archived Tasks too, and when the Task cannot be loaded it shows an error with a Try again button instead of loading forever.",
             "ru": "Ссылка на задачу открывает и архивные задачи, а если задачу не удаётся загрузить, показывает ошибку с кнопкой «Повторить» вместо бесконечной загрузки."
         }
     ]

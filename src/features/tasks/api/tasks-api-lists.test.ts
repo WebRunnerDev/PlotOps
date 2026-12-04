@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import type {
     DatabaseBoardTask,
     DatabaseTaskBlockerLink,
+    DatabaseTeamTask,
 } from "./board-mappers";
 
 /** One PostgREST request the code under test built: table + chained calls. */
@@ -51,8 +52,13 @@ vi.mock("@/shared/api/supabase", () => ({
     supabase: { from: (table: string) => queryBuilder(table) },
 }));
 
-const { fetchBoardTasks, fetchProjectTasks, fetchTaskByKey, fetchTaskDetails } =
-    await import("./tasks-api");
+const {
+    fetchBoardTasks,
+    fetchProjectTasks,
+    fetchTaskByKey,
+    fetchTaskDetails,
+    fetchTeamTasks,
+} = await import("./tasks-api");
 
 function argumentsOf(request: Request, method: string): undefined | unknown[] {
     return request.calls.find((call) => call.method === method)?.args;
@@ -346,5 +352,43 @@ describe("fetchTaskByKey", () => {
         await expect(fetchTaskByKey("project-1", "TASK-1")).rejects.toEqual({
             message: "network down",
         });
+    });
+});
+
+function teamRow(index: number): DatabaseTeamTask {
+    return {
+        assignee: null,
+        board: { name: "Core" },
+        board_id: "board-1",
+        created_at: "2026-11-01T00:00:00.000Z",
+        deadline: null,
+        id: `task-${index}`,
+        priority: null,
+        project: { name: "Apollo" },
+        project_id: "project-1",
+        status: "todo",
+        task_key: `TASK-${index + 1}`,
+        task_type: "task",
+        title: `Task ${index + 1}`,
+    };
+}
+
+describe("fetchTeamTasks", () => {
+    it("lists a Task once when a new Task pushed it onto the next page mid-read", async () => {
+        const rows = Array.from({ length: 1000 }, (_, index) => teamRow(index));
+        respond = (request) => {
+            if (request.table !== "tasks") return paged(request, []);
+            const range = argumentsOf(request, "range") as [number, number];
+            // Newest first: a Task created mid-read shifts the last Task of
+            // page one onto page two.
+            return range[0] === 0
+                ? paged(request, rows)
+                : { data: [teamRow(999)], error: null };
+        };
+
+        const tasks = await fetchTeamTasks("team-1");
+
+        expect(tasks).toHaveLength(1000);
+        expect(new Set(tasks.map((task) => task.id)).size).toBe(1000);
     });
 });
