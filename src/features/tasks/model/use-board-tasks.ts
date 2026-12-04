@@ -584,17 +584,25 @@ export function useBoardTasks(projectId: string, boardId: string) {
         mutationFn: ({
             taskId,
         }: {
+            /**
+             * One delete of a bulk run: the run refreshes the archive and
+             * the Board once when it is over, so Tasks it hid up front do
+             * not come back from a refetch while the rest are deleted.
+             */
+            bulk?: boolean;
             rollback: TasksCacheRollback;
             taskId: string;
         }) => tasksProvider.deleteTaskRecord(taskId),
         onError: (_error, variables) => {
             variables.rollback();
+            if (variables.bulk) return;
             void queryClient.invalidateQueries({
                 queryKey: taskKeys.archived(projectId, boardId),
             });
         },
         onSettled: (_data, _error, variables) => {
             variables.rollback.settle();
+            if (variables.bulk) return;
             requestTasksRefresh(queryClient, projectId);
             void queryClient.invalidateQueries({
                 queryKey: taskKeys.archived(projectId, boardId),
@@ -737,6 +745,7 @@ export function useBoardTasks(projectId: string, boardId: string) {
                 gates,
                 (taskId) =>
                     deleteTaskMutation.mutateAsync({
+                        bulk: true,
                         rollback: rollbacks.get(taskId)!,
                         taskId,
                     }),
@@ -744,6 +753,12 @@ export function useBoardTasks(projectId: string, boardId: string) {
             );
         // Never tried, so no onError brought these back.
         for (const taskId of skipped) rollbacks.get(taskId)?.();
+        // Once for the whole run (each delete skipped its own refresh): a
+        // failed Task comes back to the archive list.
+        requestTasksRefresh(queryClient, projectId);
+        void queryClient.invalidateQueries({
+            queryKey: taskKeys.archived(projectId, boardId),
+        });
         return { done, errors, failed };
     };
 
