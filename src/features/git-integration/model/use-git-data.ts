@@ -305,7 +305,9 @@ export function usePullRequestReviewerCandidates(
 /**
  * Every commit of a Task across its Repositories — smart commits by Task
  * key, branch commits and the manually linked commit — as one list tagged
- * with the Repository. Shares cache keys with the single-Repository hooks.
+ * with the Repository. Shares cache keys with the single-Repository hooks,
+ * except branch commits: those carry the PR that stands in for a deleted
+ * branch.
  */
 export function useTaskCommits<R extends TaskCommitsRepository>({
     linkedCommitSha,
@@ -362,14 +364,12 @@ export function useTaskCommits<R extends TaskCommitsRepository>({
                               { branchName: branchName!, prNumber },
                               token!
                           ),
-                queryKey: [
-                    ...gitKeys.commits(
-                        authFingerprint,
-                        repoFullName,
-                        branchName ?? ""
-                    ),
-                    prNumber ?? null,
-                ] as const,
+                queryKey: gitKeys.linkedBranchCommits(
+                    authFingerprint,
+                    repoFullName,
+                    branchName ?? "",
+                    prNumber
+                ),
                 staleTime: 60_000,
             },
             {

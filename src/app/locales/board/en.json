@@ -903,6 +903,8 @@
         "refreshLinksHint": "Look on GitHub for open branches and pull requests that carry a task key and link them, and update linked pull requests that were merged or closed",
         "refreshLinksLinked_one": "Linked {{count}} Task by key",
         "refreshLinksLinked_other": "Linked {{count}} Tasks by key",
+        "refreshLinksUpdated_one": "Updated the pull request state of {{count}} Task",
+        "refreshLinksUpdated_other": "Updated the pull request state of {{count}} Tasks",
         "refreshLinksNone": "No new branches or pull requests with a task key",
         "refreshLinksUnavailable": "Some repositories could not be read. Check that the GitHub App is installed.",
         "refreshLinksFailed": "Could not check GitHub. Try again later.",

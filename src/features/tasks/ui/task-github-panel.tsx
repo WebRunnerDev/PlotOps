@@ -566,10 +566,21 @@ export function TaskGithubPanel({
             onSuccess: (result) => {
                 if (!result.configured) {
                     toast.error(t("github.refreshLinksNotConfigured"));
-                } else if (result.linked > 0) {
-                    toast.success(
-                        t("github.refreshLinksLinked", { count: result.linked })
-                    );
+                } else if (result.linked > 0 || result.updated > 0) {
+                    if (result.linked > 0) {
+                        toast.success(
+                            t("github.refreshLinksLinked", {
+                                count: result.linked,
+                            })
+                        );
+                    }
+                    if (result.updated > 0) {
+                        toast.success(
+                            t("github.refreshLinksUpdated", {
+                                count: result.updated,
+                            })
+                        );
+                    }
                 } else if (result.unavailable > 0) {
                     toast.warning(t("github.refreshLinksUnavailable"));
                 } else {

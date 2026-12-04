@@ -39,8 +39,15 @@ export type CreateBranchPayload = {
     repository?: { full_name?: string; id?: number };
 };
 
-/** `repository` limits the run to one Repository (backfill of one Project). */
-export type SyncOptions = { repository?: RepositoryReference };
+/**
+ * `repository` limits the run to one Repository (backfill of one Project).
+ * `stateOnly` replays a missed merge / close: only Tasks bound to the PR by
+ * number take its state, and no Task changes column (BUG-178).
+ */
+export type SyncOptions = {
+    repository?: RepositoryReference;
+    stateOnly?: boolean;
+};
 
 /**
  * `taskId` / `status` describe the first Task the event changed; `taskIds`
@@ -282,7 +289,7 @@ export async function syncMergedPullRequest(
     }
 
     return forEachRepository(supabase, event, log, options, (repository) =>
-        syncMergedInRepository(supabase, event, repository, log)
+        syncMergedInRepository(supabase, event, repository, log, options)
     );
 }
 
@@ -369,6 +376,8 @@ async function applyPrEvent(
         headRef: string;
         log: Log;
         match: TaskMatch;
+        /** False for a `stateOnly` replay: the Task keeps its column. */
+        mayMove: boolean;
         prUpdate: null | PrUpdate;
         repository: RepositoryReference;
         syncedReason: string;
@@ -390,7 +399,9 @@ async function applyPrEvent(
           ]
         : storedLinks;
 
-    const move = await planMove(supabase, task, links, log);
+    const move = input.mayMove
+        ? await planMove(supabase, task, links, log)
+        : undefined;
 
     if (!prUpdate && !move) {
         const reason = move === null ? "already_synced" : "pending_prs";
@@ -619,15 +630,26 @@ function readPullRequestEvent(
     };
 }
 
+/** A `stateOnly` replay touches only Tasks bound to the PR by number. */
+function replayableMatches(
+    matches: TaskMatch[],
+    options: SyncOptions
+): TaskMatch[] {
+    return options.stateOnly
+        ? matches.filter((match) => match.by === "pr")
+        : matches;
+}
+
 async function syncMergedInRepository(
     supabase: DatabaseClient,
     event: PullRequestEvent,
     repository: RepositoryReference,
-    log: Log
+    log: Log,
+    options: SyncOptions
 ): Promise<SyncResult> {
-    const matches = matchTasks(
-        await loadCandidateTasks(supabase, repository),
-        event
+    const matches = replayableMatches(
+        matchTasks(await loadCandidateTasks(supabase, repository), event),
+        options
     );
 
     return applyEach(matches, async (match) => {
@@ -660,6 +682,7 @@ async function syncMergedInRepository(
             headRef: event.headRef,
             log,
             match,
+            mayMove: !options.stateOnly,
             prUpdate:
                 binding === "linked" && match.link?.pr_state === "merged"
                     ? null
@@ -693,9 +716,12 @@ async function syncPrState(
         log,
         options,
         async (repository) => {
-            const matches = matchTasks(
-                await loadCandidateTasks(supabase, repository),
-                event
+            const matches = replayableMatches(
+                matchTasks(
+                    await loadCandidateTasks(supabase, repository),
+                    event
+                ),
+                options
             );
 
             return applyEach(matches, async (match) => {
@@ -715,6 +741,7 @@ async function syncPrState(
                     headRef: event.headRef,
                     log,
                     match,
+                    mayMove: !options.stateOnly,
                     prUpdate: plan.update,
                     repository,
                     syncedReason: sync.syncedReason,

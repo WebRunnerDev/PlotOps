@@ -57,13 +57,16 @@ export function stalePullNumbers(
     const open = new Set(openPulls.map((pr) => pr.number));
     const stale = new Set(
         tasks.flatMap((task) =>
-            task.git_links.flatMap((link) =>
-                link.pr_number != undefined &&
-                link.pr_state === "open" &&
-                !open.has(link.pr_number)
-                    ? [link.pr_number]
-                    : []
-            )
+            // matchTasks skips archived Tasks, so their links never heal.
+            task.archived_at == undefined
+                ? task.git_links.flatMap((link) =>
+                      link.pr_number != undefined &&
+                      link.pr_state === "open" &&
+                      !open.has(link.pr_number)
+                          ? [link.pr_number]
+                          : []
+                  )
+                : []
         )
     );
     return [...stale].toSorted((a, b) => b - a).slice(0, MAX_STALE_PULLS);
