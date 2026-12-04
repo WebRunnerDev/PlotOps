@@ -19,6 +19,8 @@ describe("useSprintMutations moveTasks rollback seam", () => {
         expect(body.indexOf("showSprintMembershipMove(")).toBeGreaterThan(-1);
         expect(body.indexOf("context?.rollback()")).toBeGreaterThan(-1);
         expect(body.indexOf("setQueryData(")).toBe(-1);
-        expect(body.indexOf("cancelQueries(")).toBeGreaterThan(-1);
+        // showSprintMembershipMove cancels the Board fetch itself; a second
+        // cancel here would only repeat it.
+        expect(body.indexOf("cancelQueries(")).toBe(-1);
     });
 });

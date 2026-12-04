@@ -103,18 +103,15 @@ export function useSprintMutations(projectId: string, boardId: string) {
         mutationFn: (updates) => provider.assignTasksToSprint(updates),
         // Undo only this move: another edit still in flight stays (#444 CL-3).
         onError: (_error, _updates, context) => context?.rollback(),
-        onMutate: async (updates) => {
-            await queryClient.cancelQueries({
-                queryKey: taskKeys.board(projectId, boardId),
-            });
-            const rollback = showSprintMembershipMove(
+        // showSprintMembershipMove cancels the Board fetch before its edit.
+        onMutate: (updates) => ({
+            rollback: showSprintMembershipMove(
                 queryClient,
                 projectId,
                 boardId,
                 updates
-            );
-            return { rollback };
-        },
+            ),
+        }),
         onSettled: () => {
             invalidateSprintBoardCaches(queryClient, projectId, boardId);
         },
