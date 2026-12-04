@@ -93,6 +93,7 @@ function TaskDeepLinkRoute() {
                     {t("fields.taskLinkLoadFailed")}
                 </p>
                 <Button
+                    disabled={projectsQuery.isFetching || lookup.isFetching}
                     onClick={() => {
                         if (projectsQuery.error) void projectsQuery.refetch();
                         if (lookup.error) void lookup.refetch();

@@ -126,10 +126,12 @@ async function fetchParentReferences(
  * blockers of `blockerScope`.
  */
 async function mapListTaskRows(
-    rows: DatabaseBoardTask[],
+    pagedRows: DatabaseBoardTask[],
     blockerScope?: BlockerScope
 ): Promise<Task[]> {
-    if (rows.length === 0) return [];
+    if (pagedRows.length === 0) return [];
+    // Offset pages can repeat a row that moved while they were read.
+    const rows = uniqueRowsById(pagedRows);
     const missing = parentIdsMissingFromRows(rows);
     const [extraParents, blockers] = await Promise.all([
         fetchParentReferences(missing),
@@ -161,6 +163,16 @@ function projectScopeOf(
 ): BlockerScope | undefined {
     const projectId = rows[0]?.project_id;
     return projectId ? { projectId } : undefined;
+}
+
+/** First copy of each row id, in order. */
+function uniqueRowsById<T extends { id: string }>(rows: readonly T[]): T[] {
+    const seen = new Set<string>();
+    return rows.filter((row) => {
+        if (seen.has(row.id)) return false;
+        seen.add(row.id);
+        return true;
+    });
 }
 
 /**
@@ -612,9 +624,8 @@ export async function fetchTeamTasks(teamId: string): Promise<TeamTask[]> {
         ])
     );
 
-    const rows: DatabaseTeamTask[] = [];
-    for (let from = 0; ; from += LIST_PAGE_SIZE) {
-        const { data, error } = await supabase
+    const rows = await fetchAllPages<DatabaseTeamTask>((from, to) =>
+        supabase
             .from("tasks")
             .select(TEAM_TASK_SELECT)
             .eq("project.team_id", teamId)
@@ -622,13 +633,8 @@ export async function fetchTeamTasks(teamId: string): Promise<TeamTask[]> {
             .neq("task_type", "epic")
             .order("created_at", { ascending: false })
             .order("id", { ascending: true })
-            .range(from, from + LIST_PAGE_SIZE - 1);
-        if (error) throw error;
-
-        const page = (data ?? []) as DatabaseTeamTask[];
-        rows.push(...page);
-        if (page.length < LIST_PAGE_SIZE) break;
-    }
+            .range(from, to)
+    );
 
     return rows.map((row) => mapDatabaseTeamTask(row, columns));
 }

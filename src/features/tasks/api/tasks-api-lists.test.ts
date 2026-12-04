@@ -132,6 +132,25 @@ describe("fetchBoardTasks", () => {
         ]);
     });
 
+    it("lists a Task once when it moved into the next page mid-read", async () => {
+        const rows = Array.from({ length: 1000 }, (_, index) =>
+            boardRow(index)
+        );
+        respond = (request) => {
+            if (request.table !== "tasks") return paged(request, []);
+            const range = argumentsOf(request, "range") as [number, number];
+            // The last Task of page one shows up again on page two.
+            return range[0] === 0
+                ? paged(request, rows)
+                : { data: [boardRow(999)], error: null };
+        };
+
+        const { tasks } = await fetchBoardTasks("board-1");
+
+        expect(tasks).toHaveLength(1000);
+        expect(new Set(tasks.map((task) => task.id)).size).toBe(1000);
+    });
+
     it("selects no Description and no Task Link embeds", async () => {
         respond = (request) =>
             request.table === "tasks"

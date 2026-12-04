@@ -1251,7 +1251,7 @@ export function useBoardTasks(projectId: string, boardId: string) {
                     ? Object.assign(
                           () => {
                               rollback();
-                              restoreDescription();
+                              void restoreDescription();
                           },
                           { settle: rollback.settle }
                       )
