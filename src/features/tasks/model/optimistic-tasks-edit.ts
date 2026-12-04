@@ -61,14 +61,7 @@ export function editTasksOptimistically(
     queryClient: QueryClient,
     projectId: string,
     boardId: string,
-    updater: (current: BoardTasksCache) => BoardTasksCache,
-    options?: {
-        /**
-         * Where the edit started when it was already partly shown (a drag
-         * gesture previews each step): the rollback returns to this cache.
-         */
-        since?: BoardTasksCache;
-    }
+    updater: (current: BoardTasksCache) => BoardTasksCache
 ): TasksCacheRollback {
     const queryKey = taskKeys.board(projectId, boardId);
     const current = queryClient.getQueryData<BoardTasksCache>(queryKey);
@@ -80,32 +73,36 @@ export function editTasksOptimistically(
 
     const after = updater(current);
     queryClient.setQueryData(queryKey, after);
-    return tasksCacheRollback(
-        queryClient,
-        projectId,
-        boardId,
-        options?.since ?? current,
-        after
-    );
+    return tasksCacheRollback(queryClient, projectId, boardId, current, after);
 }
 
 /**
  * For an edit already shown step by step (a drag gesture's previews): cancel
  * the Board's in-flight fetch so it cannot land on the shown edit, and return
  * a rollback to `since`, where the edit started.
+ *
+ * `shown` is `since` with only this edit applied, when other changes landed
+ * in the cache while it was shown (a drag gesture knows its own moves): the
+ * rollback undoes only what differs between the two. Default: the cache now.
  */
 export function holdOptimisticEdit(
     queryClient: QueryClient,
     projectId: string,
     boardId: string,
-    since: BoardTasksCache
+    since: BoardTasksCache,
+    shown?: BoardTasksCache
 ): TasksCacheRollback {
-    return editTasksOptimistically(
+    const queryKey = taskKeys.board(projectId, boardId);
+    const current = queryClient.getQueryData<BoardTasksCache>(queryKey);
+    if (!current) return NO_ROLLBACK;
+
+    void queryClient.cancelQueries({ exact: true, queryKey });
+    return tasksCacheRollback(
         queryClient,
         projectId,
         boardId,
-        (current) => current,
-        { since }
+        since,
+        shown ?? current
     );
 }
 

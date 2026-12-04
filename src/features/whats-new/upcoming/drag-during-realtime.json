@@ -1,0 +1,9 @@
+{
+    "changes": [
+        {
+            "kind": "fixed",
+            "en": "Dragging a Task on the Board while a teammate or an agent edits other Tasks no longer loses your drop: their changes appear after you drop, and only the Tasks you dragged are saved in your name.",
+            "ru": "Перетаскивание задачи на доске, пока коллега или агент правит другие задачи, больше не теряет ваш перенос: их изменения появляются после того, как вы отпустите карточку, а от вашего имени сохраняются только задачи, которые вы перетащили."
+        }
+    ]
+}

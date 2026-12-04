@@ -25,7 +25,7 @@ describe("useBoardTasks Parent Task Done/archive/delete gates", () => {
         // Empty-gesture commit (Done refusal never staged a preview) must
         // still clear the per-gesture toast latch for the next drag.
         expect(source).toMatch(
-            /commitTaskDragGesture: \(\) => \{[\s\S]*dragDoneRefusalToasted\.current = false;[\s\S]*if \(!previousCache\) return;/
+            /commitTaskDragGesture: \(\) => \{[\s\S]*dragDoneRefusalToasted\.current = false;[\s\S]*commitDragGesture\(\);/
         );
         expect(source).toMatch(/persistTaskMoves/);
         expect(domain).toMatch(/subtasks\.doneRefused/);
