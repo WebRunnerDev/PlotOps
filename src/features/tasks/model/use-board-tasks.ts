@@ -195,7 +195,8 @@ export function useBoardTasks(projectId: string, boardId: string) {
                     : "Failed to move task"
             );
         },
-        onSettled: () => {
+        onSettled: (_data, _error, variables) => {
+            variables.rollback.settle();
             invalidateTaskActivity(queryClient);
             // Guest has no Realtime — invalidate immediately.
             // Authenticated: coalesce with Realtime echo so drop animation
@@ -296,6 +297,7 @@ export function useBoardTasks(projectId: string, boardId: string) {
             );
         },
         onSettled: (_data, _error, variables) => {
+            variables.rollback.settle();
             requestTasksRefresh(queryClient, projectId);
             invalidateTaskActivity(queryClient);
             // Stake enroll (ADR 0028) mutates task_watchers / Guest sandbox —
@@ -337,7 +339,8 @@ export function useBoardTasks(projectId: string, boardId: string) {
                     : "Failed to update task status"
             );
         },
-        onSettled: () => {
+        onSettled: (_data, _error, variables) => {
+            variables.rollback.settle();
             requestTasksRefresh(queryClient, projectId);
             invalidateTaskActivity(queryClient);
         },
@@ -589,7 +592,8 @@ export function useBoardTasks(projectId: string, boardId: string) {
                 queryKey: taskKeys.archived(projectId, boardId),
             });
         },
-        onSettled: () => {
+        onSettled: (_data, _error, variables) => {
+            variables.rollback.settle();
             requestTasksRefresh(queryClient, projectId);
             void queryClient.invalidateQueries({
                 queryKey: taskKeys.archived(projectId, boardId),
@@ -614,7 +618,8 @@ export function useBoardTasks(projectId: string, boardId: string) {
                 queryKey: taskKeys.archived(projectId, boardId),
             });
         },
-        onSettled: (_data, _error, { taskIds }) => {
+        onSettled: (_data, _error, { rollback, taskIds }) => {
+            rollback.settle();
             requestTasksRefresh(queryClient, projectId);
             void queryClient.invalidateQueries({
                 queryKey: taskKeys.archived(projectId, boardId),
@@ -721,7 +726,7 @@ export function useBoardTasks(projectId: string, boardId: string) {
         const { done, errors, failed, skipped } =
             await runEachSettledChildrenFirst(uniqueIds, gates, (taskId) =>
                 deleteTaskMutation.mutateAsync({
-                    rollback: () => rollbacks.get(taskId)?.(),
+                    rollback: rollbacks.get(taskId)!,
                     taskId,
                 })
             );

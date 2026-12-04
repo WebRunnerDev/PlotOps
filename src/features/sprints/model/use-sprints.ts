@@ -112,7 +112,8 @@ export function useSprintMutations(projectId: string, boardId: string) {
                 updates
             ),
         }),
-        onSettled: () => {
+        onSettled: (_data, _error, _updates, context) => {
+            context?.rollback.settle();
             invalidateSprintBoardCaches(queryClient, projectId, boardId);
         },
     });

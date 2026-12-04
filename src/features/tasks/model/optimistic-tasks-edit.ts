@@ -4,10 +4,41 @@ import type { BoardTasksCache, Task } from "@/entities/task";
 
 import { taskKeys } from "@/entities/task";
 
-/** Undo one optimistic edit of a Board's Tasks cache. */
-export type TasksCacheRollback = () => void;
+/** One optimistic edit of a Board's Tasks cache, while its write is in flight. */
+export interface TasksCacheRollback {
+    /** The write failed: undo this edit. */
+    (): void;
+    /** The write went through: nothing to undo, forget the edit. */
+    settle: () => void;
+}
 
-const NO_ROLLBACK: TasksCacheRollback = () => {};
+const NO_ROLLBACK: TasksCacheRollback = Object.assign(() => {}, {
+    settle: () => {},
+});
+
+/**
+ * An edit whose write is still in flight. `handedDown` holds values an
+ * earlier edit's rollback passed on: this edit started from that edit's
+ * optimistic value, so when it fails too it goes back past it, to the
+ * value that earlier edit started from.
+ */
+type InFlightEdit = {
+    after: BoardTasksCache;
+    before: BoardTasksCache;
+    handedDown: {
+        fields: Map<string, Map<keyof Task, unknown>>;
+        positions: Map<string, number | undefined>;
+    };
+};
+
+/** In-flight edits per Board cache, oldest first. */
+const inFlightEdits = new WeakMap<QueryClient, Map<string, InFlightEdit[]>>();
+
+/** Changes this edit could not undo: something changed them since. */
+type Overwritten = {
+    fields: Array<{ key: keyof Task; taskId: string }>;
+    positions: string[];
+};
 
 /**
  * Optimistic edit of one Board's Tasks cache, for writes that must show before
@@ -74,6 +105,93 @@ export function holdOptimisticEdit(
     );
 }
 
+function boardEdits(queryClient: QueryClient, queryKey: readonly unknown[]) {
+    let byBoard = inFlightEdits.get(queryClient);
+    if (!byBoard) {
+        byBoard = new Map();
+        inFlightEdits.set(queryClient, byBoard);
+    }
+    const hash = JSON.stringify(queryKey);
+    let edits = byBoard.get(hash);
+    if (!edits) {
+        edits = [];
+        byBoard.set(hash, edits);
+    }
+    return {
+        edits,
+        forget: (edit: InFlightEdit) => {
+            const index = edits.indexOf(edit);
+            if (index === -1) return;
+            edits.splice(index, 1);
+            if (edits.length === 0) byBoard.delete(hash);
+        },
+    };
+}
+
+/**
+ * A failed edit whose change a later in-flight edit overwrote: that later
+ * edit started from this edit's value, which the server refused. Pass it
+ * this edit's own starting value, so if it fails too it goes back to that.
+ * A later value that did not start from this edit's (a refetch landed in
+ * between) gets nothing.
+ */
+function handDown(
+    failed: InFlightEdit,
+    later: readonly InFlightEdit[],
+    overwritten: Overwritten
+) {
+    for (const { key, taskId } of overwritten.fields) {
+        const failedValue = taskIn(failed.after, taskId)?.[key];
+        const next = later.find((edit) => {
+            const before = taskIn(edit.before, taskId);
+            const after = taskIn(edit.after, taskId);
+            return (
+                before !== undefined &&
+                after !== undefined &&
+                !Object.is(before[key], after[key]) &&
+                Object.is(before[key], failedValue)
+            );
+        });
+        if (!next) continue;
+        let handed = next.handedDown.fields.get(taskId);
+        if (!handed) {
+            handed = new Map();
+            next.handedDown.fields.set(taskId, handed);
+        }
+        handed.set(key, restoredField(failed, taskId, key));
+    }
+
+    for (const taskId of overwritten.positions) {
+        const failedPosition = failed.after.taskPositions.get(taskId);
+        const next = later.find((edit) => {
+            const before = edit.before.taskPositions.get(taskId);
+            return (
+                before !== edit.after.taskPositions.get(taskId) &&
+                before === failedPosition
+            );
+        });
+        next?.handedDown.positions.set(
+            taskId,
+            restoredPosition(failed, taskId)
+        );
+    }
+}
+
+/** What this edit restores a field to: a value handed down, or `before`. */
+function restoredField(edit: InFlightEdit, taskId: string, key: keyof Task) {
+    const handed = edit.handedDown.fields.get(taskId);
+    if (handed?.has(key)) return handed.get(key);
+    const before = edit.before.tasks.find((task) => task.id === taskId);
+    return before?.[key];
+}
+
+function restoredPosition(edit: InFlightEdit, taskId: string) {
+    const { positions } = edit.handedDown;
+    return positions.has(taskId)
+        ? positions.get(taskId)
+        : edit.before.taskPositions.get(taskId);
+}
+
 /**
  * Put back each Task `before` had and this edit removed, if it is still
  * absent: after the nearest Task that preceded it in `before`.
@@ -102,7 +220,13 @@ function restoreRemovedTasks(
     return restored;
 }
 
-function revertTaskFields(current: Task, before: Task, after: Task): Task {
+function revertTaskFields(
+    current: Task,
+    before: Task,
+    after: Task,
+    edit: InFlightEdit,
+    overwritten: Overwritten
+): Task {
     const keys = new Set([
         ...Object.keys(before),
         ...Object.keys(after),
@@ -110,12 +234,16 @@ function revertTaskFields(current: Task, before: Task, after: Task): Task {
     let next: Task | undefined;
     for (const key of keys) {
         if (Object.is(before[key], after[key])) continue;
-        if (!Object.is(current[key], after[key])) continue;
+        if (!Object.is(current[key], after[key])) {
+            overwritten.fields.push({ key, taskId: current.id });
+            continue;
+        }
         next ??= { ...current };
-        if (before[key] === undefined) {
+        const restored = restoredField(edit, current.id, key);
+        if (restored === undefined) {
             delete next[key];
         } else {
-            (next as Record<keyof Task, unknown>)[key] = before[key];
+            (next as Record<keyof Task, unknown>)[key] = restored;
         }
     }
     return next ?? current;
@@ -123,9 +251,10 @@ function revertTaskFields(current: Task, before: Task, after: Task): Task {
 
 function revertTasksCacheEdit(
     current: BoardTasksCache,
-    before: BoardTasksCache,
-    after: BoardTasksCache
+    edit: InFlightEdit,
+    overwritten: Overwritten
 ): BoardTasksCache {
+    const { after, before } = edit;
     const beforeById = new Map(before.tasks.map((task) => [task.id, task]));
     const afterById = new Map(after.tasks.map((task) => [task.id, task]));
 
@@ -134,7 +263,13 @@ function revertTasksCacheEdit(
         const beforeTask = beforeById.get(task.id);
         const afterTask = afterById.get(task.id);
         if (!beforeTask || !afterTask || beforeTask === afterTask) return task;
-        const reverted = revertTaskFields(task, beforeTask, afterTask);
+        const reverted = revertTaskFields(
+            task,
+            beforeTask,
+            afterTask,
+            edit,
+            overwritten
+        );
         if (reverted !== task) tasksChanged = true;
         return reverted;
     });
@@ -145,14 +280,18 @@ function revertTasksCacheEdit(
     for (const [id, afterPosition] of after.taskPositions) {
         const beforePosition = before.taskPositions.get(id);
         if (beforePosition === afterPosition) continue;
-        if (current.taskPositions.get(id) !== afterPosition) continue;
+        if (current.taskPositions.get(id) !== afterPosition) {
+            overwritten.positions.push(id);
+            continue;
+        }
         if (taskPositions === current.taskPositions) {
             taskPositions = new Map(current.taskPositions);
         }
-        if (beforePosition === undefined) {
+        const restored = restoredPosition(edit, id);
+        if (restored === undefined) {
             taskPositions.delete(id);
         } else {
-            taskPositions.set(id, beforePosition);
+            taskPositions.set(id, restored);
         }
     }
     // Positions this edit removed (with their Tasks), if still absent.
@@ -172,6 +311,10 @@ function revertTasksCacheEdit(
     return { taskPositions, tasks: tasksChanged ? tasks : current.tasks };
 }
 
+function taskIn(cache: BoardTasksCache, taskId: string) {
+    return cache.tasks.find((task) => task.id === taskId);
+}
+
 /**
  * Rollback for an edit already in the cache: `before` is the cache it started
  * from, `after` the cache it produced (a drag gesture builds it over several
@@ -179,6 +322,10 @@ function revertTasksCacheEdit(
  * `before`, unless something else changed it since (a later edit or a
  * refetch): that newer value stays. A Task this edit removed comes back,
  * with its position, unless something put it back already.
+ *
+ * Two in-flight edits of one field (low → high → urgent): when the first
+ * fails, the second's rollback is told to go back to "low", since "high"
+ * was refused. `settle` (the write went through) forgets the edit.
  */
 function tasksCacheRollback(
     queryClient: QueryClient,
@@ -187,13 +334,29 @@ function tasksCacheRollback(
     before: BoardTasksCache,
     after: BoardTasksCache
 ): TasksCacheRollback {
-    return () => {
-        const queryKey = taskKeys.board(projectId, boardId);
-        const current = queryClient.getQueryData<BoardTasksCache>(queryKey);
-        if (!current) return;
-        queryClient.setQueryData(
-            queryKey,
-            revertTasksCacheEdit(current, before, after)
-        );
+    const queryKey = taskKeys.board(projectId, boardId);
+    const edit: InFlightEdit = {
+        after,
+        before,
+        handedDown: { fields: new Map(), positions: new Map() },
     };
+    const { edits, forget } = boardEdits(queryClient, queryKey);
+    edits.push(edit);
+
+    const rollback = () => {
+        const current = queryClient.getQueryData<BoardTasksCache>(queryKey);
+        if (current) {
+            const overwritten: Overwritten = { fields: [], positions: [] };
+            queryClient.setQueryData(
+                queryKey,
+                revertTasksCacheEdit(current, edit, overwritten)
+            );
+            const index = edits.indexOf(edit);
+            if (index !== -1) {
+                handDown(edit, edits.slice(index + 1), overwritten);
+            }
+        }
+        forget(edit);
+    };
+    return Object.assign(rollback, { settle: () => forget(edit) });
 }

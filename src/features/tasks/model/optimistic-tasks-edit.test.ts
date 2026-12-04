@@ -53,6 +53,14 @@ function task(id: string, overrides: Partial<Task> = {}): Task {
     };
 }
 
+/** Priority low → high (first edit) → urgent (second), both in flight. */
+function twoEdits() {
+    const kit = setup([task("a", { priority: "low" })]);
+    const first = kit.edit("a", { priority: "high" });
+    const second = kit.edit("a", { priority: "urgent" });
+    return { ...kit, first, second };
+}
+
 describe("editTasksOptimistically", () => {
     it("shows the edit at once", () => {
         const { edit, taskById } = setup();
@@ -92,6 +100,77 @@ describe("editTasksOptimistically", () => {
         failed();
 
         expect(taskById("a")?.title).toBe("Renamed twice");
+    });
+
+    describe("two edits of one field in flight (low → high → urgent)", () => {
+        it("both fail, the first one first: the server's value comes back", () => {
+            const { first, second, taskById } = twoEdits();
+
+            first();
+            expect(taskById("a")?.priority).toBe("urgent");
+            second();
+
+            expect(taskById("a")?.priority).toBe("low");
+        });
+
+        it("both fail, the second one first: the server's value comes back", () => {
+            const { first, second, taskById } = twoEdits();
+
+            second();
+            first();
+
+            expect(taskById("a")?.priority).toBe("low");
+        });
+
+        it("the first goes through, the second fails: the first one's value stays", () => {
+            const { first, second, taskById } = twoEdits();
+
+            first.settle();
+            second();
+
+            expect(taskById("a")?.priority).toBe("high");
+        });
+
+        it("a refetch between them stays when both fail", () => {
+            const { edit, queryClient, read, taskById } = setup([
+                task("a", { priority: "low" }),
+            ]);
+            const first = edit("a", { priority: "high" });
+            queryClient.setQueryData<BoardTasksCache>(boardKey, {
+                ...read(),
+                tasks: [task("a", { priority: "medium" })],
+            });
+            const second = edit("a", { priority: "urgent" });
+
+            first();
+            second();
+
+            expect(taskById("a")?.priority).toBe("medium");
+        });
+
+        it("a failed move hands its starting place down to the next move", () => {
+            const { queryClient, read } = setup([task("a"), task("b")]);
+            const moveTo = (position: number) =>
+                editTasksOptimistically(
+                    queryClient,
+                    projectId,
+                    boardId,
+                    (current) => ({
+                        ...current,
+                        taskPositions: new Map([
+                            ...current.taskPositions,
+                            ["a", position],
+                        ]),
+                    })
+                );
+            const first = moveTo(5);
+            const second = moveTo(9);
+
+            first();
+            second();
+
+            expect(read().taskPositions.get("a")).toBe(0);
+        });
     });
 
     it("rolling back clears a field the edit set", () => {
