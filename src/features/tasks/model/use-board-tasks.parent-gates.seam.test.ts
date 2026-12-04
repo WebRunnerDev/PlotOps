@@ -19,7 +19,7 @@ describe("useBoardTasks Parent Task Done/archive/delete gates", () => {
         expect(source).toMatch(/toastTaskDoneRefusal/);
         expect(source).toMatch(/PARENT_GATE_TOAST_KEY/);
         expect(source).toMatch(
-            /const moveTasksToColumn = \([\s\S]*taskDoneRefusal[\s\S]*toastTaskDoneRefusal[\s\S]*return;[\s\S]*setTasksCache/
+            /const moveTasksToColumn = \([\s\S]*taskDoneRefusal[\s\S]*toastTaskDoneRefusal[\s\S]*return;[\s\S]*applyMoveResult\(result, persist\)/
         );
         expect(source).toMatch(/dragDoneRefusalToasted/);
         // Empty-gesture commit (Done refusal never staged a preview) must
@@ -38,9 +38,31 @@ describe("useBoardTasks Parent Task Done/archive/delete gates", () => {
         expect(source).toMatch(
             /const archiveTasks = async[\s\S]*concurrentIds[\s\S]*assertParentArchiveLegal[\s\S]*archiveTaskMutation\.mutateAsync/
         );
-        expect(source).toMatch(
-            /const deleteTasks = async[\s\S]*concurrentIds[\s\S]*orderTaskIdsChildrenFirst[\s\S]*deleteTaskMutation\.mutateAsync/
+    });
+
+    it("bulk delete goes on past a failed Task, Subtasks first (#453)", () => {
+        const source = read("src/features/tasks/model/use-board-tasks.ts");
+        const start = source.indexOf("const deleteTasks = async");
+        const end = source.indexOf("const restoreTasks", start);
+        expect(start, "deleteTasks").toBeGreaterThan(-1);
+        const body = source.slice(start, end);
+
+        const gate = body.indexOf("parentDeleteRefusalError(");
+        const hide = body.indexOf("hideTaskForDelete(");
+        const run = body.indexOf("runEachSettledChildrenFirst(");
+        const write = body.indexOf("deleteTaskMutation.mutateAsync(", run);
+        expect(gate, "refused before any request").toBeGreaterThan(-1);
+        expect(hide, "a refused Task is not hidden").toBeGreaterThan(gate);
+        expect(run, "settled, Subtasks first").toBeGreaterThan(hide);
+        // A refused Parent Task fails on its own; the rest go on.
+        expect(body.indexOf("assertParentDeleteLegal(")).toBe(-1);
+        expect(body.indexOf("refuse:", run)).toBeGreaterThan(run);
+        expect(write, "each delete inside the settled run").toBeGreaterThan(
+            run
         );
+        // A Parent Task skipped because its Subtask failed comes back too.
+        expect(body.indexOf("of skipped)", run)).toBeGreaterThan(run);
+        expect(body.indexOf("for (const [index, taskId] of")).toBe(-1);
     });
 
     it("board locales include Parent Task gate toasts in en and ru", () => {

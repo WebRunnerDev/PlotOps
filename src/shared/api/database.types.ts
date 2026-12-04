@@ -416,6 +416,16 @@ export type Database = {
         Args: { p_label_id: string; p_target_project_id: string }
         Returns: undefined
       }
+      move_task_tree_to_board: {
+        Args: {
+          p_subtasks?: Json
+          p_target_board_id: string
+          p_target_sprint_id?: string
+          p_target_status: string
+          p_task_id: string
+        }
+        Returns: undefined
+      }
       notification_always_on_kinds: { Args: never; Returns: string[] }
       notification_kind_search_text: {
         Args: { p_kind: string }

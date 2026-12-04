@@ -3,8 +3,6 @@ import type { ReactNode } from "react";
 
 import { createContext, useContext } from "react";
 
-import type { Task } from "@/entities/task";
-
 /** The part of a Sprint the Task drawer and Board moves read. */
 export type TaskBoardSprint = {
     id: string;
@@ -18,18 +16,6 @@ export type TaskBoardSprint = {
  * through this port instead of importing `@/features/sprints`.
  */
 export type TaskSprintsPort = {
-    /**
-     * After Tasks moved to another Board, put them into a Draft or Active
-     * Sprint there. Rejects when that Sprint is not Draft/Active on the Board.
-     */
-    assignMovedTasksToSprint: (input: {
-        guest: boolean;
-        targetBoardId: string;
-        targetSprintId: string;
-        /** Active Tasks of the target Board, moved Tasks included. */
-        targetTasks: Task[];
-        taskIds: string[];
-    }) => Promise<void>;
     /** Refresh Sprint and Board Task caches after Sprint membership changed. */
     invalidateBoardSprints: (
         queryClient: QueryClient,
@@ -42,14 +28,8 @@ export type TaskSprintsPort = {
 
 const EMPTY_SPRINTS: TaskBoardSprint[] = [];
 
-/** Without a provider: no Sprints, and a move into a Sprint fails loudly. */
+/** Without a provider: no Sprints. */
 const noSprintsPort: TaskSprintsPort = {
-    assignMovedTasksToSprint: () =>
-        Promise.reject(
-            new Error(
-                "TaskSprintsPortProvider is missing: Sprints are not wired"
-            )
-        ),
     invalidateBoardSprints: () => {},
     useBoardSprints: () => ({ data: EMPTY_SPRINTS }),
 };

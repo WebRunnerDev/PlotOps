@@ -83,6 +83,14 @@ export const PARENT_GATE_TOAST_KEY: Record<
     subtasks_exist: "subtasks.deleteRefused",
 };
 
+/**
+ * move_task_tree_to_board (and Guest) refuse a Board move whose Subtask list
+ * leaves out an active Subtask on the source Board: the caller's list was
+ * stale (#444 CL-4).
+ */
+const SUBTASK_LEFT_BEHIND_ERROR =
+    "Every Subtask on the source Board must move with the Task";
+
 export const TASK_DONE_ERROR: Record<TaskDoneRefusal, string> = {
     incomplete_subtasks: PARENT_GATE_ERROR.incomplete_subtasks,
     open_blocker: "A Task cannot enter Done while an open blocker exists",
@@ -130,10 +138,8 @@ export function assertParentDeleteLegal(
     tasks: readonly ParentGateTask[],
     options?: ParentGateBatchOptions
 ): void {
-    const reason = parentDeleteRefusal(taskId, tasks, options);
-    if (reason) {
-        throw new Error(PARENT_GATE_ERROR[reason]);
-    }
+    const refusal = parentDeleteRefusalError(taskId, tasks, options);
+    if (refusal) throw refusal;
 }
 
 export function assertParentDoneLegal(
@@ -253,6 +259,19 @@ export function parentDeleteRefusal(
     return null;
 }
 
+/**
+ * The client delete gate's refusal as the error the server sends for it
+ * (`parentGateRefusalFromError` reads both), or undefined when legal.
+ */
+export function parentDeleteRefusalError(
+    taskId: string,
+    tasks: readonly ParentGateTask[],
+    options?: ParentGateBatchOptions
+): Error | undefined {
+    const reason = parentDeleteRefusal(taskId, tasks, options);
+    return reason ? new Error(PARENT_GATE_ERROR[reason]) : undefined;
+}
+
 export function parentDoneRefusal(
     taskId: string,
     tasks: readonly ParentGateTask[]
@@ -312,6 +331,20 @@ export function parentLinkRefusal(
     }
 
     return null;
+}
+
+/** True when a Board move was refused because its Subtask list was stale. */
+export function subtaskLeftBehindFromError(error: unknown): boolean {
+    const message =
+        typeof error === "string"
+            ? error
+            : typeof error === "object" &&
+                error !== null &&
+                "message" in error &&
+                typeof error.message === "string"
+              ? error.message
+              : "";
+    return message.includes(SUBTASK_LEFT_BEHIND_ERROR);
 }
 
 export function subtasksOf<T extends { parentId?: string }>(

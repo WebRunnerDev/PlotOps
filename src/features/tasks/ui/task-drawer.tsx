@@ -71,11 +71,13 @@ import {
 } from "@/features/tasks/lib/format-task-copy-text";
 import { remapTaskStatusForBoard } from "@/features/tasks/lib/remap-task-status-for-board";
 import { resolveCachedTaskBoardId } from "@/features/tasks/lib/resolve-cached-task-board-id";
+import { resolveDescriptionCommit } from "@/features/tasks/lib/resolve-description-commit";
 import { resolveTaskDrawerPlacement } from "@/features/tasks/lib/resolve-task-drawer-placement";
 import { gitTabRepositories } from "@/features/tasks/lib/task-git-links";
 import {
     PARENT_GATE_TOAST_KEY,
     parentGateRefusalFromError,
+    subtaskLeftBehindFromError,
     subtasksOf,
     taskDoneRefusalFromError,
 } from "@/features/tasks/lib/task-structure";
@@ -151,7 +153,6 @@ import {
     SelectTrigger,
 } from "@/shared/shadcn/ui/select";
 import { Textarea } from "@/shared/shadcn/ui/textarea";
-import { isRichTextWithinLimit } from "@/shared/ui/rich-text-editor/content";
 import { copyRichTextToClipboard } from "@/shared/ui/rich-text-editor/copy-rich-text";
 
 /** Mobile: bottom sheet (swipe down + snap). Desktop: same shell, two-column body at md+. */
@@ -393,6 +394,11 @@ export function TaskDrawer({
     const drawerBodyReference = useRef<HTMLDivElement>(null);
     const drawerSurfaceWheelReference = useRef<HTMLDivElement>(null);
     const descriptionEditorReference = useRef<RichTextEditorHandle>(null);
+    /**
+     * The person changed the Description since it was opened or last saved.
+     * A ref, not state: a blur can commit in the same turn as the edit.
+     */
+    const descriptionEditedReference = useRef(false);
     const taskSwapEpoch = useTasksUiStore((state) => state.taskSwapEpoch);
     const taskSwapFromId = useTasksUiStore((state) => state.taskSwapFromId);
     const clearTaskSwap = useTasksUiStore((state) => state.clearTaskSwap);
@@ -429,6 +435,7 @@ export function TaskDrawer({
         setDescription(task.description ?? "");
         setTitleDirty(false);
         setDescriptionDirty(false);
+        descriptionEditedReference.current = false;
     }, [task?.id]);
 
     useEffect(() => {
@@ -670,20 +677,30 @@ export function TaskDrawer({
             (await descriptionEditorReference.current?.waitForIdle()) ??
             description;
         const current = task.description ?? "";
-        if (next === current) {
-            setDescriptionDirty(false);
-            return;
-        }
-        if (!isRichTextWithinLimit(next, TASK_DESCRIPTION_MAX_LENGTH)) {
+        const commit = resolveDescriptionCommit({
+            current,
+            edited: descriptionEditedReference.current,
+            maxLength: TASK_DESCRIPTION_MAX_LENGTH,
+            next,
+        });
+        descriptionEditedReference.current = false;
+        setDescriptionDirty(false);
+        if (commit.kind === "unchanged") return;
+        if (commit.kind === "too_long") {
             toast.error(t("fields.descriptionTooLong"));
             setDescription(current);
-            setDescriptionDirty(false);
             return;
         }
-        setDescriptionDirty(false);
-        updateTaskDetails(task.id, {
-            description: next.length > 0 ? next : null,
-        });
+        updateTaskDetails(task.id, { description: commit.description });
+    };
+
+    /**
+     * A #Task mention clicked in the Description: save the text being edited
+     * first, since opening the other Task resets the draft (#444 CL-5).
+     */
+    const openMentionedTask = async (taskId: string) => {
+        await commitDescription();
+        selectTask(taskId);
     };
 
     const handleArchive = async () => {
@@ -817,6 +834,12 @@ export function TaskDrawer({
             const doneReason = taskDoneRefusalFromError(error);
             if (doneReason) {
                 toastTaskDoneRefusal(t, doneReason);
+                return;
+            }
+            if (subtaskLeftBehindFromError(error)) {
+                // The move refetched the Boards on failure: the dialog now
+                // counts the Subtasks that will move.
+                toast.error(t("boards.taskMoveSubtasksChanged"));
                 return;
             }
             const reason = parentGateRefusalFromError(error);
@@ -1093,6 +1116,7 @@ export function TaskDrawer({
                                                         void commitDescription();
                                                     },
                                                     onChange: (value) => {
+                                                        descriptionEditedReference.current = true;
                                                         setDescriptionDirty(
                                                             true
                                                         );
@@ -1101,7 +1125,9 @@ export function TaskDrawer({
                                                     onTaskMentionClick: (
                                                         taskId
                                                     ) => {
-                                                        selectTask(taskId);
+                                                        void openMentionedTask(
+                                                            taskId
+                                                        );
                                                     },
                                                     onUploadImage: canEdit
                                                         ? (file) =>

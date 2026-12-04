@@ -1,0 +1,34 @@
+{
+    "changes": [
+        {
+            "kind": "fixed",
+            "en": "Moving a Task to another Board moves it with its Subtasks on the same Board and into the chosen Sprint all at once, or not at all if something refuses the move.",
+            "ru": "Перенос задачи на другую доску переносит её вместе с подзадачами с той же доски и в выбранный спринт целиком, а если что-то мешает переносу, не переносит ничего."
+        },
+        {
+            "kind": "fixed",
+            "en": "A failed edit on the Board or in the Backlog (such as moving a Task into a Sprint) now undoes only that edit, and Tasks no longer jump back while a change is saving.",
+            "ru": "Неудачная правка на доске или в бэклоге (например, перенос задачи в спринт) теперь отменяет только себя, а задачи больше не прыгают назад, пока изменение сохраняется."
+        },
+        {
+            "kind": "fixed",
+            "en": "Clicking a #Task mention while editing a Description saves your text before opening that Task.",
+            "ru": "Клик по #упоминанию задачи во время редактирования описания сохраняет текст, прежде чем открыть ту задачу."
+        },
+        {
+            "kind": "fixed",
+            "en": "Closing a Task or clicking a #Task mention no longer saves a Description you did not edit, so it adds no Activity entry or Notifications.",
+            "ru": "Закрытие задачи или клик по #упоминанию задачи больше не сохраняет описание, которое вы не меняли, поэтому не появляется запись в активности и уведомления."
+        },
+        {
+            "kind": "fixed",
+            "en": "After you sign out in one tab, your other tabs go to the sign-in page instead of showing stale data.",
+            "ru": "После выхода в одной вкладке остальные вкладки переходят на страницу входа, а не показывают устаревшие данные."
+        },
+        {
+            "kind": "fixed",
+            "en": "Restoring or deleting several archived Tasks goes on past one that fails and tells you how many went through, naming a Parent Task that cannot be deleted while it has Subtasks; the ones that failed stay selected.",
+            "ru": "Восстановление или удаление нескольких задач из архива не останавливается на той, что не проходит, и сообщает, сколько задач обработано, называя родительскую задачу, которую нельзя удалить, пока у неё есть подзадачи; не прошедшие остаются выбранными."
+        }
+    ]
+}

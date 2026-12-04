@@ -25,6 +25,49 @@ describe("useBoardTasks mutation error + clear seams", () => {
         expect(source).toMatch(/previousCache/);
     });
 
+    it("rolls back only the failed archive / delete, not by a whole-Board reload", () => {
+        const source = readModel("use-board-tasks.ts");
+
+        for (const name of ["archiveTaskMutation", "deleteTaskMutation"]) {
+            const onError = new RegExp(
+                String.raw`const ${name} = useMutation\(\{[\s\S]*?onError: \([^)]*\) => \{([\s\S]*?)\n {8}\},`
+            ).exec(source)?.[1];
+            expect(onError, name).toMatch(/variables\.rollback\(\)/);
+            expect(onError, name).not.toMatch(/requestTasksRefresh/);
+        }
+    });
+
+    it("refetches after a drag cancelled with Escape", () => {
+        const source = readModel("use-board-tasks.ts");
+
+        const head = "rollbackTaskDragGesture: () => {";
+        const start = source.indexOf(head);
+        expect(start, head).toBeGreaterThan(-1);
+        // The method closes at the first "}," indented like its own first line.
+        const lineStart = source.lastIndexOf("\n", start) + 1;
+        const indent = source.slice(lineStart, start);
+        const end = source.indexOf(`\n${indent}},`, start);
+        expect(end, "end of rollbackTaskDragGesture").toBeGreaterThan(start);
+        const body = source.slice(start + head.length, end);
+
+        const restore = body.indexOf("setQueryData(");
+        const restoredFrom = body.indexOf("previousCache", restore);
+        const refresh = body.indexOf(
+            "requestTasksRefresh(queryClient, projectId);"
+        );
+        expect(restore, "setQueryData restore").toBeGreaterThan(-1);
+        const restoreEnd = body.indexOf(");", restore);
+        expect(restoredFrom, "restore from previousCache").toBeGreaterThan(
+            restore
+        );
+        expect(restoreEnd, "previousCache inside setQueryData").toBeGreaterThan(
+            restoredFrom
+        );
+        expect(refresh, "refresh after the restore").toBeGreaterThan(
+            restoreEnd
+        );
+    });
+
     it("coalesces Realtime + move settle invalidation to avoid duplicate drag animation", () => {
         const source = readModel("use-board-tasks.ts");
 

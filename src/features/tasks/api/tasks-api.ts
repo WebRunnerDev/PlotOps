@@ -12,6 +12,7 @@ import type {
 } from "@/entities/task";
 import type { BoardColumn } from "@/features/boards";
 import type { ProjectLabel } from "@/features/labels";
+import type { TaskTreeMove } from "@/features/tasks/api/tasks-provider";
 
 import { parseTaskEstimate } from "@/entities/task";
 import { fetchBoardColumnIds } from "@/features/boards";
@@ -514,48 +515,26 @@ export async function fetchTeamTasks(teamId: string): Promise<TeamTask[]> {
     return rows.map((row) => mapDatabaseTeamTask(row, columns));
 }
 
-export async function moveTaskToBoard(
-    taskId: string,
-    targetBoardId: string,
-    targetStatus: TaskStatus
-) {
-    const columnIds = await fetchBoardColumnIds(targetBoardId);
-    if (columnIds.length === 0) {
-        throw new Error("Target board has no columns");
-    }
-    if (!columnIds.includes(targetStatus)) {
-        throw new Error("Target column is not on the destination board");
-    }
-
-    const { data: existing, error: existingError } = await supabase
-        .from("tasks")
-        .select("position")
-        .eq("board_id", targetBoardId)
-        .eq("status", targetStatus)
-        .is("archived_at", null)
-        .order("position", { ascending: false })
-        .limit(1);
-
-    if (existingError) throw existingError;
-
-    const position = (existing?.[0]?.position ?? -1) + 1;
-
-    const { error } = await supabase
-        .from("tasks")
-        .update({
-            board_id: targetBoardId,
-            position,
-            // Explicit null so board-move clears membership in the UPDATE
-            // target list (scope events + tasks_sprint_guard).
-            sprint_id: null,
-            sprint_position: null,
-            status: targetStatus,
-        })
-        .eq("id", taskId);
+/**
+ * Board move of a Task and its Subtasks (and, optionally, into a Sprint there)
+ * in one transaction: `move_task_tree_to_board`. Only `tasks` rows change —
+ * Git links stay keyed by Task (ADR 0035).
+ */
+export async function moveTaskTreeToBoard(input: TaskTreeMove) {
+    const { error } = await supabase.rpc("move_task_tree_to_board", {
+        p_subtasks: asJson(
+            input.subtasks.map((subtask) => ({
+                id: subtask.taskId,
+                status: subtask.status,
+            }))
+        ),
+        p_target_board_id: input.targetBoardId,
+        p_target_sprint_id: input.targetSprintId ?? undefined,
+        p_target_status: input.targetStatus,
+        p_task_id: input.taskId,
+    });
 
     if (error) throw error;
-
-    return { status: targetStatus };
 }
 
 export async function persistTaskMoves(

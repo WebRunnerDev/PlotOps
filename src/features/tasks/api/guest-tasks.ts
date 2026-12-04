@@ -1103,38 +1103,116 @@ export const guestTasksProvider: TasksProvider = {
             });
     },
 
-    async moveTaskToBoard(taskId, targetBoardId, targetStatus) {
+    async moveTaskTreeToBoard({
+        subtasks,
+        targetBoardId,
+        targetSprintId,
+        targetStatus,
+        taskId,
+    }) {
+        // One sandbox write: a refused step leaves every Task where it was.
         updateGuestSandbox((sandbox) => {
+            const parent = sandbox.tasks.find(
+                (item) => item.id === taskId && isActiveTask(item)
+            );
+            if (!parent) {
+                throw new Error("Task not found");
+            }
             const board = sandbox.boards.find(
                 (item) => item.id === targetBoardId
             );
-            if (!board) {
-                throw new Error("Target board not found");
+            if (board?.projectId !== parent.projectId) {
+                throw new Error("Target Board not found");
             }
-            if (!board.columns.some((column) => column.id === targetStatus)) {
+            if (targetSprintId) {
+                const sprint = sandbox.sprints.find(
+                    (item) => item.id === targetSprintId
+                );
+                if (
+                    sprint?.boardId !== targetBoardId ||
+                    (sprint.state !== "draft" && sprint.state !== "active")
+                ) {
+                    throw new Error(
+                        "Target Sprint must be a Draft or Active Sprint on the destination Board"
+                    );
+                }
+            }
+
+            const moves = [
+                { status: targetStatus, taskId },
+                ...subtasks.map((subtask) => {
+                    const stored = findTaskOrThrow(
+                        sandbox.tasks,
+                        subtask.taskId
+                    );
+                    if (stored.parentId !== taskId || !isActiveTask(stored)) {
+                        throw new Error("Task is not a Subtask of this Task");
+                    }
+                    return subtask;
+                }),
+            ];
+            if (new Set(moves.map((move) => move.taskId)).size < moves.length) {
+                throw new Error("A Task is listed more than once");
+            }
+            const listedIds = new Set(moves.map((move) => move.taskId));
+            if (
+                sandbox.tasks.some(
+                    (item) =>
+                        item.parentId === taskId &&
+                        item.boardId === parent.boardId &&
+                        isActiveTask(item) &&
+                        !listedIds.has(item.id)
+                )
+            ) {
                 throw new Error(
-                    "Target column is not on the destination board"
+                    "Every Subtask on the source Board must move with the Task"
                 );
             }
 
-            const task = findTaskOrThrow(sandbox.tasks, taskId);
-            assertDoneMoveLegal(sandbox, taskId, targetStatus, targetBoardId);
-            const columnTasks = sandbox.tasks.filter(
-                (item) =>
-                    item.boardId === targetBoardId &&
-                    item.status === targetStatus &&
-                    item.id !== taskId &&
-                    isActiveTask(item)
+            for (const move of moves) {
+                if (
+                    !board.columns.some((column) => column.id === move.status)
+                ) {
+                    throw new Error(
+                        "Target column is not on the destination Board"
+                    );
+                }
+                const task = findTaskOrThrow(sandbox.tasks, move.taskId);
+                assertDoneMoveLegal(
+                    sandbox,
+                    move.taskId,
+                    move.status,
+                    targetBoardId
+                );
+                const columnTasks = sandbox.tasks.filter(
+                    (item) =>
+                        item.boardId === targetBoardId &&
+                        item.status === move.status &&
+                        item.id !== move.taskId &&
+                        isActiveTask(item)
+                );
+
+                task.boardId = targetBoardId;
+                task.status = move.status;
+                task.position = maxPositionAmong(columnTasks) + 1;
+                delete task.sprintId;
+                delete task.sprintPosition;
+            }
+
+            if (!targetSprintId) return;
+            let sprintPosition = maxSprintPositionAmong(
+                sandbox.tasks.filter(
+                    (item) =>
+                        item.sprintId === targetSprintId && isActiveTask(item)
+                )
             );
-
-            task.boardId = targetBoardId;
-            task.status = targetStatus;
-            task.position = maxPositionAmong(columnTasks) + 1;
-            delete task.sprintId;
-            delete task.sprintPosition;
+            for (const move of moves) {
+                const task = findTaskOrThrow(sandbox.tasks, move.taskId);
+                sprintPosition += 1;
+                task.sprintId = targetSprintId;
+                task.sprintPosition = sprintPosition;
+            }
         });
-
-        return { status: targetStatus };
     },
 
     async persistTaskMoves(boardId, updates) {
