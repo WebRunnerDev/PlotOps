@@ -49,8 +49,8 @@ export async function runEachSettled(
  * Subtask runs before its Parent Task. A Parent Task whose Subtask failed is
  * not tried, since the server refuses to delete a Parent Task while Subtasks
  * exist: it counts as failed and is listed in `skipped`. So does an id
- * `refuse` (the client gate) returns an error for, with that error; the
- * rest go on.
+ * `refuse` (the client gate) returns an error for, with that error (checked
+ * first, so the gate's reason wins over "a Subtask failed"); the rest go on.
  */
 export async function runEachSettledChildrenFirst(
     ids: readonly string[],
@@ -64,6 +64,12 @@ export async function runEachSettledChildrenFirst(
     const outcome = await runEachSettled(
         orderTaskIdsChildrenFirst(ids, tasks),
         async (id) => {
+            const refusal = options?.refuse?.(id);
+            if (refusal !== undefined) {
+                skipped.push(id);
+                failed.add(id);
+                throw refusal;
+            }
             const subtaskFailed = [...failed].some(
                 (failedId) => parentIdById.get(failedId) === id
             );
@@ -73,12 +79,6 @@ export async function runEachSettledChildrenFirst(
                 throw new Error(
                     "Skipped: a Subtask of this Parent Task failed"
                 );
-            }
-            const refusal = options?.refuse?.(id);
-            if (refusal !== undefined) {
-                skipped.push(id);
-                failed.add(id);
-                throw refusal;
             }
             try {
                 return await step(id);

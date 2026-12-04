@@ -117,4 +117,21 @@ describe("runEachSettledChildrenFirst (bulk delete, #453)", () => {
         expect(outcome.errors.get("parent")).toBe(refusal);
         expect(outcome.skipped).toEqual(["parent"]);
     });
+
+    it("a Parent Task the client gate refuses fails with the gate's error even when its selected Subtask failed", async () => {
+        const refusal = new Error("refused by the client gate");
+
+        const outcome = await runEachSettledChildrenFirst(
+            ["parent", "child_1"],
+            tasks,
+            async (id) => {
+                if (id === "child_1") throw new Error("delete failed");
+            },
+            { refuse: (id) => (id === "parent" ? refusal : undefined) }
+        );
+
+        expect(outcome.failed.toSorted()).toEqual(["child_1", "parent"]);
+        expect(outcome.errors.get("parent")).toBe(refusal);
+        expect(outcome.skipped).toEqual(["parent"]);
+    });
 });

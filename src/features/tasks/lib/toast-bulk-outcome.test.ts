@@ -36,6 +36,10 @@ const RESTORE_KEYS: BulkOutcomeToastKeys = {
     partly: "archive.restoredPartly",
 };
 
+function parentDeleteRefused() {
+    return new Error("A Parent Task cannot be deleted while Subtasks exist");
+}
+
 function translator(lng: "en" | "ru") {
     const instance = i18next.createInstance();
     void instance.init({
@@ -197,5 +201,98 @@ describe("toastBulkOutcome", () => {
             "Could not delete this task",
             undefined
         );
+    });
+
+    describe("names the refused Parent Tasks by key (#453)", () => {
+        const keys: Record<string, string> = {
+            a: "WEB-1",
+            b: "WEB-2",
+            c: "WEB-3",
+            d: "WEB-4",
+            e: "WEB-5",
+            other: "WEB-9",
+        };
+        const taskKey = (id: string) => keys[id];
+
+        it("one refused Parent Task", () => {
+            toastBulkOutcome(
+                translator("en"),
+                {
+                    done: ["other"],
+                    errors: new Map([["a", parentDeleteRefused()]]),
+                    failed: ["a"],
+                },
+                DELETE_KEYS,
+                { taskKey }
+            );
+
+            expect(toastWarning).toHaveBeenCalledWith(
+                "Deleted 1 of 2 tasks. 1 could not be deleted and stays selected.",
+                {
+                    description:
+                        "A Parent Task cannot be deleted while Subtasks exist: WEB-1",
+                }
+            );
+        });
+
+        it("several: the first three, then how many more, in English and Russian", () => {
+            const outcome = {
+                done: [],
+                errors: new Map<string, unknown>([
+                    ["a", parentDeleteRefused()],
+                    ["b", parentDeleteRefused()],
+                    ["c", parentDeleteRefused()],
+                    ["d", parentDeleteRefused()],
+                    ["e", parentDeleteRefused()],
+                    ["other", new Error("network down")],
+                ]),
+                failed: ["a", "b", "c", "d", "e", "other"],
+            };
+
+            toastBulkOutcome(translator("en"), outcome, DELETE_KEYS, {
+                taskKey,
+            });
+            toastBulkOutcome(translator("ru"), outcome, DELETE_KEYS, {
+                taskKey,
+            });
+
+            expect(toastError).toHaveBeenNthCalledWith(
+                1,
+                "Could not delete 6 tasks",
+                {
+                    description:
+                        "A Parent Task cannot be deleted while Subtasks exist: WEB-1, WEB-2, WEB-3 and 2 more",
+                }
+            );
+            expect(toastError).toHaveBeenNthCalledWith(
+                2,
+                "Не удалось удалить 6 задач",
+                {
+                    description:
+                        "Родительскую задачу нельзя удалить, пока существуют подзадачи: WEB-1, WEB-2, WEB-3 и ещё 2",
+                }
+            );
+        });
+
+        it("a refused Parent Task whose key is unknown leaves only the reason", () => {
+            toastBulkOutcome(
+                translator("en"),
+                {
+                    done: [],
+                    errors: new Map([["unknown", parentDeleteRefused()]]),
+                    failed: ["unknown"],
+                },
+                DELETE_KEYS,
+                { taskKey }
+            );
+
+            expect(toastError).toHaveBeenCalledWith(
+                "Could not delete this task",
+                {
+                    description:
+                        "A Parent Task cannot be deleted while Subtasks exist",
+                }
+            );
+        });
     });
 });

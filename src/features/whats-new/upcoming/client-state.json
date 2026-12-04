@@ -27,8 +27,8 @@
         },
         {
             "kind": "fixed",
-            "en": "Restoring or deleting several archived Tasks goes on past one that fails and tells you how many went through; the ones that failed stay selected.",
-            "ru": "Восстановление или удаление нескольких задач из архива не останавливается на той, что не проходит, и сообщает, сколько задач обработано; не прошедшие остаются выбранными."
+            "en": "Restoring or deleting several archived Tasks goes on past one that fails and tells you how many went through, naming a Parent Task that cannot be deleted while it has Subtasks; the ones that failed stay selected.",
+            "ru": "Восстановление или удаление нескольких задач из архива не останавливается на той, что не проходит, и сообщает, сколько задач обработано, называя родительскую задачу, которую нельзя удалить, пока у неё есть подзадачи; не прошедшие остаются выбранными."
         }
     ]
 }

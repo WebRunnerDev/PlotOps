@@ -580,6 +580,14 @@ export function useBoardTasks(projectId: string, boardId: string) {
         },
     });
 
+    /** After a delete (or a bulk run of them): the Board and the archive. */
+    const refreshAfterDelete = () => {
+        requestTasksRefresh(queryClient, projectId);
+        void queryClient.invalidateQueries({
+            queryKey: taskKeys.archived(projectId, boardId),
+        });
+    };
+
     const deleteTaskMutation = useMutation({
         mutationFn: ({
             taskId,
@@ -594,19 +602,13 @@ export function useBoardTasks(projectId: string, boardId: string) {
             taskId: string;
         }) => tasksProvider.deleteTaskRecord(taskId),
         onError: (_error, variables) => {
+            // onSettled refreshes the archive, failed or not.
             variables.rollback();
-            if (variables.bulk) return;
-            void queryClient.invalidateQueries({
-                queryKey: taskKeys.archived(projectId, boardId),
-            });
         },
         onSettled: (_data, _error, variables) => {
             variables.rollback.settle();
             if (variables.bulk) return;
-            requestTasksRefresh(queryClient, projectId);
-            void queryClient.invalidateQueries({
-                queryKey: taskKeys.archived(projectId, boardId),
-            });
+            refreshAfterDelete();
         },
     });
 
@@ -696,8 +698,12 @@ export function useBoardTasks(projectId: string, boardId: string) {
             boardId,
             [taskId]
         );
+        const archivedKey = taskKeys.archived(projectId, boardId);
+        // A fetch in flight (a restore's refresh) read the archive before
+        // this hide: cancel it, so it cannot bring the Task back.
+        void queryClient.cancelQueries({ exact: true, queryKey: archivedKey });
         void queryClient.setQueryData<Task[]>(
-            taskKeys.archived(projectId, boardId),
+            archivedKey,
             (current) =>
                 current?.filter((task) => task.id !== taskId) ?? current
         );
@@ -743,22 +749,31 @@ export function useBoardTasks(projectId: string, boardId: string) {
             await runEachSettledChildrenFirst(
                 uniqueIds,
                 gates,
-                (taskId) =>
-                    deleteTaskMutation.mutateAsync({
+                (taskId) => {
+                    const rollback = rollbacks.get(taskId);
+                    // Only a refused Task is not hidden, and `refuse` stops
+                    // it before this step.
+                    if (!rollback) {
+                        throw (
+                            refusals.get(taskId) ??
+                            new Error(
+                                `Task ${taskId} was not hidden for delete`
+                            )
+                        );
+                    }
+                    return deleteTaskMutation.mutateAsync({
                         bulk: true,
-                        rollback: rollbacks.get(taskId)!,
+                        rollback,
                         taskId,
-                    }),
+                    });
+                },
                 { refuse: (taskId) => refusals.get(taskId) }
             );
         // Never tried, so no onError brought these back.
         for (const taskId of skipped) rollbacks.get(taskId)?.();
         // Once for the whole run (each delete skipped its own refresh): a
         // failed Task comes back to the archive list.
-        requestTasksRefresh(queryClient, projectId);
-        void queryClient.invalidateQueries({
-            queryKey: taskKeys.archived(projectId, boardId),
-        });
+        refreshAfterDelete();
         return { done, errors, failed };
     };
 

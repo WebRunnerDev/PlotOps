@@ -43,11 +43,12 @@ describe("bulk delete outcome (#453)", () => {
         expect(
             after.indexOf("setSelectedIds(new Set(outcome.failed))")
         ).toBeGreaterThan(-1);
-        expect(
-            after.indexOf(
-                "toastBulkOutcome(t, outcome, BULK_DELETE_TOAST_KEYS)"
-            )
-        ).toBeGreaterThan(-1);
+        const toastAt = after.indexOf(
+            "toastBulkOutcome(t, outcome, BULK_DELETE_TOAST_KEYS, {"
+        );
+        expect(toastAt, "toastBulkOutcome").toBeGreaterThan(-1);
+        // The toast names a refused Parent Task by its key.
+        expect(after.indexOf("taskKey:", toastAt)).toBeGreaterThan(toastAt);
 
         const keys = source.slice(
             source.indexOf("const BULK_DELETE_TOAST_KEYS"),

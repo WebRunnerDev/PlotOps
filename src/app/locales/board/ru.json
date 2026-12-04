@@ -247,6 +247,8 @@
         "doneRefused": "Родительскую задачу нельзя перенести в Done, пока подзадачи не в Done",
         "archiveRefused": "Родительскую задачу нельзя архивировать, пока есть активные подзадачи",
         "deleteRefused": "Родительскую задачу нельзя удалить, пока существуют подзадачи",
+        "refusedTasks": "{{reason}}: {{keys}}",
+        "refusedTasksAndMore": "{{reason}}: {{keys}} и ещё {{more}}",
         "hideToggle": "Скрыть подзадачи",
         "showToggle": "Показать подзадачи",
         "progressBadge": "{{done}}/{{total}} в Done"

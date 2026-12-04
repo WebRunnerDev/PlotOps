@@ -205,10 +205,15 @@ export function BoardArchiveDialog({
 
             // Goes on past a Task that fails; those stay selected to retry.
             const { ids } = deleteTarget;
+            const keyById = new Map(
+                archived.map((task) => [task.id, task.key])
+            );
             const outcome = await deleteTasks(ids);
             setSelectedIds(new Set(outcome.failed));
             setDeleteTarget(null);
-            toastBulkOutcome(t, outcome, BULK_DELETE_TOAST_KEYS);
+            toastBulkOutcome(t, outcome, BULK_DELETE_TOAST_KEYS, {
+                taskKey: (id) => keyById.get(id),
+            });
         } catch (error) {
             const reason = parentGateRefusalFromError(error);
             toast.error(

@@ -19,27 +19,31 @@ export type BulkOutcomeToastKeys = {
     partly: string;
 };
 
+type Translate = (key: string, options?: Record<string, unknown>) => string;
+
+/** How many refused Parent Tasks the toast names before "and N more". */
+const NAMED_REFUSED_TASKS = 3;
+
 /**
  * Report a bulk action in one toast: success when every Task went through,
  * an error when none did, a warning with the counts when some failed. When
- * the server refused a Parent Task (its Subtask may be one the client never
- * loaded), the toast says so in its description.
+ * a Parent Task was refused (by the client gate, or by the server: its
+ * Subtask may be one the client never loaded), the toast says why in its
+ * description and names the refused Parent Tasks by key (`taskKey` looks
+ * them up; ids it does not know go unnamed).
  */
 export function toastBulkOutcome(
-    translate: (key: string, options?: Record<string, unknown>) => string,
+    translate: Translate,
     { done, errors, failed }: BulkOutcome,
-    keys: BulkOutcomeToastKeys
+    keys: BulkOutcomeToastKeys,
+    options?: { taskKey?: (id: string) => string | undefined }
 ): void {
     if (failed.length === 0) {
         toast.success(translate(keys.done, { count: done.length }));
         return;
     }
-    const refusal = [...errors.values()]
-        .map((error) => parentGateRefusalFromError(error))
-        .find((reason) => reason !== null);
-    const details = refusal
-        ? { description: translate(PARENT_GATE_TOAST_KEY[refusal]) }
-        : undefined;
+    const description = refusalDescription(translate, errors, options?.taskKey);
+    const details = description ? { description } : undefined;
     if (done.length === 0) {
         toast.error(
             failed.length === 1
@@ -58,4 +62,33 @@ export function toastBulkOutcome(
         }),
         details
     );
+}
+
+/** Why Parent Tasks were refused, naming them; undefined if none was. */
+function refusalDescription(
+    translate: Translate,
+    errors: BulkOutcome["errors"],
+    taskKey: ((id: string) => string | undefined) | undefined
+): string | undefined {
+    const refusals = [...errors].flatMap(([id, error]) => {
+        const reason = parentGateRefusalFromError(error);
+        return reason ? [{ id, reason }] : [];
+    });
+    const first = refusals[0];
+    if (!first) return undefined;
+    const reason = translate(PARENT_GATE_TOAST_KEY[first.reason]);
+    const taskKeys = refusals
+        .filter((refusal) => refusal.reason === first.reason)
+        .map((refusal) => taskKey?.(refusal.id))
+        .filter((key) => key !== undefined);
+    if (taskKeys.length === 0) return reason;
+    const named = taskKeys.slice(0, NAMED_REFUSED_TASKS).join(", ");
+    const more = taskKeys.length - NAMED_REFUSED_TASKS;
+    return more > 0
+        ? translate("subtasks.refusedTasksAndMore", {
+              keys: named,
+              more,
+              reason,
+          })
+        : translate("subtasks.refusedTasks", { keys: named, reason });
 }
