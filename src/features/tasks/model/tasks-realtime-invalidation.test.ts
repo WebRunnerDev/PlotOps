@@ -1,10 +1,19 @@
+import { QueryClient, QueryObserver } from "@tanstack/react-query";
 import { describe, expect, it, vi } from "vitest";
 
+import type { BoardTasksCache, Task } from "@/entities/task";
+
+import { taskKeys } from "@/entities/task";
+
+import { invalidateTasksSlice } from "./board-query-cache";
 import { createTasksRealtimeInvalidationController } from "./tasks-realtime-invalidation";
 
 const noopCancel = () => {};
 
-function harness(options: { invalidate: () => Promise<unknown> | void }) {
+function harness(options: {
+    invalidate: () => Promise<unknown> | void;
+    pendingMoveCount?: () => number;
+}) {
     let clock = 0;
     const timers: Array<{
         at: number;
@@ -17,7 +26,7 @@ function harness(options: { invalidate: () => Promise<unknown> | void }) {
         invalidate: options.invalidate,
         maxWaitMs: 1000,
         now: () => clock,
-        pendingMoveCount: () => 0,
+        pendingMoveCount: options.pendingMoveCount ?? (() => 0),
         schedule: (callback, ms) => {
             const id = nextId++;
             timers.push({ at: clock + ms, callback, id });
@@ -204,4 +213,167 @@ describe("createTasksRealtimeInvalidationController", () => {
             expect(invalidate).not.toHaveBeenCalled();
         });
     });
+
+    describe("during a drag", () => {
+        it("keeps a Realtime event from overwriting the drag preview until the drop", async () => {
+            const projectId = "proj_1";
+            const boardKey = taskKeys.board(projectId, "board_1");
+            const server = [boardTask("a"), boardTask("b")];
+            const queryClient = new QueryClient();
+            const observer = new QueryObserver(queryClient, {
+                queryFn: () =>
+                    Promise.resolve(
+                        tasksCache(server.map((item) => ({ ...item })))
+                    ),
+                queryKey: boardKey,
+            });
+            const unsubscribe = observer.subscribe(() => {});
+            const read = (id: string) =>
+                queryClient
+                    .getQueryData<BoardTasksCache>(boardKey)
+                    ?.tasks.find((item) => item.id === id);
+            await vi.waitFor(() => expect(read("a")).toBeDefined());
+            const { advance, controller } = harness({
+                invalidate: () => invalidateTasksSlice(queryClient, projectId),
+            });
+
+            const release = controller.holdForDrag();
+            // The drag preview: Task a over the Done column.
+            queryClient.setQueryData<BoardTasksCache>(boardKey, (current) =>
+                tasksCache(
+                    current!.tasks.map((item) =>
+                        item.id === "a" ? { ...item, status: "done" } : item
+                    )
+                )
+            );
+            // A colleague renames Task b meanwhile.
+            server[1] = { ...server[1]!, title: "Renamed by a colleague" };
+            controller.requestInvalidation();
+            advance(1000);
+            await settle();
+
+            expect(read("a")?.status).toBe("done");
+            expect(read("b")?.title).toBe("Title b");
+
+            release();
+            advance(250);
+            await vi.waitFor(() =>
+                expect(read("b")?.title).toBe("Renamed by a colleague")
+            );
+            unsubscribe();
+            controller.dispose();
+        });
+
+        it("holds a refresh that was already waiting when the drag started", () => {
+            const invalidate = vi.fn();
+            const { advance, controller } = harness({ invalidate });
+
+            controller.requestInvalidation();
+            const release = controller.holdForDrag();
+            advance(1000);
+            expect(invalidate).not.toHaveBeenCalled();
+
+            release();
+            advance(250);
+            expect(invalidate).toHaveBeenCalledOnce();
+        });
+
+        it("refreshes nothing after a drag no event came in during", () => {
+            const invalidate = vi.fn();
+            const { advance, controller } = harness({ invalidate });
+
+            controller.holdForDrag()();
+            advance(1000);
+
+            expect(invalidate).not.toHaveBeenCalled();
+        });
+
+        it("leaves the refresh to the drop's move when it is still saving", () => {
+            const invalidate = vi.fn();
+            let pendingMoves = 0;
+            const { advance, controller } = harness({
+                invalidate,
+                pendingMoveCount: () => pendingMoves,
+            });
+
+            const release = controller.holdForDrag();
+            controller.requestInvalidation();
+            pendingMoves = 1; // the drop's move mutation started
+            release();
+            advance(1000);
+            expect(invalidate).not.toHaveBeenCalled();
+
+            controller.onMoveSettled();
+            advance(250);
+            expect(invalidate).toHaveBeenCalledOnce();
+        });
+
+        it("holds the refresh of an earlier drop that settles during the next drag", () => {
+            const invalidate = vi.fn();
+            const { advance, controller } = harness({ invalidate });
+
+            const release = controller.holdForDrag();
+            controller.onMoveSettled();
+            advance(1000);
+            expect(invalidate).not.toHaveBeenCalled();
+
+            release();
+            advance(250);
+            expect(invalidate).toHaveBeenCalledOnce();
+        });
+
+        it("releasing twice does not end another drag's hold", () => {
+            const invalidate = vi.fn();
+            const { advance, controller } = harness({ invalidate });
+
+            const first = controller.holdForDrag();
+            const second = controller.holdForDrag();
+            first();
+            first();
+            controller.requestInvalidation();
+            advance(1000);
+            expect(invalidate).not.toHaveBeenCalled();
+
+            second();
+            advance(250);
+            expect(invalidate).toHaveBeenCalledOnce();
+        });
+
+        it("runs a held refresh when the Board is left mid-drag", () => {
+            const invalidate = vi.fn();
+            const { controller } = harness({ invalidate });
+
+            controller.holdForDrag();
+            controller.requestInvalidation();
+            controller.dispose();
+
+            expect(invalidate).toHaveBeenCalledOnce();
+        });
+    });
 });
+
+function boardTask(id: string): Task {
+    return {
+        boardId: "board_1",
+        createdAt: "2026-01-01T00:00:00.000Z",
+        id,
+        key: id.toUpperCase(),
+        status: "todo",
+        title: `Title ${id}`,
+        type: "task",
+    };
+}
+
+/** Let a refetch that was (wrongly) started resolve and land. */
+async function settle() {
+    for (let index = 0; index < 10; index += 1) {
+        await new Promise((resolve) => setTimeout(resolve, 0));
+    }
+}
+
+function tasksCache(tasks: Task[]): BoardTasksCache {
+    return {
+        taskPositions: new Map(tasks.map((item, index) => [item.id, index])),
+        tasks,
+    };
+}

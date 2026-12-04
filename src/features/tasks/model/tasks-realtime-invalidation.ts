@@ -30,14 +30,24 @@ export type CreateTasksRealtimeInvalidationControllerOptions = {
  * - Move gating: a drag-drop does not refetch twice during the drop animation
  *   (optimistic UI already shows the final placement; a second layout pass
  *   re-triggers sortable CSS transitions and looks like a duplicated move).
+ * - Drag hold: while a Kanban drag is under way the Board shows its preview,
+ *   which a refetch would overwrite (#424). Requests then wait and run as one
+ *   refresh after the drop or cancel.
  *
  * Note: TanStack Query still counts the settling mutation as `pending` inside
  * `onSettled` (status flips to success/error only after that callback). Use
  * `pendingMoveCount > 1` there, not `> 0`.
  */
 export type TasksRealtimeInvalidationController = {
-    /** Stop the controller; a refresh still waiting on its timer runs now. */
+    /** Stop the controller; a refresh still waiting (or held) runs now. */
     dispose: () => void;
+    /**
+     * Call when a drag starts. Until the returned release is called no
+     * refetch runs; one asked for meanwhile (or already waiting) runs after
+     * the release, unless a move is saving: its settle refreshes anyway.
+     * Release after the drop's move mutation started.
+     */
+    holdForDrag: () => () => void;
     /** Call when a local move mutation settles (success or error). */
     onMoveSettled: () => void;
     /** Call from Supabase `postgres_changes` and from local mutations. */
@@ -69,6 +79,10 @@ export function createTasksRealtimeInvalidationController(
     let inFlight = false;
     let rerunAfterFlight = false;
     let disposed = false;
+    /** Drags under way: no refetch runs while there is one. */
+    let dragHolds = 0;
+    /** A refresh was asked for while a drag held it. */
+    let heldRefresh = false;
 
     const clearScheduled = () => {
         cancelScheduled?.();
@@ -103,6 +117,10 @@ export function createTasksRealtimeInvalidationController(
     };
 
     const scheduleInvalidate = () => {
+        if (dragHolds > 0) {
+            heldRefresh = true;
+            return;
+        }
         const requestedAt = now();
         firstRequestAt ??= requestedAt;
         const remaining = maxWaitMs - (requestedAt - firstRequestAt);
@@ -118,15 +136,38 @@ export function createTasksRealtimeInvalidationController(
             if (disposed) return;
             disposed = true;
             // Leaving the Board must not drop a refresh a mutation asked for.
-            const hadPending = cancelScheduled !== undefined;
+            const hadPending = cancelScheduled !== undefined || heldRefresh;
             clearScheduled();
             firstRequestAt = undefined;
+            dragHolds = 0;
+            heldRefresh = false;
             if (!hadPending) return;
             if (inFlight) {
                 rerunAfterFlight = true;
                 return;
             }
             void options.invalidate();
+        },
+        holdForDrag: () => {
+            if (disposed) return () => {};
+            dragHolds += 1;
+            if (cancelScheduled) {
+                // A refresh waiting on its timer would land mid-drag.
+                clearScheduled();
+                firstRequestAt = undefined;
+                heldRefresh = true;
+            }
+            let released = false;
+            return () => {
+                if (released || disposed) return;
+                released = true;
+                dragHolds -= 1;
+                if (dragHolds > 0 || !heldRefresh) return;
+                heldRefresh = false;
+                // The drop's move refreshes when it settles.
+                if (options.pendingMoveCount() > 0) return;
+                scheduleInvalidate();
+            };
         },
         onMoveSettled: () => {
             // Still counted as pending during onSettled; >1 means others remain.
