@@ -40,6 +40,23 @@ import {
     withResolvedParentKeys,
 } from "./board-mappers";
 
+/**
+ * A Task read again after a Realtime event (#427): the list shape, its
+ * position and the Tasks it blocks, so one request does for the Board.
+ */
+export type ChangedTask = {
+    /** Targets of this Task's `blocks` Task Links. */
+    blocksTaskIds: string[];
+    position: number;
+    task: Task;
+};
+
+/** Parent fields a Subtask's badge and Epic read, by Parent id. */
+export type KnownParents = ReadonlyMap<
+    string,
+    { epic_id: null | string; task_key: string }
+>;
+
 export type ProjectBoard = {
     columns: BoardColumn[];
     labels: ProjectLabel[];
@@ -330,6 +347,37 @@ const TASK_DETAILS_SELECT = `
   )
 `;
 
+/**
+ * A list row plus its `blocks` Task Links both ways (#427): what a Realtime
+ * event cannot tell about a Task, in one request.
+ */
+const CHANGED_TASK_SELECT = `${BOARD_TASK_SELECT},
+  blocked_by:task_links!task_links_target_task_id_fkey (
+    kind,
+    source_task_id,
+    source:tasks!task_links_source_task_id_fkey (
+      archived_at
+    )
+  ),
+  blocks:task_links!task_links_source_task_id_fkey (
+    kind,
+    target_task_id
+  )
+`;
+
+/** Row of `CHANGED_TASK_SELECT`. */
+type DatabaseChangedTask = DatabaseBoardTask & {
+    blocked_by: Array<
+        Omit<DatabaseTaskBlockerLink, "id" | "target_task_id"> & {
+            kind: string;
+        }
+    > | null;
+    blocks: Array<{ kind: string; target_task_id: string }> | null;
+};
+
+/** Ids a by-id read puts in one `in` filter, so its URL stays short. */
+const CHANGED_TASK_IDS_PER_REQUEST = 100;
+
 /** `blocks` Task Links for the open-blocker lookup: no nested Task rows. */
 const TASK_BLOCKER_SELECT = `
   id,
@@ -576,6 +624,65 @@ export async function fetchBoardTasks(
     );
 
     return { taskPositions, tasks };
+}
+
+/**
+ * Tasks a Realtime event changed (#427), by id: one request per 100 ids,
+ * plus one for Parents neither these rows nor `knownParents` hold. A Task the
+ * caller can no longer read (deleted, or out of RLS) is simply absent.
+ */
+export async function fetchChangedTasks(
+    taskIds: readonly string[],
+    knownParents: KnownParents
+): Promise<ChangedTask[]> {
+    const rows: DatabaseChangedTask[] = [];
+    for (
+        let start = 0;
+        start < taskIds.length;
+        start += CHANGED_TASK_IDS_PER_REQUEST
+    ) {
+        const { data, error } = await supabase
+            .from("tasks")
+            .select(CHANGED_TASK_SELECT)
+            .in(
+                "id",
+                taskIds.slice(start, start + CHANGED_TASK_IDS_PER_REQUEST)
+            );
+        if (error) throw error;
+        rows.push(...((data ?? []) as unknown as DatabaseChangedTask[]));
+    }
+    if (rows.length === 0) return [];
+
+    const parentIds = parentIdsMissingFromRows(rows);
+    const known = parentIds.flatMap((id) => {
+        const parent = knownParents.get(id);
+        return parent ? [{ ...parent, id }] : [];
+    });
+    const extraParents = [
+        ...known,
+        ...(await fetchParentReferences(
+            parentIds.filter((id) => !knownParents.has(id))
+        )),
+    ];
+    const resolved = withResolvedParentKeys(rows, extraParents);
+    return rows.map((row, index) => ({
+        blocksTaskIds: (row.blocks ?? [])
+            .filter((link) => link.kind === "blocks")
+            .map((link) => link.target_task_id),
+        position: row.position,
+        task: mapDatabaseBoardTask(
+            resolved[index]!,
+            openBlockerIdsByTask(
+                (row.blocked_by ?? [])
+                    .filter((link) => link.kind === "blocks")
+                    .map((link) => ({
+                        ...link,
+                        id: `${link.source_task_id}:${row.id}`,
+                        target_task_id: row.id,
+                    }))
+            ).get(row.id)
+        ),
+    }));
 }
 
 /** Every Epic in a Project (all Boards, archived included) with rollup progress. */

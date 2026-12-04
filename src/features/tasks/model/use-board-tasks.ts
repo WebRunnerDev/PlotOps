@@ -1,4 +1,7 @@
-import type { RealtimeChannel } from "@supabase/supabase-js";
+import type {
+    RealtimeChannel,
+    RealtimePostgresChangesPayload,
+} from "@supabase/supabase-js";
 
 import {
     type QueryClient,
@@ -29,7 +32,10 @@ import { boardKeys, resolveBoardsProvider } from "@/features/boards";
 import { isGuest } from "@/features/guest-mode";
 import { notificationsKeys } from "@/features/notifications";
 import { resolveTasksProvider } from "@/features/tasks/api/resolve-tasks-provider";
-import { type TaskRecordPatch } from "@/features/tasks/api/tasks-api";
+import {
+    fetchChangedTasks,
+    type TaskRecordPatch,
+} from "@/features/tasks/api/tasks-api";
 import {
     EPIC_RULE_TOAST_KEY,
     epicRefusalFromError,
@@ -80,6 +86,11 @@ import {
 } from "@/features/tasks/model/task-drag-gesture";
 import { useTaskSprintsPort } from "@/features/tasks/model/task-sprints-port";
 import {
+    applyTaskRealtimeChanges,
+    type TaskRealtimeChange,
+    taskRealtimeChange,
+} from "@/features/tasks/model/tasks-realtime-changes";
+import {
     createTasksRealtimeInvalidationController,
     type TasksRealtimeInvalidationController,
 } from "@/features/tasks/model/tasks-realtime-invalidation";
@@ -96,7 +107,7 @@ const taskChannels = new Map<
 /** One coalescing invalidation controller per Project (shared with the channel). */
 const taskInvalidationControllers = new Map<
     string,
-    TasksRealtimeInvalidationController
+    TasksRealtimeInvalidationController<TaskRealtimeChange>
 >();
 
 type TaskDetailsUpdate = Partial<
@@ -1391,17 +1402,23 @@ function doneColumnIdSet(columns: BoardColumn[]): Set<string> {
 function ensureTasksInvalidationController(
     projectId: string,
     queryClient: QueryClient
-): TasksRealtimeInvalidationController {
+): TasksRealtimeInvalidationController<TaskRealtimeChange> {
     const existing = taskInvalidationControllers.get(projectId);
     if (existing) return existing;
 
-    const controller = createTasksRealtimeInvalidationController({
-        invalidate: () => invalidateTasksSlice(queryClient, projectId),
-        pendingMoveCount: () =>
-            queryClient.isMutating({
-                mutationKey: taskMoveMutationKey(projectId),
-            }),
-    });
+    const controller =
+        createTasksRealtimeInvalidationController<TaskRealtimeChange>({
+            applyChanges: (changes, signal) =>
+                applyTaskRealtimeChanges(queryClient, projectId, changes, {
+                    fetchChangedTasks,
+                    signal,
+                }),
+            invalidate: () => invalidateTasksSlice(queryClient, projectId),
+            pendingMoveCount: () =>
+                queryClient.isMutating({
+                    mutationKey: taskMoveMutationKey(projectId),
+                }),
+        });
     taskInvalidationControllers.set(projectId, controller);
     return controller;
 }
@@ -1455,6 +1472,24 @@ function releaseTasksChannel(projectId: string) {
 }
 
 /**
+ * Hand one Realtime event to the controller as the row it changed (#427), so
+ * it patches that row instead of refetching the Project's Boards.
+ */
+function requestRealtimeChange(
+    controller: TasksRealtimeInvalidationController<TaskRealtimeChange>,
+    table: "task_git_links" | "tasks",
+    payload: RealtimePostgresChangesPayload<Record<string, unknown>>
+) {
+    const change = taskRealtimeChange(table, payload);
+    if (change) {
+        controller.requestChanges([change]);
+        return;
+    }
+    // A DELETE without its key: nothing to patch by, so refetch it all.
+    controller.requestInvalidation();
+}
+
+/**
  * Refresh the Tasks slice after a local write. Goes through the Project's
  * Realtime controller when one is live, so the write and its Realtime echo
  * cost one board refetch; Guest (no Realtime) refetches at once.
@@ -1495,8 +1530,8 @@ function subscribeTasksChannel(
                 schema: "public",
                 table: "tasks",
             },
-            () => {
-                controller.requestInvalidation();
+            (payload) => {
+                requestRealtimeChange(controller, "tasks", payload);
             }
         )
         .on(
@@ -1507,8 +1542,8 @@ function subscribeTasksChannel(
                 schema: "public",
                 table: "task_git_links",
             },
-            () => {
-                controller.requestInvalidation();
+            (payload) => {
+                requestRealtimeChange(controller, "task_git_links", payload);
             }
         )
         .subscribe();

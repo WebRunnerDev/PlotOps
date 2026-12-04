@@ -1,0 +1,9 @@
+{
+    "changes": [
+        {
+            "kind": "improved",
+            "en": "When someone else changes a Task, your Board updates just that Task instead of reloading every Board of the Project, so busy Projects stay fast.",
+            "ru": "Когда кто-то другой меняет задачу, ваша доска обновляет только эту задачу, а не перезагружает все доски проекта, поэтому загруженные проекты работают быстро."
+        }
+    ]
+}

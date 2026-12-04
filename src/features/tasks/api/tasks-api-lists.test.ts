@@ -55,6 +55,7 @@ vi.mock("@/shared/api/supabase", () => ({
 const {
     fetchArchivedTasks,
     fetchBoardTasks,
+    fetchChangedTasks,
     fetchProjectTasks,
     fetchTaskByKey,
     fetchTaskDetails,
@@ -364,6 +365,112 @@ describe("fetchBoardTasks", () => {
         expect(requests.some((request) => request.table === "task_links")).toBe(
             false
         );
+    });
+});
+
+describe("fetchChangedTasks", () => {
+    it("reads Tasks changed by Realtime events in one request, with their blocks links (#427)", async () => {
+        const rows = [
+            {
+                ...boardRow(0),
+                blocked_by: [
+                    {
+                        kind: "blocks",
+                        source: { archived_at: null },
+                        source_task_id: "open-blocker",
+                    },
+                    {
+                        kind: "blocks",
+                        source: { archived_at: "2026-11-02T00:00:00Z" },
+                        source_task_id: "archived-blocker",
+                    },
+                    {
+                        kind: "relates_to",
+                        source: { archived_at: null },
+                        source_task_id: "related",
+                    },
+                ],
+                blocks: [
+                    { kind: "blocks", target_task_id: "blocked" },
+                    { kind: "relates_to", target_task_id: "related" },
+                ],
+                parent_id: "parent-1",
+                position: 7,
+            },
+        ];
+        respond = (request) =>
+            request.table === "tasks"
+                ? serve(request, rows)
+                : serve(request, []);
+
+        const [changed] = await fetchChangedTasks(
+            ["task-0"],
+            new Map([["parent-1", { epic_id: "epic-1", task_key: "TASK-90" }]])
+        );
+
+        expect(requests).toHaveLength(1);
+        expect(argumentsOf(requests[0]!, "in")).toEqual(["id", ["task-0"]]);
+        expect(changed?.position).toBe(7);
+        expect(changed?.blocksTaskIds).toEqual(["blocked"]);
+        expect(changed?.task.blockerIds).toEqual(["open-blocker"]);
+        expect(changed?.task.hasOpenBlocker).toBe(true);
+        expect(changed?.task.parentKey).toBe("TASK-90");
+        expect(changed?.task.parentEpicId).toBe("epic-1");
+    });
+
+    it("looks up only Parents it was not told about", async () => {
+        const rows = [
+            {
+                ...boardRow(0),
+                blocked_by: [],
+                blocks: [],
+                parent_id: "parent-2",
+            },
+        ];
+        respond = (request) =>
+            (argumentsOf(request, "in")?.[1] as string[]).includes("task-0")
+                ? serve(request, rows)
+                : {
+                      data: [
+                          {
+                              epic_id: null,
+                              id: "parent-2",
+                              task_key: "TASK-50",
+                          },
+                      ],
+                      error: null,
+                  };
+
+        const [changed] = await fetchChangedTasks(["task-0"], new Map());
+
+        expect(requests).toHaveLength(2);
+        expect(argumentsOf(requests[1]!, "in")).toEqual(["id", ["parent-2"]]);
+        expect(changed?.task.parentKey).toBe("TASK-50");
+    });
+
+    it("splits many ids over requests of at most 100", async () => {
+        const rows = Array.from({ length: 150 }, (_, index) => ({
+            ...boardRow(index),
+            blocked_by: [],
+            blocks: [],
+        }));
+        respond = (request) => {
+            const ids = new Set(argumentsOf(request, "in")?.[1] as string[]);
+            return { data: rows.filter((row) => ids.has(row.id)), error: null };
+        };
+
+        const changed = await fetchChangedTasks(
+            rows.map((row) => row.id),
+            new Map()
+        );
+
+        expect(requests).toHaveLength(2);
+        expect(changed).toHaveLength(150);
+    });
+
+    it("asks for nothing when no Task changed", async () => {
+        expect(await fetchChangedTasks([], new Map())).toEqual([]);
+        expect(requests).toHaveLength(0);
     });
 });
 

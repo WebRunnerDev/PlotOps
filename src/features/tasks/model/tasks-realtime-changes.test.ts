@@ -1,0 +1,587 @@
+import { QueryClient } from "@tanstack/react-query";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+import type {
+    BoardTasksCache,
+    ProjectEpic,
+    Task,
+    TaskDetails,
+} from "@/entities/task";
+import type { DatabaseBoardTaskColumns } from "@/features/tasks/api/board-mappers";
+import type { ChangedTask } from "@/features/tasks/api/tasks-api";
+
+import { taskKeys } from "@/entities/task";
+
+import { editTasksOptimistically } from "./optimistic-tasks-edit";
+import {
+    applyTaskRealtimeChanges,
+    type TaskRealtimeChange,
+    taskRealtimeChange,
+} from "./tasks-realtime-changes";
+
+const projectId = "project-1";
+const boardA = "board-a";
+const boardB = "board-b";
+
+let queryClient: QueryClient;
+/** Tasks the fake server answers a by-id read with. */
+let server: Map<string, ChangedTask>;
+const fetchChangedTasks = vi.fn(async (ids: readonly string[]) =>
+    ids.flatMap((id) => {
+        const found = server.get(id);
+        return found ? [found] : [];
+    })
+);
+
+beforeEach(() => {
+    queryClient = new QueryClient({
+        defaultOptions: { queries: { gcTime: Infinity, retry: false } },
+    });
+    server = new Map();
+    fetchChangedTasks.mockClear();
+});
+
+function apply(changes: TaskRealtimeChange[], signal?: AbortSignal) {
+    return applyTaskRealtimeChanges(queryClient, projectId, changes, {
+        fetchChangedTasks,
+        signal,
+    });
+}
+
+function board(boardId: string): BoardTasksCache | undefined {
+    return queryClient.getQueryData<BoardTasksCache>(
+        taskKeys.board(projectId, boardId)
+    );
+}
+
+/** Ids of one column of a Board, top to bottom. */
+function column(boardId: string, status: string): string[] {
+    return (board(boardId)?.tasks ?? [])
+        .filter((item) => item.status === status)
+        .map((item) => item.id);
+}
+
+function detailsInvalidated(taskId: string): boolean {
+    return (
+        queryClient.getQueryState(taskKeys.details(projectId, taskId))
+            ?.isInvalidated ?? false
+    );
+}
+
+function epicsInvalidated(): boolean {
+    return (
+        queryClient.getQueryState(taskKeys.epics(projectId))?.isInvalidated ??
+        false
+    );
+}
+
+/** A `tasks` row as a Realtime payload carries it. */
+function row(
+    item: Task,
+    position: number,
+    patch: Partial<DatabaseBoardTaskColumns> = {}
+): DatabaseBoardTaskColumns {
+    return {
+        archived_at: item.archivedAt ?? null,
+        archived_by: item.archivedBy?.id ?? null,
+        assignee_id: item.assignee?.id ?? null,
+        author_id: item.author?.id ?? null,
+        board_id: item.boardId,
+        // Realtime writes the instant with microseconds and an offset.
+        created_at: item.createdAt.replace(".000Z", ".000000+00:00"),
+        deadline: item.deadline ?? null,
+        epic_color: item.epicColor ?? null,
+        epic_id: item.epicId ?? null,
+        estimate: item.estimate ?? null,
+        id: item.id,
+        linked_commit_sha: item.linkedCommitSha ?? null,
+        parent_id: item.parentId ?? null,
+        position,
+        priority: item.priority ?? null,
+        project_id: projectId,
+        sprint_id: item.sprintId ?? null,
+        sprint_position: item.sprintPosition ?? null,
+        status: item.status,
+        task_key: item.key,
+        task_type: item.type,
+        title: item.title,
+        ...patch,
+    };
+}
+
+function seedBoard(boardId: string, tasks: Task[]) {
+    queryClient.setQueryData<BoardTasksCache>(
+        taskKeys.board(projectId, boardId),
+        {
+            taskPositions: new Map(
+                tasks.map((item) => [
+                    item.id,
+                    tasks
+                        .filter((other) => other.status === item.status)
+                        .indexOf(item),
+                ])
+            ),
+            tasks,
+        }
+    );
+}
+
+function seedEpics() {
+    queryClient.setQueryData<ProjectEpic[]>(taskKeys.epics(projectId), []);
+}
+
+function task(id: string, patch: Partial<Task> = {}): Task {
+    return {
+        assignee: { id: "user-1", name: "Ada" },
+        author: { id: "user-1", name: "Ada" },
+        boardId: boardA,
+        createdAt: "2026-11-01T00:00:00.000Z",
+        id,
+        key: id.toUpperCase(),
+        labelIds: ["label-1"],
+        status: "todo",
+        title: `Title ${id}`,
+        type: "task",
+        ...patch,
+    };
+}
+
+function update(
+    item: Task,
+    position: number,
+    patch: Partial<DatabaseBoardTaskColumns> = {}
+): TaskRealtimeChange {
+    return {
+        event: "UPDATE",
+        kind: "task",
+        record: row(item, position, patch),
+    };
+}
+
+describe("applyTaskRealtimeChanges", () => {
+    it("moves a Task to another column from the event alone, with no request", async () => {
+        const a = task("a");
+        seedBoard(boardA, [a, task("b"), task("c", { status: "done" })]);
+
+        await apply([update(a, 0, { status: "done" })]);
+
+        expect(fetchChangedTasks).not.toHaveBeenCalled();
+        expect(column(boardA, "todo")).toEqual(["b"]);
+        expect(column(boardA, "done")).toEqual(["a", "c"]);
+        // Labels and people the event does not carry stay on the card.
+        expect(board(boardA)?.tasks[0]?.labelIds).toEqual(["label-1"]);
+    });
+
+    it("reorders a column as a colleague's drag renumbers it", async () => {
+        const [a, b, c] = [task("a"), task("b"), task("c")];
+        seedBoard(boardA, [a, b, c]);
+
+        await apply([update(c, 0), update(a, 1), update(b, 2)]);
+
+        expect(fetchChangedTasks).not.toHaveBeenCalled();
+        expect(column(boardA, "todo")).toEqual(["c", "a", "b"]);
+    });
+
+    it("reads the one Task again when the event may hide a Labels change, leaving other Boards alone", async () => {
+        const a = task("a");
+        seedBoard(boardA, [a]);
+        seedBoard(boardB, [task("x", { boardId: boardB })]);
+        const boardBefore = board(boardB);
+        server.set("a", {
+            blocksTaskIds: [],
+            position: 0,
+            task: { ...a, labelIds: ["label-2"], title: "Renamed" },
+        });
+
+        await apply([update(a, 0, { title: "Renamed" })]);
+
+        expect(fetchChangedTasks).toHaveBeenCalledOnce();
+        expect(fetchChangedTasks.mock.calls[0]?.[0]).toEqual(["a"]);
+        expect(board(boardA)?.tasks[0]).toMatchObject({
+            labelIds: ["label-2"],
+            title: "Renamed",
+        });
+        expect(board(boardB)).toBe(boardBefore);
+        expect(
+            queryClient.getQueryState(taskKeys.board(projectId, boardB))
+                ?.isInvalidated
+        ).toBe(false);
+    });
+
+    it("reads every Task of a burst of events in one request", async () => {
+        const tasks = ["a", "b", "c"].map((id) => task(id));
+        seedBoard(boardA, tasks);
+        for (const [index, item] of tasks.entries()) {
+            server.set(item.id, {
+                blocksTaskIds: [],
+                position: index,
+                task: { ...item, priority: "high" },
+            });
+        }
+
+        await apply(
+            tasks.map((item, index) =>
+                update(item, index, { priority: "high" })
+            )
+        );
+
+        expect(fetchChangedTasks).toHaveBeenCalledOnce();
+        expect(fetchChangedTasks.mock.calls[0]?.[0]).toEqual(["a", "b", "c"]);
+        expect(board(boardA)?.tasks.map((item) => item.priority)).toEqual([
+            "high",
+            "high",
+            "high",
+        ]);
+    });
+
+    it("moves a Task between Boards: it leaves one and joins the other, Labels kept", async () => {
+        const a = task("a");
+        seedBoard(boardA, [a, task("b")]);
+        seedBoard(boardB, [task("x", { boardId: boardB })]);
+
+        await apply([update(a, 1, { board_id: boardB })]);
+
+        expect(fetchChangedTasks).not.toHaveBeenCalled();
+        expect(column(boardA, "todo")).toEqual(["b"]);
+        expect(column(boardB, "todo")).toEqual(["x", "a"]);
+        expect(board(boardB)?.tasks[1]?.labelIds).toEqual(["label-1"]);
+    });
+
+    it("reads a Task new to this client once and puts it in its place", async () => {
+        const b = task("b");
+        seedBoard(boardA, [task("a"), b]);
+        const created = task("n", { createdAt: "2026-11-02T00:00:00.000Z" });
+        server.set("n", { blocksTaskIds: [], position: 1, task: created });
+
+        // Inserted between a and b: b is renumbered in the same burst.
+        await apply([
+            { event: "INSERT", kind: "task", record: row(created, 1) },
+            update(b, 2),
+        ]);
+
+        expect(fetchChangedTasks).toHaveBeenCalledOnce();
+        expect(column(boardA, "todo")).toEqual(["a", "n", "b"]);
+    });
+
+    it("costs nothing for the echo of a Task this client created", async () => {
+        const created = task("n");
+        seedBoard(boardA, [task("a"), created]);
+
+        await apply([
+            { event: "INSERT", kind: "task", record: row(created, 1) },
+        ]);
+
+        expect(fetchChangedTasks).not.toHaveBeenCalled();
+        expect(column(boardA, "todo")).toEqual(["a", "n"]);
+    });
+
+    it("reads nothing for a Task no open view shows", async () => {
+        seedBoard(boardA, [task("a")]);
+        const elsewhere = task("z", { boardId: boardB });
+
+        await apply([update(elsewhere, 0, { title: "Renamed" })]);
+
+        expect(fetchChangedTasks).not.toHaveBeenCalled();
+    });
+
+    it("reads the Task again when the payload lost its long title (Realtime's size limit)", async () => {
+        const a = task("a");
+        seedBoard(boardA, [a]);
+        server.set("a", { blocksTaskIds: [], position: 0, task: a });
+        const record: Partial<DatabaseBoardTaskColumns> = row(a, 0);
+        delete record.title;
+
+        await apply([{ event: "UPDATE", kind: "task", record }]);
+
+        expect(fetchChangedTasks).toHaveBeenCalledOnce();
+    });
+
+    it("drops a Task the by-id read no longer returns", async () => {
+        const a = task("a");
+        seedBoard(boardA, [a, task("b")]);
+
+        await apply([update(a, 0, { title: "Gone meanwhile" })]);
+
+        expect(column(boardA, "todo")).toEqual(["b"]);
+    });
+
+    it("writes nothing when a drag cut the run short", async () => {
+        const a = task("a");
+        seedBoard(boardA, [a]);
+        const before = board(boardA);
+        const abort = new AbortController();
+        fetchChangedTasks.mockImplementationOnce(async () => {
+            abort.abort();
+            return [
+                {
+                    blocksTaskIds: [],
+                    position: 0,
+                    task: { ...a, title: "Late" },
+                },
+            ];
+        });
+
+        await apply([update(a, 0, { title: "Late" })], abort.signal);
+
+        expect(board(boardA)).toBe(before);
+    });
+
+    describe("Epics", () => {
+        it("refetch when a Task in an Epic changes status", async () => {
+            const a = task("a", { epicId: "epic-1" });
+            seedBoard(boardA, [a]);
+            seedEpics();
+
+            await apply([update(a, 0, { status: "done" })]);
+
+            expect(epicsInvalidated()).toBe(true);
+        });
+
+        it("refetch when a Task joins an Epic", async () => {
+            const a = task("a");
+            seedBoard(boardA, [a]);
+            seedEpics();
+            server.set("a", {
+                blocksTaskIds: [],
+                position: 0,
+                task: { ...a, epicId: "epic-1" },
+            });
+
+            await apply([update(a, 0, { epic_id: "epic-1" })]);
+
+            expect(epicsInvalidated()).toBe(true);
+        });
+
+        it("refetch when a Subtask of a Parent in an Epic changes its Estimate", async () => {
+            const sub = task("s", { parentEpicId: "epic-1", parentId: "p" });
+            seedBoard(boardA, [sub]);
+            seedEpics();
+            server.set("s", {
+                blocksTaskIds: [],
+                position: 0,
+                task: { ...sub, estimate: 3 },
+            });
+
+            await apply([update(sub, 0, { estimate: 3 })]);
+
+            expect(epicsInvalidated()).toBe(true);
+        });
+
+        it("stay when a Task in an Epic is only renamed", async () => {
+            const a = task("a", { epicId: "epic-1" });
+            seedBoard(boardA, [a]);
+            seedEpics();
+            server.set("a", {
+                blocksTaskIds: [],
+                position: 0,
+                task: { ...a, title: "Renamed" },
+            });
+
+            await apply([update(a, 0, { title: "Renamed" })]);
+
+            expect(epicsInvalidated()).toBe(false);
+        });
+
+        it("stay when a Task outside any Epic changes status", async () => {
+            const a = task("a");
+            seedBoard(boardA, [a]);
+            seedEpics();
+
+            await apply([update(a, 0, { status: "done" })]);
+
+            expect(epicsInvalidated()).toBe(false);
+        });
+    });
+
+    describe("blockers", () => {
+        it("clears the blocker badge when the blocker is archived", async () => {
+            const blocker = task("a");
+            const blocked = task("b", {
+                blockerIds: ["a"],
+                hasOpenBlocker: true,
+            });
+            seedBoard(boardA, [blocker, blocked]);
+
+            await apply([
+                update(blocker, 0, {
+                    archived_at: "2026-11-03T00:00:00+00:00",
+                    archived_by: "user-1",
+                }),
+            ]);
+
+            expect(column(boardA, "todo")).toEqual(["b"]);
+            expect(board(boardA)?.tasks[0]?.hasOpenBlocker).toBe(false);
+            expect(board(boardA)?.tasks[0]?.blockerIds).toBeUndefined();
+        });
+
+        it("brings the badge back when the blocker is restored", async () => {
+            const blocked = task("b");
+            seedBoard(boardA, [blocked]);
+            const restored = task("a");
+            server.set("a", {
+                blocksTaskIds: ["b"],
+                position: 1,
+                task: restored,
+            });
+
+            await apply([update(restored, 1)]);
+
+            const card = board(boardA)?.tasks.find((item) => item.id === "b");
+            expect(card?.blockerIds).toEqual(["a"]);
+            expect(card?.hasOpenBlocker).toBe(true);
+        });
+    });
+
+    it("shows a colleague's new branch on the card from the event alone", async () => {
+        seedBoard(boardA, [task("a")]);
+
+        await apply([
+            {
+                event: "INSERT",
+                kind: "git-link",
+                record: {
+                    branch_name: "feat/A-1",
+                    created_at: "2026-11-03T00:00:00+00:00",
+                    id: "link-1",
+                    pr_number: 7,
+                    pr_state: "open",
+                    pr_url: "https://github.com/o/r/pull/7",
+                    project_id: projectId,
+                    repository_id: "repo-1",
+                    task_id: "a",
+                },
+            },
+        ]);
+
+        expect(fetchChangedTasks).not.toHaveBeenCalled();
+        expect(board(boardA)?.tasks[0]).toMatchObject({
+            branchName: "feat/A-1",
+            pr: { number: 7, state: "open" },
+        });
+    });
+
+    it("refreshes the drawer of the changed Task and of Tasks linked to it, no other", async () => {
+        const a = task("a");
+        seedBoard(boardA, [a]);
+        const details = (id: string, otherId?: string): TaskDetails => ({
+            id,
+            relatedTasks: otherId
+                ? [
+                      {
+                          direction: "outgoing",
+                          id: `link-${id}`,
+                          kind: "relates_to",
+                          otherBoardId: boardA,
+                          otherId,
+                          otherKey: otherId.toUpperCase(),
+                          otherStatus: "todo",
+                          otherTitle: "",
+                      },
+                  ]
+                : undefined,
+        });
+        for (const [id, other] of [
+            ["a", undefined],
+            ["peer", "a"],
+            ["unrelated", "z"],
+        ] as const) {
+            queryClient.setQueryData(
+                taskKeys.details(projectId, id),
+                details(id, other)
+            );
+        }
+
+        await apply([update(a, 0, { status: "done" })]);
+
+        expect(detailsInvalidated("a")).toBe(true);
+        expect(detailsInvalidated("peer")).toBe(true);
+        expect(detailsInvalidated("unrelated")).toBe(false);
+    });
+
+    it("keeps the Project lists (palette) in step, archived ones in the archive list only", async () => {
+        const a = task("a");
+        const b = task("b", { createdAt: "2026-11-02T00:00:00.000Z" });
+        seedBoard(boardA, [a, b]);
+        queryClient.setQueryData(taskKeys.project(projectId, false), [b, a]);
+        queryClient.setQueryData(taskKeys.project(projectId, true), [b, a]);
+        server.set("a", {
+            blocksTaskIds: [],
+            position: 0,
+            task: {
+                ...a,
+                archivedAt: "2026-11-03T00:00:00.000Z",
+                archivedBy: { id: "user-1", name: "Ada" },
+            },
+        });
+
+        await apply([
+            update(a, 0, {
+                archived_at: "2026-11-03T00:00:00+00:00",
+                archived_by: "user-1",
+            }),
+        ]);
+
+        const ids = (includeArchived: boolean) =>
+            queryClient
+                .getQueryData<Task[]>(
+                    taskKeys.project(projectId, includeArchived)
+                )
+                ?.map((item) => item.id);
+        expect(ids(false)).toEqual(["b"]);
+        expect(ids(true)).toEqual(["b", "a"]);
+        expect(fetchChangedTasks).toHaveBeenCalledOnce();
+    });
+
+    it("leaves a pending optimistic edit's rollback working (#506)", async () => {
+        const a = task("a", { priority: "low" });
+        seedBoard(boardA, [a]);
+        const rollback = editTasksOptimistically(
+            queryClient,
+            projectId,
+            boardA,
+            (current) => ({
+                ...current,
+                tasks: current.tasks.map((item) => ({
+                    ...item,
+                    priority: "urgent" as const,
+                })),
+            })
+        );
+
+        // The write landed; its echo comes with a colleague's move, while
+        // this client still waits for the write's answer.
+        await apply([update(a, 0, { priority: "urgent", status: "done" })]);
+        rollback();
+
+        expect(board(boardA)?.tasks[0]).toMatchObject({
+            priority: "low",
+            status: "done",
+        });
+    });
+});
+
+describe("taskRealtimeChange", () => {
+    it("names the deleted row by its primary key, all a DELETE carries", () => {
+        expect(
+            taskRealtimeChange("tasks", {
+                eventType: "DELETE",
+                new: {},
+                old: { id: "a" },
+            })
+        ).toEqual({ event: "DELETE", kind: "task", taskId: "a" });
+    });
+
+    it("passes an UPDATE's new row on", () => {
+        expect(
+            taskRealtimeChange("task_git_links", {
+                eventType: "UPDATE",
+                new: { id: "link-1" },
+                old: { id: "link-1" },
+            })
+        ).toEqual({
+            event: "UPDATE",
+            kind: "git-link",
+            record: { id: "link-1" },
+        });
+    });
+});
