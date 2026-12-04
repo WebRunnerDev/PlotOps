@@ -91,6 +91,7 @@ export type DatabaseProjectEpic = {
 
 /** Row of the blockers lookup: one `blocks` Task Link and its source's archive. */
 export type DatabaseTaskBlockerLink = {
+    id: string;
     source:
         | Array<{ archived_at: null | string }>
         | null

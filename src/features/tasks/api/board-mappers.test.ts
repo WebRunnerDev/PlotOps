@@ -180,16 +180,19 @@ describe("openBlockerIdsByTask", () => {
     it("groups blocks links by the blocked Task and skips archived blockers", () => {
         const blockers = openBlockerIdsByTask([
             {
+                id: "link-1",
                 source: { archived_at: null },
                 source_task_id: "blocker-1",
                 target_task_id: "task-1",
             },
             {
+                id: "link-2",
                 source: [{ archived_at: null }],
                 source_task_id: "blocker-2",
                 target_task_id: "task-1",
             },
             {
+                id: "link-3",
                 source: { archived_at: "2026-11-01T00:00:00.000Z" },
                 source_task_id: "archived-blocker",
                 target_task_id: "task-2",

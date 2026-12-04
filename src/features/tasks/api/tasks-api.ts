@@ -35,7 +35,6 @@ import {
     mapDatabaseTeamTask,
     openBlockerIdsByTask,
     parentIdsMissingFromRows,
-    sortTasksByPosition,
     type TeamTaskColumn,
     teamTaskColumnKey,
     withResolvedParentKeys,
@@ -52,24 +51,101 @@ export type ProjectBoard = {
 type BlockerScope = { projectId: string } | { taskId: string };
 
 /**
- * Read every row of a list query, page by page: PostgREST cuts a response at
- * `max_rows` (1000), so a single request silently loses the tail (#426).
- * `page(from, to)` must order by a unique key, so pages neither overlap nor
- * skip rows.
+ * A list query, filtered but not yet ordered or limited: `fetchAllPages`
+ * adds the keyset cursor on `id`.
  */
-async function fetchAllPages<T>(
-    page: (
-        from: number,
-        to: number
-    ) => PromiseLike<{ data: unknown; error: unknown }>
+type ListQuery = {
+    gt(column: "id", value: string): ListQuery;
+    limit(count: number): PromiseLike<{ data: unknown; error: unknown }>;
+    order(column: "id", options: { ascending: true }): ListQuery;
+};
+
+/**
+ * Archive order: the latest archived Task first, then by id — what the
+ * archive query asked the server for before keyset pages.
+ */
+function byArchivedLatestFirst(
+    left: DatabaseBoardTask,
+    right: DatabaseBoardTask
+): number {
+    return (
+        compareTimestamps(right.archived_at ?? "", left.archived_at ?? "") ||
+        compareIds(left.id, right.id)
+    );
+}
+
+/**
+ * Board order: Manual order (`position`), then the oldest Task first, then
+ * by id — what the Board query asked the server for before keyset pages.
+ */
+function byManualOrder(
+    left: DatabaseBoardTask,
+    right: DatabaseBoardTask
+): number {
+    return (
+        left.position - right.position ||
+        compareTimestamps(left.created_at, right.created_at) ||
+        compareIds(left.id, right.id)
+    );
+}
+
+/**
+ * Project and Team Tasks order: the newest Task first, then by id — what
+ * those queries asked the server for before keyset pages.
+ */
+function byNewestFirst(
+    left: { created_at: string; id: string },
+    right: { created_at: string; id: string }
+): number {
+    return (
+        compareTimestamps(right.created_at, left.created_at) ||
+        compareIds(left.id, right.id)
+    );
+}
+
+/** Code-unit order: how Postgres orders `uuid` (lowercase hex) keys. */
+function compareIds(left: string, right: string): number {
+    if (left === right) return 0;
+    return left < right ? -1 : 1;
+}
+
+/**
+ * Order of two PostgREST timestamps. `Date` stops at milliseconds; within
+ * one millisecond the text decides, since PostgREST writes every value of a
+ * column with the same offset and trims trailing zeros of the fraction.
+ */
+function compareTimestamps(left: string, right: string): number {
+    return Date.parse(left) - Date.parse(right) || compareIds(left, right);
+}
+
+/**
+ * Read every row of a list query, page by page: PostgREST cuts a response at
+ * `max_rows`, so a single request silently loses the tail (#426). Keyset
+ * pages on the primary key: each page asks for the rows after the last id
+ * read, so a row archived, moved or created mid-read never shifts another
+ * one past the cursor. Only an empty page ends the read — a short page may
+ * be the server's `max_rows`, not the end. Rows come back in `id` order:
+ * the caller sorts them for display.
+ */
+async function fetchAllPages<T extends { id: string }>(
+    list: () => ListQuery
 ): Promise<T[]> {
     const rows: T[] = [];
-    for (let from = 0; ; from += LIST_PAGE_SIZE) {
-        const { data, error } = await page(from, from + LIST_PAGE_SIZE - 1);
+    let afterId: string | undefined;
+    for (;;) {
+        const query = afterId === undefined ? list() : list().gt("id", afterId);
+        const { data, error } = await query
+            .order("id", { ascending: true })
+            .limit(LIST_PAGE_SIZE);
         if (error) throw error;
         const chunk = (data ?? []) as T[];
+        const lastId = chunk.at(-1)?.id;
+        if (lastId === undefined) return rows;
+        if (afterId !== undefined && compareIds(lastId, afterId) <= 0) {
+            throw new Error("List paging did not advance past its cursor");
+        }
         rows.push(...chunk);
-        if (chunk.length < LIST_PAGE_SIZE) return rows;
+        afterId = lastId;
     }
 }
 
@@ -95,16 +171,14 @@ async function fetchListTaskById(taskId: string): Promise<Task> {
 async function fetchOpenBlockerIds(
     scope: BlockerScope
 ): Promise<Map<string, string[]>> {
-    const links = await fetchAllPages<DatabaseTaskBlockerLink>((from, to) => {
+    const links = await fetchAllPages<DatabaseTaskBlockerLink>(() => {
         const query = supabase
             .from("task_links")
             .select(TASK_BLOCKER_SELECT)
             .eq("kind", "blocks");
-        const scoped =
-            "projectId" in scope
-                ? query.eq("project_id", scope.projectId)
-                : query.eq("target_task_id", scope.taskId);
-        return scoped.order("id", { ascending: true }).range(from, to);
+        return "projectId" in scope
+            ? query.eq("project_id", scope.projectId)
+            : query.eq("target_task_id", scope.taskId);
     });
     return openBlockerIdsByTask(links);
 }
@@ -126,12 +200,10 @@ async function fetchParentReferences(
  * blockers of `blockerScope`.
  */
 async function mapListTaskRows(
-    pagedRows: DatabaseBoardTask[],
+    rows: DatabaseBoardTask[],
     blockerScope?: BlockerScope
 ): Promise<Task[]> {
-    if (pagedRows.length === 0) return [];
-    // Offset pages can repeat a row that moved while they were read.
-    const rows = uniqueRowsById(pagedRows);
+    if (rows.length === 0) return [];
     const missing = parentIdsMissingFromRows(rows);
     const [extraParents, blockers] = await Promise.all([
         fetchParentReferences(missing),
@@ -163,16 +235,6 @@ function projectScopeOf(
 ): BlockerScope | undefined {
     const projectId = rows[0]?.project_id;
     return projectId ? { projectId } : undefined;
-}
-
-/** First copy of each row id, in order. */
-function uniqueRowsById<T extends { id: string }>(rows: readonly T[]): T[] {
-    const seen = new Set<string>();
-    return rows.filter((row) => {
-        if (seen.has(row.id)) return false;
-        seen.add(row.id);
-        return true;
-    });
 }
 
 /**
@@ -270,6 +332,7 @@ const TASK_DETAILS_SELECT = `
 
 /** `blocks` Task Links for the open-blocker lookup: no nested Task rows. */
 const TASK_BLOCKER_SELECT = `
+  id,
   source_task_id,
   target_task_id,
   source:tasks!task_links_source_task_id_fkey (
@@ -277,7 +340,7 @@ const TASK_BLOCKER_SELECT = `
   )
 `;
 
-/** PostgREST caps a response at 1000 rows (`max_rows`): lists page past it. */
+/** Rows a list page asks for; the server may send fewer (`max_rows`). */
 const LIST_PAGE_SIZE = 1000;
 
 /** Team Tasks rows: list fields only — no description, links, or labels. */
@@ -484,44 +547,35 @@ export async function deleteTaskRecord(taskId: string) {
 }
 
 export async function fetchArchivedTasks(boardId: string): Promise<Task[]> {
-    const rows = await fetchAllPages<DatabaseBoardTask>((from, to) =>
+    const rows = await fetchAllPages<DatabaseBoardTask>(() =>
         supabase
             .from("tasks")
             .select(BOARD_TASK_SELECT)
             .eq("board_id", boardId)
             .not("archived_at", "is", null)
-            .order("archived_at", { ascending: false })
-            .order("id", { ascending: true })
-            .range(from, to)
     );
     // No blockers: the archive shows no blocker badge and no Done gate.
-    return mapListTaskRows(rows);
+    return mapListTaskRows(rows.toSorted(byArchivedLatestFirst));
 }
 
 /** Active Tasks of a Board, every page of them (#426). */
 export async function fetchBoardTasks(
     boardId: string
 ): Promise<BoardTasksCache> {
-    const taskRows = await fetchAllPages<DatabaseBoardTask>((from, to) =>
+    const taskRows = await fetchAllPages<DatabaseBoardTask>(() =>
         supabase
             .from("tasks")
             .select(BOARD_TASK_SELECT)
             .eq("board_id", boardId)
             .is("archived_at", null)
-            .order("position", { ascending: true })
-            .order("created_at", { ascending: true })
-            .order("id", { ascending: true })
-            .range(from, to)
     );
-    const tasks = await mapListTaskRows(taskRows, projectScopeOf(taskRows));
+    const rows = taskRows.toSorted(byManualOrder);
+    const tasks = await mapListTaskRows(rows, projectScopeOf(rows));
     const taskPositions = new Map(
-        taskRows.map((row) => [row.id, row.position] as const)
+        rows.map((row) => [row.id, row.position] as const)
     );
 
-    return {
-        taskPositions,
-        tasks: sortTasksByPosition(tasks, taskPositions),
-    };
+    return { taskPositions, tasks };
 }
 
 /** Every Epic in a Project (all Boards, archived included) with rollup progress. */
@@ -544,20 +598,14 @@ export async function fetchProjectTasks(
     projectId: string,
     options?: { includeArchived?: boolean }
 ): Promise<Task[]> {
-    const rows = await fetchAllPages<DatabaseBoardTask>((from, to) => {
+    const rows = await fetchAllPages<DatabaseBoardTask>(() => {
         const query = supabase
             .from("tasks")
             .select(BOARD_TASK_SELECT)
             .eq("project_id", projectId);
-        const scoped = options?.includeArchived
-            ? query
-            : query.is("archived_at", null);
-        return scoped
-            .order("created_at", { ascending: false })
-            .order("id", { ascending: true })
-            .range(from, to);
+        return options?.includeArchived ? query : query.is("archived_at", null);
     });
-    return mapListTaskRows(rows, { projectId });
+    return mapListTaskRows(rows.toSorted(byNewestFirst), { projectId });
 }
 
 /**
@@ -624,20 +672,18 @@ export async function fetchTeamTasks(teamId: string): Promise<TeamTask[]> {
         ])
     );
 
-    const rows = await fetchAllPages<DatabaseTeamTask>((from, to) =>
+    const rows = await fetchAllPages<DatabaseTeamTask>(() =>
         supabase
             .from("tasks")
             .select(TEAM_TASK_SELECT)
             .eq("project.team_id", teamId)
             .is("archived_at", null)
             .neq("task_type", "epic")
-            .order("created_at", { ascending: false })
-            .order("id", { ascending: true })
-            .range(from, to)
     );
 
-    // Newest first: a Task created mid-read repeats a row on the next page.
-    return uniqueRowsById(rows).map((row) => mapDatabaseTeamTask(row, columns));
+    return rows
+        .toSorted(byNewestFirst)
+        .map((row) => mapDatabaseTeamTask(row, columns));
 }
 
 /**

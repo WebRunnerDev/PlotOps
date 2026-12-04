@@ -53,12 +53,21 @@ vi.mock("@/shared/api/supabase", () => ({
 }));
 
 const {
+    fetchArchivedTasks,
     fetchBoardTasks,
     fetchProjectTasks,
     fetchTaskByKey,
     fetchTaskDetails,
     fetchTeamTasks,
 } = await import("./tasks-api");
+
+function archivedRow(
+    index: number,
+    id: string,
+    archivedAt: string
+): DatabaseBoardTask {
+    return { ...boardRow(index), archived_at: archivedAt, id };
+}
 
 function argumentsOf(request: Request, method: string): undefined | unknown[] {
     return request.calls.find((call) => call.method === method)?.args;
@@ -93,23 +102,70 @@ function boardRow(index: number): DatabaseBoardTask {
     };
 }
 
-/** Serve `rows` page by page, honouring each request's `range(from, to)`. */
-function paged<T>(request: Request, rows: readonly T[]): Response {
-    const range = argumentsOf(request, "range") as [number, number] | undefined;
-    if (!range) return { data: rows.slice(0, 1000), error: null };
-    const [from, to] = range;
-    return {
-        data: rows.slice(from, Math.min(to + 1, from + 1000)),
-        error: null,
-    };
+/** Code-unit order, like Postgres orders uuid (lowercase hex) values. */
+function compareCodeUnits(left: unknown, right: unknown): number {
+    const [a, b] = [String(left), String(right)];
+    if (a === b) return 0;
+    return a < b ? -1 : 1;
+}
+
+/** The server's row cap (`max_rows`) the fake PostgREST applies. */
+let maxRows = 1000;
+
+/** Rows a list query read, as the ids the list returned. */
+function idsOf(items: ReadonlyArray<{ id: string }>): string[] {
+    return items.map((item) => item.id);
 }
 
 function selectOf(request: Request): string {
     return String(argumentsOf(request, "select")?.[0] ?? "");
 }
 
+/**
+ * Answer one request like PostgREST would: honour its `order`, `gt`,
+ * `range` and `limit`, then cut at `max_rows`. Filters (`eq`, `is`, …) are
+ * the caller's job: `rows` are the rows that match them.
+ */
+function serve<T extends object>(
+    request: Request,
+    rows: readonly T[]
+): Response {
+    let result = [...rows];
+    for (const call of request.calls) {
+        if (call.method !== "gt") continue;
+        const [column, value] = call.args as [keyof T, unknown];
+        result = result.filter(
+            (row) => compareCodeUnits(row[column], value) > 0
+        );
+    }
+    const orders = request.calls
+        .filter((call) => call.method === "order")
+        .map(
+            (call) =>
+                call.args as [keyof T, undefined | { ascending?: boolean }]
+        );
+    result.sort((left, right) => {
+        for (const [column, options] of orders) {
+            const [a, b] = [left[column], right[column]];
+            const order =
+                typeof a === "number" && typeof b === "number"
+                    ? a - b
+                    : compareCodeUnits(a, b);
+            if (order !== 0)
+                return options?.ascending === false ? -order : order;
+        }
+        return 0;
+    });
+    const range = argumentsOf(request, "range") as [number, number] | undefined;
+    if (range) result = result.slice(range[0], range[1] + 1);
+    const limit = argumentsOf(request, "limit") as [number] | undefined;
+    if (limit) result = result.slice(0, limit[0]);
+    return { data: result.slice(0, maxRows), error: null };
+}
+
 beforeEach(() => {
     requests.length = 0;
+    maxRows = 1000;
     respond = () => ({ data: [], error: null });
 });
 
@@ -120,48 +176,113 @@ describe("fetchBoardTasks", () => {
         );
         respond = (request) =>
             request.table === "tasks"
-                ? paged(request, rows)
-                : paged(request, []);
+                ? serve(request, rows)
+                : serve(request, []);
 
         const { taskPositions, tasks } = await fetchBoardTasks("board-1");
 
         expect(tasks).toHaveLength(2345);
         expect(tasks.at(-1)?.key).toBe("TASK-2345");
         expect(taskPositions.get("task-2344")).toBe(2344);
-        const taskPages = requests
-            .filter((request) => request.table === "tasks")
-            .map((request) => argumentsOf(request, "range"));
-        expect(taskPages).toEqual([
-            [0, 999],
-            [1000, 1999],
-            [2000, 2999],
-        ]);
     });
 
-    it("lists a Task once when it moved into the next page mid-read", async () => {
-        const rows = Array.from({ length: 1000 }, (_, index) =>
+    it("reads every Task when the server's max_rows is below the page size", async () => {
+        maxRows = 500;
+        const rows = Array.from({ length: 2345 }, (_, index) =>
             boardRow(index)
         );
+        respond = (request) =>
+            request.table === "tasks"
+                ? serve(request, rows)
+                : serve(request, []);
+
+        const { tasks } = await fetchBoardTasks("board-1");
+
+        expect(tasks).toHaveLength(2345);
+        expect(new Set(idsOf(tasks)).size).toBe(2345);
+    });
+
+    it("skips no other Task when a Task read on page one is archived mid-read", async () => {
+        let rows = Array.from({ length: 2345 }, (_, index) => boardRow(index));
+        let taskRequests = 0;
         respond = (request) => {
-            if (request.table !== "tasks") return paged(request, []);
-            const range = argumentsOf(request, "range") as [number, number];
-            // The last Task of page one shows up again on page two.
-            return range[0] === 0
-                ? paged(request, rows)
-                : { data: [boardRow(999)], error: null };
+            if (request.table !== "tasks") return serve(request, []);
+            const response = serve(request, rows);
+            taskRequests += 1;
+            // After page one, its first Task leaves the active Board list.
+            if (taskRequests === 1) {
+                const [first] = response.data as DatabaseBoardTask[];
+                rows = rows.filter((row) => row.id !== first?.id);
+            }
+            return response;
         };
 
         const { tasks } = await fetchBoardTasks("board-1");
 
-        expect(tasks).toHaveLength(1000);
-        expect(new Set(tasks.map((task) => task.id)).size).toBe(1000);
+        expect(tasks).toHaveLength(2345);
+        expect(new Set(idsOf(tasks)).size).toBe(2345);
+    });
+
+    it("lists a Task once when it moved to the end of the Board mid-read", async () => {
+        let rows = Array.from({ length: 1500 }, (_, index) => boardRow(index));
+        let taskRequests = 0;
+        respond = (request) => {
+            if (request.table !== "tasks") return serve(request, []);
+            const response = serve(request, rows);
+            taskRequests += 1;
+            if (taskRequests === 1) {
+                const [first] = response.data as DatabaseBoardTask[];
+                rows = rows.map((row) =>
+                    row.id === first?.id ? { ...row, position: 9999 } : row
+                );
+            }
+            return response;
+        };
+
+        const { tasks } = await fetchBoardTasks("board-1");
+
+        expect(tasks).toHaveLength(1500);
+        expect(new Set(idsOf(tasks)).size).toBe(1500);
+    });
+
+    it("keeps Manual order: position, then oldest first, then id", async () => {
+        const rows: DatabaseBoardTask[] = [
+            { ...boardRow(0), id: "a", position: 3 },
+            {
+                ...boardRow(1),
+                created_at: "2026-11-02T00:00:00.000Z",
+                id: "b",
+                position: 1,
+            },
+            {
+                ...boardRow(2),
+                created_at: "2026-11-01T00:00:00.000Z",
+                id: "c",
+                position: 1,
+            },
+            {
+                ...boardRow(3),
+                created_at: "2026-11-01T00:00:00.000Z",
+                id: "d",
+                position: 1,
+            },
+            { ...boardRow(4), id: "e", position: 2 },
+        ];
+        respond = (request) =>
+            request.table === "tasks"
+                ? serve(request, rows)
+                : serve(request, []);
+
+        const { tasks } = await fetchBoardTasks("board-1");
+
+        expect(idsOf(tasks)).toEqual(["c", "d", "b", "e", "a"]);
     });
 
     it("selects no Description and no Task Link embeds", async () => {
         respond = (request) =>
             request.table === "tasks"
-                ? paged(request, [boardRow(0)])
-                : paged(request, []);
+                ? serve(request, [boardRow(0)])
+                : serve(request, []);
 
         const { tasks } = await fetchBoardTasks("board-1");
 
@@ -177,11 +298,13 @@ describe("fetchBoardTasks", () => {
     it("marks Tasks with a not archived blocker from the Project's blocks links", async () => {
         const blockerLinks: DatabaseTaskBlockerLink[] = [
             {
+                id: "link-1",
                 source: { archived_at: null },
                 source_task_id: "elsewhere-1",
                 target_task_id: "task-0",
             },
             {
+                id: "link-2",
                 source: { archived_at: "2026-11-02T00:00:00.000Z" },
                 source_task_id: "archived-1",
                 target_task_id: "task-1",
@@ -189,8 +312,8 @@ describe("fetchBoardTasks", () => {
         ];
         respond = (request) =>
             request.table === "tasks"
-                ? paged(request, [boardRow(0), boardRow(1)])
-                : paged(request, blockerLinks);
+                ? serve(request, [boardRow(0), boardRow(1)])
+                : serve(request, blockerLinks);
 
         const { tasks } = await fetchBoardTasks("board-1");
 
@@ -213,6 +336,27 @@ describe("fetchBoardTasks", () => {
         expect(byId.get("task-1")?.hasOpenBlocker).toBe(false);
     });
 
+    it("reads every blocks link when the server's max_rows is below the page size", async () => {
+        maxRows = 500;
+        const blockerLinks: DatabaseTaskBlockerLink[] = Array.from(
+            { length: 1234 },
+            (_, index) => ({
+                id: `link-${index}`,
+                source: { archived_at: null },
+                source_task_id: `blocker-${index}`,
+                target_task_id: "task-0",
+            })
+        );
+        respond = (request) =>
+            request.table === "tasks"
+                ? serve(request, [boardRow(0)])
+                : serve(request, blockerLinks);
+
+        const { tasks } = await fetchBoardTasks("board-1");
+
+        expect(tasks[0]?.blockerIds).toHaveLength(1234);
+    });
+
     it("skips the blockers lookup for an empty Board", async () => {
         const { tasks } = await fetchBoardTasks("board-1");
 
@@ -230,8 +374,8 @@ describe("fetchProjectTasks", () => {
         );
         respond = (request) =>
             request.table === "tasks"
-                ? paged(request, rows)
-                : paged(request, []);
+                ? serve(request, rows)
+                : serve(request, []);
 
         const tasks = await fetchProjectTasks("project-1", {
             includeArchived: true,
@@ -241,7 +385,6 @@ describe("fetchProjectTasks", () => {
         const listRequests = requests.filter(
             (request) => request.table === "tasks"
         );
-        expect(listRequests).toHaveLength(2);
         expect(
             listRequests.some((request) =>
                 request.calls.some(
@@ -250,6 +393,52 @@ describe("fetchProjectTasks", () => {
                 )
             )
         ).toBe(false);
+    });
+
+    it("lists the newest Task first, then by id", async () => {
+        respond = (request) =>
+            request.table === "tasks"
+                ? serve(request, [
+                      { ...boardRow(0), id: "a" },
+                      {
+                          ...boardRow(1),
+                          created_at: "2026-11-03T00:00:00.000Z",
+                          id: "b",
+                      },
+                      {
+                          ...boardRow(2),
+                          created_at: "2026-11-02T00:00:00.000Z",
+                          id: "d",
+                      },
+                      {
+                          ...boardRow(3),
+                          created_at: "2026-11-02T00:00:00.000Z",
+                          id: "c",
+                      },
+                  ])
+                : serve(request, []);
+
+        const tasks = await fetchProjectTasks("project-1");
+
+        expect(idsOf(tasks)).toEqual(["b", "c", "d", "a"]);
+    });
+});
+
+describe("fetchArchivedTasks", () => {
+    it("lists the latest archived Task first, then by id", async () => {
+        respond = (request) =>
+            request.table === "tasks"
+                ? serve(request, [
+                      archivedRow(0, "a", "2026-11-01T00:00:00.000Z"),
+                      archivedRow(1, "b", "2026-11-03T00:00:00.000Z"),
+                      archivedRow(2, "d", "2026-11-02T00:00:00.000Z"),
+                      archivedRow(3, "c", "2026-11-02T00:00:00.000Z"),
+                  ])
+                : serve(request, []);
+
+        const tasks = await fetchArchivedTasks("board-1");
+
+        expect(idsOf(tasks)).toEqual(["b", "c", "d", "a"]);
     });
 });
 
@@ -374,21 +563,61 @@ function teamRow(index: number): DatabaseTeamTask {
 }
 
 describe("fetchTeamTasks", () => {
-    it("lists a Task once when a new Task pushed it onto the next page mid-read", async () => {
-        const rows = Array.from({ length: 1000 }, (_, index) => teamRow(index));
+    it("lists every Task once when a new Task is created mid-read", async () => {
+        let rows = Array.from({ length: 1500 }, (_, index) => teamRow(index));
+        let taskRequests = 0;
         respond = (request) => {
-            if (request.table !== "tasks") return paged(request, []);
-            const range = argumentsOf(request, "range") as [number, number];
-            // Newest first: a Task created mid-read shifts the last Task of
-            // page one onto page two.
-            return range[0] === 0
-                ? paged(request, rows)
-                : { data: [teamRow(999)], error: null };
+            if (request.table !== "tasks") return serve(request, []);
+            const response = serve(request, rows);
+            taskRequests += 1;
+            // Newest first: under offset pages a new Task shifted the last
+            // Task of page one onto page two.
+            if (taskRequests === 1) {
+                rows = [
+                    {
+                        ...teamRow(1500),
+                        created_at: "2026-12-01T00:00:00.000Z",
+                    },
+                    ...rows,
+                ];
+            }
+            return response;
         };
 
         const tasks = await fetchTeamTasks("team-1");
 
-        expect(tasks).toHaveLength(1000);
-        expect(new Set(tasks.map((task) => task.id)).size).toBe(1000);
+        const ids = new Set(idsOf(tasks));
+        expect(ids.size).toBe(tasks.length);
+        for (let index = 0; index < 1500; index += 1) {
+            expect(ids.has(`task-${index}`)).toBe(true);
+        }
+    });
+
+    it("lists the newest Task first, then by id", async () => {
+        respond = (request) =>
+            request.table === "tasks"
+                ? serve(request, [
+                      { ...teamRow(0), id: "a" },
+                      {
+                          ...teamRow(1),
+                          created_at: "2026-11-03T00:00:00.000Z",
+                          id: "b",
+                      },
+                      {
+                          ...teamRow(2),
+                          created_at: "2026-11-02T00:00:00.000Z",
+                          id: "d",
+                      },
+                      {
+                          ...teamRow(3),
+                          created_at: "2026-11-02T00:00:00.000Z",
+                          id: "c",
+                      },
+                  ])
+                : serve(request, []);
+
+        const tasks = await fetchTeamTasks("team-1");
+
+        expect(idsOf(tasks)).toEqual(["b", "c", "d", "a"]);
     });
 });
