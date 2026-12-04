@@ -81,29 +81,39 @@ export function editTasksOptimistically(
  * the Board's in-flight fetch so it cannot land on the shown edit, and return
  * a rollback to `since`, where the edit started.
  *
- * `shown` is `since` with only this edit applied, when other changes landed
- * in the cache while it was shown (a drag gesture knows its own moves): the
- * rollback undoes only what differs between the two. Default: the cache now.
+ * `shown` is `since` with only this edit applied: other changes may have
+ * landed in the cache while it was shown (a drag gesture knows its own
+ * moves), and the rollback undoes only what differs between the two.
  */
 export function holdOptimisticEdit(
     queryClient: QueryClient,
     projectId: string,
     boardId: string,
     since: BoardTasksCache,
-    shown?: BoardTasksCache
+    shown: BoardTasksCache
 ): TasksCacheRollback {
     const queryKey = taskKeys.board(projectId, boardId);
-    const current = queryClient.getQueryData<BoardTasksCache>(queryKey);
-    if (!current) return NO_ROLLBACK;
+    if (!queryClient.getQueryData<BoardTasksCache>(queryKey)) {
+        return NO_ROLLBACK;
+    }
 
     void queryClient.cancelQueries({ exact: true, queryKey });
-    return tasksCacheRollback(
-        queryClient,
-        projectId,
-        boardId,
-        since,
-        shown ?? current
-    );
+    return tasksCacheRollback(queryClient, projectId, boardId, since, shown);
+}
+
+/**
+ * Undo an edit shown step by step that will not be written (a cancelled
+ * drag): as its rollback would, so only what differs between `since` and
+ * `shown` goes back, and a change that landed since stays.
+ */
+export function undoOptimisticEdit(
+    queryClient: QueryClient,
+    projectId: string,
+    boardId: string,
+    since: BoardTasksCache,
+    shown: BoardTasksCache
+) {
+    tasksCacheRollback(queryClient, projectId, boardId, since, shown)();
 }
 
 function boardEdits(queryClient: QueryClient, queryKey: readonly unknown[]) {

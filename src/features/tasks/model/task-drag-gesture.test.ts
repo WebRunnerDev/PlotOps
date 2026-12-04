@@ -226,6 +226,18 @@ describe("startTaskDragGesture", () => {
             expect(kit.read().taskPositions.get("c")).toBe(0);
         });
 
+        it("keeps a change that landed between two previews", () => {
+            const kit = setup();
+
+            kit.dragOver(["a"], "doing");
+            kit.land("e", { title: "Renamed by a colleague" });
+            kit.dragOver(["a"], "c");
+            kit.gesture.cancel();
+
+            expect(kit.taskById("e")?.title).toBe("Renamed by a colleague");
+            expect(kit.taskById("a")?.status).toBe("todo");
+        });
+
         it("says whether there was a preview to take back", () => {
             const idle = setup();
             expect(idle.gesture.cancel()).toBe(false);

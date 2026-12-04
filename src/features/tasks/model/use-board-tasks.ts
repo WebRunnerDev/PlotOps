@@ -74,6 +74,7 @@ import {
     type TasksCacheRollback,
 } from "@/features/tasks/model/optimistic-tasks-edit";
 import {
+    applyTaskMoves,
     startTaskDragGesture,
     type TaskDragGesture,
 } from "@/features/tasks/model/task-drag-gesture";
@@ -818,7 +819,7 @@ export function useBoardTasks(projectId: string, boardId: string) {
 
     /**
      * The drop: save the drag's own moves. The database logs each column
-     * change (ADR 0039), so only the dragged Tasks' statuses are written.
+     * change (ADR 0039), so only the dragged Tasks change status.
      */
     const commitDragGesture = () => {
         const gesture = dragGestureReference.current;
@@ -846,7 +847,7 @@ export function useBoardTasks(projectId: string, boardId: string) {
             queryClient,
             projectId,
             boardId,
-            (current) => applyTaskUpdates(current, result.updates, result.tasks)
+            (current) => applyTaskMoves(current, result)
         );
         moveTaskMutation.mutate({ rollback, updates: result.updates });
     };
@@ -914,7 +915,7 @@ export function useBoardTasks(projectId: string, boardId: string) {
         },
         archiveTasks,
         /**
-         * Start a Kanban drag of Tasks: cancel the Board's fetch and hold
+         * Start a drag of Tasks on the Board: cancel the Board's fetch and hold
          * Realtime refreshes until `commitTaskDragGesture` or
          * `rollbackTaskDragGesture`, so the preview is not overwritten (#424).
          */
@@ -1272,21 +1273,6 @@ export function useBoardTasks(projectId: string, boardId: string) {
             );
             updateTaskStatusMutation.mutate({ id, rollback, status });
         },
-    };
-}
-
-function applyTaskUpdates(
-    cache: BoardTasksCache,
-    updates: TaskMoveUpdate[],
-    tasks: Task[]
-): BoardTasksCache {
-    const positionById = new Map(
-        updates.map((update) => [update.id, update.position])
-    );
-
-    return {
-        taskPositions: new Map([...cache.taskPositions, ...positionById]),
-        tasks,
     };
 }
 

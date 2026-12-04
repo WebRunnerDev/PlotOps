@@ -8,6 +8,7 @@ import { taskKeys } from "@/entities/task";
 import {
     holdOptimisticEdit,
     type TasksCacheRollback,
+    undoOptimisticEdit,
 } from "./optimistic-tasks-edit";
 
 /** The moves a drop saves, with the rollback for a refused write. */
@@ -17,13 +18,14 @@ export type TaskDragDrop = {
 };
 
 /**
- * One Kanban drag of Tasks on a Board (#424). The drag shows each dragOver
- * step at once and saves only on the drop; meanwhile other changes can land
- * in the same cache (an edit settling, a refetch from elsewhere). The gesture
- * knows which moves are its own, so:
+ * One drag of Tasks on a Board (#424). The drag shows each dragOver step at
+ * once and saves only on the drop; meanwhile other changes can land in the
+ * same cache (an edit settling, a refetch from elsewhere). The gesture knows
+ * which moves are its own, so:
  *
  * - the drop saves only those: the status of each dragged Task and the
- *   positions the drag renumbered, never another Task's status;
+ *   positions the drag renumbered (sent with the status the Board shows,
+ *   since the write needs one), never a status this drag did not set;
  * - cancel and a refused drop take back only those, keeping the rest.
  */
 export type TaskDragGesture = {
@@ -44,6 +46,22 @@ export type TaskDragGesture = {
 /** One dragOver step: the Board's Tasks in their new order, and the moves. */
 export type TaskDragStep = { tasks: Task[]; updates: TaskMoveUpdate[] };
 
+/** The Board's Tasks after one move step: its order, and its new positions. */
+export function applyTaskMoves(
+    cache: BoardTasksCache,
+    step: TaskDragStep
+): BoardTasksCache {
+    return {
+        taskPositions: new Map([
+            ...cache.taskPositions,
+            ...step.updates.map(
+                (update) => [update.id, update.position] as const
+            ),
+        ]),
+        tasks: step.tasks,
+    };
+}
+
 /**
  * Start a drag: cancel the Board's in-flight fetch (its answer predates the
  * drag and would overwrite the preview) and hold Realtime refreshes until the
@@ -63,6 +81,8 @@ export function startTaskDragGesture(
     let start: BoardTasksCache | undefined;
     /** The cache as the last preview left it. */
     let lastShown: BoardTasksCache | undefined;
+    /** Something other than this drag changed the cache between previews. */
+    let othersChanged = false;
     /** Statuses this drag set (dragged Tasks only). */
     const ownStatus = new Map<string, TaskStatus>();
     /** Positions this drag set (dragged Tasks and renumbered ones). */
@@ -71,14 +91,16 @@ export function startTaskDragGesture(
 
     const read = () => queryClient.getQueryData<BoardTasksCache>(queryKey);
 
-    /** This drag's moves still showing in `current`, as `start` → now. */
-    const ownMoves = (current: BoardTasksCache): TaskMoveUpdate[] => {
-        if (!start) return [];
-        const startById = new Map(start.tasks.map((item) => [item.id, item]));
+    /** This drag's moves still showing in `current`, as `from` → now. */
+    const ownMoves = (
+        from: BoardTasksCache,
+        current: BoardTasksCache
+    ): TaskMoveUpdate[] => {
+        const fromById = new Map(from.tasks.map((item) => [item.id, item]));
         const updates: TaskMoveUpdate[] = [];
         for (const item of current.tasks) {
             if (!ownStatus.has(item.id) && !ownPosition.has(item.id)) continue;
-            const before = startById.get(item.id);
+            const before = fromById.get(item.id);
             if (!before) continue;
             // A status this drag did not set must be the one it started with:
             // otherwise someone else's change would be saved as this user's.
@@ -93,7 +115,7 @@ export function startTaskDragGesture(
             }
             if (
                 item.status === before.status &&
-                position === start.taskPositions.get(item.id)
+                position === from.taskPositions.get(item.id)
             ) {
                 continue;
             }
@@ -104,24 +126,6 @@ export function startTaskDragGesture(
             });
         }
         return updates;
-    };
-
-    /** `start` with only `updates` applied: the edit a rollback undoes. */
-    const shownEdit = (updates: readonly TaskMoveUpdate[]) => {
-        const byId = new Map(updates.map((update) => [update.id, update]));
-        const taskPositions = new Map(start!.taskPositions);
-        for (const update of updates) {
-            taskPositions.set(update.id, update.position);
-        }
-        return {
-            taskPositions,
-            tasks: start!.tasks.map((item) => {
-                const update = byId.get(item.id);
-                return update && update.status !== item.status
-                    ? { ...item, status: update.status }
-                    : item;
-            }),
-        };
     };
 
     const end = () => {
@@ -135,19 +139,19 @@ export function startTaskDragGesture(
             const current = read();
             const shown = start !== undefined;
             if (start && current) {
-                if (current === lastShown) {
-                    // Nothing else changed the Board: back exactly, order too.
+                if (!othersChanged && current === lastShown) {
+                    // Only this drag changed the Board: back exactly, order too.
                     queryClient.setQueryData(queryKey, start);
                 } else {
-                    const updates = ownMoves(current);
+                    const updates = ownMoves(start, current);
                     if (updates.length > 0) {
-                        holdOptimisticEdit(
+                        undoOptimisticEdit(
                             queryClient,
                             projectId,
                             boardId,
                             start,
-                            shownEdit(updates)
-                        )();
+                            onlyMoves(start, updates)
+                        );
                     }
                 }
             }
@@ -159,7 +163,7 @@ export function startTaskDragGesture(
             try {
                 const current = read();
                 if (!start || !current) return;
-                const updates = ownMoves(current);
+                const updates = ownMoves(start, current);
                 if (updates.length === 0) return;
                 // The preview is already in the cache: no new edit, but a
                 // failed write goes back to where the drag started.
@@ -168,7 +172,7 @@ export function startTaskDragGesture(
                     projectId,
                     boardId,
                     start,
-                    shownEdit(updates)
+                    onlyMoves(start, updates)
                 );
                 save({ rollback, updates });
             } finally {
@@ -181,6 +185,7 @@ export function startTaskDragGesture(
             const current = read();
             if (!current) return;
             start ??= current;
+            if (lastShown && current !== lastShown) othersChanged = true;
             const previousById = new Map(
                 current.tasks.map((item) => [item.id, item])
             );
@@ -193,17 +198,30 @@ export function startTaskDragGesture(
                     ownPosition.set(update.id, update.position);
                 }
             }
-            queryClient.setQueryData<BoardTasksCache>(queryKey, {
-                taskPositions: new Map([
-                    ...current.taskPositions,
-                    ...step.updates.map(
-                        (update) => [update.id, update.position] as const
-                    ),
-                ]),
-                tasks: step.tasks,
-            });
+            queryClient.setQueryData(queryKey, applyTaskMoves(current, step));
             // Read back: the cache may keep an equal earlier object.
             lastShown = read();
         },
+    };
+}
+
+/** `start` with only `updates` applied: the edit a rollback undoes. */
+function onlyMoves(
+    start: BoardTasksCache,
+    updates: readonly TaskMoveUpdate[]
+): BoardTasksCache {
+    const byId = new Map(updates.map((update) => [update.id, update]));
+    const taskPositions = new Map(start.taskPositions);
+    for (const update of updates) {
+        taskPositions.set(update.id, update.position);
+    }
+    return {
+        taskPositions,
+        tasks: start.tasks.map((item) => {
+            const update = byId.get(item.id);
+            return update && update.status !== item.status
+                ? { ...item, status: update.status }
+                : item;
+        }),
     };
 }

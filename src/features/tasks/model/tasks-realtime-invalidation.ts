@@ -30,7 +30,7 @@ export type CreateTasksRealtimeInvalidationControllerOptions = {
  * - Move gating: a drag-drop does not refetch twice during the drop animation
  *   (optimistic UI already shows the final placement; a second layout pass
  *   re-triggers sortable CSS transitions and looks like a duplicated move).
- * - Drag hold: while a Kanban drag is under way the Board shows its preview,
+ * - Drag hold: while a drag on the Board is under way the Board shows its preview,
  *   which a refetch would overwrite (#424). Requests then wait and run as one
  *   refresh after the drop or cancel.
  *

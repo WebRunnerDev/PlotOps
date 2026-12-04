@@ -268,7 +268,8 @@ describe("editTasksOptimistically", () => {
             queryClient,
             projectId,
             boardId,
-            dragStart
+            dragStart,
+            read()
         );
         expect(taskById("a")?.status).toBe("done");
         failed();
