@@ -76,8 +76,9 @@ export function invalidateBoardWorkspaceSlice(
 }
 
 /**
- * Refetch a Project's Board, Project and Epic Task queries. Resolves when the
- * active ones have refetched, so a caller can wait instead of cancelling.
+ * Refetch a Project's Board, Project, Epic and drawer details Task queries.
+ * Resolves when the active ones have refetched, so a caller can wait instead
+ * of cancelling.
  */
 export async function invalidateTasksSlice(
     queryClient: QueryClient,
@@ -89,6 +90,11 @@ export async function invalidateTasksSlice(
         }),
         queryClient.invalidateQueries({
             queryKey: [...taskKeys.all, "project", projectId],
+        }),
+        // The open drawer's Description and Task Links (#426): lists no
+        // longer carry them, so they refresh here.
+        queryClient.invalidateQueries({
+            queryKey: [...taskKeys.all, "details", projectId],
         }),
         // Epic progress rolls up Task status / membership / Estimates.
         queryClient.invalidateQueries({

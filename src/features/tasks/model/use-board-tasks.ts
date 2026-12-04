@@ -84,6 +84,7 @@ import {
     type TasksRealtimeInvalidationController,
 } from "@/features/tasks/model/tasks-realtime-invalidation";
 import { activityKey } from "@/features/tasks/model/use-task-activity";
+import { editTaskDescriptionOptimistically } from "@/features/tasks/model/use-task-details";
 import { supabase } from "@/shared/api/supabase";
 
 /** Ref-count Realtime channels so multiple mounts share one `tasks` subscription. */
@@ -1144,6 +1145,9 @@ export function useBoardTasks(projectId: string, boardId: string) {
         /** True once board tasks have been fetched (including an empty list). */
         tasksReady: tasksQuery.data !== undefined,
         updateTaskDetails: (id: string, details: TaskDetailsUpdate) => {
+            // Lists carry no Description (#426): it shows in the drawer's
+            // details cache, and a failed write puts it back there too.
+            const { description, ...listDetails } = details;
             const rollback = editTasksOptimistically(
                 queryClient,
                 projectId,
@@ -1157,7 +1161,6 @@ export function useBoardTasks(projectId: string, boardId: string) {
                             author: nextAuthor,
                             branchName: nextBranch,
                             deadline: nextDeadline,
-                            description: nextDescription,
                             epicColor: nextEpicColor,
                             epicId: nextEpicId,
                             estimate: nextEstimate,
@@ -1167,7 +1170,7 @@ export function useBoardTasks(projectId: string, boardId: string) {
                             pr: nextPr,
                             priority: nextPriority,
                             ...rest
-                        } = details;
+                        } = listDetails;
                         // Mirror the server's silent clears (assert_task_epic_rules).
                         const nextType = rest.type ?? task.type;
                         const epicFields =
@@ -1210,11 +1213,6 @@ export function useBoardTasks(projectId: string, boardId: string) {
                             ...(nextDeadline === undefined
                                 ? {}
                                 : { deadline: nextDeadline ?? undefined }),
-                            ...(nextDescription === undefined
-                                ? {}
-                                : {
-                                      description: nextDescription ?? undefined,
-                                  }),
                             ...(nextEstimate === undefined
                                 ? {}
                                 : { estimate: nextEstimate ?? undefined }),
@@ -1237,7 +1235,28 @@ export function useBoardTasks(projectId: string, boardId: string) {
                     }),
                 })
             );
-            updateTaskDetailsMutation.mutate({ details, id, rollback });
+            const restoreDescription =
+                description === undefined
+                    ? undefined
+                    : editTaskDescriptionOptimistically(
+                          queryClient,
+                          projectId,
+                          id,
+                          description
+                      );
+            updateTaskDetailsMutation.mutate({
+                details,
+                id,
+                rollback: restoreDescription
+                    ? Object.assign(
+                          () => {
+                              rollback();
+                              void restoreDescription();
+                          },
+                          { settle: rollback.settle }
+                      )
+                    : rollback,
+            });
         },
         updateTaskStatus: (id: string, status: TaskStatus) => {
             const snapshot = getBoardSnapshot(queryClient, projectId, boardId);
@@ -1351,12 +1370,9 @@ function collectTaskLinkEdges(
         projectId,
         boardId
     ).values()) {
-        for (const peer of task.relatedTasks ?? []) {
-            if (peer.kind !== "blocks") continue;
-            const sourceId =
-                peer.direction === "incoming" ? peer.otherId : task.id;
-            const targetId =
-                peer.direction === "incoming" ? task.id : peer.otherId;
+        // Lists carry each Task's open blockers, not its Task Links (#426).
+        for (const sourceId of task.blockerIds ?? []) {
+            const targetId = task.id;
             const key = `${sourceId}:${targetId}`;
             if (seen.has(key)) continue;
             seen.add(key);

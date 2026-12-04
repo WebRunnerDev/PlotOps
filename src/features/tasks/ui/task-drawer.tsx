@@ -72,6 +72,7 @@ import {
 import { remapTaskStatusForBoard } from "@/features/tasks/lib/remap-task-status-for-board";
 import { resolveCachedTaskBoardId } from "@/features/tasks/lib/resolve-cached-task-board-id";
 import { resolveDescriptionCommit } from "@/features/tasks/lib/resolve-description-commit";
+import { resolveTaskDetailsState } from "@/features/tasks/lib/resolve-task-details-state";
 import { resolveTaskDrawerPlacement } from "@/features/tasks/lib/resolve-task-drawer-placement";
 import { gitTabRepositories } from "@/features/tasks/lib/task-git-links";
 import {
@@ -95,6 +96,7 @@ import { useBoardTasks } from "@/features/tasks/model/use-board-tasks";
 import { useProjectEpics } from "@/features/tasks/model/use-project-epics";
 import { useProjectTasks } from "@/features/tasks/model/use-project-tasks";
 import { useSyncTaskUrl } from "@/features/tasks/model/use-sync-task-url";
+import { useTaskDetails } from "@/features/tasks/model/use-task-details";
 import { GithubTaskMeta } from "@/features/tasks/ui/github-task-meta";
 import { TaskActivitySection } from "@/features/tasks/ui/task-activity-section";
 import { TaskCommentsSection } from "@/features/tasks/ui/task-comments-section";
@@ -300,6 +302,19 @@ export function TaskDrawer({
         Boolean(selectedTaskId)
     );
     const task = boardTask ?? archivedTask;
+    // Lists carry no Description or Task Links (#426): loaded here by id.
+    const taskDetailsQuery = useTaskDetails(projectId, task?.id);
+    const taskDetails = taskDetailsQuery.data;
+    const detailsState = resolveTaskDetailsState(taskDetailsQuery);
+    const detailsLoaded = detailsState === "ready";
+    const retryDetails = () => {
+        void taskDetailsQuery.refetch();
+    };
+    const savedDescription = taskDetails?.description ?? "";
+    const relatedTasks = useMemo(
+        () => taskDetails?.relatedTasks ?? [],
+        [taskDetails?.relatedTasks]
+    );
     const isEpic = task?.type === "epic";
     const { epics, epicsById } = useProjectEpics(projectId);
     // Board + Project Tasks, for Subtask detection when converting to Epic.
@@ -432,7 +447,7 @@ export function TaskDrawer({
     useEffect(() => {
         if (!task) return;
         setTitle(task.title);
-        setDescription(task.description ?? "");
+        setDescription(savedDescription);
         setTitleDirty(false);
         setDescriptionDirty(false);
         descriptionEditedReference.current = false;
@@ -445,8 +460,8 @@ export function TaskDrawer({
 
     useEffect(() => {
         if (!task || descriptionDirty) return;
-        setDescription(task.description ?? "");
-    }, [task?.description, task?.id, descriptionDirty]);
+        setDescription(savedDescription);
+    }, [savedDescription, task?.id, descriptionDirty]);
 
     useEffect(() => {
         setActivityOpen(false);
@@ -531,7 +546,8 @@ export function TaskDrawer({
     };
 
     const handleCopyTaskText = async () => {
-        if (!task) return;
+        // Description and Task Links are not in the copy until they load.
+        if (!task || !detailsLoaded) return;
 
         const labelNames = (task.labelIds ?? [])
             .map(
@@ -620,7 +636,7 @@ export function TaskDrawer({
         if (copyMetadataFields.relatedTasks) {
             metadataSections.push({
                 name: t("fields.relatedTasks"),
-                value: formatTaskCopyRelatedTaskLines(task.relatedTasks ?? [], {
+                value: formatTaskCopyRelatedTaskLines(relatedTasks, {
                     blockedBy: t("taskLinks.blockedBy"),
                     blocks: t("taskLinks.blocks"),
                     relatesTo: t("taskLinks.relatesTo"),
@@ -671,12 +687,13 @@ export function TaskDrawer({
     };
 
     const commitDescription = async (nextDescription?: string) => {
-        if (!task || !canEdit) return;
+        // Before the saved Description loads there is nothing to compare to.
+        if (!task || !canEdit || !detailsLoaded) return;
         const next =
             nextDescription ??
             (await descriptionEditorReference.current?.waitForIdle()) ??
             description;
-        const current = task.description ?? "";
+        const current = savedDescription;
         const commit = resolveDescriptionCommit({
             current,
             edited: descriptionEditedReference.current,
@@ -1039,6 +1056,9 @@ export function TaskDrawer({
                                                                 "shrink-0",
                                                                 DRAWER_ACTION_CLASS
                                                             )}
+                                                            disabled={
+                                                                !detailsLoaded
+                                                            }
                                                             onClick={() => {
                                                                 void handleCopyTaskText();
                                                             }}
@@ -1107,6 +1127,7 @@ export function TaskDrawer({
                                                     dirty: descriptionDirty,
                                                     editorReference:
                                                         descriptionEditorReference,
+                                                    loadState: detailsState,
                                                     maxLength:
                                                         TASK_DESCRIPTION_MAX_LENGTH,
                                                     mentionCandidates: canEdit
@@ -1122,6 +1143,7 @@ export function TaskDrawer({
                                                         );
                                                         setDescription(value);
                                                     },
+                                                    onRetry: retryDetails,
                                                     onTaskMentionClick: (
                                                         taskId
                                                     ) => {
@@ -1139,7 +1161,12 @@ export function TaskDrawer({
                                                     placeholder: t(
                                                         "fields.descriptionPlaceholder"
                                                     ),
-                                                    readOnly: !canEdit,
+                                                    // Read-only until the saved
+                                                    // Description loads, so an edit
+                                                    // cannot replace text not yet seen.
+                                                    readOnly:
+                                                        !canEdit ||
+                                                        !detailsLoaded,
                                                     taskMentionCandidates:
                                                         canEdit
                                                             ? taskMentionCandidates
@@ -1179,7 +1206,10 @@ export function TaskDrawer({
                                             <TaskLinksSection
                                                 boardId={boardId}
                                                 canEdit={canEdit}
+                                                detailsState={detailsState}
+                                                onRetryDetails={retryDetails}
                                                 projectId={projectId}
+                                                relatedTasks={relatedTasks}
                                                 task={task}
                                             />
 
