@@ -3,8 +3,10 @@ import { useEffect } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 
+import { useTasksUiStore } from "@/entities/task";
 import { resolveProjectByReference, useProjects } from "@/features/projects";
-import { useProjectTasks } from "@/features/tasks";
+import { resolveTaskDeepLink, useTaskByKey } from "@/features/tasks";
+import { Button } from "@/shared/shadcn/ui/button";
 import { Spinner } from "@/shared/shadcn/ui/spinner";
 
 export const Route = createFileRoute(
@@ -13,60 +15,92 @@ export const Route = createFileRoute(
     component: TaskDeepLinkRoute,
 });
 
+/**
+ * Shared Task link: one lookup by key (archived included), then the Task's
+ * Board with its drawer open (#426, #453 CL-8).
+ */
 function TaskDeepLinkRoute() {
     const { projectId: projectReference, taskKey } = Route.useParams();
     const navigate = useNavigate();
     const { t } = useTranslation("board");
-    const { data: projects, isLoading: isProjectsLoading } = useProjects();
-    const project = resolveProjectByReference(projects, projectReference);
-    const {
-        data: tasks,
-        error: tasksError,
-        isLoading: isTasksLoading,
-    } = useProjectTasks(project?.id ?? "", Boolean(project));
+    const selectTask = useTasksUiStore((state) => state.selectTask);
+    const projectsQuery = useProjects();
+    const project = resolveProjectByReference(
+        projectsQuery.data,
+        projectReference
+    );
+    const lookup = useTaskByKey(project?.id ?? "", taskKey, Boolean(project));
+    const state = resolveTaskDeepLink({
+        lookup: { data: lookup.data, error: lookup.error },
+        project,
+        projects: {
+            error: projectsQuery.error,
+            isLoading: projectsQuery.isLoading,
+        },
+    });
+
+    const missingTask = state.type === "not-found" && state.reason === "task";
+    const open = state.type === "open" ? state : undefined;
+    const openTaskId = open?.match.id;
+    const openBoardId = open?.match.boardId;
+    const openTaskKey = open?.match.key;
+    const openProjectId = open?.projectId;
 
     useEffect(() => {
-        if (isProjectsLoading || isTasksLoading || !project || !tasks) {
-            return;
-        }
-
-        const task = tasks.find(
-            (entry) => entry.key.toUpperCase() === taskKey.trim().toUpperCase()
-        );
-
-        if (!task) {
+        if (missingTask) {
             toast.error(t("fields.taskLinkNotFound"));
             void navigate({ replace: true, to: "/home" });
             return;
         }
+        if (!openTaskId || !openBoardId || !openTaskKey || !openProjectId) {
+            return;
+        }
 
+        // Select first: an archived Task is not on the Board's list, so the
+        // drawer opens it from the Board's archive by id.
+        selectTask(openTaskId);
         void navigate({
-            params: {
-                boardId: task.boardId,
-                projectId: project.id,
-            },
+            params: { boardId: openBoardId, projectId: openProjectId },
             replace: true,
-            search: { task: task.key },
+            search: { task: openTaskKey },
             to: "/projects/$projectId/boards/$boardId",
         });
     }, [
-        isProjectsLoading,
-        isTasksLoading,
+        missingTask,
         navigate,
-        project,
-        projectReference,
+        openBoardId,
+        openProjectId,
+        openTaskId,
+        openTaskKey,
+        selectTask,
         t,
-        taskKey,
-        tasks,
-        tasksError,
     ]);
 
-    if (!isProjectsLoading && !project) {
+    if (state.type === "not-found" && state.reason === "project") {
         return (
             <div className="flex min-h-[40vh] items-center justify-center px-4">
                 <p className="text-ui text-muted-foreground">
                     {t("fields.taskLinkNotFound")}
                 </p>
+            </div>
+        );
+    }
+
+    if (state.type === "error") {
+        return (
+            <div className="flex min-h-[40vh] flex-col items-center justify-center gap-3 px-4">
+                <p className="text-ui text-muted-foreground">
+                    {t("fields.taskLinkLoadFailed")}
+                </p>
+                <Button
+                    onClick={() => {
+                        if (projectsQuery.error) void projectsQuery.refetch();
+                        if (lookup.error) void lookup.refetch();
+                    }}
+                    variant="outline"
+                >
+                    {t("fields.taskLinkRetry")}
+                </Button>
             </div>
         );
     }

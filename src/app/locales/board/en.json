@@ -123,6 +123,8 @@
         "copyTaskLink": "Copy link",
         "copiedTaskLink": "Task link copied",
         "taskLinkNotFound": "Task not found or you don't have access",
+        "taskLinkLoadFailed": "Could not open the Task link",
+        "taskLinkRetry": "Try again",
         "share": "Share",
         "description": "Description",
         "descriptionPlaceholder": "Add a description…",

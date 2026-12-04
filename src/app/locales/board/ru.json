@@ -133,6 +133,8 @@
         "copyTaskLink": "Копировать ссылку",
         "copiedTaskLink": "Ссылка на задачу скопирована",
         "taskLinkNotFound": "Задача не найдена или нет доступа",
+        "taskLinkLoadFailed": "Не удалось открыть ссылку на задачу",
+        "taskLinkRetry": "Повторить",
         "share": "Поделиться",
         "description": "Описание",
         "descriptionPlaceholder": "Добавьте описание…",

@@ -1,0 +1,14 @@
+{
+    "changes": [
+        {
+            "kind": "fixed",
+            "en": "Boards and Projects with more than 1000 Tasks show all of them, and Boards load faster: a Task's Description and Task Links now load when you open it.",
+            "ru": "Доски и проекты, где больше 1000 задач, показывают их все, а доски загружаются быстрее: описание и связи задачи теперь загружаются, когда вы её открываете."
+        },
+        {
+            "kind": "fixed",
+            "en": "A Task link opens archived Tasks too, and when the Task cannot be loaded it shows an error with a Try again button instead of loading forever.",
+            "ru": "Ссылка на задачу открывает и архивные задачи, а если задачу не удаётся загрузить, показывает ошибку с кнопкой «Повторить» вместо бесконечной загрузки."
+        }
+    ]
+}
