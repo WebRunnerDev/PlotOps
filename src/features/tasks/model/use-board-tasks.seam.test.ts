@@ -22,7 +22,6 @@ describe("useBoardTasks mutation error + clear seams", () => {
         expect(source).toMatch(
             /moveTaskMutation[\s\S]*onError:[\s\S]*toast\.error/
         );
-        expect(source).toMatch(/previousCache/);
     });
 
     it("rolls back only the failed archive / delete, not by a whole-Board reload", () => {
@@ -50,22 +49,13 @@ describe("useBoardTasks mutation error + clear seams", () => {
         expect(end, "end of rollbackTaskDragGesture").toBeGreaterThan(start);
         const body = source.slice(start + head.length, end);
 
-        const restore = body.indexOf("setQueryData(");
-        const restoredFrom = body.indexOf("previousCache", restore);
+        // The gesture takes back only its own moves (task-drag-gesture.test).
+        const cancel = body.indexOf("gesture?.cancel()");
         const refresh = body.indexOf(
             "requestTasksRefresh(queryClient, projectId);"
         );
-        expect(restore, "setQueryData restore").toBeGreaterThan(-1);
-        const restoreEnd = body.indexOf(");", restore);
-        expect(restoredFrom, "restore from previousCache").toBeGreaterThan(
-            restore
-        );
-        expect(restoreEnd, "previousCache inside setQueryData").toBeGreaterThan(
-            restoredFrom
-        );
-        expect(refresh, "refresh after the restore").toBeGreaterThan(
-            restoreEnd
-        );
+        expect(cancel, "gesture cancel").toBeGreaterThan(-1);
+        expect(refresh, "refresh after the cancel").toBeGreaterThan(cancel);
     });
 
     it("coalesces Realtime + move settle invalidation to avoid duplicate drag animation", () => {

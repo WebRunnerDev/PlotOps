@@ -258,28 +258,6 @@ describe("editTasksOptimistically", () => {
         );
     });
 
-    it("rolling back a dropped drag returns the Task to where the drag started", () => {
-        const { edit, queryClient, read, taskById } = setup();
-        const dragStart = read();
-        edit("a", { status: "in_progress" }); // the preview while dragging
-
-        const failed = editTasksOptimistically(
-            queryClient,
-            projectId,
-            boardId,
-            (current) => ({
-                ...current,
-                tasks: current.tasks.map((item) =>
-                    item.id === "a" ? { ...item, status: "done" } : item
-                ),
-            }),
-            { since: dragStart }
-        );
-        failed();
-
-        expect(taskById("a")?.status).toBe("todo");
-    });
-
     it("rolling back a drag committed as previewed returns the Task to where the drag started", () => {
         const { edit, queryClient, read, taskById } = setup();
         const dragStart = read();
@@ -290,7 +268,8 @@ describe("editTasksOptimistically", () => {
             queryClient,
             projectId,
             boardId,
-            dragStart
+            dragStart,
+            read()
         );
         expect(taskById("a")?.status).toBe("done");
         failed();

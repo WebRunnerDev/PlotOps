@@ -71,9 +71,13 @@ import {
 } from "@/features/tasks/model/board-query-cache";
 import {
     editTasksOptimistically,
-    holdOptimisticEdit,
     type TasksCacheRollback,
 } from "@/features/tasks/model/optimistic-tasks-edit";
+import {
+    applyTaskMoves,
+    startTaskDragGesture,
+    type TaskDragGesture,
+} from "@/features/tasks/model/task-drag-gesture";
 import { useTaskSprintsPort } from "@/features/tasks/model/task-sprints-port";
 import {
     createTasksRealtimeInvalidationController,
@@ -152,7 +156,7 @@ type TaskDetailsUpdate = Partial<
 export function useBoardTasks(projectId: string, boardId: string) {
     const { t } = useTranslation("board");
     const queryClient = useQueryClient();
-    const dragGestureCacheReference = useRef<BoardTasksCache | null>(null);
+    const dragGestureReference = useRef<TaskDragGesture | undefined>(undefined);
     const dragDoneRefusalToasted = useRef(false);
     const guest = isGuest();
     const tasksProvider = resolveTasksProvider(guest);
@@ -164,6 +168,15 @@ export function useBoardTasks(projectId: string, boardId: string) {
         queryFn: () => tasksProvider.fetchBoardTasks(boardId),
         queryKey: taskKeys.board(projectId, boardId),
     });
+
+    // Leaving the Board mid-drag: take the drag back and end its refresh hold.
+    useEffect(
+        () => () => {
+            dragGestureReference.current?.cancel();
+            dragGestureReference.current = undefined;
+        },
+        [boardId, projectId]
+    );
 
     useEffect(() => {
         if (!projectId || guest) return;
@@ -787,34 +800,54 @@ export function useBoardTasks(projectId: string, boardId: string) {
         );
 
     /**
-     * Show a Kanban move. A drag preview step (`persist: false`) only shows it
-     * and remembers where the gesture started; a persisted step shows it
-     * optimistically and writes it, rolling back to the gesture start (or to
-     * before this step) if the write fails.
+     * The drag under way, started on first use: cancels the Board's fetch and
+     * holds Realtime refreshes until the drop or cancel (#424).
+     */
+    const ensureDragGesture = () => {
+        dragGestureReference.current ??= startTaskDragGesture(
+            queryClient,
+            projectId,
+            boardId,
+            {
+                holdRefresh: () =>
+                    taskInvalidationControllers.get(projectId)?.holdForDrag() ??
+                    (() => {}),
+            }
+        );
+        return dragGestureReference.current;
+    };
+
+    /**
+     * The drop: save the drag's own moves. The database logs each column
+     * change (ADR 0039), so only the dragged Tasks change status.
+     */
+    const commitDragGesture = () => {
+        const gesture = dragGestureReference.current;
+        dragGestureReference.current = undefined;
+        gesture?.drop((drop) => moveTaskMutation.mutate(drop));
+    };
+
+    /**
+     * Show a Board move. A drag preview step (`persist: false`) only shows it
+     * as part of the drag; a persisted step shows it optimistically and writes
+     * it (with a drag under way: as that drag's drop), rolling back only this
+     * move if the write fails.
      */
     const applyMoveResult = (
         result: { tasks: Task[]; updates: TaskMoveUpdate[] },
         persist: boolean
     ) => {
-        const show = (current: BoardTasksCache) =>
-            applyTaskUpdates(current, result.updates, result.tasks);
-        if (!persist) {
-            dragGestureCacheReference.current ??=
-                queryClient.getQueryData<BoardTasksCache>(
-                    taskKeys.board(projectId, boardId)
-                ) ?? null;
-            setTasksCache(queryClient, projectId, boardId, show);
+        if (!persist || dragGestureReference.current) {
+            ensureDragGesture().preview(result);
+            if (persist) commitDragGesture();
             return;
         }
 
-        const gestureStart = dragGestureCacheReference.current ?? undefined;
-        dragGestureCacheReference.current = null;
         const rollback = editTasksOptimistically(
             queryClient,
             projectId,
             boardId,
-            show,
-            { since: gestureStart }
+            (current) => applyTaskMoves(current, result)
         );
         moveTaskMutation.mutate({ rollback, updates: result.updates });
     };
@@ -881,41 +914,28 @@ export function useBoardTasks(projectId: string, boardId: string) {
             await archiveTasks([taskId]);
         },
         archiveTasks,
+        /**
+         * Start a drag of Tasks on the Board: cancel the Board's fetch and hold
+         * Realtime refreshes until `commitTaskDragGesture` or
+         * `rollbackTaskDragGesture`, so the preview is not overwritten (#424).
+         */
+        beginTaskDragGesture: () => {
+            ensureDragGesture();
+        },
         boardId,
         clearTaskParent: (taskId: string) =>
             clearTaskParentMutation.mutateAsync(taskId),
         /**
-         * Persist the board task cache vs the in-progress drag gesture snapshot.
-         * No-op when no live preview ran (same-column-only drags).
-         * The database logs each column change (ADR 0039).
+         * The drop: save the drag's own moves still showing (dragged Tasks
+         * and the positions it renumbered; never another Task's status).
+         * Saves nothing when no preview ran. Ends the refresh hold.
          */
         commitTaskDragGesture: () => {
-            const previousCache = dragGestureCacheReference.current;
             // Always clear: Done-refusal during dragOver sets this flag but
-            // returns before dragGestureCacheReference is set, so a no-op
-            // commit must still unlock toasts for the next gesture.
+            // shows no preview, so a no-op commit must still unlock toasts
+            // for the next gesture.
             dragDoneRefusalToasted.current = false;
-            if (!previousCache) return;
-
-            const current = queryClient.getQueryData<BoardTasksCache>(
-                taskKeys.board(projectId, boardId)
-            );
-            dragGestureCacheReference.current = null;
-            if (!current) return;
-
-            const updates = diffTaskMoveUpdates(previousCache, current);
-            if (updates.length === 0) return;
-
-            // The preview is already in the cache: no new edit, but a Board
-            // fetch started during the drag must not land on it, and a failed
-            // write goes back to where the drag started.
-            const rollback = holdOptimisticEdit(
-                queryClient,
-                projectId,
-                boardId,
-                previousCache
-            );
-            moveTaskMutation.mutate({ rollback, updates });
+            commitDragGesture();
         },
         createSubtask: (
             parentId: string,
@@ -1105,17 +1125,17 @@ export function useBoardTasks(projectId: string, boardId: string) {
             await restoreTaskMutation.mutateAsync(taskId);
         },
         restoreTasks,
+        /**
+         * Cancel the drag: take back only its own moves (a change that landed
+         * during it stays), end the refresh hold, then fetch the Board again.
+         */
         rollbackTaskDragGesture: () => {
-            const previousCache = dragGestureCacheReference.current;
-            dragGestureCacheReference.current = null;
+            const gesture = dragGestureReference.current;
+            dragGestureReference.current = undefined;
             dragDoneRefusalToasted.current = false;
-            if (!previousCache) return;
-            queryClient.setQueryData(
-                taskKeys.board(projectId, boardId),
-                previousCache
-            );
-            // The drag-start cache may be older than a refetch that landed
-            // during the drag (a failed drop): fetch the Board again.
+            if (!gesture?.cancel()) return;
+            // Realtime events held during the drag, and the order of Tasks
+            // when only part of the drag could be taken back.
             requestTasksRefresh(queryClient, projectId);
         },
         setTaskParent: (childId: string, parentId: string) =>
@@ -1256,21 +1276,6 @@ export function useBoardTasks(projectId: string, boardId: string) {
     };
 }
 
-function applyTaskUpdates(
-    cache: BoardTasksCache,
-    updates: TaskMoveUpdate[],
-    tasks: Task[]
-): BoardTasksCache {
-    const positionById = new Map(
-        updates.map((update) => [update.id, update.position])
-    );
-
-    return {
-        taskPositions: new Map([...cache.taskPositions, ...positionById]),
-        tasks,
-    };
-}
-
 function collectCachedTasks(
     queryClient: QueryClient,
     projectId: string,
@@ -1359,35 +1364,6 @@ function collectTaskLinkEdges(
         }
     }
     return edges;
-}
-
-function diffTaskMoveUpdates(
-    previous: BoardTasksCache,
-    current: BoardTasksCache
-): TaskMoveUpdate[] {
-    const previousById = new Map(
-        previous.tasks.map((task) => [task.id, task] as const)
-    );
-    const updates: TaskMoveUpdate[] = [];
-
-    for (const task of current.tasks) {
-        const before = previousById.get(task.id);
-        const previousPosition = previous.taskPositions.get(task.id);
-        const nextPosition = current.taskPositions.get(task.id) ?? 0;
-        if (
-            !before ||
-            before.status !== task.status ||
-            previousPosition !== nextPosition
-        ) {
-            updates.push({
-                id: task.id,
-                position: nextPosition,
-                status: task.status,
-            });
-        }
-    }
-
-    return updates;
 }
 
 function doneColumnIdSet(columns: BoardColumn[]): Set<string> {

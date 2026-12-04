@@ -6,6 +6,11 @@ import { reorderVisibleColumnSubset } from "@/features/tasks/lib/apply-visible-c
 
 export type TaskMoveUpdate = {
     id: string;
+    /**
+     * Only renumbered (#424): save the position only while the Task still
+     * has `status`, and never write its status.
+     */
+    keepStatus?: true;
     position: number;
     status: TaskStatus;
 };
