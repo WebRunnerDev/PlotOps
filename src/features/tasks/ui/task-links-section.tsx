@@ -51,6 +51,8 @@ type TaskLinksSectionProperties = {
     boardId: string;
     canEdit: boolean;
     projectId: string;
+    /** The Task's Task Link peers, from the drawer's details (#426). */
+    relatedTasks: readonly TaskLinkPeer[];
     task: Task;
 };
 
@@ -58,6 +60,7 @@ export function TaskLinksSection({
     boardId,
     canEdit,
     projectId,
+    relatedTasks,
     task,
 }: TaskLinksSectionProperties) {
     const { t } = useTranslation("board");
@@ -104,7 +107,7 @@ export function TaskLinksSection({
     const inputReference = useRef<HTMLInputElement>(null);
     const skipBlurClose = useRef(false);
 
-    const peers = task.relatedTasks ?? [];
+    const peers = relatedTasks;
     const blockedBy = peers.filter(
         (peer) => peer.kind === "blocks" && peer.direction === "incoming"
     );

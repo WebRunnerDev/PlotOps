@@ -239,7 +239,13 @@ export function CommandPalette() {
         id: task.id,
         key: task.key,
         parentId: task.parentId,
-        relatedTasks: task.relatedTasks,
+        // Lists carry open blockers, not Task Links (#426): only incoming
+        // blocks peers offer a jump.
+        relatedTasks: task.blockerIds?.map((otherId) => ({
+            direction: "incoming" as const,
+            kind: "blocks" as const,
+            otherId,
+        })),
     }));
     const taskHits = resolveCommandPaletteTaskHits(
         routeContext,

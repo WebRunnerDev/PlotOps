@@ -5,6 +5,12 @@ export const taskKeys = {
     /** Active (non-archived) Tasks on a Board — not columns or Labels. */
     board: (projectId: string, boardId: string) =>
         [...taskKeys.all, "board", projectId, boardId] as const,
+    /** A Task looked up by its key, archived included (deep link). */
+    byKey: (projectId: string, taskKey: string) =>
+        [...taskKeys.all, "by-key", projectId, taskKey] as const,
+    /** Description and Task Link peers of one Task — the drawer's (#426). */
+    details: (projectId: string, taskId: string) =>
+        [...taskKeys.all, "details", projectId, taskId] as const,
     /** Project Epics with rollup progress (RPC `project_epics`). */
     epics: (projectId: string) =>
         [...taskKeys.all, "epics", projectId] as const,

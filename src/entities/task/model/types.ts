@@ -36,11 +36,22 @@ export type ProjectEpic = {
     unestimatedCount: number;
 };
 
+/**
+ * A Task as Board and Project lists hold it (#426): `tasks` columns plus the
+ * Assignee / Author / Archived-by people, Labels, Git links and open blockers.
+ * No Description and no Task Link peers: the drawer loads those by id
+ * ({@link TaskDetails}). Realtime cache patches (#427) build on this shape.
+ */
 export type Task = {
     archivedAt?: string;
     archivedBy?: TaskAssignee;
     assignee?: TaskAssignee;
     author?: TaskAssignee;
+    /**
+     * Not archived Tasks with a `blocks` Task Link to this one: the Done gate
+     * and the palette's blocker jumps read them. Absent ⇒ none.
+     */
+    blockerIds?: string[];
     boardId: string;
     /** Single-repo view of `gitLinks[0].branchName`. */
     branchName?: string;
@@ -48,7 +59,6 @@ export type Task = {
     createdAt: string;
     /** ISO calendar date `YYYY-MM-DD`. */
     deadline?: string;
-    description?: string;
     /** Badge colour; set only on Epics. */
     epicColor?: EpicColor;
     /**
@@ -80,8 +90,6 @@ export type Task = {
     /** Single-repo view of `gitLinks[0].pr`. */
     pr?: TaskPullRequest;
     priority?: TaskPriority;
-    /** Peer Task Link summaries for the drawer (and later cards). */
-    relatedTasks?: TaskLinkPeer[];
     /** Board Sprint membership; absent ⇒ Backlog. */
     sprintId?: string;
     /** Order within the Sprint section or Backlog. */
@@ -151,6 +159,17 @@ export type TaskComment = {
     updatedAt: string;
 };
 
+/**
+ * What only the Task drawer reads, loaded by Task id (#426): the Description
+ * and the Task Link peers. Lists never carry them.
+ */
+export type TaskDetails = {
+    description?: string;
+    id: string;
+    /** Task Link peers, outgoing first. */
+    relatedTasks?: TaskLinkPeer[];
+};
+
 /** A Task's branch / PR in one Repository (`task_git_links`, ADR 0036). */
 export type TaskGitLink = {
     branchName?: string;
@@ -158,6 +177,14 @@ export type TaskGitLink = {
     id: string;
     pr?: TaskPullRequest;
     repositoryId: string;
+};
+
+/** A Task found by its key (`tasks.task_key`), archived or not. */
+export type TaskKeyMatch = {
+    archivedAt?: string;
+    boardId: string;
+    id: string;
+    key: string;
 };
 
 export type TaskLinkKind = "blocks" | "relates_to";

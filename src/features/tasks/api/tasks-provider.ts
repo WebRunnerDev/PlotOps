@@ -2,6 +2,8 @@ import type {
     BoardTasksCache,
     ProjectEpic,
     Task,
+    TaskDetails,
+    TaskKeyMatch,
     TaskLinkKind,
     TaskStatus,
     TaskType,
@@ -43,6 +45,7 @@ export type TasksProvider = {
     ): Promise<Task>;
     deleteTaskLinkRecord(linkId: string): Promise<void>;
     deleteTaskRecord(taskId: string): Promise<void>;
+    /** Board and Project lists hold the light {@link Task} row (#426). */
     fetchArchivedTasks(boardId: string): Promise<Task[]>;
     fetchBoardTasks(boardId: string): Promise<BoardTasksCache>;
     fetchProjectEpics(projectId: string): Promise<ProjectEpic[]>;
@@ -50,6 +53,13 @@ export type TasksProvider = {
         projectId: string,
         options?: { includeArchived?: boolean }
     ): Promise<Task[]>;
+    /** A Task by key, archived included; `null` when none has it. */
+    fetchTaskByKey(
+        projectId: string,
+        taskKey: string
+    ): Promise<null | TaskKeyMatch>;
+    /** The drawer's Description and Task Link peers; `null` once gone. */
+    fetchTaskDetails(taskId: string): Promise<null | TaskDetails>;
     /** Team Tasks: active non-Epic Tasks across every Project of the Team. */
     fetchTeamTasks(teamId: string): Promise<TeamTask[]>;
     /**

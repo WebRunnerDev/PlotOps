@@ -3,7 +3,9 @@ import type {
     EpicColor,
     ProjectEpic,
     Task,
+    TaskDetails,
     TaskEstimate,
+    TaskKeyMatch,
     TaskLinkKind,
     TaskPriority,
     TaskStatus,
@@ -22,12 +24,16 @@ import { asJson } from "@/shared/api/database";
 import { supabase } from "@/shared/api/supabase";
 
 import {
+    type DatabaseBoardTask,
     type DatabaseProjectEpic,
-    type DatabaseTask,
+    type DatabaseTaskBlockerLink,
+    type DatabaseTaskDetails,
     type DatabaseTeamTask,
+    mapDatabaseBoardTask,
     mapDatabaseProjectEpic,
-    mapDatabaseTask,
+    mapDatabaseTaskDetails,
     mapDatabaseTeamTask,
+    openBlockerIdsByTask,
     parentIdsMissingFromRows,
     sortTasksByPosition,
     type TeamTaskColumn,
@@ -42,28 +48,97 @@ export type ProjectBoard = {
     tasks: Task[];
 };
 
-async function mapSelectedTaskRow(row: DatabaseTask): Promise<Task> {
-    const [task] = await mapSelectedTaskRows([row]);
+/** Where the blockers lookup reads `blocks` Task Links from. */
+type BlockerScope = { projectId: string } | { taskId: string };
+
+/**
+ * Read every row of a list query, page by page: PostgREST cuts a response at
+ * `max_rows` (1000), so a single request silently loses the tail (#426).
+ * `page(from, to)` must order by a unique key, so pages neither overlap nor
+ * skip rows.
+ */
+async function fetchAllPages<T>(
+    page: (
+        from: number,
+        to: number
+    ) => PromiseLike<{ data: unknown; error: unknown }>
+): Promise<T[]> {
+    const rows: T[] = [];
+    for (let from = 0; ; from += LIST_PAGE_SIZE) {
+        const { data, error } = await page(from, from + LIST_PAGE_SIZE - 1);
+        if (error) throw error;
+        const chunk = (data ?? []) as T[];
+        rows.push(...chunk);
+        if (chunk.length < LIST_PAGE_SIZE) return rows;
+    }
+}
+
+/** Refetch of one Task after a write that returns its id: the list shape. */
+async function fetchListTaskById(taskId: string): Promise<Task> {
+    const { data, error } = await supabase
+        .from("tasks")
+        .select(BOARD_TASK_SELECT)
+        .eq("id", taskId)
+        .single();
+
+    if (error) throw error;
+    const [task] = await mapListTaskRows([data as DatabaseBoardTask], {
+        taskId,
+    });
     return task;
 }
 
-async function mapSelectedTaskRows(rows: DatabaseTask[]): Promise<Task[]> {
+/**
+ * Not archived blockers of each blocked Task: `blocks` Task Links of the
+ * Project (or of one Task), source archive only — no nested Task rows.
+ */
+async function fetchOpenBlockerIds(
+    scope: BlockerScope
+): Promise<Map<string, string[]>> {
+    const links = await fetchAllPages<DatabaseTaskBlockerLink>((from, to) => {
+        const query = supabase
+            .from("task_links")
+            .select(TASK_BLOCKER_SELECT)
+            .eq("kind", "blocks");
+        const scoped =
+            "projectId" in scope
+                ? query.eq("project_id", scope.projectId)
+                : query.eq("target_task_id", scope.taskId);
+        return scoped.order("id", { ascending: true }).range(from, to);
+    });
+    return openBlockerIdsByTask(links);
+}
+
+async function fetchParentReferences(
+    parentIds: string[]
+): Promise<Array<{ epic_id: null | string; id: string; task_key: string }>> {
+    if (parentIds.length === 0) return [];
+    const { data, error } = await supabase
+        .from("tasks")
+        .select("id, task_key, epic_id")
+        .in("id", parentIds);
+    if (error) throw error;
+    return data ?? [];
+}
+
+/**
+ * List rows → Tasks: resolves Parent keys missing from the rows and the open
+ * blockers of `blockerScope`.
+ */
+async function mapListTaskRows(
+    rows: DatabaseBoardTask[],
+    blockerScope?: BlockerScope
+): Promise<Task[]> {
+    if (rows.length === 0) return [];
     const missing = parentIdsMissingFromRows(rows);
-    let extraParents: Array<{
-        epic_id: null | string;
-        id: string;
-        task_key: string;
-    }> = [];
-    if (missing.length > 0) {
-        const { data, error } = await supabase
-            .from("tasks")
-            .select("id, task_key, epic_id")
-            .in("id", missing);
-        if (error) throw error;
-        extraParents = data ?? [];
-    }
+    const [extraParents, blockers] = await Promise.all([
+        fetchParentReferences(missing),
+        blockerScope
+            ? fetchOpenBlockerIds(blockerScope)
+            : Promise.resolve(new Map<string, string[]>()),
+    ]);
     return withResolvedParentKeys(rows, extraParents).map((row) =>
-        mapDatabaseTask(row)
+        mapDatabaseBoardTask(row, blockers.get(row.id))
     );
 }
 
@@ -80,14 +155,26 @@ function normalizeTaskTitle(title: string): string {
     return trimmed;
 }
 
-const TASK_SELECT = `
+/** Blockers scope of rows read from one Board: their Project, if any. */
+function projectScopeOf(
+    rows: readonly DatabaseBoardTask[]
+): BlockerScope | undefined {
+    const projectId = rows[0]?.project_id;
+    return projectId ? { projectId } : undefined;
+}
+
+/**
+ * Board / Project list row (#426): no `description`, no Task Link embeds —
+ * the drawer loads those by id (`TASK_DETAILS_SELECT`). Pinned by
+ * `DatabaseBoardTask`.
+ */
+const BOARD_TASK_SELECT = `
   id,
   project_id,
   board_id,
   sprint_id,
   sprint_position,
   title,
-  description,
   status,
   priority,
   estimate,
@@ -136,7 +223,13 @@ const TASK_SELECT = `
     pr_url,
     created_at
   ),
-  parent_id,
+  parent_id
+`;
+
+/** What only the Task drawer reads, one Task at a time. */
+const TASK_DETAILS_SELECT = `
+  id,
+  description,
   outgoing_links:task_links!task_links_source_task_id_fkey (
     id,
     kind,
@@ -162,6 +255,18 @@ const TASK_SELECT = `
     )
   )
 `;
+
+/** `blocks` Task Links for the open-blocker lookup: no nested Task rows. */
+const TASK_BLOCKER_SELECT = `
+  source_task_id,
+  target_task_id,
+  source:tasks!task_links_source_task_id_fkey (
+    archived_at
+  )
+`;
+
+/** PostgREST caps a response at 1000 rows (`max_rows`): lists page past it. */
+const LIST_PAGE_SIZE = 1000;
 
 /** Team Tasks rows: list fields only — no description, links, or labels. */
 const TEAM_TASK_SELECT = `
@@ -190,9 +295,6 @@ const TEAM_TASK_SELECT = `
     name
   )
 `;
-
-/** PostgREST caps a response at 1000 rows — Team Tasks pages past it. */
-const TEAM_TASKS_PAGE_SIZE = 1000;
 
 /** Optional create overrides for column / backlog quick-add. */
 export type CreateTaskRecordExtras = {
@@ -281,14 +383,7 @@ export async function clearTaskParent(taskId: string) {
     });
     if (error) throw error;
 
-    const { data, error: fetchError } = await supabase
-        .from("tasks")
-        .select(TASK_SELECT)
-        .eq("id", taskId)
-        .single();
-
-    if (fetchError) throw fetchError;
-    return mapSelectedTaskRow(data as DatabaseTask);
+    return fetchListTaskById(taskId);
 }
 
 export async function createSubtaskRecord(
@@ -305,14 +400,7 @@ export async function createSubtaskRecord(
     });
     if (error) throw error;
 
-    const { data: row, error: fetchError } = await supabase
-        .from("tasks")
-        .select(TASK_SELECT)
-        .eq("id", data)
-        .single();
-
-    if (fetchError) throw fetchError;
-    return mapSelectedTaskRow(row as DatabaseTask);
+    return fetchListTaskById(data);
 }
 
 export async function createTaskLinkRecord(
@@ -327,14 +415,7 @@ export async function createTaskLinkRecord(
     });
     if (error) throw error;
 
-    const { data: row, error: fetchError } = await supabase
-        .from("tasks")
-        .select(TASK_SELECT)
-        .eq("id", sourceTaskId)
-        .single();
-
-    if (fetchError) throw fetchError;
-    return mapSelectedTaskRow(row as DatabaseTask);
+    return fetchListTaskById(sourceTaskId);
 }
 
 export async function createTaskRecord(
@@ -375,14 +456,7 @@ export async function createTaskRecord(
     });
     if (error) throw error;
 
-    const { data: row, error: fetchError } = await supabase
-        .from("tasks")
-        .select(TASK_SELECT)
-        .eq("id", data)
-        .single();
-
-    if (fetchError) throw fetchError;
-    return mapSelectedTaskRow(row as DatabaseTask);
+    return fetchListTaskById(data);
 }
 
 export async function deleteTaskLinkRecord(linkId: string) {
@@ -398,32 +472,36 @@ export async function deleteTaskRecord(taskId: string) {
 }
 
 export async function fetchArchivedTasks(boardId: string): Promise<Task[]> {
-    const { data, error } = await supabase
-        .from("tasks")
-        .select(TASK_SELECT)
-        .eq("board_id", boardId)
-        .not("archived_at", "is", null)
-        .order("archived_at", { ascending: false });
-
-    if (error) throw error;
-    return mapSelectedTaskRows((data ?? []) as DatabaseTask[]);
+    const rows = await fetchAllPages<DatabaseBoardTask>((from, to) =>
+        supabase
+            .from("tasks")
+            .select(BOARD_TASK_SELECT)
+            .eq("board_id", boardId)
+            .not("archived_at", "is", null)
+            .order("archived_at", { ascending: false })
+            .order("id", { ascending: true })
+            .range(from, to)
+    );
+    // No blockers: the archive shows no blocker badge and no Done gate.
+    return mapListTaskRows(rows);
 }
 
+/** Active Tasks of a Board, every page of them (#426). */
 export async function fetchBoardTasks(
     boardId: string
 ): Promise<BoardTasksCache> {
-    const { data, error } = await supabase
-        .from("tasks")
-        .select(TASK_SELECT)
-        .eq("board_id", boardId)
-        .is("archived_at", null)
-        .order("position", { ascending: true })
-        .order("created_at", { ascending: true });
-
-    if (error) throw error;
-
-    const taskRows = (data ?? []) as DatabaseTask[];
-    const tasks = await mapSelectedTaskRows(taskRows);
+    const taskRows = await fetchAllPages<DatabaseBoardTask>((from, to) =>
+        supabase
+            .from("tasks")
+            .select(BOARD_TASK_SELECT)
+            .eq("board_id", boardId)
+            .is("archived_at", null)
+            .order("position", { ascending: true })
+            .order("created_at", { ascending: true })
+            .order("id", { ascending: true })
+            .range(from, to)
+    );
+    const tasks = await mapListTaskRows(taskRows, projectScopeOf(taskRows));
     const taskPositions = new Map(
         taskRows.map((row) => [row.id, row.position] as const)
     );
@@ -454,20 +532,60 @@ export async function fetchProjectTasks(
     projectId: string,
     options?: { includeArchived?: boolean }
 ): Promise<Task[]> {
-    let query = supabase
+    const rows = await fetchAllPages<DatabaseBoardTask>((from, to) => {
+        const query = supabase
+            .from("tasks")
+            .select(BOARD_TASK_SELECT)
+            .eq("project_id", projectId);
+        const scoped = options?.includeArchived
+            ? query
+            : query.is("archived_at", null);
+        return scoped
+            .order("created_at", { ascending: false })
+            .order("id", { ascending: true })
+            .range(from, to);
+    });
+    return mapListTaskRows(rows, { projectId });
+}
+
+/**
+ * A Task by its key (deep link), archived included: one query on the
+ * Project's unique `(project_id, task_key)`. `null` when no Task has it.
+ */
+export async function fetchTaskByKey(
+    projectId: string,
+    taskKey: string
+): Promise<null | TaskKeyMatch> {
+    const { data, error } = await supabase
         .from("tasks")
-        .select(TASK_SELECT)
+        .select("id, board_id, task_key, archived_at")
         .eq("project_id", projectId)
-        .order("created_at", { ascending: false });
-
-    if (!options?.includeArchived) {
-        query = query.is("archived_at", null);
-    }
-
-    const { data, error } = await query;
+        .eq("task_key", taskKey.trim().toUpperCase())
+        .maybeSingle();
 
     if (error) throw error;
-    return mapSelectedTaskRows((data ?? []) as DatabaseTask[]);
+    if (!data) return null;
+    return {
+        archivedAt: data.archived_at ?? undefined,
+        boardId: data.board_id,
+        id: data.id,
+        key: data.task_key,
+    };
+}
+
+/** Description and Task Link peers of one Task — the drawer's (#426). */
+export async function fetchTaskDetails(
+    taskId: string
+): Promise<null | TaskDetails> {
+    const { data, error } = await supabase
+        .from("tasks")
+        .select(TASK_DETAILS_SELECT)
+        .eq("id", taskId)
+        .maybeSingle();
+
+    if (error) throw error;
+    if (!data) return null;
+    return mapDatabaseTaskDetails(data as unknown as DatabaseTaskDetails);
 }
 
 /**
@@ -495,7 +613,7 @@ export async function fetchTeamTasks(teamId: string): Promise<TeamTask[]> {
     );
 
     const rows: DatabaseTeamTask[] = [];
-    for (let from = 0; ; from += TEAM_TASKS_PAGE_SIZE) {
+    for (let from = 0; ; from += LIST_PAGE_SIZE) {
         const { data, error } = await supabase
             .from("tasks")
             .select(TEAM_TASK_SELECT)
@@ -504,12 +622,12 @@ export async function fetchTeamTasks(teamId: string): Promise<TeamTask[]> {
             .neq("task_type", "epic")
             .order("created_at", { ascending: false })
             .order("id", { ascending: true })
-            .range(from, from + TEAM_TASKS_PAGE_SIZE - 1);
+            .range(from, from + LIST_PAGE_SIZE - 1);
         if (error) throw error;
 
         const page = (data ?? []) as DatabaseTeamTask[];
         rows.push(...page);
-        if (page.length < TEAM_TASKS_PAGE_SIZE) break;
+        if (page.length < LIST_PAGE_SIZE) break;
     }
 
     return rows.map((row) => mapDatabaseTeamTask(row, columns));
@@ -628,14 +746,7 @@ export async function setTaskParent(childId: string, parentId: string) {
     });
     if (error) throw error;
 
-    const { data, error: fetchError } = await supabase
-        .from("tasks")
-        .select(TASK_SELECT)
-        .eq("id", childId)
-        .single();
-
-    if (fetchError) throw fetchError;
-    return mapSelectedTaskRow(data as DatabaseTask);
+    return fetchListTaskById(childId);
 }
 
 /**

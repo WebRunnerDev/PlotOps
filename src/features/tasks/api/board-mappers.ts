@@ -2,6 +2,7 @@ import type {
     EpicColor,
     ProjectEpic,
     Task,
+    TaskDetails,
     TaskGitLink,
     TaskLinkPeer,
     TaskPriority,
@@ -12,6 +13,49 @@ import type {
 
 import { isTaskEstimate } from "@/entities/task";
 import { formatProfileDisplayName } from "@/features/auth";
+
+/**
+ * Row of `BOARD_TASK_SELECT` (#426): the `tasks` columns lists read, plus
+ * people, Labels and Git links. No `description`, no Task Link embeds.
+ */
+export type DatabaseBoardTask = DatabaseBoardTaskColumns & {
+    archived_by_profile: DatabaseProfile | DatabaseProfile[] | null;
+    assignee: DatabaseProfile | DatabaseProfile[] | null;
+    author: DatabaseProfile | DatabaseProfile[] | null;
+    git_links?: DatabaseTaskGitLink[] | null;
+    /** Resolved client-side by `withResolvedParentKeys`, not selected. */
+    parent?: Array<DatabaseParentReference> | DatabaseParentReference | null;
+    task_labels: Array<{ label_id: string }> | null;
+};
+
+/**
+ * The `tasks` columns of a list row — what a Realtime `tasks` payload
+ * carries too (#427).
+ */
+export type DatabaseBoardTaskColumns = {
+    archived_at: null | string;
+    archived_by: null | string;
+    assignee_id: null | string;
+    author_id: null | string;
+    board_id: string;
+    created_at: string;
+    deadline: null | string;
+    epic_color?: null | string;
+    epic_id?: null | string;
+    estimate: null | number;
+    id: string;
+    linked_commit_sha: null | string;
+    parent_id?: null | string;
+    position: number;
+    priority: null | string;
+    project_id: string;
+    sprint_id: null | string;
+    sprint_position: null | number;
+    status: string;
+    task_key: string;
+    task_type: string;
+    title: string;
+};
 
 /** Parent Task fields resolved client-side for Subtask badges / Epic inheritance. */
 export type DatabaseParentReference = {
@@ -45,38 +89,24 @@ export type DatabaseProjectEpic = {
     unestimated_count: number;
 };
 
-export type DatabaseTask = {
-    archived_at: null | string;
-    archived_by: null | string;
-    archived_by_profile: DatabaseProfile | DatabaseProfile[] | null;
-    assignee: DatabaseProfile | DatabaseProfile[] | null;
-    assignee_id: null | string;
-    author: DatabaseProfile | DatabaseProfile[] | null;
-    author_id: null | string;
-    board_id: string;
-    created_at: string;
-    deadline: null | string;
+/** Row of the blockers lookup: one `blocks` Task Link and its source's archive. */
+export type DatabaseTaskBlockerLink = {
+    source:
+        | Array<{ archived_at: null | string }>
+        | null
+        | {
+              archived_at: null | string;
+          };
+    source_task_id: string;
+    target_task_id: string;
+};
+
+/** Row of `TASK_DETAILS_SELECT`: what only the drawer reads. */
+export type DatabaseTaskDetails = {
     description: null | string;
-    epic_color?: null | string;
-    epic_id?: null | string;
-    estimate: null | number;
-    git_links?: DatabaseTaskGitLink[] | null;
     id: string;
     incoming_links?: DatabaseTaskLinkEmbed[] | null;
-    linked_commit_sha: null | string;
     outgoing_links?: DatabaseTaskLinkEmbed[] | null;
-    parent?: Array<DatabaseParentReference> | DatabaseParentReference | null;
-    parent_id?: null | string;
-    position: number;
-    priority: null | string;
-    project_id: string;
-    sprint_id: null | string;
-    sprint_position: null | number;
-    status: string;
-    task_key: string;
-    task_labels: Array<{ label_id: string }> | null;
-    task_type: string;
-    title: string;
 };
 
 /** Embedded `task_git_links` row. */
@@ -161,6 +191,57 @@ function toTaskType(value: null | string): TaskType {
 
 const PR_STATES = new Set<string>(["closed", "merged", "open"]);
 
+/**
+ * List row → {@link Task}. `blockerIds` come from the blockers lookup
+ * (`openBlockerIdsByTask`), since the row selects no Task Links.
+ */
+export function mapDatabaseBoardTask(
+    row: DatabaseBoardTask,
+    blockerIds: readonly string[] = []
+): Task {
+    const labelIds = row.task_labels?.map((item) => item.label_id) ?? [];
+    const gitLinks = toGitLinks(row.git_links);
+    const firstGitLink = gitLinks[0];
+    const assignee = Array.isArray(row.assignee)
+        ? row.assignee[0]
+        : row.assignee;
+    const author = Array.isArray(row.author) ? row.author[0] : row.author;
+    const archivedBy = Array.isArray(row.archived_by_profile)
+        ? row.archived_by_profile[0]
+        : row.archived_by_profile;
+
+    return {
+        archivedAt: row.archived_at ?? undefined,
+        archivedBy: toTaskPerson(archivedBy),
+        assignee: toTaskPerson(assignee),
+        author: toTaskPerson(author),
+        blockerIds: blockerIds.length > 0 ? [...blockerIds] : undefined,
+        boardId: row.board_id,
+        branchName: firstGitLink?.branchName,
+        createdAt: row.created_at,
+        deadline: row.deadline ?? undefined,
+        epicColor: toEpicColor(row.epic_color),
+        epicId: row.epic_id ?? undefined,
+        estimate: isTaskEstimate(row.estimate) ? row.estimate : undefined,
+        gitLinks: gitLinks.length > 0 ? gitLinks : undefined,
+        hasOpenBlocker: blockerIds.length > 0,
+        id: row.id,
+        key: row.task_key,
+        labelIds: labelIds.length > 0 ? labelIds : undefined,
+        linkedCommitSha: row.linked_commit_sha ?? undefined,
+        parentEpicId: firstParent(row)?.epic_id ?? undefined,
+        parentId: row.parent_id ?? undefined,
+        parentKey: firstParent(row)?.task_key ?? undefined,
+        pr: firstGitLink?.pr,
+        priority: toTaskPriority(row.priority),
+        sprintId: row.sprint_id ?? undefined,
+        sprintPosition: row.sprint_position ?? undefined,
+        status: row.status,
+        title: row.title,
+        type: toTaskType(row.task_type),
+    };
+}
+
 export function mapDatabaseProjectEpic(row: DatabaseProjectEpic): ProjectEpic {
     return {
         archivedAt: row.archived_at ?? undefined,
@@ -179,48 +260,12 @@ export function mapDatabaseProjectEpic(row: DatabaseProjectEpic): ProjectEpic {
     };
 }
 
-export function mapDatabaseTask(row: DatabaseTask): Task {
-    const labelIds = row.task_labels?.map((item) => item.label_id) ?? [];
-    const gitLinks = toGitLinks(row.git_links);
-    const firstGitLink = gitLinks[0];
-    const assignee = Array.isArray(row.assignee)
-        ? row.assignee[0]
-        : row.assignee;
-    const author = Array.isArray(row.author) ? row.author[0] : row.author;
-    const archivedBy = Array.isArray(row.archived_by_profile)
-        ? row.archived_by_profile[0]
-        : row.archived_by_profile;
-
+/** Drawer row → {@link TaskDetails}: the Description and Task Link peers. */
+export function mapDatabaseTaskDetails(row: DatabaseTaskDetails): TaskDetails {
     return {
-        archivedAt: row.archived_at ?? undefined,
-        archivedBy: toTaskPerson(archivedBy),
-        assignee: toTaskPerson(assignee),
-        author: toTaskPerson(author),
-        boardId: row.board_id,
-        branchName: firstGitLink?.branchName,
-        createdAt: row.created_at,
-        deadline: row.deadline ?? undefined,
         description: row.description ?? undefined,
-        epicColor: toEpicColor(row.epic_color),
-        epicId: row.epic_id ?? undefined,
-        estimate: isTaskEstimate(row.estimate) ? row.estimate : undefined,
-        gitLinks: gitLinks.length > 0 ? gitLinks : undefined,
-        hasOpenBlocker: hasOpenBlockerFromRow(row),
         id: row.id,
-        key: row.task_key,
-        labelIds: labelIds.length > 0 ? labelIds : undefined,
-        linkedCommitSha: row.linked_commit_sha ?? undefined,
-        parentEpicId: firstParent(row)?.epic_id ?? undefined,
-        parentId: row.parent_id ?? undefined,
-        parentKey: firstParent(row)?.task_key ?? undefined,
-        pr: firstGitLink?.pr,
-        priority: toTaskPriority(row.priority),
         relatedTasks: toRelatedTasks(row),
-        sprintId: row.sprint_id ?? undefined,
-        sprintPosition: row.sprint_position ?? undefined,
-        status: row.status,
-        title: row.title,
-        type: toTaskType(row.task_type),
     };
 }
 
@@ -258,7 +303,27 @@ export function mapDatabaseTeamTask(
     };
 }
 
-export function parentIdsMissingFromRows(rows: DatabaseTask[]): string[] {
+/**
+ * Ids of the not archived blockers of each blocked Task — the same open
+ * blocker the Kanban card showed when lists still embedded Task Links.
+ */
+export function openBlockerIdsByTask(
+    rows: readonly DatabaseTaskBlockerLink[]
+): Map<string, string[]> {
+    const blockers = new Map<string, string[]>();
+    for (const row of rows) {
+        const source = Array.isArray(row.source) ? row.source[0] : row.source;
+        if (source?.archived_at != undefined) continue;
+        const ids = blockers.get(row.target_task_id) ?? [];
+        if (!ids.includes(row.source_task_id)) ids.push(row.source_task_id);
+        blockers.set(row.target_task_id, ids);
+    }
+    return blockers;
+}
+
+export function parentIdsMissingFromRows(
+    rows: readonly DatabaseBoardTask[]
+): string[] {
     const present = new Set(rows.map((row) => row.id));
     const missing = new Set<string>();
     for (const row of rows) {
@@ -284,13 +349,13 @@ export function teamTaskColumnKey(boardId: string, columnId: string): string {
 }
 
 export function withResolvedParentKeys(
-    rows: DatabaseTask[],
+    rows: readonly DatabaseBoardTask[],
     extraParents: Array<{
         epic_id?: null | string;
         id: string;
         task_key: string;
     }> = []
-): DatabaseTask[] {
+): DatabaseBoardTask[] {
     const parents = new Map<string, DatabaseParentReference>(
         rows.map((row) => [
             row.id,
@@ -312,7 +377,9 @@ export function withResolvedParentKeys(
     });
 }
 
-function firstParent(row: DatabaseTask): DatabaseParentReference | undefined {
+function firstParent(
+    row: DatabaseBoardTask
+): DatabaseParentReference | undefined {
     const parent = Array.isArray(row.parent) ? row.parent[0] : row.parent;
     return parent ?? undefined;
 }
@@ -322,14 +389,6 @@ function firstPeer(
 ): DatabaseTaskLinkPeer | undefined {
     if (!value) return undefined;
     return Array.isArray(value) ? value[0] : value;
-}
-
-function hasOpenBlockerFromRow(row: DatabaseTask): boolean {
-    return (row.incoming_links ?? []).some((link) => {
-        if (link.kind !== "blocks") return false;
-        const source = firstPeer(link.source);
-        return source?.archived_at == undefined;
-    });
 }
 
 function toGitLinks(
@@ -382,7 +441,7 @@ function toRelatedPeer(
     };
 }
 
-function toRelatedTasks(row: DatabaseTask): TaskLinkPeer[] | undefined {
+function toRelatedTasks(row: DatabaseTaskDetails): TaskLinkPeer[] | undefined {
     const peers: TaskLinkPeer[] = [];
     for (const link of row.outgoing_links ?? []) {
         const peer = toRelatedPeer(link, firstPeer(link.target), "outgoing");

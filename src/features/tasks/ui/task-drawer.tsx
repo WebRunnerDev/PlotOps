@@ -95,6 +95,7 @@ import { useBoardTasks } from "@/features/tasks/model/use-board-tasks";
 import { useProjectEpics } from "@/features/tasks/model/use-project-epics";
 import { useProjectTasks } from "@/features/tasks/model/use-project-tasks";
 import { useSyncTaskUrl } from "@/features/tasks/model/use-sync-task-url";
+import { useTaskDetails } from "@/features/tasks/model/use-task-details";
 import { GithubTaskMeta } from "@/features/tasks/ui/github-task-meta";
 import { TaskActivitySection } from "@/features/tasks/ui/task-activity-section";
 import { TaskCommentsSection } from "@/features/tasks/ui/task-comments-section";
@@ -300,6 +301,14 @@ export function TaskDrawer({
         Boolean(selectedTaskId)
     );
     const task = boardTask ?? archivedTask;
+    // Lists carry no Description or Task Links (#426): loaded here by id.
+    const { data: taskDetails } = useTaskDetails(projectId, task?.id);
+    const detailsLoaded = taskDetails !== undefined;
+    const savedDescription = taskDetails?.description ?? "";
+    const relatedTasks = useMemo(
+        () => taskDetails?.relatedTasks ?? [],
+        [taskDetails?.relatedTasks]
+    );
     const isEpic = task?.type === "epic";
     const { epics, epicsById } = useProjectEpics(projectId);
     // Board + Project Tasks, for Subtask detection when converting to Epic.
@@ -432,7 +441,7 @@ export function TaskDrawer({
     useEffect(() => {
         if (!task) return;
         setTitle(task.title);
-        setDescription(task.description ?? "");
+        setDescription(savedDescription);
         setTitleDirty(false);
         setDescriptionDirty(false);
         descriptionEditedReference.current = false;
@@ -445,8 +454,8 @@ export function TaskDrawer({
 
     useEffect(() => {
         if (!task || descriptionDirty) return;
-        setDescription(task.description ?? "");
-    }, [task?.description, task?.id, descriptionDirty]);
+        setDescription(savedDescription);
+    }, [savedDescription, task?.id, descriptionDirty]);
 
     useEffect(() => {
         setActivityOpen(false);
@@ -620,7 +629,7 @@ export function TaskDrawer({
         if (copyMetadataFields.relatedTasks) {
             metadataSections.push({
                 name: t("fields.relatedTasks"),
-                value: formatTaskCopyRelatedTaskLines(task.relatedTasks ?? [], {
+                value: formatTaskCopyRelatedTaskLines(relatedTasks, {
                     blockedBy: t("taskLinks.blockedBy"),
                     blocks: t("taskLinks.blocks"),
                     relatesTo: t("taskLinks.relatesTo"),
@@ -671,12 +680,13 @@ export function TaskDrawer({
     };
 
     const commitDescription = async (nextDescription?: string) => {
-        if (!task || !canEdit) return;
+        // Before the saved Description loads there is nothing to compare to.
+        if (!task || !canEdit || !detailsLoaded) return;
         const next =
             nextDescription ??
             (await descriptionEditorReference.current?.waitForIdle()) ??
             description;
-        const current = task.description ?? "";
+        const current = savedDescription;
         const commit = resolveDescriptionCommit({
             current,
             edited: descriptionEditedReference.current,
@@ -1139,7 +1149,12 @@ export function TaskDrawer({
                                                     placeholder: t(
                                                         "fields.descriptionPlaceholder"
                                                     ),
-                                                    readOnly: !canEdit,
+                                                    // Read-only until the saved
+                                                    // Description loads, so an edit
+                                                    // cannot replace text not yet seen.
+                                                    readOnly:
+                                                        !canEdit ||
+                                                        !detailsLoaded,
                                                     taskMentionCandidates:
                                                         canEdit
                                                             ? taskMentionCandidates
@@ -1180,6 +1195,7 @@ export function TaskDrawer({
                                                 boardId={boardId}
                                                 canEdit={canEdit}
                                                 projectId={projectId}
+                                                relatedTasks={relatedTasks}
                                                 task={task}
                                             />
 
