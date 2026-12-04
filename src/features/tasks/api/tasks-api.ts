@@ -18,6 +18,12 @@ import type { TaskTreeMove } from "@/features/tasks/api/tasks-provider";
 
 import { parseTaskEstimate } from "@/entities/task";
 import { fetchBoardColumnIds } from "@/features/boards";
+import {
+    byManualOrder,
+    byNewestFirst,
+    compareIds,
+    compareTimestamps,
+} from "@/features/tasks/lib/task-order";
 import { TASK_TITLE_MAX_LENGTH } from "@/features/tasks/model/constants";
 import { resolveRestoreTaskStatus } from "@/features/tasks/model/resolve-restore-task-status";
 import { asJson } from "@/shared/api/database";
@@ -40,6 +46,17 @@ import {
     withResolvedParentKeys,
 } from "./board-mappers";
 
+/**
+ * A Task read again after a Realtime event (#427): the list shape, its
+ * position and the Tasks it blocks, so one request does for the Board.
+ */
+export type ChangedTask = {
+    /** Targets of this Task's `blocks` Task Links. */
+    blocksTaskIds: string[];
+    position: number;
+    task: Task;
+};
+
 export type ProjectBoard = {
     columns: BoardColumn[];
     labels: ProjectLabel[];
@@ -60,6 +77,13 @@ type ListQuery = {
     order(column: "id", options: { ascending: true }): ListQuery;
 };
 
+/** The `blocks` Task Links of an embed (the others are `relates_to`). */
+function blocksLinks<T extends { kind: string }>(
+    links: null | readonly T[]
+): T[] {
+    return (links ?? []).filter((link) => link.kind === "blocks");
+}
+
 /**
  * Archive order: the latest archived Task first, then by id — what the
  * archive query asked the server for before keyset pages.
@@ -72,50 +96,6 @@ function byArchivedLatestFirst(
         compareTimestamps(right.archived_at ?? "", left.archived_at ?? "") ||
         compareIds(left.id, right.id)
     );
-}
-
-/**
- * Board order: Manual order (`position`), then the oldest Task first, then
- * by id — what the Board query asked the server for before keyset pages.
- */
-function byManualOrder(
-    left: DatabaseBoardTask,
-    right: DatabaseBoardTask
-): number {
-    return (
-        left.position - right.position ||
-        compareTimestamps(left.created_at, right.created_at) ||
-        compareIds(left.id, right.id)
-    );
-}
-
-/**
- * Project and Team Tasks order: the newest Task first, then by id — what
- * those queries asked the server for before keyset pages.
- */
-function byNewestFirst(
-    left: { created_at: string; id: string },
-    right: { created_at: string; id: string }
-): number {
-    return (
-        compareTimestamps(right.created_at, left.created_at) ||
-        compareIds(left.id, right.id)
-    );
-}
-
-/** Code-unit order: how Postgres orders `uuid` (lowercase hex) keys. */
-function compareIds(left: string, right: string): number {
-    if (left === right) return 0;
-    return left < right ? -1 : 1;
-}
-
-/**
- * Order of two PostgREST timestamps. `Date` stops at milliseconds; within
- * one millisecond the text decides, since PostgREST writes every value of a
- * column with the same offset and trims trailing zeros of the fraction.
- */
-function compareTimestamps(left: string, right: string): number {
-    return Date.parse(left) - Date.parse(right) || compareIds(left, right);
 }
 
 /**
@@ -329,6 +309,43 @@ const TASK_DETAILS_SELECT = `
     )
   )
 `;
+
+/**
+ * A list row plus its Parent and its Task Links both ways (#427): what a
+ * Realtime event cannot tell about a Task, in one request. `parent_id(…)`
+ * names the column, so the self-reference embeds the Parent (many-to-one),
+ * not the Subtasks.
+ */
+const CHANGED_TASK_SELECT = `${BOARD_TASK_SELECT},
+  parent:parent_id (
+    task_key,
+    epic_id
+  ),
+  incoming_links:task_links!task_links_target_task_id_fkey (
+    kind,
+    source_task_id,
+    source:tasks!task_links_source_task_id_fkey (
+      archived_at
+    )
+  ),
+  outgoing_links:task_links!task_links_source_task_id_fkey (
+    kind,
+    target_task_id
+  )
+`;
+
+/** Row of `CHANGED_TASK_SELECT`. */
+type DatabaseChangedTask = DatabaseBoardTask & {
+    incoming_links: Array<
+        Omit<DatabaseTaskBlockerLink, "id" | "target_task_id"> & {
+            kind: string;
+        }
+    > | null;
+    outgoing_links: Array<{ kind: string; target_task_id: string }> | null;
+};
+
+/** Ids a by-id read puts in one `in` filter, so its URL stays short. */
+const CHANGED_TASK_IDS_PER_REQUEST = 100;
 
 /** `blocks` Task Links for the open-blocker lookup: no nested Task rows. */
 const TASK_BLOCKER_SELECT = `
@@ -576,6 +593,47 @@ export async function fetchBoardTasks(
     );
 
     return { taskPositions, tasks };
+}
+
+/**
+ * Tasks a Realtime event changed (#427), by id: one request per 100 ids,
+ * Parent and blockers embedded. A Task the caller can no longer read
+ * (deleted, or out of RLS) is simply absent.
+ */
+export async function fetchChangedTasks(
+    taskIds: readonly string[]
+): Promise<ChangedTask[]> {
+    const rows: DatabaseChangedTask[] = [];
+    for (
+        let start = 0;
+        start < taskIds.length;
+        start += CHANGED_TASK_IDS_PER_REQUEST
+    ) {
+        const { data, error } = await supabase
+            .from("tasks")
+            .select(CHANGED_TASK_SELECT)
+            .in(
+                "id",
+                taskIds.slice(start, start + CHANGED_TASK_IDS_PER_REQUEST)
+            );
+        if (error) throw error;
+        rows.push(...((data ?? []) as unknown as DatabaseChangedTask[]));
+    }
+    return rows.map((row) => ({
+        blocksTaskIds: blocksLinks(row.outgoing_links).map(
+            (link) => link.target_task_id
+        ),
+        position: row.position,
+        task: mapDatabaseBoardTask(
+            row,
+            openBlockerIdsByTask(
+                blocksLinks(row.incoming_links).map((link) => ({
+                    ...link,
+                    target_task_id: row.id,
+                }))
+            ).get(row.id)
+        ),
+    }));
 }
 
 /** Every Epic in a Project (all Boards, archived included) with rollup progress. */

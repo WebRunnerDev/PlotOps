@@ -192,6 +192,51 @@ function toTaskType(value: null | string): TaskType {
 
 const PR_STATES = new Set<string>(["closed", "merged", "open"]);
 
+/** How a payload column is checked, from its type in the row. */
+type TaskColumnType<Value> = [Value] extends [string]
+    ? "text"
+    : [Value] extends [number]
+      ? "number"
+      : [Value] extends [null | string | undefined]
+        ? "nullable text"
+        : [Value] extends [null | number | undefined]
+          ? "nullable number"
+          : never;
+
+/**
+ * Every column of {@link DatabaseBoardTaskColumns} and the type a payload
+ * value of it must have: the type makes a column added there show up here.
+ * Optional columns must still be present (as `null`).
+ */
+const TASK_COLUMN_TYPES: {
+    readonly [Column in keyof DatabaseBoardTaskColumns]-?: TaskColumnType<
+        DatabaseBoardTaskColumns[Column]
+    >;
+} = {
+    archived_at: "nullable text",
+    archived_by: "nullable text",
+    assignee_id: "nullable text",
+    author_id: "nullable text",
+    board_id: "text",
+    created_at: "text",
+    deadline: "nullable text",
+    epic_color: "nullable text",
+    epic_id: "nullable text",
+    estimate: "nullable number",
+    id: "text",
+    linked_commit_sha: "nullable text",
+    parent_id: "nullable text",
+    position: "number",
+    priority: "nullable text",
+    project_id: "text",
+    sprint_id: "nullable text",
+    sprint_position: "nullable number",
+    status: "text",
+    task_key: "text",
+    task_type: "text",
+    title: "text",
+};
+
 /**
  * List row → {@link Task}. `blockerIds` come from the blockers lookup
  * (`openBlockerIdsByTask`), since the row selects no Task Links.
@@ -212,34 +257,18 @@ export function mapDatabaseBoardTask(
         : row.archived_by_profile;
 
     return {
-        archivedAt: row.archived_at ?? undefined,
+        ...taskColumnFields(row),
         archivedBy: toTaskPerson(archivedBy),
         assignee: toTaskPerson(assignee),
         author: toTaskPerson(author),
         blockerIds: blockerIds.length > 0 ? [...blockerIds] : undefined,
-        boardId: row.board_id,
         branchName: firstGitLink?.branchName,
-        createdAt: row.created_at,
-        deadline: row.deadline ?? undefined,
-        epicColor: toEpicColor(row.epic_color),
-        epicId: row.epic_id ?? undefined,
-        estimate: isTaskEstimate(row.estimate) ? row.estimate : undefined,
         gitLinks: gitLinks.length > 0 ? gitLinks : undefined,
         hasOpenBlocker: blockerIds.length > 0,
-        id: row.id,
-        key: row.task_key,
         labelIds: labelIds.length > 0 ? labelIds : undefined,
-        linkedCommitSha: row.linked_commit_sha ?? undefined,
         parentEpicId: firstParent(row)?.epic_id ?? undefined,
-        parentId: row.parent_id ?? undefined,
         parentKey: firstParent(row)?.task_key ?? undefined,
         pr: firstGitLink?.pr,
-        priority: toTaskPriority(row.priority),
-        sprintId: row.sprint_id ?? undefined,
-        sprintPosition: row.sprint_position ?? undefined,
-        status: row.status,
-        title: row.title,
-        type: toTaskType(row.task_type),
     };
 }
 
@@ -309,7 +338,10 @@ export function mapDatabaseTeamTask(
  * blocker the Kanban card showed when lists still embedded Task Links.
  */
 export function openBlockerIdsByTask(
-    rows: readonly DatabaseTaskBlockerLink[]
+    rows: readonly Pick<
+        DatabaseTaskBlockerLink,
+        "source" | "source_task_id" | "target_task_id"
+    >[]
 ): Map<string, string[]> {
     const blockers = new Map<string, string[]>();
     for (const row of rows) {
@@ -335,6 +367,51 @@ export function parentIdsMissingFromRows(
     return [...missing];
 }
 
+/**
+ * The `tasks` columns of a Realtime payload (#427), and no other (such as
+ * `description`), or `undefined` when one is missing or of another type:
+ * over Realtime's payload limit a record keeps only values of at most 64
+ * bytes, so a long title can be absent.
+ */
+export function parseTaskColumns(
+    record: Readonly<Record<string, unknown>> | undefined
+): DatabaseBoardTaskColumns | undefined {
+    if (!record) return undefined;
+    const columns: Record<string, unknown> = {};
+    for (const [column, type] of Object.entries(TASK_COLUMN_TYPES)) {
+        const value = record[column];
+        if (!isTaskColumnValue(value, type)) return undefined;
+        columns[column] = value;
+    }
+    return columns as DatabaseBoardTaskColumns;
+}
+
+/**
+ * A `task_git_links` row of a Realtime payload (#427), or `undefined` when
+ * it lacks a column the Board reads.
+ */
+export function parseTaskGitLinkRow(
+    record: Readonly<Record<string, unknown>> | undefined
+): (DatabaseTaskGitLink & { task_id: string }) | undefined {
+    if (!record) return undefined;
+    const { id, repository_id: repositoryId, task_id: taskId } = record;
+    if (
+        typeof id !== "string" ||
+        typeof repositoryId !== "string" ||
+        typeof taskId !== "string"
+    ) {
+        return undefined;
+    }
+    for (const key of ["branch_name", "pr_state", "pr_url"] as const) {
+        const value = record[key];
+        if (value !== null && typeof value !== "string") return undefined;
+    }
+    if (record.pr_number !== null && typeof record.pr_number !== "number") {
+        return undefined;
+    }
+    return record as DatabaseTaskGitLink & { task_id: string };
+}
+
 export function sortTasksByPosition(
     tasks: Task[],
     positions: Map<string, number>
@@ -347,6 +424,16 @@ export function sortTasksByPosition(
 
 export function teamTaskColumnKey(boardId: string, columnId: string): string {
     return `${boardId}:${columnId}`;
+}
+
+/** `task` without the Git link `linkId`; the same object when it has none. */
+export function withoutTaskGitLink(task: Task, linkId: string): Task {
+    const current = task.gitLinks ?? [];
+    if (!current.some((item) => item.id === linkId)) return task;
+    return withGitLinks(
+        task,
+        current.filter((item) => item.id !== linkId)
+    );
 }
 
 export function withResolvedParentKeys(
@@ -378,6 +465,40 @@ export function withResolvedParentKeys(
     });
 }
 
+/**
+ * `task` with its `tasks` columns taken from `row` (a Realtime payload,
+ * #427). People, Labels, Git links, blockers and the Parent reference stay
+ * as they were: the payload carries none of them. A timestamp naming the
+ * same instant keeps its old text, since Realtime and PostgREST may write
+ * one instant differently.
+ */
+export function withTaskColumns(
+    task: Task,
+    row: DatabaseBoardTaskColumns
+): Task {
+    const columns = taskColumnFields(row);
+    if (sameInstant(task.createdAt, columns.createdAt)) {
+        columns.createdAt = task.createdAt;
+    }
+    if (sameInstant(task.archivedAt, columns.archivedAt)) {
+        columns.archivedAt = task.archivedAt;
+    }
+    return { ...task, ...columns };
+}
+
+/** `task` with one Git link added (newest last) or replaced in place. */
+export function withTaskGitLink(task: Task, row: DatabaseTaskGitLink): Task {
+    const [link] = toGitLinks([row]);
+    if (!link) return task;
+    const current = task.gitLinks ?? [];
+    const index = current.findIndex((item) => item.id === link.id);
+    const gitLinks =
+        index === -1
+            ? [...current, link]
+            : current.map((item, at) => (at === index ? link : item));
+    return withGitLinks(task, gitLinks);
+}
+
 function firstParent(
     row: DatabaseBoardTask
 ): DatabaseParentReference | undefined {
@@ -390,6 +511,59 @@ function firstPeer(
 ): DatabaseTaskLinkPeer | undefined {
     if (!value) return undefined;
     return Array.isArray(value) ? value[0] : value;
+}
+
+function isTaskColumnValue(
+    value: unknown,
+    type: (typeof TASK_COLUMN_TYPES)[keyof DatabaseBoardTaskColumns]
+): boolean {
+    switch (type) {
+        case "nullable number": {
+            return value === null || typeof value === "number";
+        }
+        case "nullable text": {
+            return value === null || typeof value === "string";
+        }
+        case "number": {
+            return typeof value === "number";
+        }
+        case "text": {
+            return typeof value === "string";
+        }
+    }
+}
+
+function sameInstant(
+    left: string | undefined,
+    right: string | undefined
+): boolean {
+    if (left === right) return true;
+    if (left === undefined || right === undefined) return false;
+    const leftTime = Date.parse(left);
+    return !Number.isNaN(leftTime) && leftTime === Date.parse(right);
+}
+
+/** The {@link Task} fields that come straight from `tasks` columns. */
+function taskColumnFields(row: DatabaseBoardTaskColumns) {
+    return {
+        archivedAt: row.archived_at ?? undefined,
+        boardId: row.board_id,
+        createdAt: row.created_at,
+        deadline: row.deadline ?? undefined,
+        epicColor: toEpicColor(row.epic_color),
+        epicId: row.epic_id ?? undefined,
+        estimate: isTaskEstimate(row.estimate) ? row.estimate : undefined,
+        id: row.id,
+        key: row.task_key,
+        linkedCommitSha: row.linked_commit_sha ?? undefined,
+        parentId: row.parent_id ?? undefined,
+        priority: toTaskPriority(row.priority),
+        sprintId: row.sprint_id ?? undefined,
+        sprintPosition: row.sprint_position ?? undefined,
+        status: row.status,
+        title: row.title,
+        type: toTaskType(row.task_type),
+    };
 }
 
 function toGitLinks(
@@ -469,4 +643,14 @@ function toTaskPerson(profile: DatabaseProfile | null | undefined) {
 function toTaskPriority(value: null | string): TaskPriority | undefined {
     if (!value || !TASK_PRIORITIES.has(value)) return undefined;
     return value as TaskPriority;
+}
+
+function withGitLinks(task: Task, gitLinks: TaskGitLink[]): Task {
+    const [first] = gitLinks;
+    return {
+        ...task,
+        branchName: first?.branchName,
+        gitLinks: gitLinks.length > 0 ? gitLinks : undefined,
+        pr: first?.pr,
+    };
 }
