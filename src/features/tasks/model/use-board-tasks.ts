@@ -803,7 +803,7 @@ export function useBoardTasks(projectId: string, boardId: string) {
      * The drag under way, started on first use: cancels the Board's fetch and
      * holds Realtime refreshes until the drop or cancel (#424).
      */
-    const dragGesture = () => {
+    const ensureDragGesture = () => {
         dragGestureReference.current ??= startTaskDragGesture(
             queryClient,
             projectId,
@@ -828,7 +828,7 @@ export function useBoardTasks(projectId: string, boardId: string) {
     };
 
     /**
-     * Show a Kanban move. A drag preview step (`persist: false`) only shows it
+     * Show a Board move. A drag preview step (`persist: false`) only shows it
      * as part of the drag; a persisted step shows it optimistically and writes
      * it (with a drag under way: as that drag's drop), rolling back only this
      * move if the write fails.
@@ -838,7 +838,7 @@ export function useBoardTasks(projectId: string, boardId: string) {
         persist: boolean
     ) => {
         if (!persist || dragGestureReference.current) {
-            dragGesture().preview(result);
+            ensureDragGesture().preview(result);
             if (persist) commitDragGesture();
             return;
         }
@@ -920,7 +920,7 @@ export function useBoardTasks(projectId: string, boardId: string) {
          * `rollbackTaskDragGesture`, so the preview is not overwritten (#424).
          */
         beginTaskDragGesture: () => {
-            dragGesture();
+            ensureDragGesture();
         },
         boardId,
         clearTaskParent: (taskId: string) =>

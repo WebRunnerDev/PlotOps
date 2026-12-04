@@ -72,11 +72,11 @@ export function startTaskDragGesture(
     queryClient: QueryClient,
     projectId: string,
     boardId: string,
-    options?: { holdRefresh?: () => () => void }
+    options: { holdRefresh: () => () => void }
 ): TaskDragGesture {
     const queryKey = taskKeys.board(projectId, boardId);
     void queryClient.cancelQueries({ exact: true, queryKey });
-    const release = options?.holdRefresh?.() ?? (() => {});
+    const release = options.holdRefresh();
 
     /** The cache when the first preview was shown. */
     let start: BoardTasksCache | undefined;
@@ -154,7 +154,7 @@ export function startTaskDragGesture(
                             projectId,
                             boardId,
                             start,
-                            onlyMoves(start, updates)
+                            cacheWithOnlyMoves(start, updates)
                         );
                     }
                 }
@@ -176,7 +176,7 @@ export function startTaskDragGesture(
                     projectId,
                     boardId,
                     start,
-                    onlyMoves(start, updates)
+                    cacheWithOnlyMoves(start, updates)
                 );
                 save({ rollback, updates });
             } finally {
@@ -210,22 +210,18 @@ export function startTaskDragGesture(
 }
 
 /** `start` with only `updates` applied: the edit a rollback undoes. */
-function onlyMoves(
+function cacheWithOnlyMoves(
     start: BoardTasksCache,
-    updates: readonly TaskMoveUpdate[]
+    updates: TaskMoveUpdate[]
 ): BoardTasksCache {
     const byId = new Map(updates.map((update) => [update.id, update]));
-    const taskPositions = new Map(start.taskPositions);
-    for (const update of updates) {
-        taskPositions.set(update.id, update.position);
-    }
-    return {
-        taskPositions,
+    return applyTaskMoves(start, {
         tasks: start.tasks.map((item) => {
             const update = byId.get(item.id);
             return update && update.status !== item.status
                 ? { ...item, status: update.status }
                 : item;
         }),
-    };
+        updates,
+    });
 }

@@ -113,7 +113,17 @@ export function undoOptimisticEdit(
     since: BoardTasksCache,
     shown: BoardTasksCache
 ) {
-    tasksCacheRollback(queryClient, projectId, boardId, since, shown)();
+    // Never written, so never in flight: no later edit started from it.
+    const edit = inFlightEdit(since, shown);
+    queryClient.setQueryData<BoardTasksCache>(
+        taskKeys.board(projectId, boardId),
+        (current) =>
+            current &&
+            revertTasksCacheEdit(current, edit, {
+                fields: [],
+                positionTaskIds: [],
+            })
+    );
 }
 
 function boardEdits(queryClient: QueryClient, queryKey: readonly unknown[]) {
@@ -186,6 +196,17 @@ function handDown(
             restoredPosition(failed, taskId)
         );
     }
+}
+
+function inFlightEdit(
+    before: BoardTasksCache,
+    after: BoardTasksCache
+): InFlightEdit {
+    return {
+        after,
+        before,
+        handedDown: { fields: new Map(), positions: new Map() },
+    };
 }
 
 /** What this edit restores a field to: a value handed down, or `before`. */
@@ -345,11 +366,7 @@ function tasksCacheRollback(
     after: BoardTasksCache
 ): TasksCacheRollback {
     const queryKey = taskKeys.board(projectId, boardId);
-    const edit: InFlightEdit = {
-        after,
-        before,
-        handedDown: { fields: new Map(), positions: new Map() },
-    };
+    const edit = inFlightEdit(before, after);
     const { edits, forget } = boardEdits(queryClient, queryKey);
     edits.push(edit);
 

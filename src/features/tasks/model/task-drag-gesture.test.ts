@@ -183,7 +183,9 @@ describe("startTaskDragGesture", () => {
             queryKey: boardKey,
         });
 
-        const gesture = startTaskDragGesture(queryClient, projectId, boardId);
+        const gesture = startTaskDragGesture(queryClient, projectId, boardId, {
+            holdRefresh: () => vi.fn(),
+        });
         const step = moveTasksToColumnInMemory(
             queryClient.getQueryData<BoardTasksCache>(boardKey)!.tasks,
             columns,
