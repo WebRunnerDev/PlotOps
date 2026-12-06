@@ -70,3 +70,14 @@ describe("git query keys auth fingerprint", () => {
         expect(queryClient.getQueryData(key)).toBeUndefined();
     });
 });
+
+describe("linked branch commits key (BUG-177)", () => {
+    it("sits under the branch's commits key and tells PRs apart", () => {
+        expect(
+            gitKeys.linkedBranchCommits("user_a", "org/repo", "fix/x", 321)
+        ).toEqual(["git", "commits", "user_a", "org/repo", "fix/x", 321]);
+        expect(
+            gitKeys.linkedBranchCommits("user_a", "org/repo", "fix/x")
+        ).toEqual(["git", "commits", "user_a", "org/repo", "fix/x", null]);
+    });
+});

@@ -29,6 +29,7 @@ This ADR replaces the ADR 0035 rule "a Task holds at most one Git link per Repos
     - A PR closed without merge does not count. Neither does a branch-only Git link.
     - A PR merged outside the Board's Base branch keeps the Task waiting.
     - The Task moves when every counted PR is merged. The event that completes the set carries the status change and the notifications.
+        - _Exception, BUG-178 (2026-12-04): a backfill replay of a missed merge is state only. It can complete the set, and the Task still keeps its column and gets no notifications. See the ADR 0035 «Auto-link» backfill note._
     - **Excluding a PR** that should not hold the Task (forgotten, opened by mistake, or one that only mentions the key) means unlinking it. The unlink is remembered (`task_git_link_dismissals`), so auto-link does not bring it back. There is no separate "exclude from merge sync" flag.
 - **UI**
     - **Drawer**: one row per Git link, in Project order, then oldest first. Rows are keyed and written by Git link id.

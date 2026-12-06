@@ -58,7 +58,7 @@ export function useAddProjectRepository(projectId: string) {
             // «Auto-link»). Best effort: the Repository is linked either way.
             void backfillGitLinks(projectId)
                 .then((result) => {
-                    if (result.linked > 0) {
+                    if (result.linked > 0 || result.updated > 0) {
                         void queryClient.invalidateQueries({
                             queryKey: taskKeys.all,
                         });
