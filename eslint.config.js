@@ -129,6 +129,10 @@ export default config(
             // wrangler dev / dry-run output
             "**/.wrangler",
             "src/app/routeTree.gen.ts",
+            // `npm run db:types` output: kept byte-for-byte as generated so a
+            // drift check can diff it against `supabase gen types`
+            "src/shared/api/database.types.ts",
+            "supabase/functions/_shared/database.types.ts",
             // Upstream shadcn primitives — keep stock formatting
             "src/shared/shadcn/ui/**",
             // Bklit chart primitives — keep stock formatting
