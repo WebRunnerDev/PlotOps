@@ -1,3 +1,6 @@
+# Cloudflare Pages redirects (https://developers.cloudflare.com/pages/configuration/redirects/).
+#
+# Prerendered public pages (scripts/ssg.mjs, PLOTOPS_PUBLIC_PATHS).
 /sign-in  /sign-in/index.html  200
 /sign-in/  /sign-in/index.html  200
 /sign-up  /sign-up/index.html  200
@@ -8,3 +11,45 @@
 /terms/  /terms/index.html  200
 /whats-new  /whats-new/index.html  200
 /whats-new/  /whats-new/index.html  200
+
+# SPA routes are rewritten with 200 to the SPA shell. Without a rule Pages
+# serves 404.html (the same shell) with HTTP 404 — the app still opens, but
+# crawlers and uptime checks see 404. The rules come from the router's full
+# paths (src/routes → FileRoutesByFullPath), prerendered pages excepted:
+# - a route without params gets an exact rule for `/x` and one for `/x/`
+#   (an exact rule does not match the trailing-slash form);
+# - a route with params gets one splat on the literal prefix before its first
+#   param (`/projects/$projectId/…` → `/projects/*`). A splat also matches
+#   `/projects/` and dead paths below the prefix (`/projects/x/garbage`); the
+#   app shows its own not-found screen there.
+# Every other path, `/projects` and `/home/garbage` included, keeps HTTP 404.
+#
+# The target is `/404`, not `/404.html`: pretty URLs answer `*.html` with a 308
+# to the extensionless path, and a splat rule that matches that path again
+# loops forever (PR #259). `/404` itself is served from 404.html with 200 and
+# matches no rule here.
+#
+# Exact rules stay above all splat rules: after the first splat, Pages counts
+# every rule as dynamic (limit 100).
+#
+# src/app/spa-redirects.seam.test.ts fails until this list matches the router
+# exactly. A top-level param route (`/$lang`) needs its own design here.
+# `vite preview` ignores this file; check status codes locally with
+# `npx wrangler pages dev dist` after `npm run build`.
+/about  /404  200
+/about/  /404  200
+/complete-profile  /404  200
+/complete-profile/  /404  200
+/dashboard  /404  200
+/dashboard/  /404  200
+/home  /404  200
+/home/  /404  200
+/notifications  /404  200
+/notifications/  /404  200
+/oauth/consent  /404  200
+/oauth/consent/  /404  200
+/settings  /404  200
+/settings/  /404  200
+/invite/*  /404  200
+/projects/*  /404  200
+/teams/*  /404  200
