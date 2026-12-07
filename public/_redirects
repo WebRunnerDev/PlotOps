@@ -1,3 +1,6 @@
+# Cloudflare Pages redirects (https://developers.cloudflare.com/pages/configuration/redirects/).
+#
+# Prerendered public pages (scripts/ssg.mjs, PLOTOPS_PUBLIC_PATHS).
 /sign-in  /sign-in/index.html  200
 /sign-in/  /sign-in/index.html  200
 /sign-up  /sign-up/index.html  200
@@ -8,3 +11,38 @@
 /terms/  /terms/index.html  200
 /whats-new  /whats-new/index.html  200
 /whats-new/  /whats-new/index.html  200
+
+# SPA routes: every top-level prefix of the router (src/routes) that is not a
+# prerendered page is rewritten with 200 to the SPA shell. Without a rule Pages
+# serves 404.html (the same shell) with HTTP 404 — the app still opens, but
+# crawlers and uptime checks see 404. Paths outside these prefixes keep 404.
+#
+# The target is `/404`, not `/404.html`: pretty URLs answer `*.html` with a 308
+# to the extensionless path, and a splat rule that matches that path again
+# loops forever (#259). `/404` itself is served from 404.html with 200 and
+# matches no rule here.
+#
+# A new top-level route needs both lines below, or it answers 404 in
+# production; src/app/spa-redirects.seam.test.ts fails until it has them.
+# `vite preview` ignores this file; check status codes locally with
+# `npx wrangler pages dev dist` after `npm run build`.
+/about  /404  200
+/about/*  /404  200
+/complete-profile  /404  200
+/complete-profile/*  /404  200
+/dashboard  /404  200
+/dashboard/*  /404  200
+/home  /404  200
+/home/*  /404  200
+/invite  /404  200
+/invite/*  /404  200
+/notifications  /404  200
+/notifications/*  /404  200
+/oauth  /404  200
+/oauth/*  /404  200
+/projects  /404  200
+/projects/*  /404  200
+/settings  /404  200
+/settings/*  /404  200
+/teams  /404  200
+/teams/*  /404  200
