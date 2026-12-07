@@ -18,6 +18,20 @@ const UUID_PATTERN =
 
 const TASK_TYPES = new Set(["bug", "epic", "story", "task"]);
 const PRIORITIES = new Set(["high", "low", "medium", "urgent"]);
+/** Fibonacci story points (ADR 0020); the DB check refuses anything else. */
+const ESTIMATES = new Set([1, 2, 3, 5, 8, 13, 21]);
+/** Label preset colours, as Project Settings offers them. */
+const LABEL_COLORS = new Set([
+    "amber",
+    "blue",
+    "cyan",
+    "gray",
+    "green",
+    "orange",
+    "pink",
+    "purple",
+    "red",
+]);
 const EPIC_COLORS = new Set([
     "blue",
     "gray",
@@ -49,6 +63,8 @@ const COMMENT_SELECT =
     "id, task_id, parent_id, body, author_id, created_at, updated_at";
 
 const TASK_REF_SELECT = "id, task_key, title, task_type, status, archived_at";
+
+const LABEL_SELECT = "id, name, color, custom_color";
 
 const LINK_KINDS = new Set(["blocks", "relates_to"]);
 
@@ -218,6 +234,17 @@ async function createTask(
     // create_task links the Subtask in the same transaction (#442 DB-5).
     if (parentId) options.parent_id = parentId;
 
+    // Applied inside create_task (#517): a refused value creates nothing.
+    if (arguments_.label_ids !== undefined) {
+        options.label_ids = labelIdsOf(arguments_.label_ids);
+    }
+    if (arguments_.deadline != undefined) {
+        options.deadline = requireString(arguments_.deadline, "deadline");
+    }
+    if (arguments_.estimate != undefined) {
+        options.estimate = estimateOf(arguments_.estimate);
+    }
+
     const id = await rpcResult(
         context.supabase.rpc("create_task", {
             p_board_id: boardId,
@@ -259,11 +286,46 @@ function gitNamingOf(task: unknown) {
 const GIT_NAMING_DESCRIPTION =
     "Returns `git`: the branch, commit and PR title naming for this task. Use it when you branch, commit or open a PR for the task — PlotOps auto-links them by the task key.";
 
+async function createLabel(
+    arguments_: Record<string, unknown>,
+    context: ToolContext
+): Promise<ToolResult> {
+    const projectId = requireUuid(arguments_.project_id, "project_id");
+    const name = requireString(arguments_.name, "name");
+    const color = requireString(arguments_.color, "color");
+    if (!LABEL_COLORS.has(color)) {
+        throw new ToolInputError(
+            `color must be one of ${[...LABEL_COLORS].join(", ")}`
+        );
+    }
+    const { data: label, error } = await context.supabase
+        .from("labels")
+        .insert({ color, name, project_id: projectId })
+        .select(LABEL_SELECT)
+        .single();
+    if (error) refusedAs(error, "Only Manager+ can create Labels");
+    return {
+        resourceId: label?.id ?? null,
+        resourceType: "label",
+        text: jsonText({ label }),
+    };
+}
+
 function escapeIlike(value: string): string {
     return value
         .replaceAll("\\", "\\\\")
         .replaceAll("%", String.raw`\%`)
         .replaceAll("_", String.raw`\_`);
+}
+
+/** Fibonacci estimate, or a ToolInputError naming the allowed points. */
+function estimateOf(value: unknown): number {
+    if (typeof value !== "number" || !ESTIMATES.has(value)) {
+        throw new ToolInputError(
+            `estimate must be one of ${[...ESTIMATES].join(", ")}`
+        );
+    }
+    return value;
 }
 
 async function getTask(
@@ -327,6 +389,13 @@ function jsonText(value: unknown): string {
     return JSON.stringify(value, null, 2);
 }
 
+function labelIdsOf(value: unknown): string[] {
+    if (!Array.isArray(value)) {
+        throw new ToolInputError("label_ids must be an array of UUIDs");
+    }
+    return value.map((id) => requireUuid(id, "label_ids[]"));
+}
+
 async function listBoards(
     arguments_: Record<string, unknown>,
     context: ToolContext
@@ -373,6 +442,20 @@ async function listBoards(
     };
 }
 
+async function listLabels(
+    arguments_: Record<string, unknown>,
+    context: ToolContext
+): Promise<ToolResult> {
+    const projectId = requireUuid(arguments_.project_id, "project_id");
+    const { data, error } = await context.supabase
+        .from("labels")
+        .select(LABEL_SELECT)
+        .eq("project_id", projectId)
+        .order("name");
+    if (error) throw new Error(error.message);
+    return { text: jsonText({ labels: data ?? [] }) };
+}
+
 async function listProjects(
     arguments_: Record<string, unknown>,
     context: ToolContext
@@ -387,6 +470,22 @@ async function listProjects(
         .limit(limit);
     if (error) throw new Error(error.message);
     return { text: jsonText({ projects: data ?? [] }) };
+}
+
+/** Read-only: creating, starting and closing Sprints stays in the app. */
+async function listSprints(
+    arguments_: Record<string, unknown>,
+    context: ToolContext
+): Promise<ToolResult> {
+    const boardId = requireUuid(arguments_.board_id, "board_id");
+    const { data, error } = await context.supabase
+        .from("sprints")
+        .select("id, name, state, starts_on, ends_on")
+        .eq("board_id", boardId)
+        .order("created_at", { ascending: false })
+        .limit(MAX_LIST_LIMIT);
+    if (error) throw new Error(error.message);
+    return { text: jsonText({ sprints: data ?? [] }) };
 }
 
 async function listTasks(
@@ -415,9 +514,32 @@ async function listTasks(
         );
     }
 
+    const sprintId = optionalUuid(arguments_.sprint_id, "sprint_id");
+    const backlog = arguments_.backlog === true;
+    if (sprintId && backlog) {
+        throw new ToolInputError("Pass sprint_id or backlog, not both");
+    }
+    const labelId = optionalUuid(arguments_.label_id, "label_id");
+    const taskType = optionalString(arguments_.task_type)?.trim();
+    if (taskType && !TASK_TYPES.has(taskType)) {
+        throw new ToolInputError("task_type is invalid");
+    }
+    const priority = optionalString(arguments_.priority)?.trim();
+    if (priority && !PRIORITIES.has(priority)) {
+        throw new ToolInputError("priority is invalid");
+    }
+
+    // The inner join keeps only Tasks carrying the Label; the select keeps
+    // the list row type, the joined column is dropped from the result.
+    const select = (
+        labelId
+            ? `${TASK_LIST_SELECT}, task_labels!inner(label_id)`
+            : TASK_LIST_SELECT
+    ) as typeof TASK_LIST_SELECT;
+
     let request = context.supabase
         .from("tasks")
-        .select(TASK_LIST_SELECT)
+        .select(select)
         .order("created_at", { ascending: false })
         .range(offset, offset + limit - 1);
 
@@ -430,6 +552,19 @@ async function listTasks(
     if (parentId) request = request.eq("parent_id", parentId);
     const epicId = optionalUuid(arguments_.epic_id, "epic_id");
     if (epicId) request = request.eq("epic_id", epicId);
+    if (sprintId) request = request.eq("sprint_id", sprintId);
+    // Backlog = not in any Sprint; Epics never join Sprints nor show there.
+    if (backlog) {
+        request = request.is("sprint_id", null).neq("task_type", "epic");
+    }
+    if (labelId) request = request.eq("task_labels.label_id", labelId);
+    if (taskType) {
+        request = request.eq(
+            "task_type",
+            taskType as "bug" | "epic" | "story" | "task"
+        );
+    }
+    if (priority) request = request.eq("priority", priority);
 
     if (assignee === "me") {
         request = request.eq("assignee_id", context.user.id);
@@ -451,7 +586,12 @@ async function listTasks(
 
     const { data, error } = await request;
     if (error) throw new Error(error.message);
-    return { text: jsonText({ tasks: data ?? [] }) };
+    const tasks = (data ?? []).map((row) => {
+        const task: typeof row & { task_labels?: unknown } = { ...row };
+        delete task.task_labels;
+        return task;
+    });
+    return { text: jsonText({ tasks }) };
 }
 
 /**
@@ -532,6 +672,17 @@ function optionalUuid(value: unknown, field: string): string | undefined {
         throw new ToolInputError(`${field} must be a UUID`);
     }
     return value;
+}
+
+/**
+ * Throws a write error; an RLS / privilege refusal (42501) is reworded in
+ * Role terms, since Postgres names only the policy's table.
+ */
+function refusedAs(
+    error: { code?: string; message: string },
+    roleMessage: string
+): never {
+    throw new Error(error.code === "42501" ? roleMessage : error.message);
 }
 
 function requireString(value: unknown, field: string): string {
@@ -816,6 +967,37 @@ async function setParent(
     }
 }
 
+/**
+ * Sprint membership as the Backlog page sets it: `assign_tasks_to_sprint`,
+ * appended at the end of the Sprint, or `null` for the Backlog. The Sprint
+ * guard holds the rules: Manager+, a Draft / Active Sprint on the Task's
+ * Board, never an Epic.
+ */
+async function setSprint(
+    taskId: string,
+    sprintId: null | string,
+    context: ToolContext
+): Promise<void> {
+    let sprintPosition: null | number = null;
+    if (sprintId) {
+        const { data, error } = await context.supabase
+            .from("tasks")
+            .select("sprint_position")
+            .eq("sprint_id", sprintId)
+            .is("archived_at", null)
+            .not("sprint_position", "is", null)
+            .order("sprint_position", { ascending: false })
+            .limit(1);
+        if (error) throw new Error(error.message);
+        sprintPosition = (data?.[0]?.sprint_position ?? -1) + 1;
+    }
+    await rpcResult(
+        context.supabase.rpc("assign_tasks_to_sprint", {
+            p_updates: [{ sprintId, sprintPosition, taskId }],
+        })
+    );
+}
+
 async function unlinkTasks(
     arguments_: Record<string, unknown>,
     context: ToolContext
@@ -905,23 +1087,21 @@ async function updateTask(
             continue;
         }
         if (field === "estimate") {
-            if (value === null) {
-                patch.estimate = null;
-            } else if (typeof value !== "number" || !Number.isFinite(value)) {
-                throw new ToolInputError("estimate must be a number");
-            } else {
-                patch.estimate = value;
-            }
+            patch.estimate = value === null ? null : estimateOf(value);
         }
     }
 
-    const labelIds = arguments_.label_ids;
-    let nextLabels: string[] | undefined;
-    if (labelIds !== undefined) {
-        if (!Array.isArray(labelIds)) {
-            throw new ToolInputError("label_ids must be an array of UUIDs");
-        }
-        nextLabels = labelIds.map((id) => requireUuid(id, "label_ids[]"));
+    const nextLabels =
+        arguments_.label_ids === undefined
+            ? undefined
+            : labelIdsOf(arguments_.label_ids);
+
+    let nextSprint: null | string | undefined;
+    if ("sprint_id" in arguments_) {
+        nextSprint =
+            arguments_.sprint_id === null || arguments_.sprint_id === ""
+                ? null
+                : requireUuid(arguments_.sprint_id, "sprint_id");
     }
 
     let nextParent: null | string | undefined;
@@ -937,7 +1117,7 @@ async function updateTask(
 
     const hasDetails =
         Object.keys(patch).length > 0 || nextLabels !== undefined;
-    if (!hasDetails && nextParent === undefined) {
+    if (!hasDetails && nextParent === undefined && nextSprint === undefined) {
         throw new ToolInputError("No updatable fields were provided");
     }
 
@@ -956,6 +1136,11 @@ async function updateTask(
         if (error) throw new Error(error.message);
     }
 
+    // Last: a parent link may move the Task to another Board and Sprint.
+    if (nextSprint !== undefined) {
+        await setSprint(taskId, nextSprint, context);
+    }
+
     const { data: task, error: fetchError } = await context.supabase
         .from("tasks")
         .select(TASK_DETAIL_SELECT)
@@ -971,6 +1156,12 @@ async function updateTask(
 }
 
 const RICH_TEXT_SCHEMA_DESCRIPTION = `Rich text. ${RICH_TEXT_FORMAT_HINT}`;
+
+const ESTIMATE_SCHEMA = {
+    description: "Fibonacci story points (Manager+); null clears",
+    enum: [...ESTIMATES, null],
+    type: ["integer", "null"],
+};
 
 export const TOOLS: ToolDefinition[] = [
     {
@@ -1046,30 +1237,92 @@ export const TOOLS: ToolDefinition[] = [
     },
     {
         description:
-            "List tasks. Filter by project, board, column status, assignee (UUID from list_members, me, or unassigned), parent (Subtasks of a task), epic (Tasks in an Epic), and title/key search.",
+            "List a project's Labels (id, name, color, custom_color). Use id in label_ids on create_task / update_task, or label_id on list_tasks.",
+        handler: listLabels,
+        inputSchema: {
+            additionalProperties: false,
+            properties: {
+                project_id: { type: "string" },
+            },
+            required: ["project_id"],
+            type: "object",
+        },
+        name: "list_labels",
+        readOnly: true,
+    },
+    {
+        description:
+            "Create a Label in a project (Manager+). Returns the Label with its id.",
+        handler: createLabel,
+        inputSchema: {
+            additionalProperties: false,
+            properties: {
+                color: { enum: [...LABEL_COLORS], type: "string" },
+                name: { type: "string" },
+                project_id: { type: "string" },
+            },
+            required: ["project_id", "name", "color"],
+            type: "object",
+        },
+        name: "create_label",
+        readOnly: false,
+    },
+    {
+        description:
+            "List a board's Sprints, newest first: id, name, state (draft / active / closed / canceled), starts_on, ends_on. Use id as sprint_id on create_task, update_task or list_tasks. Creating, starting and closing Sprints stays in the app.",
+        handler: listSprints,
+        inputSchema: {
+            additionalProperties: false,
+            properties: {
+                board_id: { type: "string" },
+            },
+            required: ["board_id"],
+            type: "object",
+        },
+        name: "list_sprints",
+        readOnly: true,
+    },
+    {
+        description:
+            "List tasks. Filter by project, board, column status, assignee (UUID from list_members, me, or unassigned), parent (Subtasks of a task), epic (Tasks in an Epic), Sprint (sprint_id from list_sprints, or backlog), Label (label_id from list_labels), task_type, priority, and title/key search. Archived Tasks are left out unless include_archived is true.",
         handler: listTasks,
         inputSchema: {
             additionalProperties: false,
             properties: {
                 assignee_id: { type: "string" },
+                backlog: {
+                    description:
+                        "Only Tasks in no Sprint (the Backlog). Not with sprint_id.",
+                    type: "boolean",
+                },
                 board_id: { type: "string" },
                 epic_id: {
                     description: "Only Tasks that belong to this Epic",
                     type: "string",
                 },
                 include_archived: { type: "boolean" },
+                label_id: {
+                    description: "Only Tasks carrying this Label",
+                    type: "string",
+                },
                 limit: { maximum: MAX_LIST_LIMIT, minimum: 1, type: "integer" },
                 offset: { minimum: 0, type: "integer" },
                 parent_id: {
                     description: "Only Subtasks of this Parent Task",
                     type: "string",
                 },
+                priority: { enum: [...PRIORITIES], type: "string" },
                 project_id: { type: "string" },
                 q: { type: "string" },
+                sprint_id: {
+                    description: "Only Tasks in this Sprint",
+                    type: "string",
+                },
                 status: {
                     description: "Board column id",
                     type: "string",
                 },
+                task_type: { enum: [...TASK_TYPES], type: "string" },
             },
             type: "object",
         },
@@ -1102,6 +1355,10 @@ export const TOOLS: ToolDefinition[] = [
                     type: ["string", "null"],
                 },
                 board_id: { type: "string" },
+                deadline: {
+                    description: "Date, YYYY-MM-DD",
+                    type: ["string", "null"],
+                },
                 description: {
                     description: RICH_TEXT_SCHEMA_DESCRIPTION,
                     type: "string",
@@ -1115,6 +1372,12 @@ export const TOOLS: ToolDefinition[] = [
                         "Epic this task belongs to (id from list_epics). Not for Subtasks or Epics.",
                     type: "string",
                 },
+                estimate: ESTIMATE_SCHEMA,
+                label_ids: {
+                    description: "Label ids from list_labels",
+                    items: { type: "string" },
+                    type: "array",
+                },
                 parent_id: {
                     description:
                         "Parent Task id: makes this a Subtask. Parent cannot be an Epic or a Subtask.",
@@ -1125,7 +1388,11 @@ export const TOOLS: ToolDefinition[] = [
                     type: ["string", "null"],
                 },
                 project_id: { type: "string" },
-                sprint_id: { type: "string" },
+                sprint_id: {
+                    description:
+                        "Draft or Active Sprint on this board (list_sprints)",
+                    type: "string",
+                },
                 status: { description: "Board column id", type: "string" },
                 task_type: { enum: [...TASK_TYPES], type: "string" },
                 title: { type: "string" },
@@ -1138,7 +1405,7 @@ export const TOOLS: ToolDefinition[] = [
     },
     {
         description:
-            "Update task fields (title, description, priority, deadline, assignee, type, estimate, epic, parent, labels). Pass null to clear assignee_id, epic_id or parent_id. Does not change status, author, or git/PR fields; use link_tasks for blocks/relates_to.",
+            "Update task fields (title, description, priority, deadline, assignee, type, estimate, epic, parent, labels, Sprint). Pass null to clear assignee_id, epic_id or parent_id; sprint_id null moves the task to the Backlog. Does not change status, author, or git/PR fields; use link_tasks for blocks/relates_to and set_custom_field for Custom fields.",
         handler: updateTask,
         inputSchema: {
             additionalProperties: false,
@@ -1158,8 +1425,13 @@ export const TOOLS: ToolDefinition[] = [
                         "Epic id from list_epics; null removes the task from its Epic",
                     type: ["string", "null"],
                 },
-                estimate: { type: ["integer", "null"] },
-                label_ids: { items: { type: "string" }, type: "array" },
+                estimate: ESTIMATE_SCHEMA,
+                label_ids: {
+                    description:
+                        "Label ids from list_labels; replaces the task's Labels",
+                    items: { type: "string" },
+                    type: "array",
+                },
                 parent_id: {
                     description:
                         "Parent Task id (makes this a Subtask, moving it to the parent's board); null turns a Subtask back into a root task",
@@ -1167,6 +1439,11 @@ export const TOOLS: ToolDefinition[] = [
                 },
                 priority: {
                     enum: [...PRIORITIES, null],
+                    type: ["string", "null"],
+                },
+                sprint_id: {
+                    description:
+                        "Manager+. Draft or Active Sprint on the task's board (list_sprints); null moves it to the Backlog. Not for Epics.",
                     type: ["string", "null"],
                 },
                 task_id: { type: "string" },

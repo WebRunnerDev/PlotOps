@@ -227,46 +227,107 @@ const PARENT_ID = "dddddddd-dddd-4ddd-8ddd-dddddddddddd";
 const OTHER_PARENT_ID = "eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee";
 const OWNER_ID = "ffffffff-ffff-4fff-8fff-ffffffffffff";
 
+type DbError = { code: string; message: string };
+
 type Filter = [string, ...unknown[]];
 
-/** Table rows are returned for every select; filters are recorded, not applied. */
-function scriptedSupabase(tables: Record<string, unknown[]>) {
-    const queries: { filters: Filter[]; table: string }[] = [];
-    const rpcs: { args?: Record<string, unknown>; fn: string }[] = [];
+type Write = {
+    filters: Filter[];
+    op: "delete" | "insert" | "update" | "upsert";
+    options?: unknown;
+    table: string;
+    values?: unknown;
+};
 
-    const builder = (table: string) => {
-        const filters: Filter[] = [];
-        queries.push({ filters, table });
-        const data = tables[table] ?? [];
+function payloadOf<T>(result: { text: string }): T {
+    return JSON.parse(result.text) as T;
+}
+
+/**
+ * Table rows are returned for every select; filters are recorded, not
+ * applied. A write returns `tables["table:op"]`, else the table's rows.
+ */
+function scriptedSupabase(
+    tables: Record<string, unknown[]>,
+    scripted: {
+        rpcData?: Record<string, unknown>;
+        rpcErrors?: Record<string, DbError>;
+        writeErrors?: Record<string, DbError>;
+    } = {}
+) {
+    const queries: { filters: Filter[]; select?: string; table: string }[] = [];
+    const rpcs: { args?: Record<string, unknown>; fn: string }[] = [];
+    const writes: Write[] = [];
+
+    const builder = (table: string, filters: Filter[], write?: Write) => {
+        const error = write ? (scripted.writeErrors?.[table] ?? null) : null;
+        const rows = write
+            ? (tables[`${table}:${write.op}`] ?? tables[table] ?? [])
+            : (tables[table] ?? []);
+        const data = error ? null : rows;
         const query: object = Object.assign(
-            Promise.resolve({ data, error: null }),
+            Promise.resolve({ data, error }),
             Object.fromEntries(
-                ["eq", "in", "is", "limit", "or", "order", "range"].map(
-                    (method) => [
-                        method,
-                        (...args: unknown[]) => {
-                            filters.push([method, ...args]);
-                            return query;
-                        },
-                    ]
-                )
+                [
+                    "eq",
+                    "in",
+                    "is",
+                    "limit",
+                    "neq",
+                    "not",
+                    "or",
+                    "order",
+                    "range",
+                    "select",
+                ].map((method) => [
+                    method,
+                    (...args: unknown[]) => {
+                        filters.push([method, ...args]);
+                        return query;
+                    },
+                ])
             ),
-            { single: () => Promise.resolve({ data: data[0], error: null }) }
+            {
+                single: () =>
+                    Promise.resolve({ data: data?.[0] ?? null, error }),
+            }
         );
         return query;
     };
 
+    const write =
+        (table: string, op: Write["op"]) =>
+        (values?: unknown, options?: unknown) => {
+            const entry: Write = { filters: [], op, options, table, values };
+            writes.push(entry);
+            return builder(table, entry.filters, entry);
+        };
+
     const supabase = {
-        from: (table: string) => ({ select: () => builder(table) }),
+        from: (table: string) => ({
+            delete: write(table, "delete"),
+            insert: write(table, "insert"),
+            select: (select?: string) => {
+                const filters: Filter[] = [];
+                queries.push({ filters, select, table });
+                return builder(table, filters);
+            },
+            update: write(table, "update"),
+            upsert: write(table, "upsert"),
+        }),
         rpc: (fn: string, args?: Record<string, unknown>) => {
             rpcs.push({ args, fn });
-            return Promise.resolve({
-                data: fn === "create_task" ? TASK_ID : null,
-                error: null,
-            });
+            const error = scripted.rpcErrors?.[fn] ?? null;
+            const data =
+                fn in (scripted.rpcData ?? {})
+                    ? scripted.rpcData?.[fn]
+                    : fn === "create_task"
+                      ? TASK_ID
+                      : null;
+            return Promise.resolve({ data: error ? null : data, error });
         },
     };
-    return { queries, rpcs, supabase: supabase as never };
+    return { queries, rpcs, supabase: supabase as never, writes };
 }
 
 describe("rich text descriptions", () => {
@@ -561,5 +622,234 @@ describe("list_members", () => {
         });
         const members = fake.queries.find((q) => q.table === "team_members");
         expect(members?.filters).toContainEqual(["eq", "team_id", "t1"]);
+    });
+});
+
+const PROJECT_ID = "11111111-1111-4111-8111-111111111111";
+const BOARD_ID = "22222222-2222-4222-8222-222222222222";
+const SPRINT_ID = "33333333-3333-4333-8333-333333333333";
+const LABEL_ID = "44444444-4444-4444-8444-444444444444";
+
+describe("Labels and Sprints (#517)", () => {
+    it("list_labels returns the Project's Labels", async () => {
+        const label = {
+            color: "red",
+            custom_color: null,
+            id: LABEL_ID,
+            name: "bug",
+        };
+        const fake = scriptedSupabase({ labels: [label] });
+        const result = await callTool(
+            "list_labels",
+            { project_id: PROJECT_ID },
+            contextWith(fake.supabase)
+        );
+        expect(payloadOf(result)).toEqual({ labels: [label] });
+        expect(fake.queries[0]?.filters).toContainEqual([
+            "eq",
+            "project_id",
+            PROJECT_ID,
+        ]);
+    });
+
+    it("create_label inserts a preset-coloured Label", async () => {
+        const fake = scriptedSupabase({
+            labels: [{ color: "green", id: LABEL_ID, name: "ui" }],
+        });
+        const result = await callTool(
+            "create_label",
+            { color: "green", name: " ui ", project_id: PROJECT_ID },
+            contextWith(fake.supabase)
+        );
+        expect(fake.writes[0]).toMatchObject({
+            op: "insert",
+            table: "labels",
+            values: { color: "green", name: "ui", project_id: PROJECT_ID },
+        });
+        expect(payloadOf(result)).toEqual({
+            label: { color: "green", id: LABEL_ID, name: "ui" },
+        });
+    });
+
+    it("create_label refuses an unknown colour before writing", async () => {
+        const fake = scriptedSupabase({});
+        await expect(
+            callTool(
+                "create_label",
+                { color: "#ff0000", name: "ui", project_id: PROJECT_ID },
+                contextWith(fake.supabase)
+            )
+        ).rejects.toBeInstanceOf(ToolInputError);
+        expect(fake.writes).toEqual([]);
+    });
+
+    it("create_label names the Role when RLS refuses it", async () => {
+        const fake = scriptedSupabase(
+            {},
+            {
+                writeErrors: {
+                    labels: {
+                        code: "42501",
+                        message:
+                            'new row violates row-level security policy for table "labels"',
+                    },
+                },
+            }
+        );
+        await expect(
+            callTool(
+                "create_label",
+                { color: "green", name: "ui", project_id: PROJECT_ID },
+                contextWith(fake.supabase)
+            )
+        ).rejects.toThrow("Only Manager+ can create Labels");
+    });
+
+    it("list_sprints returns a Board's Sprints with state and dates", async () => {
+        const sprint = {
+            ends_on: "2026-12-20",
+            id: SPRINT_ID,
+            name: "Sprint 4",
+            starts_on: "2026-12-07",
+            state: "active",
+        };
+        const fake = scriptedSupabase({ sprints: [sprint] });
+        const result = await callTool(
+            "list_sprints",
+            { board_id: BOARD_ID },
+            contextWith(fake.supabase)
+        );
+        expect(payloadOf(result)).toEqual({ sprints: [sprint] });
+        expect(fake.queries[0]?.filters).toContainEqual([
+            "eq",
+            "board_id",
+            BOARD_ID,
+        ]);
+    });
+
+    it("create_task passes label_ids, deadline and estimate to the RPC", async () => {
+        const fake = scriptedSupabase({ tasks: [{ id: TASK_ID }] });
+        await callTool(
+            "create_task",
+            {
+                board_id: BOARD_ID,
+                deadline: "2026-12-31",
+                estimate: 5,
+                label_ids: [LABEL_ID],
+                title: "Hi",
+            },
+            contextWith(fake.supabase)
+        );
+        expect(fake.rpcs[0]?.args?.p_options).toEqual({
+            deadline: "2026-12-31",
+            estimate: 5,
+            label_ids: [LABEL_ID],
+        });
+    });
+
+    it("create_task refuses a non-Fibonacci estimate before the RPC", async () => {
+        const fake = scriptedSupabase({});
+        await expect(
+            callTool(
+                "create_task",
+                { board_id: BOARD_ID, estimate: 4, title: "Hi" },
+                contextWith(fake.supabase)
+            )
+        ).rejects.toThrow(/1, 2, 3, 5, 8, 13, 21/);
+        expect(fake.rpcs).toEqual([]);
+    });
+
+    it("update_task moves a Task into a Sprint at the end of it", async () => {
+        const fake = scriptedSupabase({
+            tasks: [{ id: TASK_ID, sprint_position: 6 }],
+        });
+        await callTool(
+            "update_task",
+            { sprint_id: SPRINT_ID, task_id: TASK_ID },
+            contextWith(fake.supabase)
+        );
+        expect(fake.rpcs).toEqual([
+            {
+                args: {
+                    p_updates: [
+                        {
+                            sprintId: SPRINT_ID,
+                            sprintPosition: 7,
+                            taskId: TASK_ID,
+                        },
+                    ],
+                },
+                fn: "assign_tasks_to_sprint",
+            },
+        ]);
+    });
+
+    it("update_task sprint_id null sends the Task to the Backlog", async () => {
+        const fake = scriptedSupabase({ tasks: [{ id: TASK_ID }] });
+        await callTool(
+            "update_task",
+            { sprint_id: null, task_id: TASK_ID },
+            contextWith(fake.supabase)
+        );
+        expect(fake.rpcs).toEqual([
+            {
+                args: {
+                    p_updates: [
+                        {
+                            sprintId: null,
+                            sprintPosition: null,
+                            taskId: TASK_ID,
+                        },
+                    ],
+                },
+                fn: "assign_tasks_to_sprint",
+            },
+        ]);
+    });
+
+    it("list_tasks filters by Sprint, Label, type and priority", async () => {
+        const fake = scriptedSupabase({ tasks: [] });
+        await callTool(
+            "list_tasks",
+            {
+                label_id: LABEL_ID,
+                priority: "high",
+                project_id: PROJECT_ID,
+                sprint_id: SPRINT_ID,
+                task_type: "bug",
+            },
+            contextWith(fake.supabase)
+        );
+        const query = fake.queries[0]!;
+        expect(query.select).toContain("task_labels!inner(label_id)");
+        expect(query.filters).toEqual(
+            expect.arrayContaining([
+                ["eq", "sprint_id", SPRINT_ID],
+                ["eq", "task_labels.label_id", LABEL_ID],
+                ["eq", "task_type", "bug"],
+                ["eq", "priority", "high"],
+            ])
+        );
+    });
+
+    it("list_tasks backlog lists Tasks outside any Sprint", async () => {
+        const fake = scriptedSupabase({ tasks: [] });
+        await callTool(
+            "list_tasks",
+            { backlog: true, board_id: BOARD_ID },
+            contextWith(fake.supabase)
+        );
+        expect(fake.queries[0]?.filters).toContainEqual([
+            "is",
+            "sprint_id",
+            null,
+        ]);
+        await expect(
+            callTool(
+                "list_tasks",
+                { backlog: true, board_id: BOARD_ID, sprint_id: SPRINT_ID },
+                contextWith(fake.supabase)
+            )
+        ).rejects.toBeInstanceOf(ToolInputError);
     });
 });
