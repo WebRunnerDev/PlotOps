@@ -877,9 +877,10 @@ export async function updateTaskDetails(
               };
 
     // An undefined p_label_ids is left out of the request body, so SQL's
-    // `default null` applies: the Labels stay as they are.
+    // `default null` applies: the Labels stay as they are. null is sent as
+    // [], which clears them.
     const { error } = await supabase.rpc("update_task_details", {
-        p_label_ids: labelIds === undefined ? undefined : (labelIds ?? []),
+        p_label_ids: labelIds === null ? [] : labelIds,
         p_patch: asJson(nextPatch),
         p_task_id: taskId,
     });

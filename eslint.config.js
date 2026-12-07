@@ -115,9 +115,32 @@ function publicApiOnly(own, extraPatterns = []) {
 
 /** A `.rpc(...)` call on the typed Supabase client. */
 const RPC_CALL = "CallExpression[callee.property.name='rpc']";
-/** `x as T` or `<T>x`; `as const` only narrows a literal, so it stays allowed. */
+/**
+ * `x as T`, `<T>x` or `x!`; `as const` only narrows a literal, so it stays
+ * allowed.
+ */
 const CAST =
-    ":matches(TSAsExpression:not([typeAnnotation.typeName.name='const']), TSTypeAssertion)";
+    ":matches(TSAsExpression:not([typeAnnotation.typeName.name='const']), TSTypeAssertion, TSNonNullExpression)";
+
+/**
+ * `no-restricted-syntax` for casts in `.rpc(...)` names and args. Its message
+ * names each fix: the right one depends on why the generated type is wrong.
+ */
+const noRpcCasts = (nullableFix) => ({
+    "no-restricted-syntax": [
+        "error",
+        ...[
+            // The RPC name or the whole args object cast
+            `${RPC_CALL} > ${CAST}.arguments`,
+            // A cast anywhere inside the args; in `x as unknown as T` only
+            // the outer cast, so a chain reports once
+            `${RPC_CALL} > .arguments ${CAST}:not(${CAST} > .expression)`,
+        ].map((selector) => ({
+            message: `Don't cast RPC names or args. RPC missing or stale in the types: npm run db:types. Arg has a SQL default: omit it. SQL-nullable arg/column typed non-null: ${nullableFix}.`,
+            selector,
+        })),
+    ],
+});
 
 const sliceDirectories = (layer) =>
     readdirSync(new URL(`src/${layer}`, import.meta.url), {
@@ -242,29 +265,22 @@ export default config(
             "unicorn/prevent-abbreviations": "off",
         },
     },
+    // The only `no-restricted-syntax` configs, on disjoint files: a later one
+    // for the same files would replace these selectors, so add selectors to
+    // `noRpcCasts` instead.
     {
-        // The only `no-restricted-syntax` config: a later one for these files
-        // would replace these selectors, so add selectors here instead.
-        files: [
-            "src/**/*.{ts,tsx}",
-            "workers/**/*.ts",
-            "supabase/functions/**/*.ts",
-        ],
-        rules: {
-            "no-restricted-syntax": [
-                "error",
-                ...[
-                    // The RPC name or the whole args object cast
-                    `${RPC_CALL} > ${CAST}.arguments`,
-                    // A cast anywhere inside the args
-                    `${RPC_CALL} > .arguments ${CAST}`,
-                ].map((selector) => ({
-                    message:
-                        "Don't cast RPC names or args: fix a wrong generated type once in NullableRpcFields (src/shared/api/database.ts).",
-                    selector,
-                })),
-            ],
-        },
+        // Both type the client with src/shared/api/database.ts
+        files: ["src/**/*.{ts,tsx}", "workers/**/*.ts"],
+        rules: noRpcCasts(
+            "add it to NullableRpcFields (src/shared/api/database.ts)"
+        ),
+    },
+    {
+        // Typed with the raw generated file: no override layer here yet
+        files: ["supabase/functions/**/*.ts"],
+        rules: noRpcCasts(
+            "edge functions have no override yet, so add one to supabase/functions/_shared/database-client.ts like NullableRpcFields in src/shared/api/database.ts"
+        ),
     },
     eslintConfigPrettier
 );
