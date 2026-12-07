@@ -5,6 +5,8 @@ export const DEFAULT_LIST_LIMIT = 40;
 export const MAX_TITLE_LENGTH = 255;
 export const MAX_DESCRIPTION_LENGTH = 131_072;
 export const MAX_COMMENT_LENGTH = 32_768;
+/** Custom field value cap — matches the DB check (ADR 0024). */
+export const MAX_CUSTOM_FIELD_VALUE_LENGTH = 8192;
 
 export function clampLimit(raw: number | undefined): number {
     if (raw == undefined || !Number.isFinite(raw)) return DEFAULT_LIST_LIMIT;
