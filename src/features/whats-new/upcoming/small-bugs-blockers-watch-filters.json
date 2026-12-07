@@ -19,6 +19,11 @@
             "kind": "fixed",
             "en": "Board filter menus show long Epic, Board, Assignee and Label names in full on hover, and the Teams / All projects switch on phones no longer cuts its labels.",
             "ru": "В фильтрах доски длинные названия эпиков, досок, исполнителей и меток видны целиком при наведении, а переключатель «Команды / Все проекты» на телефоне больше не обрезает подписи."
+        },
+        {
+            "kind": "fixed",
+            "en": "In the Backlog, the bar that appears when you select Tasks sits lower and slimmer, and you can scroll the last rows above it.",
+            "ru": "В бэклоге панель выделения задач стала ниже и компактнее, а последние строки можно прокрутить выше неё."
         }
     ]
 }
