@@ -1,5 +1,47 @@
 [
     {
+        "id": "v1-5-0",
+        "version": "1.5.0",
+        "date": "2026-12-07",
+        "changes": [
+            {
+                "kind": "fixed",
+                "en": "A Task whose branch was deleted on GitHub after merge opens without a 404 and still lists that pull request's commits.",
+                "ru": "Задача, чья ветка удалена на GitHub после слияния, открывается без ошибки 404 и по-прежнему показывает коммиты её pull request."
+            },
+            {
+                "kind": "fixed",
+                "en": "A merged or closed pull request no longer stays open on a Task's card when GitHub's notice was missed: the refresh button in the Task brings its state up to date.",
+                "ru": "Слитый или закрытый pull request больше не остаётся открытым на карточке задачи, если уведомление от GitHub потерялось: кнопка обновления в задаче приводит его статус в актуальное состояние."
+            },
+            {
+                "kind": "new",
+                "en": "AI agents connected over MCP can look up and create Labels, see a Board's Sprints, create a Task with Labels, Deadline and Estimate in one step, move a Task into a Sprint or to the Backlog, and filter Tasks by Sprint, Label, type and priority.",
+                "ru": "ИИ-агенты, подключённые по MCP, могут смотреть и создавать метки, видеть спринты доски, создавать задачу сразу с метками, дедлайном и оценкой, переносить задачу в спринт или в бэклог и фильтровать задачи по спринту, метке, типу и приоритету."
+            },
+            {
+                "kind": "new",
+                "en": "Over MCP, agents can archive and restore Tasks, edit and delete their own comments, read and fill Custom fields, read a Task's activity, and watch or unwatch a Task.",
+                "ru": "Через MCP агенты могут архивировать и восстанавливать задачи, править и удалять свои комментарии, читать и заполнять пользовательские поля, смотреть активность задачи и подписываться на задачу или отписываться от неё."
+            },
+            {
+                "kind": "improved",
+                "en": "When someone else changes a Task, your Board updates just that Task instead of reloading every Board of the Project, so busy Projects stay fast.",
+                "ru": "Когда кто-то другой меняет задачу, ваша доска обновляет только эту задачу, а не перезагружает все доски проекта, поэтому загруженные проекты работают быстро."
+            },
+            {
+                "kind": "fixed",
+                "en": "Boards and Projects with more than 1000 Tasks show all of them, and Boards load faster: a Task's Description and Task Links now load when you open it.",
+                "ru": "Доски и проекты, где больше 1000 задач, показывают их все, а доски загружаются быстрее: описание и связи задачи теперь загружаются, когда вы её открываете."
+            },
+            {
+                "kind": "fixed",
+                "en": "A link to a Task opens archived Tasks too, and when the Task cannot be loaded it shows an error with a Try again button instead of loading forever.",
+                "ru": "Ссылка на задачу открывает и архивные задачи, а если задачу не удаётся загрузить, показывает ошибку с кнопкой «Повторить» вместо бесконечной загрузки."
+            }
+        ]
+    },
+    {
         "id": "v1-4-1",
         "version": "1.4.1",
         "date": "2026-12-04",
