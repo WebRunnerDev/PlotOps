@@ -4,6 +4,20 @@ Technical log of every release, written by release-please from Conventional
 Commits. The user-facing story lives on the **What's new** page
 (`/whats-new`, notes in `src/features/whats-new/`).
 
+## [1.5.1](https://github.com/WebRunnerDev/PlotOps/compare/v1.5.0...v1.5.1) (2026-12-07)
+
+
+### Bug Fixes
+
+* a blocker in a Done column no longer shows as blocking (BUG-299) ([e174ec2](https://github.com/WebRunnerDev/PlotOps/commit/e174ec2e273b78d46974adb0b162f5b53a6e478a))
+* add a teammate's Watch with ON CONFLICT DO NOTHING (BUG-198) ([7951dfe](https://github.com/WebRunnerDev/PlotOps/commit/7951dfe45fb1e1059dddd8c3b0fc4ada04cb4d94))
+* give the home view switch full width on phones so All projects fits (BUG-176) ([8d1bf8b](https://github.com/WebRunnerDev/PlotOps/commit/8d1bf8bbfdca35dcbbc6cc4ee569be1ac07c23e0))
+* keep the Backlog selection bar off the last rows (BUG-300) ([ad6cc9d](https://github.com/WebRunnerDev/PlotOps/commit/ad6cc9d5673be1d705005e20487d76a6828d588f))
+* keep the quick-add composer open when the window loses focus (BUG-179) ([65da21a](https://github.com/WebRunnerDev/PlotOps/commit/65da21a42ccca5eec0a9302935e7e9f4d9c92b9a))
+* lint message covers each RPC type fix; catch non-null assertions (TASK-232) ([5734a86](https://github.com/WebRunnerDev/PlotOps/commit/5734a86045d5a63353bed29be89a583466ffc3d4))
+* show full names on hover in the board filter menus (BUG-175) ([2a883b5](https://github.com/WebRunnerDev/PlotOps/commit/2a883b59bd52a0fc6694e0bc9df9af7a2fb5cac1))
+* widen nullable RPC columns and args in one typed override (TASK-262) ([13108f0](https://github.com/WebRunnerDev/PlotOps/commit/13108f0599bb494b29de1b95a1037ab71d826f76))
+
 ## [1.5.0](https://github.com/WebRunnerDev/PlotOps/compare/v1.4.1...v1.5.0) (2026-12-07)
 
 
