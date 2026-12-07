@@ -339,6 +339,7 @@
         "cycleRefused": "A cyclic blocks chain is not allowed",
         "blockedDoneRefused": "A Task cannot enter Done while an open blocker exists",
         "blockerBadge": "Blocked",
+        "blockerDone": "Done — no longer blocks",
         "kind": {
             "relates_to": "relates to",
             "blocks": "blocks"

@@ -1,9 +1,11 @@
 import type { QueryClient, QueryKey } from "@tanstack/react-query";
 
 import type { BoardTasksCache, Task, TaskDetails } from "@/entities/task";
+import type { BoardColumn } from "@/features/boards";
 import type { ChangedTask } from "@/features/tasks/api/tasks-api";
 
 import { taskKeys } from "@/entities/task";
+import { boardKeys } from "@/features/boards";
 import {
     type DatabaseBoardTaskColumns,
     parseTaskColumns,
@@ -171,8 +173,14 @@ export async function applyTaskRealtimeChanges(
             // A loaded Board may still list it as a blocker: Board queries
             // carry blockers from every Board.
             if (!active) goneBlockers.add(id);
-            // A cached Subtask takes its Parent's key and Epic from the read.
-            if (onLoadedBoard || inLoadedList || caches.namedAsParent(id)) {
+            // A cached Subtask takes its Parent's key and Epic from the read;
+            // a blocked one learns whether its blocker went to Done.
+            if (
+                onLoadedBoard ||
+                inLoadedList ||
+                caches.namedAsParent(id) ||
+                (active && caches.namedAsBlocker(id))
+            ) {
                 toRead.add(id);
             }
             detailsIds.add(id);
@@ -213,9 +221,22 @@ export async function applyTaskRealtimeChanges(
         const shownOnBoard = cached.boardId !== undefined || onLoadedBoard;
         const placementOnly =
             changed.size > 0 && isSubsetOf(changed, PLACEMENT_FIELDS);
-        const needsRead = newEmbeds
-            ? onLoadedBoard || inLoadedList
-            : shownOnBoard && (silentEarlier || (!inserted && !placementOnly));
+        // Into or out of a Done column, the Task stops or starts blocking:
+        // the read tells which Tasks it blocks now (BUG-299).
+        const crossesDone =
+            active &&
+            (changed.has("status") || changed.has("boardId")) &&
+            blockingMayChange(
+                caches.columnDone(cached.task.boardId, cached.task.status),
+                caches.columnDone(row.board_id, row.status),
+                () => caches.namedAsBlocker(id)
+            );
+        const needsRead =
+            crossesDone ||
+            (newEmbeds
+                ? onLoadedBoard || inLoadedList
+                : shownOnBoard &&
+                  (silentEarlier || (!inserted && !placementOnly)));
 
         if (needsRead) {
             toRead.add(id);
@@ -322,6 +343,21 @@ export function taskRealtimeChange(
             : { event: "DELETE", kind, linkId: id };
     }
     return { event: payload.eventType, kind, record: payload.new };
+}
+
+/**
+ * A move between these columns may change whom the Task blocks: out of
+ * Done it may start blocking anyone; into Done it stops blocking the Tasks
+ * that show it as a blocker. Columns not loaded count as may.
+ */
+function blockingMayChange(
+    doneBefore: boolean | undefined,
+    doneAfter: boolean | undefined,
+    shownAsBlocker: () => boolean
+): boolean {
+    if (doneBefore === undefined || doneAfter === undefined) return true;
+    if (doneBefore === doneAfter) return false;
+    return doneBefore || shownAsBlocker();
 }
 
 /** What `row` changes in a cached Task, its position on its Board included. */
@@ -667,12 +703,30 @@ function readCaches(queryClient: QueryClient, projectId: string) {
     };
 
     return {
+        /**
+         * Whether the column is a Done column, from that Board's cached
+         * columns; undefined when they are not loaded.
+         */
+        columnDone: (boardId: string, status: string) =>
+            queryClient
+                .getQueryData<BoardColumn[]>(
+                    boardKeys.columns(projectId, boardId)
+                )
+                ?.find((item) => item.id === status)?.isDone,
         hasBoard: (boardId: string) =>
             boards.some((entry) => entry.boardId === boardId),
         /** A Project list that holds Tasks with this archive state. */
         hasList: (active: boolean) =>
             lists.some((entry) => active || entry.includeArchived),
         lookup,
+        /** A cached Task shows this one as an open blocker. */
+        namedAsBlocker: (id: string) =>
+            boards.some(({ data }) =>
+                data.tasks.some((item) => item.blockerIds?.includes(id))
+            ) ||
+            lists.some(({ data }) =>
+                data.some((item) => item.blockerIds?.includes(id))
+            ),
         /** A cached Task names this one as its Parent. */
         namedAsParent: (id: string) =>
             boards.some(({ data }) =>

@@ -33,8 +33,10 @@ import {
     type DatabaseBoardTask,
     type DatabaseProjectEpic,
     type DatabaseTaskBlockerLink,
+    type DatabaseTaskColumnDone,
     type DatabaseTaskDetails,
     type DatabaseTeamTask,
+    inDoneColumn,
     mapDatabaseBoardTask,
     mapDatabaseProjectEpic,
     mapDatabaseTaskDetails,
@@ -321,11 +323,17 @@ const CHANGED_TASK_SELECT = `${BOARD_TASK_SELECT},
     task_key,
     epic_id
   ),
+  column:board_columns!tasks_board_column_fkey (
+    is_done
+  ),
   incoming_links:task_links!task_links_target_task_id_fkey (
     kind,
     source_task_id,
     source:tasks!task_links_source_task_id_fkey (
-      archived_at
+      archived_at,
+      column:board_columns!tasks_board_column_fkey (
+        is_done
+      )
     )
   ),
   outgoing_links:task_links!task_links_source_task_id_fkey (
@@ -335,14 +343,15 @@ const CHANGED_TASK_SELECT = `${BOARD_TASK_SELECT},
 `;
 
 /** Row of `CHANGED_TASK_SELECT`. */
-type DatabaseChangedTask = DatabaseBoardTask & {
-    incoming_links: Array<
-        Omit<DatabaseTaskBlockerLink, "id" | "target_task_id"> & {
-            kind: string;
-        }
-    > | null;
-    outgoing_links: Array<{ kind: string; target_task_id: string }> | null;
-};
+type DatabaseChangedTask = DatabaseBoardTask &
+    DatabaseTaskColumnDone & {
+        incoming_links: Array<
+            Omit<DatabaseTaskBlockerLink, "id" | "target_task_id"> & {
+                kind: string;
+            }
+        > | null;
+        outgoing_links: Array<{ kind: string; target_task_id: string }> | null;
+    };
 
 /** Ids a by-id read puts in one `in` filter, so its URL stays short. */
 const CHANGED_TASK_IDS_PER_REQUEST = 100;
@@ -353,7 +362,10 @@ const TASK_BLOCKER_SELECT = `
   source_task_id,
   target_task_id,
   source:tasks!task_links_source_task_id_fkey (
-    archived_at
+    archived_at,
+    column:board_columns!tasks_board_column_fkey (
+      is_done
+    )
   )
 `;
 
@@ -619,9 +631,12 @@ export async function fetchChangedTasks(
         rows.push(...((data ?? []) as unknown as DatabaseChangedTask[]));
     }
     return rows.map((row) => ({
-        blocksTaskIds: blocksLinks(row.outgoing_links).map(
-            (link) => link.target_task_id
-        ),
+        // A Task in a Done column blocks nobody (BUG-299).
+        blocksTaskIds: inDoneColumn(row)
+            ? []
+            : blocksLinks(row.outgoing_links).map(
+                  (link) => link.target_task_id
+              ),
         position: row.position,
         task: mapDatabaseBoardTask(
             row,

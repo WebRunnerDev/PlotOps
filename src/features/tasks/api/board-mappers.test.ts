@@ -199,6 +199,31 @@ describe("openBlockerIdsByTask", () => {
         expect(blockers.get("task-1")).toEqual(["blocker-1", "blocker-2"]);
         expect(blockers.has("task-2")).toBe(false);
     });
+
+    it("skips a blocker in a Done column, as has_open_blocker does (BUG-299)", () => {
+        const blockers = openBlockerIdsByTask([
+            {
+                source: { archived_at: null, column: { is_done: true } },
+                source_task_id: "done-blocker",
+                target_task_id: "task-1",
+            },
+            {
+                source: { archived_at: null, column: [{ is_done: false }] },
+                source_task_id: "open-blocker",
+                target_task_id: "task-1",
+            },
+            {
+                source: { archived_at: null, column: null },
+                source_task_id: "unread-column",
+                target_task_id: "task-1",
+            },
+        ]);
+
+        expect(blockers.get("task-1")).toEqual([
+            "open-blocker",
+            "unread-column",
+        ]);
+    });
 });
 
 describe("mapDatabaseTaskDetails", () => {
