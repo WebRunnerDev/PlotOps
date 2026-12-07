@@ -165,8 +165,9 @@ export function BoardTaskFiltersBar({
                                         ),
                                     });
                                 }}
+                                title={board.name}
                             >
-                                {board.name}
+                                <span className="truncate">{board.name}</span>
                             </DropdownMenuCheckboxItem>
                         ))}
                     </DropdownMenuGroup>
@@ -219,6 +220,7 @@ export function BoardTaskFiltersBar({
                                         ),
                                     });
                                 }}
+                                title={epic.title}
                             >
                                 <EpicColorDot color={epic.color} />
                                 <span className="truncate">{epic.title}</span>
@@ -320,8 +322,9 @@ export function BoardTaskFiltersBar({
                                         ),
                                     });
                                 }}
+                                title={person.name}
                             >
-                                {person.name}
+                                <span className="truncate">{person.name}</span>
                             </DropdownMenuCheckboxItem>
                         ))
                     )}
@@ -406,6 +409,7 @@ export function BoardTaskFiltersBar({
                                                 ),
                                             });
                                         }}
+                                        title={label.name}
                                     >
                                         <span
                                             aria-hidden
@@ -415,7 +419,9 @@ export function BoardTaskFiltersBar({
                                             )}
                                             style={dot.style}
                                         />
-                                        {label.name}
+                                        <span className="truncate">
+                                            {label.name}
+                                        </span>
                                     </DropdownMenuCheckboxItem>
                                 );
                             })}
@@ -481,7 +487,12 @@ function FilterMenu({
                     </Badge>
                 ) : undefined}
             </DropdownMenuTrigger>
-            <DropdownMenuContent align="start" className="min-w-44">
+            {/* Wider than the trigger for long names; past that they truncate
+                and show in full on hover (BUG-175). */}
+            <DropdownMenuContent
+                align="start"
+                className="w-auto max-w-72 min-w-44"
+            >
                 {children}
             </DropdownMenuContent>
         </DropdownMenu>

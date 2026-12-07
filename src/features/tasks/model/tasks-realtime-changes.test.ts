@@ -7,10 +7,12 @@ import type {
     Task,
     TaskDetails,
 } from "@/entities/task";
+import type { BoardColumn } from "@/features/boards";
 import type { DatabaseBoardTaskColumns } from "@/features/tasks/api/board-mappers";
 import type { ChangedTask } from "@/features/tasks/api/tasks-api";
 
 import { taskKeys } from "@/entities/task";
+import { boardKeys } from "@/features/boards";
 
 import { editTasksOptimistically } from "./optimistic-tasks-edit";
 import {
@@ -114,6 +116,7 @@ function row(
 }
 
 function seedBoard(boardId: string, tasks: Task[]) {
+    seedColumns(boardId);
     queryClient.setQueryData<BoardTasksCache>(
         taskKeys.board(projectId, boardId),
         {
@@ -127,6 +130,18 @@ function seedBoard(boardId: string, tasks: Task[]) {
             ),
             tasks,
         }
+    );
+}
+
+/** A Board's columns as the open Board has them: only `done` is Done. */
+function seedColumns(boardId: string) {
+    queryClient.setQueryData<BoardColumn[]>(
+        boardKeys.columns(projectId, boardId),
+        [
+            { id: "todo", isDone: false, name: "To Do" },
+            { id: "in_progress", isDone: false, name: "In Progress" },
+            { id: "done", isDone: true, name: "Done" },
+        ]
     );
 }
 
@@ -548,6 +563,74 @@ describe("applyTaskRealtimeChanges", () => {
             );
             expect(blockedTask?.blockerIds).toBeUndefined();
             expect(blockedTask?.hasOpenBlocker).toBe(false);
+        });
+
+        it("clears the badge when the blocker moves to a Done column (BUG-299)", async () => {
+            const blocker = task("a");
+            const blocked = task("b", {
+                blockerIds: ["a"],
+                hasOpenBlocker: true,
+            });
+            seedBoard(boardA, [blocker, blocked]);
+            server.set("a", {
+                blocksTaskIds: [],
+                position: 0,
+                task: { ...blocker, status: "done" },
+            });
+
+            await apply([update(blocker, 0, { status: "done" })]);
+
+            expect(fetchChangedTasks).toHaveBeenCalledWith(["a"]);
+            expect(
+                board(boardA)?.tasks.find((item) => item.id === "b")
+            ).toMatchObject({ blockerIds: undefined, hasOpenBlocker: false });
+        });
+
+        it("clears the badge when a blocker on a Board not loaded moves to Done (BUG-299)", async () => {
+            seedBoard(boardA, [
+                task("y", { blockerIds: ["x"], hasOpenBlocker: true }),
+            ]);
+            const blocker = task("x", { boardId: boardB });
+            server.set("x", {
+                blocksTaskIds: [],
+                position: 0,
+                task: { ...blocker, status: "done" },
+            });
+
+            await apply([update(blocker, 0, { status: "done" })]);
+
+            expect(fetchChangedTasks).toHaveBeenCalledWith(["x"]);
+            expect(board(boardA)?.tasks[0]).toMatchObject({
+                blockerIds: undefined,
+                hasOpenBlocker: false,
+            });
+        });
+
+        it("brings the badge back when the blocker leaves the Done column (BUG-299)", async () => {
+            const blocker = task("a", { status: "done" });
+            const blocked = task("b");
+            seedBoard(boardA, [blocker, blocked]);
+            server.set("a", {
+                blocksTaskIds: ["b"],
+                position: 0,
+                task: { ...blocker, status: "todo" },
+            });
+
+            await apply([update(blocker, 0, { status: "todo" })]);
+
+            expect(fetchChangedTasks).toHaveBeenCalledWith(["a"]);
+            expect(
+                board(boardA)?.tasks.find((item) => item.id === "b")
+            ).toMatchObject({ blockerIds: ["a"], hasOpenBlocker: true });
+        });
+
+        it("reads nothing when a Task that blocks no one moves to Done", async () => {
+            const a = task("a");
+            seedBoard(boardA, [a, task("b")]);
+
+            await apply([update(a, 0, { status: "done" })]);
+
+            expect(fetchChangedTasks).not.toHaveBeenCalled();
         });
 
         it("brings the badge back when the blocker is restored", async () => {

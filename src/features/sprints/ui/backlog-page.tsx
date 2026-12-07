@@ -687,10 +687,13 @@ export function BacklogPage({ boardId, projectId }: BacklogPageProperties) {
                     ) : null}
 
                     {canManage && selectedCount > 0 ? (
-                        <div className="pointer-events-none fixed inset-x-0 bottom-24 z-40 flex justify-center px-4">
+                        <div
+                            className="pointer-events-none fixed inset-x-0 bottom-3 z-40 flex justify-center px-4"
+                            data-slot="backlog-selection-bar"
+                        >
                             <motion.div
                                 animate={{ opacity: 1, y: 0 }}
-                                className="pointer-events-auto flex w-full min-w-0 max-w-6xl flex-col items-stretch gap-2 rounded-none border border-primary bg-background/95 px-3 py-2.5 shadow-[0_0_0_1px_color-mix(in_oklab,var(--primary)_20%,transparent)] backdrop-blur-md sm:flex-row sm:flex-wrap sm:items-center"
+                                className="pointer-events-auto flex w-full min-w-0 max-w-full flex-col items-stretch gap-2 rounded-none border border-primary bg-background/95 px-3 py-2 shadow-[0_0_0_1px_color-mix(in_oklab,var(--primary)_20%,transparent)] backdrop-blur-md sm:w-auto sm:flex-row sm:items-center sm:gap-3"
                                 initial={
                                     reduceMotion ? false : { opacity: 0, y: 20 }
                                 }
@@ -701,7 +704,7 @@ export function BacklogPage({ boardId, projectId }: BacklogPageProperties) {
                                         count: selectedCount,
                                     })}
                                 </p>
-                                <p className="hidden text-meta text-muted-foreground sm:inline">
+                                <p className="hidden min-w-0 truncate text-meta text-muted-foreground lg:inline">
                                     {t("sprints.dragSelectedHint")}
                                 </p>
                                 <Select
@@ -715,7 +718,7 @@ export function BacklogPage({ boardId, projectId }: BacklogPageProperties) {
                                 >
                                     <SelectTrigger
                                         aria-label={t("sprints.moveSelected")}
-                                        className="w-full min-w-0 rounded-none sm:min-w-44"
+                                        className="w-full min-w-0 rounded-none sm:w-52"
                                         size="sm"
                                     >
                                         <span>
@@ -931,6 +934,11 @@ export function BacklogPage({ boardId, projectId }: BacklogPageProperties) {
                             ) : null}
                         </DragOverlay>
                     </DndContext>
+
+                    {canManage && selectedCount > 0 ? (
+                        // Room to scroll the last rows above the fixed selection bar.
+                        <div aria-hidden className="h-28 shrink-0 sm:h-14" />
+                    ) : null}
 
                     <TaskDrawer
                         boardId={boardId}
