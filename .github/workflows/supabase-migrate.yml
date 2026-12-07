@@ -264,9 +264,10 @@ jobs:
               env:
                   DEPLOY_HOOK_URL: ${{ secrets.CLOUDFLARE_PAGES_DEPLOY_HOOK_URL }}
               run: |
+                  # Without the hook the frontend is never deployed (automatic
+                  # production deploys are off), so a missing secret fails the job.
                   if [ -z "$DEPLOY_HOOK_URL" ]; then
-                    echo "CLOUDFLARE_PAGES_DEPLOY_HOOK_URL is not set; skipping CF trigger."
-                    echo "Add the secret and disable CF automatic production deploys so migrate runs before the frontend."
-                    exit 0
+                    echo "::error::CLOUDFLARE_PAGES_DEPLOY_HOOK_URL is not set in the production environment; the frontend was not deployed. See docs/SUPABASE.md, One-time Cloudflare setup."
+                    exit 1
                   fi
                   curl --fail --silent --show-error -X POST "$DEPLOY_HOOK_URL"
