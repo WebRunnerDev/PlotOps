@@ -132,8 +132,7 @@ export async function setBoardDoneColumn(
 ) {
     const { error } = await supabase.rpc("set_board_done_column", {
         p_board_id: boardId,
-        // Generated types make every SQL argument non-null; null clears Done.
-        p_column_id: columnId as string,
+        p_column_id: columnId,
     });
 
     if (error) throw error;

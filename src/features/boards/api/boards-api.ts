@@ -59,9 +59,7 @@ export async function createBoard(
     const baseBranch = isDevelopment ? input.baseBranch?.trim() || null : null;
 
     const { data, error } = await supabase.rpc("create_board_with_columns", {
-        // Generated types make every SQL argument non-null; boards.base_branch
-        // is nullable and the RPC stores null as "no base branch".
-        p_base_branch: baseBranch as string,
+        p_base_branch: baseBranch,
         p_is_development: isDevelopment,
         p_name: name.trim() || "Board",
         p_project_id: projectId,
