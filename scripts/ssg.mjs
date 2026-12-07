@@ -4,12 +4,15 @@
  * Paths must stay in sync with PLOTOPS_PUBLIC_PATHS in src/shared/config/site.ts.
  *
  * Also writes `404.html` — the Vite shell (default title, empty #root). It is
- * the Cloudflare Pages not-found document, and `_redirects` rewrites each SPA
- * route prefix (`/home`, `/projects/*`, …) to it with 200, so app routes do
- * not inherit login SEO from prerendered `/` and unknown paths still get 404.
+ * the Cloudflare Pages not-found document, and `_redirects` rewrites the
+ * router's SPA routes (`/home`, `/home/`, `/projects/*`, …) to it with 200, so
+ * app routes do not inherit login SEO from prerendered `/`. Paths outside
+ * those rules (`/projects`, `/home/garbage`) get 404; dead paths under a splat
+ * (`/projects/x/garbage`) get 200 and the app's not-found screen.
  * Rewrite to `/404`, never to `/404.html`, and add no `/*` catch-all: Pages
- * pretty-URLs answer `*.html` with a 308 to the extensionless path, and a
- * catch-all to `/404.html` (or `/spa.html`) became an infinite 308 loop.
+ * pretty-URLs answer `*.html` with a 308 to the extensionless path. The old
+ * `/* /spa.html 200` catch-all became an infinite 308 loop and was removed in
+ * PR #259; a catch-all to `/404.html` would loop the same way.
  */
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
@@ -27,7 +30,7 @@ async function main() {
     // SPA shell before public routes overwrite index.html with login SSG.
     // Top-level 404.html disables Pages' default "serve /" SPA mode and is
     // returned with 404 for unknown paths; `_redirects` serves it with 200 for
-    // the SPA route prefixes.
+    // the SPA routes.
     const notFoundPath = path.join(buildDirectory, "404.html");
     await writeFile(notFoundPath, template, "utf8");
     console.log(
