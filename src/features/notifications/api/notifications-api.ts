@@ -57,7 +57,9 @@ export async function addTaskWatch(input: {
             task_id: input.taskId,
             user_id: input.userId ?? userId,
         },
-        { onConflict: "task_id,user_id" }
+        // DO NOTHING: DO UPDATE would check an existing row against the
+        // self-only UPDATE policy and refuse a teammate's Watch (BUG-198).
+        { ignoreDuplicates: true, onConflict: "task_id,user_id" }
     );
 
     if (error) throw error;
