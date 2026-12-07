@@ -4,6 +4,32 @@ Technical log of every release, written by release-please from Conventional
 Commits. The user-facing story lives on the **What's new** page
 (`/whats-new`, notes in `src/features/whats-new/`).
 
+## [1.5.0](https://github.com/WebRunnerDev/PlotOps/compare/v1.4.1...v1.5.0) (2026-12-07)
+
+
+### Features
+
+* MCP archive / restore Tasks, edit and delete own comments ([#518](https://github.com/WebRunnerDev/PlotOps/issues/518)) ([d5d410d](https://github.com/WebRunnerDev/PlotOps/commit/d5d410d9cf4f3136efbfffeae355ab3e0227546b))
+* MCP Custom field values, Task activity and watchers ([#519](https://github.com/WebRunnerDev/PlotOps/issues/519), [#520](https://github.com/WebRunnerDev/PlotOps/issues/520)) ([5f8bb5d](https://github.com/WebRunnerDev/PlotOps/commit/5f8bb5d11f3fb2158596d0031ed8231031d8e8f1))
+* MCP Label and Sprint lookups, full create_task, list_tasks filters ([#517](https://github.com/WebRunnerDev/PlotOps/issues/517)) ([301460a](https://github.com/WebRunnerDev/PlotOps/commit/301460a1e0f28e05b07741d32708dc9e8a8cc2a1))
+* MCP labels, sprints, archive, custom fields, activity & watchers ([#517](https://github.com/WebRunnerDev/PlotOps/issues/517), [#518](https://github.com/WebRunnerDev/PlotOps/issues/518), [#519](https://github.com/WebRunnerDev/PlotOps/issues/519), [#520](https://github.com/WebRunnerDev/PlotOps/issues/520)) ([3e4d709](https://github.com/WebRunnerDev/PlotOps/commit/3e4d7094a142ac7560b548f83b886b86b793d717))
+
+
+### Bug Fixes
+
+* heal Git links stuck open after a missed merge or close (BUG-177, BUG-178) ([e4e1c5e](https://github.com/WebRunnerDev/PlotOps/commit/e4e1c5e9a3d473dbcb8838cbf5a0831e864f10c8))
+* list a deleted branch's commits from its PR instead of failing on 404 (BUG-177, BUG-178) ([096a2d8](https://github.com/WebRunnerDev/PlotOps/commit/096a2d81bbd51ebf045d9fc7bff8622c3befd604))
+* review findings on MCP tools ([#517](https://github.com/WebRunnerDev/PlotOps/issues/517), [#518](https://github.com/WebRunnerDev/PlotOps/issues/518), [#519](https://github.com/WebRunnerDev/PlotOps/issues/519), [#520](https://github.com/WebRunnerDev/PlotOps/issues/520)) ([3489fe7](https://github.com/WebRunnerDev/PlotOps/commit/3489fe77428ff666940b44358b720e6172c6bb93))
+* review findings on stale-PR heal (BUG-177, BUG-178) ([a1c8558](https://github.com/WebRunnerDev/PlotOps/commit/a1c8558a8a6d288a65652fe00ba1f1ca3560a216))
+* review fixes — heal stored PR state only, count it apart (BUG-177, BUG-178) ([4402b2a](https://github.com/WebRunnerDev/PlotOps/commit/4402b2ab8f4e4f9954770f7b610b3d68f979c21a))
+
+
+### Performance Improvements
+
+* TASK-187 patch Realtime task events into the cache instead of refetching every Board ([#427](https://github.com/WebRunnerDev/PlotOps/issues/427)) ([a779e0a](https://github.com/WebRunnerDev/PlotOps/commit/a779e0a0f6b176f1d555d97028a74cd7f171e1ab))
+* TASK-187 review fixes for Realtime patches ([#427](https://github.com/WebRunnerDev/PlotOps/issues/427)) ([8d22bc3](https://github.com/WebRunnerDev/PlotOps/commit/8d22bc370c956e2b1bd420d20933e9850e1b59c3))
+* TASK-187 second round of review fixes for Realtime patches ([#427](https://github.com/WebRunnerDev/PlotOps/issues/427)) ([43120e2](https://github.com/WebRunnerDev/PlotOps/commit/43120e260b7b6750262a38980a600bfcd9873812))
+
 ## [1.4.1](https://github.com/WebRunnerDev/PlotOps/compare/v1.4.0...v1.4.1) (2026-12-04)
 
 
