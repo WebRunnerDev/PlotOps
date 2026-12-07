@@ -52,6 +52,11 @@ push to `main`, so a failed run is fixed by the next one. A red
 rerun the job, or deploy by hand (`docs/SUPABASE.md#edge-functions`,
 `docs/MCP.md#2-deploy-the-worker`).
 
+A red `trigger-cloudflare` means the frontend was not deployed: set
+`CLOUDFLARE_PAGES_DEPLOY_HOOK_URL` in the `production` environment
+(`docs/SUPABASE.md#one-time-cloudflare-setup-migrations-before-frontend`) and
+rerun the job.
+
 The `security-advisor` job runs the Supabase Security Advisor on prod after
 `db push` and fails on any ERROR-level finding. It does not stop the deploy
 either: the schema is in prod by then. Each finding is marked as new in this
