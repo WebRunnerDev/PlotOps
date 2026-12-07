@@ -564,37 +564,51 @@ export function TaskGithubPanel({
                 toast.error(t("github.refreshLinksFailed"));
             },
             onSuccess: (result) => {
-                if (!result.configured) {
-                    toast.error(t("github.refreshLinksNotConfigured"));
-                } else if (result.linked > 0) {
-                    toast.success(
-                        t("github.refreshLinksLinked", { count: result.linked })
-                    );
-                } else if (result.unavailable > 0) {
-                    toast.warning(t("github.refreshLinksUnavailable"));
+                if (result.configured) {
+                    if (result.linked > 0) {
+                        toast.success(
+                            t("github.refreshLinksLinked", {
+                                count: result.linked,
+                            })
+                        );
+                    }
+                    if (result.updated > 0) {
+                        toast.success(
+                            t("github.refreshLinksUpdated", {
+                                count: result.updated,
+                            })
+                        );
+                    }
+                    // Shown next to a success too: some Repository was skipped.
+                    if (result.unavailable > 0) {
+                        toast.warning(t("github.refreshLinksUnavailable"));
+                    } else if (result.linked === 0 && result.updated === 0) {
+                        toast.message(t("github.refreshLinksNone"));
+                    }
                 } else {
-                    toast.message(t("github.refreshLinksNone"));
+                    toast.error(t("github.refreshLinksNotConfigured"));
                 }
             },
         });
     };
     const canRefreshLinks = canEdit && !isGuest();
 
-    // Several Git links in one Repository: commits follow the newest own branch.
+    // Several Git links in one Repository: commits follow the newest own
+    // branch; its PR's commits stand in once GitHub deletes that branch.
     const commitRepositories = gitTabRepositories(
         repositories,
         task.gitLinks
-    ).map(({ links, repository }) => ({
-        branchName: links
-            .flatMap((link) =>
-                link.branchName && !isSharedBranch(link.branchName)
-                    ? [link.branchName]
-                    : []
-            )
-            .at(-1),
-        fullName: repository.fullName,
-        id: repository.id,
-    }));
+    ).map(({ links, repository }) => {
+        const branchLink = links.findLast(
+            (link) => link.branchName && !isSharedBranch(link.branchName)
+        );
+        return {
+            branchName: branchLink?.branchName ?? undefined,
+            fullName: repository.fullName,
+            id: repository.id,
+            prNumber: branchLink?.pr?.number,
+        };
+    });
 
     return (
         <>

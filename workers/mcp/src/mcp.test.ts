@@ -139,15 +139,33 @@ describe("MCP worker security seam", () => {
             "list_boards",
             "list_members",
             "list_epics",
+            "list_labels",
+            "create_label",
+            "list_sprints",
             "list_tasks",
             "get_task",
             "create_task",
             "update_task",
             "change_status",
             "add_comment",
+            "update_comment",
+            "delete_comment",
+            "archive_task",
+            "restore_task",
+            "list_custom_fields",
+            "set_custom_field",
+            "get_task_activity",
+            "watch_task",
+            "unwatch_task",
             "link_tasks",
             "unlink_tasks",
         ]);
-        expect(TOOLS.some((tool) => tool.name.includes("delete"))).toBe(false);
+        // v1 does not delete Tasks: archive_task is the reversible way.
+        // delete_comment removes only the caller's own comments (#518).
+        expect(
+            TOOLS.filter((tool) => tool.name.includes("delete")).map(
+                (tool) => tool.name
+            )
+        ).toEqual(["delete_comment"]);
     });
 });

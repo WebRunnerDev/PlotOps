@@ -9,16 +9,19 @@ Personal (User) Cursor skill — lives with your other agent skills:
 - Skill: `~/.agents/skills/feature-audit/`
 - Command: `/audit <path>` → `~/.cursor/commands/audit.md`
 
-Delivers via GitHub Issues (`gh`), not local files. Copy that skill folder to
-other PCs (or Settings Sync) to use at home.
+Delivers findings as PlotOps tasks (`create_task` via the `plotops` MCP), not local files.
+Copy that skill folder to other PCs (or Settings Sync) to use at home.
 
 ### Issue tracker
 
-GitHub Issues via `gh` (WebRunnerDev/PlotOps). See `docs/agents/issue-tracker.md`.
+PlotOps itself (project PlotOps, boards DEV and Bugs) via the `plotops` MCP server. Task key in
+the branch, every commit and the PR title. GitHub Issues only for reports from outside people;
+triage moves them into PlotOps. See `docs/agents/issue-tracker.md`.
 
 ### Triage labels
 
-Canonical roles map 1:1 to tracker labels (`needs-triage`, `needs-info`, `ready-for-agent`, `ready-for-human`, `wontfix`). See `docs/agents/triage-labels.md`.
+`needs-triage` is the DEV board's `inbox` column; `needs-info`, `ready-for-agent`, `ready-for-human`
+and `wontfix` are PlotOps project labels. See `docs/agents/triage-labels.md`.
 
 ### Domain docs
 
@@ -41,7 +44,7 @@ users notice, add a bilingual (EN + RU) note file to `src/features/whats-new/upc
 
 ## Code invariants
 
-- Confirm dialogs use `ConfirmDialog` from `src/shared/ui`, not a hand-rolled `AlertDialog` with its own state (ESLint rule to follow, #499).
+- Confirm dialogs use `ConfirmDialog` from `src/shared/ui`, not a hand-rolled `AlertDialog` with its own state (ESLint rule to follow, TASK-276).
 - A pgTAP fixture reused for another case gets a `set_config` alias named for that case.
 - Every pgTAP assertion goes red when the code under test is broken. A refused call is proved by `throws_ok` alone: its subtransaction rolls back, so a state check after it always passes.
 - RPC exception text names Roles as `CONTEXT.md` does (`Contributor+`, `Manager+`).

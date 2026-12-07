@@ -87,12 +87,8 @@ describe("tasks API Task Link relates to RPC seam", () => {
 
         expect(source).toMatch(/rpc\(\s*["']create_task_link["']/);
         expect(source).toMatch(/rpc\(\s*["']delete_task_link["']/);
-        expect(source).not.toMatch(
-            /from\(["']task_links["']\)[\s\S]*\.insert\(/
-        );
-        expect(source).not.toMatch(
-            /from\(["']task_links["']\)[\s\S]*\.delete\(/
-        );
+        expect(source).not.toMatch(/from\(["']task_links["']\)[^;]*\.insert\(/);
+        expect(source).not.toMatch(/from\(["']task_links["']\)[^;]*\.delete\(/);
         expect(migration).toMatch(
             /create table if not exists public\.task_links/
         );

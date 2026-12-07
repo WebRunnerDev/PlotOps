@@ -18,6 +18,7 @@ import {
     fetchBranchPullRequests,
     fetchCommitBySha,
     fetchCommitFiles,
+    fetchLinkedBranchCommits,
     fetchPullRequestChecks,
     fetchPullRequestCommits,
     fetchPullRequestFiles,
@@ -56,6 +57,8 @@ type TaskCommitsRepository = {
     branchName: string | undefined;
     fullName: string;
     id: string;
+    /** PR of that branch's Git link: its commits stand in for a deleted branch. */
+    prNumber?: number;
 };
 
 type TaskKeyCommitsOptions = {
@@ -302,7 +305,9 @@ export function usePullRequestReviewerCandidates(
 /**
  * Every commit of a Task across its Repositories — smart commits by Task
  * key, branch commits and the manually linked commit — as one list tagged
- * with the Repository. Shares cache keys with the single-Repository hooks.
+ * with the Repository. Shares cache keys with the single-Repository hooks,
+ * except branch commits: those carry the PR that stands in for a deleted
+ * branch.
  */
 export function useTaskCommits<R extends TaskCommitsRepository>({
     linkedCommitSha,
@@ -324,6 +329,7 @@ export function useTaskCommits<R extends TaskCommitsRepository>({
     const queries = repositories.flatMap((repository) => {
         const repoFullName = repository.fullName;
         const branchName = repository.branchName;
+        const prNumber = repository.prNumber;
         return [
             {
                 enabled: canFetchTaskGitTab({
@@ -353,11 +359,16 @@ export function useTaskCommits<R extends TaskCommitsRepository>({
                 queryFn: () =>
                     guest
                         ? fetchFixtureBranchCommits(repoFullName, branchName!)
-                        : fetchBranchCommits(repoFullName, branchName!, token!),
-                queryKey: gitKeys.commits(
+                        : fetchLinkedBranchCommits(
+                              repoFullName,
+                              { branchName: branchName!, prNumber },
+                              token!
+                          ),
+                queryKey: gitKeys.linkedBranchCommits(
                     authFingerprint,
                     repoFullName,
-                    branchName ?? ""
+                    branchName ?? "",
+                    prNumber
                 ),
                 staleTime: 60_000,
             },

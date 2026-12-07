@@ -74,6 +74,18 @@ function collectProjectTasks(
         }
     }
 
+    // A Board's archive: a link to an archived Task (deep link, #453 CL-8)
+    // resolves once the drawer has loaded it.
+    for (const [, list] of queryClient.getQueriesData<Task[]>({
+        queryKey: [...taskKeys.all, "archived", projectId],
+    })) {
+        for (const task of list ?? []) {
+            if (seen.has(task.id)) continue;
+            seen.add(task.id);
+            tasks.push(task);
+        }
+    }
+
     return tasks;
 }
 

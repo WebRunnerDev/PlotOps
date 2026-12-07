@@ -1,5 +1,6 @@
 import type {
     Task,
+    TaskDetails,
     TaskLinkPeer,
     TaskPriority,
     TaskType,
@@ -405,11 +406,11 @@ function mapGuestTask(task: GuestTask, sandbox: GuestSandbox): Task {
         archivedAt: task.archivedAt,
         assignee: task.assignee,
         author: task.author,
+        blockerIds: openBlockerIdsOf(task.id, sandbox),
         boardId: task.boardId,
         branchName: gitLinks[0]?.branchName,
         createdAt: task.createdAt,
         deadline: task.deadline,
-        description: task.description,
         epicColor: task.epicColor,
         epicId: task.epicId,
         estimate: task.estimate,
@@ -427,12 +428,23 @@ function mapGuestTask(task: GuestTask, sandbox: GuestSandbox): Task {
         parentKey: parent?.key,
         pr: gitLinks[0]?.pr,
         priority: task.priority,
-        relatedTasks: relatedPeersOf(task.id, sandbox),
         sprintId: task.sprintId,
         sprintPosition: task.sprintPosition,
         status: task.status,
         title: task.title,
         type: task.type,
+    };
+}
+
+/** The drawer's half of a Guest Task (#426): Description and peers. */
+function mapGuestTaskDetails(
+    task: GuestTask,
+    sandbox: GuestSandbox
+): TaskDetails {
+    return {
+        description: task.description,
+        id: task.id,
+        relatedTasks: relatedPeersOf(task.id, sandbox),
     };
 }
 
@@ -519,6 +531,23 @@ function normalizeTaskTitle(title: string): string {
         );
     }
     return trimmed;
+}
+
+/** Ids of the not archived Tasks with a `blocks` link to `taskId`. */
+function openBlockerIdsOf(
+    taskId: string,
+    sandbox: Pick<GuestSandbox, "taskLinks" | "tasks">
+): string[] | undefined {
+    const ids = sandbox.taskLinks
+        .filter(
+            (link) => link.kind === "blocks" && link.targetTaskId === taskId
+        )
+        .map((link) => link.sourceTaskId)
+        .filter((sourceId) => {
+            const source = sandbox.tasks.find((item) => item.id === sourceId);
+            return source !== undefined && isActiveTask(source);
+        });
+    return ids.length > 0 ? ids : undefined;
 }
 
 function parentGateTasks(sandbox: GuestSandbox): ParentGateTask[] {
@@ -1056,6 +1085,33 @@ export const guestTasksProvider: TasksProvider = {
                     (includeArchived || isActiveTask(task))
             )
             .map((task) => mapGuestTask(task, sandbox));
+    },
+
+    async fetchTaskByKey(projectId, taskKey) {
+        const sandbox = getGuestSandbox();
+        if (!sandbox) {
+            throw new Error("No Guest Session");
+        }
+        const key = taskKey.trim().toUpperCase();
+        const task = sandbox.tasks.find(
+            (item) => item.projectId === projectId && item.key === key
+        );
+        if (!task) return null;
+        return {
+            archivedAt: task.archivedAt,
+            boardId: task.boardId,
+            id: task.id,
+            key: task.key,
+        };
+    },
+
+    async fetchTaskDetails(taskId) {
+        const sandbox = getGuestSandbox();
+        if (!sandbox) {
+            throw new Error("No Guest Session");
+        }
+        const task = sandbox.tasks.find((item) => item.id === taskId);
+        return task ? mapGuestTaskDetails(task, sandbox) : null;
     },
 
     async fetchTeamTasks(teamId) {

@@ -144,6 +144,8 @@ export {
     editTasksOptimistically,
     type TasksCacheRollback,
 } from "./model/optimistic-tasks-edit";
+export { resolveTaskDeepLink } from "./model/resolve-task-deep-link";
+export type { TaskDeepLinkState } from "./model/resolve-task-deep-link";
 export { parseTaskBoardSearch } from "./model/task-board-search";
 export type { TaskBoardSearch } from "./model/task-board-search";
 export { useTaskDrawerPreferencesStore } from "./model/task-drawer-preferences-store";
@@ -156,4 +158,5 @@ export { useBoardTaskSelectionStore } from "./model/use-board-task-selection-sto
 export { useBoardTasks } from "./model/use-board-tasks";
 export { useProjectEpics } from "./model/use-project-epics";
 export { useProjectTasks } from "./model/use-project-tasks";
+export { useTaskByKey, useTaskDetails } from "./model/use-task-details";
 export { useTeamTasks } from "./model/use-team-tasks";

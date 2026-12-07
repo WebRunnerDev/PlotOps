@@ -20,16 +20,21 @@ import {
 import { createAppJwt } from "../github-app-status/github-app.ts";
 import { loadCandidateTasks } from "../github-webhook/git-links.ts";
 import {
+    describeError,
+    syncClosedPullRequest,
     syncCreatedBranch,
+    syncMergedPullRequest,
     syncOpenedPullRequest,
     type SyncResult,
 } from "../github-webhook/sync.ts";
 import {
     createRepositoryToken,
+    fetchPullRequestState,
+    type GithubPullRequest,
     listBranches,
     listOpenPullRequests,
 } from "./github-repo-api.ts";
-import { planBackfill } from "./plan-backfill.ts";
+import { planBackfill, stalePullNumbers } from "./plan-backfill.ts";
 
 export const BACKFILL_MAX_BODY_BYTES = 1024;
 
@@ -46,7 +51,8 @@ export const backfillRequestSchema = z.object({
 });
 
 /**
- * - `synced`: open PRs and branches were read and replayed;
+ * - `synced`: open PRs and branches were read and replayed, and PRs a Git
+ *   link still stores open were re-read;
  * - `not_installed`: no installation token (App missing on that repository);
  * - `unavailable`: GitHub failed mid-way; nothing more was linked there.
  */
@@ -59,6 +65,8 @@ export type BackfillResponse = {
     /** Tasks that got a new or updated Git link. */
     linked: number;
     repositories: { id: string; status: BackfillRepositoryStatus }[];
+    /** Tasks whose stored PR state caught up with a merge / close on GitHub. */
+    updated: number;
 };
 
 export type GithubBackfillDeps = {
@@ -175,6 +183,7 @@ export function createGithubBackfillHandler(
                     id: row.id,
                     status: "unavailable" as const,
                 })),
+                updated: 0,
             } satisfies BackfillResponse);
         }
 
@@ -185,6 +194,8 @@ export function createGithubBackfillHandler(
             );
 
         let linked = 0;
+        // Distinct Tasks: one healed through several PRs counts once.
+        const updated = new Set<string>();
         const repositories: BackfillResponse["repositories"] = [];
 
         // One Repository at a time keeps GitHub and the DB load predictable.
@@ -212,10 +223,11 @@ export function createGithubBackfillHandler(
                     ),
                     listBranches(token, row.github_full_name, fetchImpl),
                 ]);
-                const plan = planBackfill(
-                    await loadCandidateTasks(serviceClient, repository),
-                    { branches, pulls }
+                const tasks = await loadCandidateTasks(
+                    serviceClient,
+                    repository
                 );
+                const plan = planBackfill(tasks, { branches, pulls });
                 const githubRepository = {
                     full_name: row.github_full_name,
                     id: row.github_repo_id,
@@ -230,12 +242,8 @@ export function createGithubBackfillHandler(
                             {
                                 action: "opened",
                                 pull_request: {
-                                    body: pr.body,
-                                    head: { ref: pr.headRef },
-                                    html_url: pr.htmlUrl ?? undefined,
-                                    number: pr.number,
+                                    ...pullRequestFields(pr),
                                     state: "open",
-                                    title: pr.title,
                                 },
                                 repository: githubRepository,
                             },
@@ -260,6 +268,53 @@ export function createGithubBackfillHandler(
                     );
                 }
 
+                // A Git link still `open` for a PR GitHub merged or closed:
+                // replay the missed delivery, state only (BUG-178). Each PR
+                // on its own: one GitHub or DB failure is logged and the rest
+                // still heal; the next run retries it.
+                for (const prNumber of stalePullNumbers(tasks, pulls)) {
+                    try {
+                        const pr = await fetchPullRequestState(
+                            token,
+                            row.github_full_name,
+                            prNumber,
+                            fetchImpl
+                        );
+                        if (!pr || pr.state === "open") continue;
+                        const event = {
+                            action: "closed",
+                            pull_request: {
+                                ...pullRequestFields(pr),
+                                base: { ref: pr.baseRef ?? undefined },
+                                merged: pr.merged,
+                                state: "closed",
+                            },
+                            repository: githubRepository,
+                        };
+                        const replay = pr.merged
+                            ? syncMergedPullRequest
+                            : syncClosedPullRequest;
+                        const result = await replay(serviceClient, event, log, {
+                            repository,
+                            stateOnly: true,
+                        });
+                        if (!result.skipped) {
+                            for (const taskId of result.taskIds) {
+                                updated.add(taskId);
+                            }
+                        }
+                    } catch (error) {
+                        console.error(
+                            JSON.stringify({
+                                error: describeError(error),
+                                prNumber,
+                                reason: "stale_pr_heal_failed",
+                                repositoryId: row.id,
+                            })
+                        );
+                    }
+                }
+
                 repositories.push({ id: row.id, status: "synced" });
             } catch (error) {
                 console.error(
@@ -280,6 +335,18 @@ export function createGithubBackfillHandler(
             configured: true,
             linked,
             repositories,
+            updated: updated.size,
         } satisfies BackfillResponse);
     }, headersFor);
+}
+
+/** The PR fields every replayed `pull_request` payload carries. */
+function pullRequestFields(pr: GithubPullRequest) {
+    return {
+        body: pr.body,
+        head: { ref: pr.headRef },
+        html_url: pr.htmlUrl ?? undefined,
+        number: pr.number,
+        title: pr.title,
+    };
 }

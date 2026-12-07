@@ -227,46 +227,107 @@ const PARENT_ID = "dddddddd-dddd-4ddd-8ddd-dddddddddddd";
 const OTHER_PARENT_ID = "eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee";
 const OWNER_ID = "ffffffff-ffff-4fff-8fff-ffffffffffff";
 
+type DbError = { code: string; message: string };
+
 type Filter = [string, ...unknown[]];
 
-/** Table rows are returned for every select; filters are recorded, not applied. */
-function scriptedSupabase(tables: Record<string, unknown[]>) {
-    const queries: { filters: Filter[]; table: string }[] = [];
-    const rpcs: { args?: Record<string, unknown>; fn: string }[] = [];
+type Write = {
+    filters: Filter[];
+    op: "delete" | "insert" | "update" | "upsert";
+    options?: unknown;
+    table: string;
+    values?: unknown;
+};
 
-    const builder = (table: string) => {
-        const filters: Filter[] = [];
-        queries.push({ filters, table });
-        const data = tables[table] ?? [];
+function payloadOf<T>(result: { text: string }): T {
+    return JSON.parse(result.text) as T;
+}
+
+/**
+ * Table rows are returned for every select; filters are recorded, not
+ * applied. A write returns `tables["table:op"]`, else the table's rows.
+ */
+function scriptedSupabase(
+    tables: Record<string, unknown[]>,
+    scripted: {
+        rpcData?: Record<string, unknown>;
+        rpcErrors?: Record<string, DbError>;
+        writeErrors?: Record<string, DbError>;
+    } = {}
+) {
+    const queries: { filters: Filter[]; select?: string; table: string }[] = [];
+    const rpcs: { args?: Record<string, unknown>; fn: string }[] = [];
+    const writes: Write[] = [];
+
+    const builder = (table: string, filters: Filter[], write?: Write) => {
+        const error = write ? (scripted.writeErrors?.[table] ?? null) : null;
+        const rows = write
+            ? (tables[`${table}:${write.op}`] ?? tables[table] ?? [])
+            : (tables[table] ?? []);
+        const data = error ? null : rows;
         const query: object = Object.assign(
-            Promise.resolve({ data, error: null }),
+            Promise.resolve({ data, error }),
             Object.fromEntries(
-                ["eq", "in", "is", "limit", "or", "order", "range"].map(
-                    (method) => [
-                        method,
-                        (...args: unknown[]) => {
-                            filters.push([method, ...args]);
-                            return query;
-                        },
-                    ]
-                )
+                [
+                    "eq",
+                    "in",
+                    "is",
+                    "limit",
+                    "neq",
+                    "not",
+                    "or",
+                    "order",
+                    "range",
+                    "select",
+                ].map((method) => [
+                    method,
+                    (...args: unknown[]) => {
+                        filters.push([method, ...args]);
+                        return query;
+                    },
+                ])
             ),
-            { single: () => Promise.resolve({ data: data[0], error: null }) }
+            {
+                single: () =>
+                    Promise.resolve({ data: data?.[0] ?? null, error }),
+            }
         );
         return query;
     };
 
+    const write =
+        (table: string, op: Write["op"]) =>
+        (values?: unknown, options?: unknown) => {
+            const entry: Write = { filters: [], op, options, table, values };
+            writes.push(entry);
+            return builder(table, entry.filters, entry);
+        };
+
     const supabase = {
-        from: (table: string) => ({ select: () => builder(table) }),
+        from: (table: string) => ({
+            delete: write(table, "delete"),
+            insert: write(table, "insert"),
+            select: (select?: string) => {
+                const filters: Filter[] = [];
+                queries.push({ filters, select, table });
+                return builder(table, filters);
+            },
+            update: write(table, "update"),
+            upsert: write(table, "upsert"),
+        }),
         rpc: (fn: string, args?: Record<string, unknown>) => {
             rpcs.push({ args, fn });
-            return Promise.resolve({
-                data: fn === "create_task" ? TASK_ID : null,
-                error: null,
-            });
+            const error = scripted.rpcErrors?.[fn] ?? null;
+            const data =
+                fn in (scripted.rpcData ?? {})
+                    ? scripted.rpcData?.[fn]
+                    : fn === "create_task"
+                      ? TASK_ID
+                      : null;
+            return Promise.resolve({ data: error ? null : data, error });
         },
     };
-    return { queries, rpcs, supabase: supabase as never };
+    return { queries, rpcs, supabase: supabase as never, writes };
 }
 
 describe("rich text descriptions", () => {
@@ -561,5 +622,977 @@ describe("list_members", () => {
         });
         const members = fake.queries.find((q) => q.table === "team_members");
         expect(members?.filters).toContainEqual(["eq", "team_id", "t1"]);
+    });
+});
+
+const PROJECT_ID = "11111111-1111-4111-8111-111111111111";
+const BOARD_ID = "22222222-2222-4222-8222-222222222222";
+const SPRINT_ID = "33333333-3333-4333-8333-333333333333";
+const LABEL_ID = "44444444-4444-4444-8444-444444444444";
+
+describe("Labels and Sprints (#517)", () => {
+    it("list_labels returns the Project's Labels", async () => {
+        const label = {
+            color: "red",
+            custom_color: null,
+            id: LABEL_ID,
+            name: "bug",
+        };
+        const fake = scriptedSupabase({ labels: [label] });
+        const result = await callTool(
+            "list_labels",
+            { project_id: PROJECT_ID },
+            contextWith(fake.supabase)
+        );
+        expect(payloadOf(result)).toEqual({ labels: [label] });
+        expect(fake.queries[0]?.filters).toContainEqual([
+            "eq",
+            "project_id",
+            PROJECT_ID,
+        ]);
+    });
+
+    it("create_label inserts a preset-coloured Label", async () => {
+        const fake = scriptedSupabase({
+            labels: [{ color: "green", id: LABEL_ID, name: "ui" }],
+        });
+        const result = await callTool(
+            "create_label",
+            { color: "green", name: " ui ", project_id: PROJECT_ID },
+            contextWith(fake.supabase)
+        );
+        expect(fake.writes[0]).toMatchObject({
+            op: "insert",
+            table: "labels",
+            values: { color: "green", name: "ui", project_id: PROJECT_ID },
+        });
+        expect(payloadOf(result)).toEqual({
+            label: { color: "green", id: LABEL_ID, name: "ui" },
+        });
+    });
+
+    it("create_label refuses an unknown colour before writing", async () => {
+        const fake = scriptedSupabase({});
+        await expect(
+            callTool(
+                "create_label",
+                { color: "#ff0000", name: "ui", project_id: PROJECT_ID },
+                contextWith(fake.supabase)
+            )
+        ).rejects.toBeInstanceOf(ToolInputError);
+        expect(fake.writes).toEqual([]);
+    });
+
+    it("create_label names the Role when RLS refuses it", async () => {
+        const fake = scriptedSupabase(
+            {},
+            {
+                writeErrors: {
+                    labels: {
+                        code: "42501",
+                        message:
+                            'new row violates row-level security policy for table "labels"',
+                    },
+                },
+            }
+        );
+        await expect(
+            callTool(
+                "create_label",
+                { color: "green", name: "ui", project_id: PROJECT_ID },
+                contextWith(fake.supabase)
+            )
+        ).rejects.toThrow("Only Manager+ can create Labels");
+    });
+
+    it("list_sprints returns a Board's Sprints with state and dates", async () => {
+        const sprint = {
+            ends_on: "2026-12-20",
+            id: SPRINT_ID,
+            name: "Sprint 4",
+            starts_on: "2026-12-07",
+            state: "active",
+        };
+        const fake = scriptedSupabase({ sprints: [sprint] });
+        const result = await callTool(
+            "list_sprints",
+            { board_id: BOARD_ID },
+            contextWith(fake.supabase)
+        );
+        expect(payloadOf(result)).toEqual({ sprints: [sprint] });
+        expect(fake.queries[0]?.filters).toContainEqual([
+            "eq",
+            "board_id",
+            BOARD_ID,
+        ]);
+    });
+
+    it("list_sprints pages past the newest 100 with offset, like list_tasks", async () => {
+        const fake = scriptedSupabase({ sprints: [] });
+        await callTool(
+            "list_sprints",
+            { board_id: BOARD_ID, offset: 100 },
+            contextWith(fake.supabase)
+        );
+        expect(fake.queries[0]?.filters).toContainEqual(["range", 100, 199]);
+    });
+
+    it("create_task passes label_ids, deadline and estimate to the RPC", async () => {
+        const fake = scriptedSupabase({ tasks: [{ id: TASK_ID }] });
+        await callTool(
+            "create_task",
+            {
+                board_id: BOARD_ID,
+                deadline: "2026-12-31",
+                estimate: 5,
+                label_ids: [LABEL_ID],
+                title: "Hi",
+            },
+            contextWith(fake.supabase)
+        );
+        expect(fake.rpcs[0]?.args?.p_options).toEqual({
+            deadline: "2026-12-31",
+            estimate: 5,
+            label_ids: [LABEL_ID],
+        });
+    });
+
+    it("create_task refuses a non-Fibonacci estimate before the RPC", async () => {
+        const fake = scriptedSupabase({});
+        await expect(
+            callTool(
+                "create_task",
+                { board_id: BOARD_ID, estimate: 4, title: "Hi" },
+                contextWith(fake.supabase)
+            )
+        ).rejects.toThrow(/1, 2, 3, 5, 8, 13, 21/);
+        expect(fake.rpcs).toEqual([]);
+    });
+
+    it("create_task and update_task take a deadline only as a real YYYY-MM-DD date", async () => {
+        // Postgres `::date` would read all of these as some date.
+        for (const deadline of [
+            "tomorrow",
+            "epoch",
+            "infinity",
+            "05/12/2026",
+            "20261231",
+            "2026-02-30",
+        ]) {
+            const fake = scriptedSupabase({ tasks: [{ id: TASK_ID }] });
+            await expect(
+                callTool(
+                    "create_task",
+                    { board_id: BOARD_ID, deadline, title: "Hi" },
+                    contextWith(fake.supabase)
+                )
+            ).rejects.toThrow(
+                new ToolInputError("deadline must be YYYY-MM-DD")
+            );
+            await expect(
+                callTool(
+                    "update_task",
+                    { deadline, task_id: TASK_ID },
+                    contextWith(fake.supabase)
+                )
+            ).rejects.toThrow(
+                new ToolInputError("deadline must be YYYY-MM-DD")
+            );
+            expect(fake.rpcs).toEqual([]);
+        }
+
+        const leapDay = scriptedSupabase({ tasks: [{ id: TASK_ID }] });
+        await callTool(
+            "update_task",
+            { deadline: "2028-02-29", task_id: TASK_ID },
+            contextWith(leapDay.supabase)
+        );
+        expect(leapDay.rpcs[0]?.args?.p_patch).toEqual({
+            deadline: "2028-02-29",
+        });
+    });
+
+    it("update_task moves a Task into a Sprint at the end of it", async () => {
+        const fake = scriptedSupabase({
+            tasks: [{ id: TASK_ID, sprint_position: 6 }],
+        });
+        await callTool(
+            "update_task",
+            { sprint_id: SPRINT_ID, task_id: TASK_ID },
+            contextWith(fake.supabase)
+        );
+        expect(fake.rpcs).toEqual([
+            {
+                args: {
+                    p_updates: [
+                        {
+                            sprintId: SPRINT_ID,
+                            sprintPosition: 7,
+                            taskId: TASK_ID,
+                        },
+                    ],
+                },
+                fn: "assign_tasks_to_sprint",
+            },
+        ]);
+    });
+
+    it("update_task says which fields were saved when the Sprint change is refused", async () => {
+        const fake = scriptedSupabase(
+            { tasks: [{ id: TASK_ID }] },
+            {
+                rpcErrors: {
+                    assign_tasks_to_sprint: {
+                        code: "P0001",
+                        message: "Sprint is closed",
+                    },
+                },
+            }
+        );
+        await expect(
+            callTool(
+                "update_task",
+                {
+                    label_ids: [LABEL_ID],
+                    priority: "high",
+                    sprint_id: SPRINT_ID,
+                    task_id: TASK_ID,
+                },
+                contextWith(fake.supabase)
+            )
+        ).rejects.toThrow(
+            new Error(
+                "Saved priority, label_ids; only the Sprint change was refused: Sprint is closed"
+            )
+        );
+
+        // Nothing else in the call: the refusal is the whole answer.
+        const sprintOnly = scriptedSupabase(
+            { tasks: [{ id: TASK_ID }] },
+            {
+                rpcErrors: {
+                    assign_tasks_to_sprint: {
+                        code: "P0001",
+                        message: "Sprint is closed",
+                    },
+                },
+            }
+        );
+        await expect(
+            callTool(
+                "update_task",
+                { sprint_id: SPRINT_ID, task_id: TASK_ID },
+                contextWith(sprintOnly.supabase)
+            )
+        ).rejects.toThrow(new Error("Sprint is closed"));
+    });
+
+    it("update_task sprint_id null sends the Task to the Backlog", async () => {
+        const fake = scriptedSupabase({ tasks: [{ id: TASK_ID }] });
+        await callTool(
+            "update_task",
+            { sprint_id: null, task_id: TASK_ID },
+            contextWith(fake.supabase)
+        );
+        expect(fake.rpcs).toEqual([
+            {
+                args: {
+                    p_updates: [
+                        {
+                            sprintId: null,
+                            sprintPosition: null,
+                            taskId: TASK_ID,
+                        },
+                    ],
+                },
+                fn: "assign_tasks_to_sprint",
+            },
+        ]);
+    });
+
+    it("list_tasks filters by Sprint, Label, type and priority", async () => {
+        const fake = scriptedSupabase({ tasks: [] });
+        await callTool(
+            "list_tasks",
+            {
+                label_id: LABEL_ID,
+                priority: "high",
+                project_id: PROJECT_ID,
+                sprint_id: SPRINT_ID,
+                task_type: "bug",
+            },
+            contextWith(fake.supabase)
+        );
+        const query = fake.queries[0]!;
+        expect(query.select).toContain("task_labels!inner(label_id)");
+        expect(query.filters).toEqual(
+            expect.arrayContaining([
+                ["eq", "sprint_id", SPRINT_ID],
+                ["eq", "task_labels.label_id", LABEL_ID],
+                ["eq", "task_type", "bug"],
+                ["eq", "priority", "high"],
+            ])
+        );
+    });
+
+    it("list_tasks backlog lists Tasks outside any Sprint", async () => {
+        const fake = scriptedSupabase({ tasks: [] });
+        await callTool(
+            "list_tasks",
+            { backlog: true, board_id: BOARD_ID },
+            contextWith(fake.supabase)
+        );
+        expect(fake.queries[0]?.filters).toContainEqual([
+            "is",
+            "sprint_id",
+            null,
+        ]);
+        await expect(
+            callTool(
+                "list_tasks",
+                { backlog: true, board_id: BOARD_ID, sprint_id: SPRINT_ID },
+                contextWith(fake.supabase)
+            )
+        ).rejects.toBeInstanceOf(ToolInputError);
+    });
+});
+
+const COMMENT_ID = "55555555-5555-4555-8555-555555555555";
+
+describe("archive, restore and own comments (#518)", () => {
+    const archivedTask = {
+        archived_at: "2026-12-01T10:00:00Z",
+        board_id: BOARD_ID,
+        id: TASK_ID,
+        status: "todo",
+    };
+
+    it("archive_task archives through archive_tasks", async () => {
+        const fake = scriptedSupabase({}, { rpcData: { archive_tasks: 2 } });
+        const result = await callTool(
+            "archive_task",
+            { task_ids: [TASK_ID, PARENT_ID, TASK_ID] },
+            contextWith(fake.supabase)
+        );
+        expect(fake.rpcs).toEqual([
+            { args: { p_task_ids: [TASK_ID, PARENT_ID] }, fn: "archive_tasks" },
+        ]);
+        expect(payloadOf(result)).toEqual({
+            archived_count: 2,
+            task_ids: [TASK_ID, PARENT_ID],
+        });
+    });
+
+    it("archive_task needs at least one Task id", async () => {
+        const fake = scriptedSupabase({});
+        await expect(
+            callTool(
+                "archive_task",
+                { task_ids: [] },
+                contextWith(fake.supabase)
+            )
+        ).rejects.toBeInstanceOf(ToolInputError);
+        expect(fake.rpcs).toEqual([]);
+    });
+
+    it("restore_task puts the Task back on its Board, at the end of its column", async () => {
+        const fake = scriptedSupabase({
+            board_columns: [{ id: "todo" }, { id: "done" }],
+            tasks: [
+                {
+                    archived_at: "2026-12-01T10:00:00Z",
+                    board_id: BOARD_ID,
+                    id: TASK_ID,
+                    position: 3,
+                    status: "in_review",
+                },
+            ],
+        });
+        await callTool(
+            "restore_task",
+            { task_id: TASK_ID },
+            contextWith(fake.supabase)
+        );
+        const restore = fake.writes.find((write) => write.table === "tasks");
+        // A column the Board no longer has falls back to its first column;
+        // no sprint_id: a restored Task lands in the Backlog.
+        expect(restore).toMatchObject({
+            op: "update",
+            values: { archived_at: null, position: 4, status: "todo" },
+        });
+        expect(restore?.filters).toEqual(
+            expect.arrayContaining([
+                ["eq", "id", TASK_ID],
+                ["not", "archived_at", "is", null],
+            ])
+        );
+    });
+
+    it("archive_task names the Role when archive_tasks refuses it", async () => {
+        const fake = scriptedSupabase(
+            {},
+            {
+                rpcErrors: {
+                    archive_tasks: {
+                        code: "42501",
+                        message: "Only managers can archive tasks",
+                    },
+                },
+            }
+        );
+        await expect(
+            callTool(
+                "archive_task",
+                { task_ids: [TASK_ID] },
+                contextWith(fake.supabase)
+            )
+        ).rejects.toThrow(new Error("Only Manager+ can archive Tasks"));
+    });
+
+    it("restore_task names the Role when the archive guard refuses it", async () => {
+        // A Contributor passes RLS; the archive guard trigger raises.
+        const fake = scriptedSupabase(
+            {
+                board_columns: [{ id: "todo" }],
+                tasks: [archivedTask],
+            },
+            {
+                writeErrors: {
+                    tasks: {
+                        code: "42501",
+                        message: "Only managers can restore tasks",
+                    },
+                },
+            }
+        );
+        await expect(
+            callTool(
+                "restore_task",
+                { task_id: TASK_ID },
+                contextWith(fake.supabase)
+            )
+        ).rejects.toThrow(new Error("Only Manager+ can restore Tasks"));
+    });
+
+    it("restore_task reports a restore RLS filtered out instead of claiming success", async () => {
+        // A Viewer's update matches no row and returns no error.
+        const fake = scriptedSupabase({
+            board_columns: [{ id: "todo" }],
+            tasks: [archivedTask],
+            "tasks:update": [],
+        });
+        await expect(
+            callTool(
+                "restore_task",
+                { task_id: TASK_ID },
+                contextWith(fake.supabase)
+            )
+        ).rejects.toThrow(new Error("Only Manager+ can restore Tasks"));
+    });
+
+    it("restore_task refuses a Task that is not archived", async () => {
+        const fake = scriptedSupabase({
+            tasks: [{ archived_at: null, board_id: BOARD_ID, id: TASK_ID }],
+        });
+        await expect(
+            callTool(
+                "restore_task",
+                { task_id: TASK_ID },
+                contextWith(fake.supabase)
+            )
+        ).rejects.toThrow("Task is not archived");
+        expect(fake.writes).toEqual([]);
+    });
+
+    it("get_task leaves archived Tasks out unless include_archived", async () => {
+        const fake = scriptedSupabase({ tasks: [{ id: TASK_ID }] });
+        await callTool(
+            "get_task",
+            { task_id: TASK_ID },
+            contextWith(fake.supabase)
+        );
+        expect(fake.queries[0]?.filters).toContainEqual([
+            "is",
+            "archived_at",
+            null,
+        ]);
+
+        const withArchived = scriptedSupabase({ tasks: [{ id: TASK_ID }] });
+        await callTool(
+            "get_task",
+            { include_archived: true, task_id: TASK_ID },
+            contextWith(withArchived.supabase)
+        );
+        expect(withArchived.queries[0]?.filters).not.toContainEqual([
+            "is",
+            "archived_at",
+            null,
+        ]);
+    });
+
+    it("update_comment edits only the caller's own comment", async () => {
+        const fake = scriptedSupabase({ task_comments: [{ id: COMMENT_ID }] });
+        await callTool(
+            "update_comment",
+            { body: "<p>Fixed</p>", comment_id: COMMENT_ID },
+            contextWith(fake.supabase)
+        );
+        expect(fake.writes[0]).toMatchObject({
+            op: "update",
+            table: "task_comments",
+            values: { body: "<p>Fixed</p>" },
+        });
+        expect(fake.writes[0]?.filters).toEqual(
+            expect.arrayContaining([
+                ["eq", "id", COMMENT_ID],
+                ["eq", "author_id", "user-1"],
+            ])
+        );
+    });
+
+    it("update_comment rejects Markdown and reports a comment it cannot edit", async () => {
+        const markdown = scriptedSupabase({});
+        await expect(
+            callTool(
+                "update_comment",
+                { body: "**bold** claim", comment_id: COMMENT_ID },
+                contextWith(markdown.supabase)
+            )
+        ).rejects.toBeInstanceOf(ToolInputError);
+        expect(markdown.writes).toEqual([]);
+
+        const notMine = scriptedSupabase({ task_comments: [] });
+        await expect(
+            callTool(
+                "update_comment",
+                { body: "<p>Fixed</p>", comment_id: COMMENT_ID },
+                contextWith(notMine.supabase)
+            )
+        ).rejects.toThrow(/not found or not yours/);
+    });
+
+    it("delete_comment deletes only the caller's own comment", async () => {
+        const fake = scriptedSupabase({ task_comments: [{ id: COMMENT_ID }] });
+        await callTool(
+            "delete_comment",
+            { comment_id: COMMENT_ID },
+            contextWith(fake.supabase)
+        );
+        expect(fake.writes[0]).toMatchObject({
+            op: "delete",
+            table: "task_comments",
+        });
+        expect(fake.writes[0]?.filters).toEqual(
+            expect.arrayContaining([
+                ["eq", "id", COMMENT_ID],
+                ["eq", "author_id", "user-1"],
+            ])
+        );
+
+        const notMine = scriptedSupabase({ task_comments: [] });
+        await expect(
+            callTool(
+                "delete_comment",
+                { comment_id: COMMENT_ID },
+                contextWith(notMine.supabase)
+            )
+        ).rejects.toThrow(/not found or not yours/);
+    });
+});
+
+const FIELD_STEPS = "66666666-6666-4666-8666-666666666666";
+const FIELD_NOTES = "77777777-7777-4777-8777-777777777777";
+
+describe("Custom field values (#519)", () => {
+    const steps = {
+        applies_to: ["bug"],
+        id: FIELD_STEPS,
+        name: "Steps to reproduce",
+        position: 0,
+        project_id: PROJECT_ID,
+        system_key: null,
+    };
+    const notes = {
+        applies_to: ["story"],
+        id: FIELD_NOTES,
+        name: "Story notes",
+        position: 1,
+        project_id: PROJECT_ID,
+        system_key: null,
+    };
+    const bug = {
+        archived_at: null,
+        id: TASK_ID,
+        project_id: PROJECT_ID,
+        task_type: "bug",
+    };
+
+    it("list_custom_fields returns the Project's definitions without system rows", async () => {
+        // Shaped like the select: id, name, applies_to, position.
+        const row = {
+            applies_to: steps.applies_to,
+            id: steps.id,
+            name: steps.name,
+            position: steps.position,
+        };
+        const fake = scriptedSupabase({ custom_field_definitions: [row] });
+        const result = await callTool(
+            "list_custom_fields",
+            { project_id: PROJECT_ID },
+            contextWith(fake.supabase)
+        );
+        expect(payloadOf(result)).toEqual({
+            custom_fields: [
+                {
+                    applies_to: ["bug"],
+                    id: FIELD_STEPS,
+                    name: "Steps to reproduce",
+                    position: 0,
+                },
+            ],
+        });
+        expect(fake.queries[0]?.filters).toEqual(
+            expect.arrayContaining([
+                ["eq", "project_id", PROJECT_ID],
+                ["is", "system_key", null],
+            ])
+        );
+    });
+
+    it("get_task returns the values of the fields that apply to its type", async () => {
+        const fake = scriptedSupabase({
+            custom_field_definitions: [steps, notes],
+            task_custom_field_values: [
+                { field_id: FIELD_STEPS, value: "Open the drawer" },
+                { field_id: FIELD_NOTES, value: "Hidden for a bug" },
+            ],
+            tasks: [bug],
+        });
+        const result = await callTool(
+            "get_task",
+            { task_id: TASK_ID },
+            contextWith(fake.supabase)
+        );
+        expect(
+            payloadOf<{ custom_fields: unknown }>(result).custom_fields
+        ).toEqual([
+            {
+                field_id: FIELD_STEPS,
+                name: "Steps to reproduce",
+                value: "Open the drawer",
+            },
+        ]);
+    });
+
+    it("set_custom_field upserts the value like the Task drawer", async () => {
+        const fake = scriptedSupabase({
+            custom_field_definitions: [steps],
+            tasks: [bug],
+        });
+        await callTool(
+            "set_custom_field",
+            { field_id: FIELD_STEPS, task_id: TASK_ID, value: " 1. Open " },
+            contextWith(fake.supabase)
+        );
+        expect(fake.writes).toEqual([
+            expect.objectContaining({
+                op: "upsert",
+                options: { onConflict: "task_id,field_id" },
+                table: "task_custom_field_values",
+                values: {
+                    field_id: FIELD_STEPS,
+                    task_id: TASK_ID,
+                    value: "1. Open",
+                },
+            }),
+        ]);
+    });
+
+    it("set_custom_field with an empty value clears it", async () => {
+        const fake = scriptedSupabase({
+            custom_field_definitions: [steps],
+            tasks: [bug],
+        });
+        await callTool(
+            "set_custom_field",
+            { field_id: FIELD_STEPS, task_id: TASK_ID, value: "  " },
+            contextWith(fake.supabase)
+        );
+        expect(fake.writes[0]).toMatchObject({
+            op: "delete",
+            table: "task_custom_field_values",
+        });
+    });
+
+    it("set_custom_field names the Role when RLS refuses the value", async () => {
+        const fake = scriptedSupabase(
+            { custom_field_definitions: [steps], tasks: [bug] },
+            {
+                writeErrors: {
+                    task_custom_field_values: {
+                        code: "42501",
+                        message:
+                            'new row violates row-level security policy for table "task_custom_field_values"',
+                    },
+                },
+            }
+        );
+        await expect(
+            callTool(
+                "set_custom_field",
+                { field_id: FIELD_STEPS, task_id: TASK_ID, value: "x" },
+                contextWith(fake.supabase)
+            )
+        ).rejects.toThrow(
+            new Error("Only Contributor+ can edit Custom fields")
+        );
+    });
+
+    it("set_custom_field reports a clear RLS filtered out instead of claiming success", async () => {
+        // A Viewer's delete matches no row; the value is still there.
+        const fake = scriptedSupabase({
+            custom_field_definitions: [steps],
+            task_custom_field_values: [{ field_id: FIELD_STEPS }],
+            "task_custom_field_values:delete": [],
+            tasks: [bug],
+        });
+        await expect(
+            callTool(
+                "set_custom_field",
+                { field_id: FIELD_STEPS, task_id: TASK_ID, value: null },
+                contextWith(fake.supabase)
+            )
+        ).rejects.toThrow(
+            new Error("Only Contributor+ can edit Custom fields")
+        );
+    });
+
+    it("set_custom_field refuses a field that does not apply to the Task's type", async () => {
+        const fake = scriptedSupabase({
+            custom_field_definitions: [notes],
+            tasks: [bug],
+        });
+        await expect(
+            callTool(
+                "set_custom_field",
+                { field_id: FIELD_NOTES, task_id: TASK_ID, value: "x" },
+                contextWith(fake.supabase)
+            )
+        ).rejects.toThrow(/does not apply to bug/);
+        expect(fake.writes).toEqual([]);
+    });
+});
+
+describe("Task activity and watchers (#520)", () => {
+    const alex = {
+        first_name: null,
+        id: USER_A,
+        last_name: null,
+        username: "alex",
+    };
+
+    it("get_task_activity lists who changed what, newest first", async () => {
+        const fake = scriptedSupabase({
+            activity_log: [
+                {
+                    action: "updated",
+                    created_at: "2026-12-06T09:00:00Z",
+                    id: "act-1",
+                    metadata: {
+                        changes: [
+                            { field: "priority", from: "low", to: "high" },
+                        ],
+                    },
+                    user: alex,
+                    user_id: USER_A,
+                },
+            ],
+        });
+        const result = await callTool(
+            "get_task_activity",
+            { limit: 20, task_id: TASK_ID },
+            contextWith(fake.supabase)
+        );
+        expect(payloadOf(result)).toEqual({
+            activity: [
+                {
+                    actor: { name: "alex", user_id: USER_A },
+                    auto_link_key: null,
+                    changes: [
+                        { after: "high", before: "low", field: "priority" },
+                    ],
+                    created_at: "2026-12-06T09:00:00Z",
+                    id: "act-1",
+                    kind: "updated",
+                    source: null,
+                },
+            ],
+        });
+        expect(fake.queries[0]?.filters).toEqual(
+            expect.arrayContaining([
+                ["eq", "task_id", TASK_ID],
+                ["order", "created_at", { ascending: false }],
+                ["limit", 20],
+            ])
+        );
+    });
+
+    it("get_task_activity tells GitHub-driven rows from system rows", async () => {
+        const fake = scriptedSupabase({
+            activity_log: [
+                {
+                    action: "updated",
+                    created_at: "2026-12-06T10:00:00Z",
+                    id: "act-github",
+                    metadata: {
+                        auto_link: { key: "WEB-1" },
+                        changes: [
+                            { field: "status", from: "doing", to: "done" },
+                        ],
+                        source: "github_webhook",
+                    },
+                    user: null,
+                    user_id: null,
+                },
+            ],
+        });
+        const result = await callTool(
+            "get_task_activity",
+            { task_id: TASK_ID },
+            contextWith(fake.supabase)
+        );
+        expect(payloadOf(result)).toEqual({
+            activity: [
+                {
+                    actor: null,
+                    auto_link_key: "WEB-1",
+                    changes: [
+                        { after: "done", before: "doing", field: "status" },
+                    ],
+                    created_at: "2026-12-06T10:00:00Z",
+                    id: "act-github",
+                    kind: "updated",
+                    source: "github_webhook",
+                },
+            ],
+        });
+    });
+
+    it("get_task returns the Task's watchers", async () => {
+        const fake = scriptedSupabase({
+            task_watchers: [{ user: alex, user_id: USER_A }],
+            tasks: [{ id: TASK_ID, project_id: PROJECT_ID }],
+        });
+        const result = await callTool(
+            "get_task",
+            { task_id: TASK_ID },
+            contextWith(fake.supabase)
+        );
+        expect(payloadOf<{ watchers: unknown }>(result).watchers).toEqual([
+            { name: "alex", user_id: USER_A },
+        ]);
+    });
+
+    it("watch_task watches as the caller by default, or for another member", async () => {
+        const fake = scriptedSupabase({
+            tasks: [{ id: TASK_ID, project_id: PROJECT_ID }],
+        });
+        await callTool(
+            "watch_task",
+            { task_id: TASK_ID },
+            contextWith(fake.supabase)
+        );
+        await callTool(
+            "watch_task",
+            { task_id: TASK_ID, user_id: USER_A },
+            contextWith(fake.supabase)
+        );
+        expect(fake.writes).toEqual([
+            expect.objectContaining({
+                op: "upsert",
+                // DO NOTHING on an existing Watch: DO UPDATE would hit the
+                // self-only UPDATE policy and refuse a Manager's re-add.
+                options: {
+                    ignoreDuplicates: true,
+                    onConflict: "task_id,user_id",
+                },
+                table: "task_watchers",
+                values: {
+                    project_id: PROJECT_ID,
+                    task_id: TASK_ID,
+                    user_id: "user-1",
+                },
+            }),
+            expect.objectContaining({
+                values: {
+                    project_id: PROJECT_ID,
+                    task_id: TASK_ID,
+                    user_id: USER_A,
+                },
+            }),
+        ]);
+    });
+
+    it("watch_task names the Role when RLS refuses a Watch for someone else", async () => {
+        const fake = scriptedSupabase(
+            { tasks: [{ id: TASK_ID, project_id: PROJECT_ID }] },
+            {
+                writeErrors: {
+                    task_watchers: {
+                        code: "42501",
+                        message:
+                            'new row violates row-level security policy for table "task_watchers"',
+                    },
+                },
+            }
+        );
+        await expect(
+            callTool(
+                "watch_task",
+                { task_id: TASK_ID, user_id: USER_A },
+                contextWith(fake.supabase)
+            )
+        ).rejects.toThrow(
+            new Error(
+                "Only Contributor+ can manage another person's Watch, and only for a Team Owner or Member who can view the Task"
+            )
+        );
+    });
+
+    it("unwatch_task removes the caller's Watch by default", async () => {
+        const fake = scriptedSupabase({
+            task_watchers: [{ user_id: "user-1" }],
+        });
+        const result = await callTool(
+            "unwatch_task",
+            { task_id: TASK_ID },
+            contextWith(fake.supabase)
+        );
+        expect(fake.writes[0]).toMatchObject({
+            op: "delete",
+            table: "task_watchers",
+        });
+        expect(fake.writes[0]?.filters).toEqual(
+            expect.arrayContaining([
+                ["eq", "task_id", TASK_ID],
+                ["eq", "user_id", "user-1"],
+            ])
+        );
+        expect(payloadOf(result)).toMatchObject({ watching: false });
+    });
+
+    it("unwatch_task reports a refused removal instead of claiming success", async () => {
+        // RLS hides the row from DELETE but the Watch is still there.
+        const fake = scriptedSupabase({
+            task_watchers: [{ user_id: USER_A }],
+            "task_watchers:delete": [],
+        });
+        await expect(
+            callTool(
+                "unwatch_task",
+                { task_id: TASK_ID, user_id: USER_A },
+                contextWith(fake.supabase)
+            )
+        ).rejects.toThrow(/Contributor\+/);
     });
 });

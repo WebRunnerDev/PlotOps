@@ -87,7 +87,7 @@ select throws_ok(
     current_setting('test.board')
   ),
   '42501',
-  'Only managers can create tasks',
+  'Only Manager+ can create Tasks',
   'Viewer cannot create_task'
 );
 
@@ -98,7 +98,7 @@ select throws_ok(
     current_setting('test.board')
   ),
   '42501',
-  'Only managers can create tasks',
+  'Only Manager+ can create Tasks',
   'Contributor cannot create_task'
 );
 

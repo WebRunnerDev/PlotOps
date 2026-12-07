@@ -163,13 +163,13 @@ Details / secrets: [`docs/SUPABASE.md`](docs/SUPABASE.md).
 
 ### Agent-assisted delivery & security review
 
-Work is tracked as **GitHub Issues** (`gh`), not ad-hoc chat notes. Repo conventions live in [`AGENTS.md`](AGENTS.md) and [`docs/agents/`](docs/agents/):
+Work is tracked in **PlotOps itself** (agents use its MCP server), not ad-hoc chat notes. Repo conventions live in [`AGENTS.md`](AGENTS.md) and [`docs/agents/`](docs/agents/):
 
 | Practice       | What it looks like                                                                       |
 | -------------- | ---------------------------------------------------------------------------------------- |
-| Triage labels  | `needs-triage` → `needs-info` → `ready-for-agent` / `ready-for-human` / `wontfix`        |
-| Spec → tickets | Skills publish PRDs / tracer-bullet tickets as issues; Wayfinder maps + sub-issues       |
-| Feature audit  | `/audit` reviews a path and opens findings as Issues                                     |
+| Triage roles   | `inbox` column → `needs-info` → `ready-for-agent` / `ready-for-human` / `wontfix` labels |
+| Spec → tickets | Skills publish PRDs / tracer-bullet tickets as tasks; Wayfinder maps as Epics            |
+| Feature audit  | `/audit` reviews a path and files findings as tasks                                      |
 | PR agents      | Cursor **Bugbot** (regression pass) and **Security Review** on local / branch diffs      |
 | Domain lock    | Ubiquitous language in [`CONTEXT.md`](CONTEXT.md); decisions in [`docs/adr/`](docs/adr/) |
 

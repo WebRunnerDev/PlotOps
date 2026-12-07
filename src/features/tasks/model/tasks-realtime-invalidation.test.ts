@@ -11,6 +11,10 @@ import { createTasksRealtimeInvalidationController } from "./tasks-realtime-inva
 const noopCancel = () => {};
 
 function harness(options: {
+    applyChanges?: (
+        changes: string[],
+        signal: AbortSignal
+    ) => Promise<unknown> | void;
     invalidate: () => Promise<unknown> | void;
     pendingMoveCount?: () => number;
 }) {
@@ -21,7 +25,8 @@ function harness(options: {
         id: number;
     }> = [];
     let nextId = 0;
-    const controller = createTasksRealtimeInvalidationController({
+    const controller = createTasksRealtimeInvalidationController<string>({
+        applyChanges: options.applyChanges ?? (() => {}),
         debounceMs: 250,
         invalidate: options.invalidate,
         maxWaitMs: 1000,
@@ -53,6 +58,7 @@ describe("createTasksRealtimeInvalidationController", () => {
         const scheduled: Array<{ callback: () => void; ms: number }> = [];
 
         const controller = createTasksRealtimeInvalidationController({
+            applyChanges: () => {},
             debounceMs: 50,
             invalidate,
             pendingMoveCount: () => pendingMoveCount,
@@ -88,6 +94,7 @@ describe("createTasksRealtimeInvalidationController", () => {
         const scheduled: Array<{ callback: () => void }> = [];
 
         const controller = createTasksRealtimeInvalidationController({
+            applyChanges: () => {},
             debounceMs: 50,
             invalidate,
             pendingMoveCount: () => 0,
@@ -117,6 +124,7 @@ describe("createTasksRealtimeInvalidationController", () => {
         const scheduled: Array<{ callback: () => void }> = [];
 
         const controller = createTasksRealtimeInvalidationController({
+            applyChanges: () => {},
             debounceMs: 10,
             invalidate,
             pendingMoveCount: () => pendingMoveCount,
@@ -376,6 +384,126 @@ describe("createTasksRealtimeInvalidationController", () => {
             controller.dispose();
 
             expect(invalidate).toHaveBeenCalledOnce();
+        });
+    });
+
+    describe("Realtime events (#427)", () => {
+        it("applies a burst of events in one run, with no full refetch", () => {
+            const invalidate = vi.fn();
+            const applyChanges = vi.fn();
+            const { advance, controller } = harness({
+                applyChanges,
+                invalidate,
+            });
+
+            controller.requestChanges(["a"]);
+            advance(100);
+            controller.requestChanges(["b", "c"]);
+            advance(250);
+
+            expect(applyChanges).toHaveBeenCalledOnce();
+            expect(applyChanges.mock.calls[0]?.[0]).toEqual(["a", "b", "c"]);
+            expect(invalidate).not.toHaveBeenCalled();
+        });
+
+        it("lets a full refresh asked for meanwhile take the events in", () => {
+            const invalidate = vi.fn();
+            const applyChanges = vi.fn();
+            const { advance, controller } = harness({
+                applyChanges,
+                invalidate,
+            });
+
+            controller.requestChanges(["a"]);
+            controller.requestInvalidation();
+            advance(250);
+
+            expect(invalidate).toHaveBeenCalledOnce();
+            expect(applyChanges).not.toHaveBeenCalled();
+        });
+
+        it("applies events that came in mid-run once that run is over", async () => {
+            let finish!: () => void;
+            const applyChanges = vi.fn<(changes: string[]) => Promise<void>>(
+                () => new Promise<void>((resolve) => (finish = resolve))
+            );
+            const { advance, controller } = harness({
+                applyChanges,
+                invalidate: vi.fn(),
+            });
+
+            controller.requestChanges(["a"]);
+            advance(250);
+            controller.requestChanges(["b"]);
+            advance(250);
+            expect(applyChanges).toHaveBeenCalledOnce();
+
+            finish();
+            await settle();
+            advance(250);
+            expect(applyChanges).toHaveBeenCalledTimes(2);
+            expect(applyChanges.mock.calls[1]?.[0]).toEqual(["b"]);
+        });
+
+        it("holds events during a drag and redoes a run the drag cut short", async () => {
+            const signals: AbortSignal[] = [];
+            const applyChanges = vi.fn(
+                (_changes: string[], signal: AbortSignal) => {
+                    signals.push(signal);
+                    return new Promise<void>(() => {});
+                }
+            );
+            const { advance, controller } = harness({
+                applyChanges,
+                invalidate: vi.fn(),
+            });
+
+            controller.requestChanges(["a"]);
+            advance(250);
+            const release = controller.holdForDrag();
+            // Its answer predates the drag: it must not land on the preview.
+            expect(signals[0]?.aborted).toBe(true);
+
+            controller.requestChanges(["b"]);
+            advance(1000);
+            expect(applyChanges).toHaveBeenCalledOnce();
+
+            release();
+            advance(250);
+            expect(applyChanges).toHaveBeenCalledTimes(2);
+            expect(applyChanges.mock.calls[1]?.[0]).toEqual(["a", "b"]);
+        });
+
+        it("refetches the whole slice once when reading the changed Tasks fails", async () => {
+            const invalidate = vi.fn();
+            const applyChanges = vi.fn(() =>
+                Promise.reject(new Error("network"))
+            );
+            const { advance, controller } = harness({
+                applyChanges,
+                invalidate,
+            });
+
+            controller.requestChanges(["a"]);
+            advance(250);
+            await settle();
+            advance(250);
+
+            expect(invalidate).toHaveBeenCalledOnce();
+            expect(applyChanges).toHaveBeenCalledOnce();
+        });
+
+        it("applies waiting events when the Board is left", () => {
+            const applyChanges = vi.fn();
+            const { controller } = harness({
+                applyChanges,
+                invalidate: vi.fn(),
+            });
+
+            controller.requestChanges(["a"]);
+            controller.dispose();
+
+            expect(applyChanges).toHaveBeenCalledOnce();
         });
     });
 });

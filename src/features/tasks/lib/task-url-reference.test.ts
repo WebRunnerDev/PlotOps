@@ -53,4 +53,19 @@ describe("task-url-reference", () => {
             resolveTaskKeyForUrl(queryClient, "project-a", "task-uuid")
         ).toBe("TASK-12");
     });
+
+    it("resolves an archived Task's key from its Board's archive (#453 CL-8)", () => {
+        const queryClient = new QueryClient();
+        queryClient.setQueryData<Task[]>(
+            taskKeys.archived("project-a", "board-a"),
+            [task({ archivedAt: "2026-11-01T00:00:00.000Z", key: "BUG-7" })]
+        );
+
+        expect(
+            resolveTaskIdFromUrlReference(queryClient, "project-a", "BUG-7")
+        ).toBe("task-uuid");
+        expect(
+            resolveTaskIdFromUrlReference(queryClient, "project-b", "BUG-7")
+        ).toBeUndefined();
+    });
 });

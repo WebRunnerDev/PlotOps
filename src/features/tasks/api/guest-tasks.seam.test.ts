@@ -1,7 +1,18 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import type { TaskLinkPeer } from "@/entities/task";
+
 import { guestTasksProvider } from "@/features/tasks/api/guest-tasks";
 import { resolveTasksProvider } from "@/features/tasks/api/resolve-tasks-provider";
+
+/** Whether a Task Link peer the drawer loads for a Task matches (#426). */
+async function hasRelatedTask(
+    taskId: string,
+    matches: (peer: TaskLinkPeer) => boolean
+): Promise<boolean> {
+    const details = await guestTasksProvider.fetchTaskDetails(taskId);
+    return (details?.relatedTasks ?? []).some((peer) => matches(peer));
+}
 
 function stubSessionStorage() {
     const store = new Map<string, string>();
@@ -853,13 +864,10 @@ describe("guest tasks provider happy path", () => {
             "Link target"
         );
 
-        const updated = await provider.createTaskLinkRecord(
-            source.id,
-            target.id,
-            "relates_to"
-        );
+        await provider.createTaskLinkRecord(source.id, target.id, "relates_to");
+        const updated = await provider.fetchTaskDetails(source.id);
 
-        expect(updated.relatedTasks).toEqual(
+        expect(updated?.relatedTasks).toEqual(
             expect.arrayContaining([
                 expect.objectContaining({
                     kind: "relates_to",
@@ -915,9 +923,11 @@ describe("guest tasks provider happy path", () => {
 
         const listed = await provider.fetchBoardTasks(board.id);
         const listedSource = listed.tasks.find((task) => task.id === source.id);
+        expect(listedSource).not.toHaveProperty("relatedTasks");
         expect(
-            listedSource?.relatedTasks?.some(
-                (peer) => peer.otherId === target.id
+            await hasRelatedTask(
+                target.id,
+                (peer) => peer.otherId === source.id
             )
         ).toBe(true);
     });
@@ -954,11 +964,11 @@ describe("guest tasks provider happy path", () => {
 
         const after = getGuestSandbox()!;
         expect(after.taskLinks.some((item) => item.id === link.id)).toBe(false);
-        const listed = await provider.fetchBoardTasks(board.id);
         expect(
-            listed.tasks
-                .find((task) => task.id === source.id)
-                ?.relatedTasks?.some((peer) => peer.otherId === target.id)
+            await hasRelatedTask(
+                source.id,
+                (peer) => peer.otherId === target.id
+            )
         ).toBeFalsy();
         expect(
             after.activity.some((event) =>
@@ -1048,13 +1058,12 @@ describe("guest tasks provider happy path", () => {
             "Other-board target"
         );
 
-        const updated = await provider.createTaskLinkRecord(
-            source.id,
-            target.id,
-            "relates_to"
-        );
+        await provider.createTaskLinkRecord(source.id, target.id, "relates_to");
         expect(
-            updated.relatedTasks?.some((peer) => peer.otherId === target.id)
+            await hasRelatedTask(
+                source.id,
+                (peer) => peer.otherId === target.id
+            )
         ).toBe(true);
     });
 
@@ -1436,8 +1445,10 @@ describe("guest tasks provider happy path", () => {
             (task) => task.id === blocked.id
         );
         expect(listedBlocked?.hasOpenBlocker).toBe(true);
+        expect(listedBlocked?.blockerIds).toEqual([blocker.id]);
         expect(
-            listedBlocked?.relatedTasks?.some(
+            await hasRelatedTask(
+                blocked.id,
                 (peer) =>
                     peer.kind === "blocks" &&
                     peer.direction === "incoming" &&
@@ -1477,13 +1488,10 @@ describe("guest tasks provider happy path", () => {
             "Blocked"
         );
 
-        const updated = await provider.createTaskLinkRecord(
-            source.id,
-            target.id,
-            "blocks"
-        );
+        await provider.createTaskLinkRecord(source.id, target.id, "blocks");
         expect(
-            updated.relatedTasks?.some(
+            await hasRelatedTask(
+                source.id,
                 (peer) =>
                     peer.kind === "blocks" &&
                     peer.direction === "outgoing" &&
@@ -1494,6 +1502,7 @@ describe("guest tasks provider happy path", () => {
         const listed = await provider.fetchBoardTasks(board.id);
         const listedTarget = listed.tasks.find((task) => task.id === target.id);
         expect(listedTarget?.hasOpenBlocker).toBe(true);
+        expect(listedTarget?.blockerIds).toEqual([source.id]);
 
         await expect(
             provider.createTaskLinkRecord(target.id, source.id, "blocks")
@@ -1695,3 +1704,71 @@ async function setUpBoardWithSprint(state: "closed" | "draft") {
         targetSprintId,
     };
 }
+
+describe("guest Task lists and details (#426)", () => {
+    it("lists carry no Description; the drawer reads it by id", async () => {
+        const { getGuestSandbox, startGuestSession } =
+            await import("@/features/guest-mode");
+
+        startGuestSession();
+        const sandbox = getGuestSandbox()!;
+        const provider = resolveTasksProvider(true);
+        const board = sandbox.boards[0]!;
+        const created = await provider.createTaskRecord(
+            board.projectId,
+            board.id,
+            board.columns[0]!.id,
+            "Has a body"
+        );
+        await provider.updateTaskDetails(created.id, {
+            description: "<p>Body</p>",
+        });
+
+        const listed = await provider.fetchBoardTasks(board.id);
+        const projectListed = await provider.fetchProjectTasks(board.projectId);
+        const listedTask = listed.tasks.find((task) => task.id === created.id);
+        expect(listedTask).toBeDefined();
+        expect(listedTask).not.toHaveProperty("description");
+        expect(
+            projectListed.find((task) => task.id === created.id)
+        ).not.toHaveProperty("description");
+        expect(await provider.fetchTaskDetails(created.id)).toEqual({
+            description: "<p>Body</p>",
+            id: created.id,
+            relatedTasks: [],
+        });
+        expect(await provider.fetchTaskDetails("missing")).toBeNull();
+    });
+
+    it("finds a Task by key, archived included, any case", async () => {
+        const { getGuestSandbox, startGuestSession } =
+            await import("@/features/guest-mode");
+
+        startGuestSession();
+        const sandbox = getGuestSandbox()!;
+        const provider = resolveTasksProvider(true);
+        const board = sandbox.boards[0]!;
+        const created = await provider.createTaskRecord(
+            board.projectId,
+            board.id,
+            board.columns[0]!.id,
+            "Archived soon"
+        );
+        await provider.archiveTaskRecord(created.id);
+
+        const match = await provider.fetchTaskByKey(
+            board.projectId,
+            ` ${created.key.toLowerCase()} `
+        );
+
+        expect(match).toEqual({
+            archivedAt: expect.any(String),
+            boardId: board.id,
+            id: created.id,
+            key: created.key,
+        });
+        expect(
+            await provider.fetchTaskByKey(board.projectId, "TASK-99999")
+        ).toBeNull();
+    });
+});

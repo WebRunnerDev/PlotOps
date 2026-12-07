@@ -1,16 +1,20 @@
 import { describe, expect, it } from "vitest";
 
-import type { DatabaseTask } from "./board-mappers";
+import type { DatabaseBoardTask } from "./board-mappers";
 
 import {
-    mapDatabaseTask,
+    mapDatabaseBoardTask,
+    mapDatabaseTaskDetails,
     mapDatabaseTeamTask,
+    openBlockerIdsByTask,
     parentIdsMissingFromRows,
     teamTaskColumnKey,
     withResolvedParentKeys,
 } from "./board-mappers";
 
-function databaseTask(overrides: Partial<DatabaseTask> = {}): DatabaseTask {
+function databaseTask(
+    overrides: Partial<DatabaseBoardTask> = {}
+): DatabaseBoardTask {
     return {
         archived_at: null,
         archived_by: null,
@@ -22,7 +26,6 @@ function databaseTask(overrides: Partial<DatabaseTask> = {}): DatabaseTask {
         board_id: "board",
         created_at: "2026-07-15T12:00:00.000Z",
         deadline: null,
-        description: null,
         estimate: null,
         id: "task-1",
         linked_commit_sha: null,
@@ -42,9 +45,9 @@ function databaseTask(overrides: Partial<DatabaseTask> = {}): DatabaseTask {
     };
 }
 
-describe("mapDatabaseTask", () => {
+describe("mapDatabaseBoardTask", () => {
     it("maps Git links per Repository and keeps the first as branch / PR", () => {
-        const task = mapDatabaseTask(
+        const task = mapDatabaseBoardTask(
             databaseTask({
                 git_links: [
                     {
@@ -86,7 +89,7 @@ describe("mapDatabaseTask", () => {
     });
 
     it("leaves branch / PR unset without Git links", () => {
-        const task = mapDatabaseTask(databaseTask({ git_links: [] }));
+        const task = mapDatabaseBoardTask(databaseTask({ git_links: [] }));
 
         expect(task.gitLinks).toBeUndefined();
         expect(task.branchName).toBeUndefined();
@@ -94,7 +97,7 @@ describe("mapDatabaseTask", () => {
     });
 
     it("maps created_at onto Task createdAt for Board sort", () => {
-        const task = mapDatabaseTask(
+        const task = mapDatabaseBoardTask(
             databaseTask({ created_at: "2026-08-01T09:30:00.000Z" })
         );
 
@@ -102,14 +105,16 @@ describe("mapDatabaseTask", () => {
     });
 
     it("maps Fibonacci estimate and omits null as unestimated", () => {
-        expect(mapDatabaseTask(databaseTask({ estimate: 5 })).estimate).toBe(5);
         expect(
-            mapDatabaseTask(databaseTask({ estimate: null })).estimate
+            mapDatabaseBoardTask(databaseTask({ estimate: 5 })).estimate
+        ).toBe(5);
+        expect(
+            mapDatabaseBoardTask(databaseTask({ estimate: null })).estimate
         ).toBeUndefined();
     });
 
     it("maps Parent id and key when the Task is a Subtask", () => {
-        const task = mapDatabaseTask(
+        const task = mapDatabaseBoardTask(
             databaseTask({
                 parent: { task_key: "FEAT-1" },
                 parent_id: "parent-1",
@@ -118,7 +123,7 @@ describe("mapDatabaseTask", () => {
 
         expect(task.parentId).toBe("parent-1");
         expect(task.parentKey).toBe("FEAT-1");
-        expect(mapDatabaseTask(databaseTask()).parentId).toBeUndefined();
+        expect(mapDatabaseBoardTask(databaseTask()).parentId).toBeUndefined();
     });
 
     it("resolves Parent keys from sibling rows without a PostgREST self-embed", () => {
@@ -143,46 +148,91 @@ describe("mapDatabaseTask", () => {
         ]);
 
         const mapped = withResolvedParentKeys([parent, child]).map((row) =>
-            mapDatabaseTask(row)
+            mapDatabaseBoardTask(row)
         );
         expect(mapped[1]?.parentKey).toBe("FEAT-1");
 
         const [mappedOther] = withResolvedParentKeys(
             [otherBoardParent],
             [{ id: "parent-elsewhere", task_key: "OPS-9" }]
-        ).map((row) => mapDatabaseTask(row));
+        ).map((row) => mapDatabaseBoardTask(row));
         expect(mappedOther.parentKey).toBe("OPS-9");
     });
 
-    it("maps relates to peers from outgoing and incoming Task Links", () => {
-        const task = mapDatabaseTask(
-            databaseTask({
-                incoming_links: [
-                    {
-                        id: "link-in",
-                        kind: "relates_to",
-                        source: {
-                            id: "task-0",
-                            task_key: "FEAT-1",
-                            title: "Incoming peer",
-                        },
-                    },
-                ],
-                outgoing_links: [
-                    {
-                        id: "link-out",
-                        kind: "relates_to",
-                        target: {
-                            id: "task-2",
-                            task_key: "FEAT-2",
-                            title: "Outgoing peer",
-                        },
-                    },
-                ],
-            })
-        );
+    it("maps the light list row: no Description, no Task Links (#426)", () => {
+        const task = mapDatabaseBoardTask(databaseTask());
 
-        expect(task.relatedTasks).toEqual([
+        expect(task).not.toHaveProperty("description");
+        expect(task).not.toHaveProperty("relatedTasks");
+        expect(task.blockerIds).toBeUndefined();
+        expect(task.hasOpenBlocker).toBe(false);
+    });
+
+    it("takes open blockers from the blockers lookup, not from the row", () => {
+        const task = mapDatabaseBoardTask(databaseTask(), ["task-9"]);
+
+        expect(task.blockerIds).toEqual(["task-9"]);
+        expect(task.hasOpenBlocker).toBe(true);
+    });
+});
+
+describe("openBlockerIdsByTask", () => {
+    it("groups blocks links by the blocked Task and skips archived blockers", () => {
+        const blockers = openBlockerIdsByTask([
+            {
+                source: { archived_at: null },
+                source_task_id: "blocker-1",
+                target_task_id: "task-1",
+            },
+            {
+                source: [{ archived_at: null }],
+                source_task_id: "blocker-2",
+                target_task_id: "task-1",
+            },
+            {
+                source: { archived_at: "2026-11-01T00:00:00.000Z" },
+                source_task_id: "archived-blocker",
+                target_task_id: "task-2",
+            },
+        ]);
+
+        expect(blockers.get("task-1")).toEqual(["blocker-1", "blocker-2"]);
+        expect(blockers.has("task-2")).toBe(false);
+    });
+});
+
+describe("mapDatabaseTaskDetails", () => {
+    it("maps the Description and relates to peers from both directions", () => {
+        const details = mapDatabaseTaskDetails({
+            description: "<p>Body</p>",
+            id: "task-1",
+            incoming_links: [
+                {
+                    id: "link-in",
+                    kind: "relates_to",
+                    source: {
+                        id: "task-0",
+                        task_key: "FEAT-1",
+                        title: "Incoming peer",
+                    },
+                },
+            ],
+            outgoing_links: [
+                {
+                    id: "link-out",
+                    kind: "relates_to",
+                    target: {
+                        id: "task-2",
+                        task_key: "FEAT-2",
+                        title: "Outgoing peer",
+                    },
+                },
+            ],
+        });
+
+        expect(details.id).toBe("task-1");
+        expect(details.description).toBe("<p>Body</p>");
+        expect(details.relatedTasks).toEqual([
             {
                 direction: "outgoing",
                 id: "link-out",
@@ -206,26 +256,27 @@ describe("mapDatabaseTask", () => {
         ]);
     });
 
-    it("maps blocks peers and hasOpenBlocker from the row", () => {
-        const task = mapDatabaseTask(
-            databaseTask({
-                incoming_links: [
-                    {
-                        id: "link-block",
-                        kind: "blocks",
-                        source: {
-                            archived_at: null,
-                            id: "task-9",
-                            task_key: "TASK-9",
-                            title: "Blocker",
-                        },
+    it("maps blocks peers and leaves an empty Description unset", () => {
+        const details = mapDatabaseTaskDetails({
+            description: null,
+            id: "task-1",
+            incoming_links: [
+                {
+                    id: "link-block",
+                    kind: "blocks",
+                    source: {
+                        archived_at: null,
+                        id: "task-9",
+                        task_key: "TASK-9",
+                        title: "Blocker",
                     },
-                ],
-            })
-        );
+                },
+            ],
+            outgoing_links: [],
+        });
 
-        expect(task.hasOpenBlocker).toBe(true);
-        expect(task.relatedTasks).toEqual([
+        expect(details.description).toBeUndefined();
+        expect(details.relatedTasks).toEqual([
             {
                 direction: "incoming",
                 id: "link-block",

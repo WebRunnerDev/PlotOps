@@ -7,17 +7,21 @@ export type BackfillGitLinksResult = {
     linked: number;
     /** Repositories GitHub could not be read for (App missing, outage). */
     unavailable: number;
+    /** Tasks whose stored PR state caught up with a merge / close on GitHub. */
+    updated: number;
 };
 
 type BackfillBody = {
     configured?: unknown;
     linked?: unknown;
     repositories?: unknown;
+    updated?: unknown;
 };
 
 /**
- * Link open PRs and branches that carry a task key, via the `github-backfill`
- * Edge Function (ADR 0035 «Auto-link»). `repositoryId` limits it to one
+ * Link open PRs and branches that carry a task key, and bring PRs a Git link
+ * still stores open up to a merge / close on GitHub, via the
+ * `github-backfill` Edge Function (ADR 0035 «Auto-link», BUG-178). `repositoryId` limits it to one
  * Repository (just connected). Throws on failure.
  */
 export async function backfillGitLinks(
@@ -40,15 +44,17 @@ export function parseBackfillGitLinks(
         : [];
     return {
         configured: body?.configured === true,
-        linked:
-            typeof body?.linked === "number" && body.linked > 0
-                ? Math.floor(body.linked)
-                : 0,
+        linked: positiveCount(body?.linked),
         unavailable: repositories.filter(
             (item) =>
                 typeof item === "object" &&
                 item !== null &&
                 (item as { status?: unknown }).status !== "synced"
         ).length,
+        updated: positiveCount(body?.updated),
     };
+}
+
+function positiveCount(value: unknown): number {
+    return typeof value === "number" && value > 0 ? Math.floor(value) : 0;
 }

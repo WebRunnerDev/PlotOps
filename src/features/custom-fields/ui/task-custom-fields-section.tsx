@@ -20,7 +20,9 @@ import { useProjectCustomFields } from "@/features/custom-fields/model/use-proje
 import { useTaskCustomFieldValues } from "@/features/custom-fields/model/use-task-custom-field-values";
 import { useDeferredMount } from "@/shared/lib/use-deferred-mount";
 import { cn } from "@/shared/lib/utils";
+import { Button } from "@/shared/shadcn/ui/button";
 import { Label } from "@/shared/shadcn/ui/label";
+import { Skeleton as ContentSkeleton } from "@/shared/shadcn/ui/skeleton";
 import { Textarea } from "@/shared/shadcn/ui/textarea";
 import { CollapsibleClamp } from "@/shared/ui/collapsible-clamp";
 import { RichTextEditor } from "@/shared/ui/rich-text-editor";
@@ -33,10 +35,13 @@ type DescriptionFieldProperties = {
     collapseEnabled?: boolean;
     dirty?: boolean;
     editorReference: RefObject<null | RichTextEditorHandle>;
+    /** The saved Description: not shown, nor editable, until it loads. */
+    loadState?: "error" | "loading" | "ready";
     maxLength: number;
     mentionCandidates?: MentionCandidate[];
     onBlur: () => void;
     onChange: (value: string) => void;
+    onRetry?: () => void;
     onTaskMentionClick?: (taskId: string) => void;
     onUploadImage?: (file: File) => Promise<string>;
     placeholder: string;
@@ -238,6 +243,7 @@ function DescriptionEditor({
     taskId: string;
 }) {
     const { t } = useTranslation("common");
+    const { t: tBoard } = useTranslation("board");
     const editorReady = useDeferredMount(true, taskId);
     const collapseEnabled = description.collapseEnabled === true;
     const dirty = description.dirty === true;
@@ -251,7 +257,29 @@ function DescriptionEditor({
             >
                 {label}
             </Label>
-            {editorReady ? (
+            {description.loadState === "loading" ? (
+                <div aria-busy="true" className="flex min-h-32 flex-col gap-2">
+                    <ContentSkeleton className="h-4 w-full" />
+                    <ContentSkeleton className="h-4 w-5/6" />
+                    <ContentSkeleton className="h-4 w-2/3" />
+                </div>
+            ) : description.loadState === "error" ? (
+                <div className="flex flex-col items-start gap-2">
+                    <p className="text-ui text-destructive">
+                        {tBoard("fields.descriptionLoadFailed")}
+                    </p>
+                    {description.onRetry ? (
+                        <Button
+                            onClick={description.onRetry}
+                            size="sm"
+                            type="button"
+                            variant="outline"
+                        >
+                            {tBoard("fields.descriptionRetry")}
+                        </Button>
+                    ) : undefined}
+                </div>
+            ) : editorReady ? (
                 <CollapsibleClamp
                     collapseLabel={t("uiSettings.descriptionShowLess")}
                     contentKey={description.value}
