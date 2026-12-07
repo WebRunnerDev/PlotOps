@@ -460,10 +460,9 @@ export async function archiveTaskRecords(taskIds: string[]) {
         return { archivedCount: 0 };
     }
 
-    const { data, error } = await supabase.rpc(
-        "archive_tasks" as never,
-        { p_task_ids: uniqueIds } as never
-    );
+    const { data, error } = await supabase.rpc("archive_tasks", {
+        p_task_ids: uniqueIds,
+    });
 
     if (error) throw error;
     return { archivedCount: typeof data === "number" ? data : 0 };
@@ -777,23 +776,19 @@ export async function persistTaskMoves(
 ) {
     if (updates.length === 0) return;
 
-    // RPC from migration 20260731182459 — regenerate types after local DB includes it.
     // `keep_status` (20261204120000): only the position, and only while the
     // Task still has `status` (#424).
-    const { error } = await supabase.rpc(
-        "persist_task_moves" as never,
-        {
-            p_board_id: boardId,
-            p_updates: asJson(
-                updates.map((item) => ({
-                    id: item.id,
-                    ...(item.keepStatus ? { keep_status: true } : {}),
-                    position: item.position,
-                    status: item.status,
-                }))
-            ),
-        } as never
-    );
+    const { error } = await supabase.rpc("persist_task_moves", {
+        p_board_id: boardId,
+        p_updates: asJson(
+            updates.map((item) => ({
+                id: item.id,
+                ...(item.keepStatus ? { keep_status: true } : {}),
+                position: item.position,
+                status: item.status,
+            }))
+        ),
+    });
 
     if (error) throw error;
 }
@@ -881,15 +876,14 @@ export async function updateTaskDetails(
                   estimate: parseTaskEstimate(withTitle.estimate),
               };
 
-    // RPC from migration 20260731182502 — regenerate types after local DB includes it.
-    const { error } = await supabase.rpc(
-        "update_task_details" as never,
-        {
-            p_label_ids: labelIds === undefined ? null : (labelIds ?? []),
-            p_patch: asJson(nextPatch),
-            p_task_id: taskId,
-        } as never
-    );
+    // An undefined p_label_ids is left out of the request body, so SQL's
+    // `default null` applies: the Labels stay as they are. null is sent as
+    // [], which clears them.
+    const { error } = await supabase.rpc("update_task_details", {
+        p_label_ids: labelIds === null ? [] : labelIds,
+        p_patch: asJson(nextPatch),
+        p_task_id: taskId,
+    });
 
     if (error) throw error;
 }
