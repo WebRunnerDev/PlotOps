@@ -71,7 +71,14 @@ const CUSTOM_FIELD_SELECT = "id, name, applies_to, position";
 
 /** RLS on `task_watchers` (ADR 0029), in Role terms. */
 const WATCH_REFUSED =
-    "Only Contributor+ can manage another member's Watch, and only for a Team Owner or Member who can view the Task";
+    "Only Contributor+ can manage another person's Watch, and only for a Team Owner or Member who can view the Task";
+
+/** Archive refusals (`archive_tasks`, the archive guard), in Role terms. */
+const ARCHIVE_REFUSED = "Only Manager+ can archive Tasks";
+const RESTORE_REFUSED = "Only Manager+ can restore Tasks";
+
+/** RLS on `task_custom_field_values` (`can_edit_tasks`), in Role terms. */
+const CUSTOM_FIELD_REFUSED = "Only Contributor+ can edit Custom fields";
 
 /** `archive_tasks` takes at most 100 Tasks per call. */
 const MAX_ARCHIVE_BATCH = 100;
@@ -252,7 +259,7 @@ async function createTask(
         options.label_ids = labelIdsOf(arguments_.label_ids);
     }
     if (arguments_.deadline != undefined) {
-        options.deadline = requireString(arguments_.deadline, "deadline");
+        options.deadline = deadlineOf(arguments_.deadline);
     }
     if (arguments_.estimate != undefined) {
         options.estimate = estimateOf(arguments_.estimate);
@@ -322,6 +329,37 @@ async function createLabel(
         resourceType: "label",
         text: jsonText({ label }),
     };
+}
+
+/** A Project's Custom field definitions in order, system rows left out. */
+function customFieldDefinitions(projectId: string, context: ToolContext) {
+    return context.supabase
+        .from("custom_field_definitions")
+        .select(CUSTOM_FIELD_SELECT)
+        .eq("project_id", projectId)
+        .is("system_key", null)
+        .order("position");
+}
+
+/**
+ * A Deadline as a real calendar date `YYYY-MM-DD`. Postgres `::date` would
+ * also read 'tomorrow', 'epoch', '05/12/2026' (MDY) or '20261231'.
+ */
+function deadlineOf(value: unknown): string {
+    const text = typeof value === "string" ? value.trim() : "";
+    const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(text);
+    const date = match ? new Date(`${text}T00:00:00Z`) : undefined;
+    if (
+        !match ||
+        !date ||
+        Number.isNaN(date.getTime()) ||
+        date.getUTCFullYear() !== Number(match[1]) ||
+        date.getUTCMonth() + 1 !== Number(match[2]) ||
+        date.getUTCDate() !== Number(match[3])
+    ) {
+        throw new ToolInputError("deadline must be YYYY-MM-DD");
+    }
+    return text;
 }
 
 function escapeIlike(value: string): string {
@@ -504,12 +542,15 @@ async function listSprints(
     context: ToolContext
 ): Promise<ToolResult> {
     const boardId = requireUuid(arguments_.board_id, "board_id");
+    const offset = clampOffset(
+        typeof arguments_.offset === "number" ? arguments_.offset : undefined
+    );
     const { data, error } = await context.supabase
         .from("sprints")
         .select("id, name, state, starts_on, ends_on")
         .eq("board_id", boardId)
         .order("created_at", { ascending: false })
-        .limit(MAX_LIST_LIMIT);
+        .range(offset, offset + MAX_LIST_LIMIT - 1);
     if (error) throw new Error(error.message);
     return { text: jsonText({ sprints: data ?? [] }) };
 }
@@ -629,12 +670,7 @@ async function loadCustomFieldValues(
     context: ToolContext
 ) {
     const [definitions, values] = await Promise.all([
-        context.supabase
-            .from("custom_field_definitions")
-            .select(CUSTOM_FIELD_SELECT)
-            .eq("project_id", task.project_id)
-            .is("system_key", null)
-            .order("position"),
+        customFieldDefinitions(task.project_id, context),
         context.supabase
             .from("task_custom_field_values")
             .select("field_id, value")
@@ -863,9 +899,10 @@ async function archiveTask(
             `task_ids holds at most ${MAX_ARCHIVE_BATCH} Tasks`
         );
     }
-    const count = await rpcResult(
-        context.supabase.rpc("archive_tasks", { p_task_ids: taskIds })
-    );
+    const { data: count, error } = await context.supabase.rpc("archive_tasks", {
+        p_task_ids: taskIds,
+    });
+    if (error) refusedAs(error, ARCHIVE_REFUSED);
     return {
         resourceId: taskIds[0] ?? null,
         resourceType: "task",
@@ -975,14 +1012,20 @@ async function getTaskActivity(
                   };
               })
             : [];
+        // As `parseMetadata`: a GitHub merge sync row carries its source and
+        // the Task key that auto-linked it; a system row has neither.
+        const autoLinkKey = asRecord(metadata.auto_link).key;
         return {
             actor: row.user_id
                 ? { name: displayName(profile), user_id: row.user_id }
                 : null,
+            auto_link_key: typeof autoLinkKey === "string" ? autoLinkKey : null,
             changes,
             created_at: row.created_at,
             id: row.id,
             kind: row.action,
+            source:
+                metadata.source === "github_webhook" ? "github_webhook" : null,
         };
     });
     return { text: jsonText({ activity }) };
@@ -1025,12 +1068,7 @@ async function listCustomFields(
     context: ToolContext
 ): Promise<ToolResult> {
     const projectId = requireUuid(arguments_.project_id, "project_id");
-    const { data, error } = await context.supabase
-        .from("custom_field_definitions")
-        .select(CUSTOM_FIELD_SELECT)
-        .eq("project_id", projectId)
-        .is("system_key", null)
-        .order("position");
+    const { data, error } = await customFieldDefinitions(projectId, context);
     if (error) throw new Error(error.message);
     return { text: jsonText({ custom_fields: data ?? [] }) };
 }
@@ -1126,7 +1164,9 @@ async function listMembers(
 /**
  * Restores an archived Task as the app does (`restoreTaskRecord`): back on
  * its Board, in its column if the Board still has it (else the first one),
- * at the end of that column, and in the Backlog — archive cleared its Sprint.
+ * at the end of that column, and in the Backlog — archive cleared its Sprint —
+ * except a Subtask, which the archive guard returns to its Parent Task's
+ * Draft or Active Sprint.
  */
 async function restoreTask(
     arguments_: Record<string, unknown>,
@@ -1164,12 +1204,18 @@ async function restoreTask(
     if (lastError) throw new Error(lastError.message);
     const position = (last?.[0]?.position ?? -1) + 1;
 
-    const { error: restoreError } = await context.supabase
+    // RLS filters a Viewer's update to no row without an error; the archive
+    // guard raises 42501 for a Contributor.
+    const { data: restoredRows, error: restoreError } = await context.supabase
         .from("tasks")
         .update({ archived_at: null, position, status })
         .eq("id", taskId)
-        .not("archived_at", "is", null);
-    if (restoreError) throw new Error(restoreError.message);
+        .not("archived_at", "is", null)
+        .select("id");
+    if (restoreError) refusedAs(restoreError, RESTORE_REFUSED);
+    if (!restoredRows || restoredRows.length === 0) {
+        throw new Error(RESTORE_REFUSED);
+    }
 
     const { data: restored, error: fetchError } = await context.supabase
         .from("tasks")
@@ -1234,19 +1280,37 @@ async function setCustomField(
         );
     }
 
-    const { error } = value
-        ? await context.supabase
-              .from("task_custom_field_values")
-              .upsert(
-                  { field_id: fieldId, task_id: taskId, value },
-                  { onConflict: "task_id,field_id" }
-              )
-        : await context.supabase
-              .from("task_custom_field_values")
-              .delete()
-              .eq("task_id", taskId)
-              .eq("field_id", fieldId);
-    if (error) throw new Error(error.message);
+    if (value) {
+        const { error } = await context.supabase
+            .from("task_custom_field_values")
+            .upsert(
+                { field_id: fieldId, task_id: taskId, value },
+                { onConflict: "task_id,field_id" }
+            );
+        if (error) refusedAs(error, CUSTOM_FIELD_REFUSED);
+    } else {
+        // RLS hides a value the caller may not clear, so an empty delete is
+        // checked: a value still there was refused.
+        const { data, error } = await context.supabase
+            .from("task_custom_field_values")
+            .delete()
+            .eq("task_id", taskId)
+            .eq("field_id", fieldId)
+            .select("field_id");
+        if (error) refusedAs(error, CUSTOM_FIELD_REFUSED);
+        if (!data || data.length === 0) {
+            const { data: still, error: stillError } = await context.supabase
+                .from("task_custom_field_values")
+                .select("field_id")
+                .eq("task_id", taskId)
+                .eq("field_id", fieldId)
+                .limit(1);
+            if (stillError) throw new Error(stillError.message);
+            if (still && still.length > 0) {
+                throw new Error(CUSTOM_FIELD_REFUSED);
+            }
+        }
+    }
     return {
         resourceId: taskId,
         resourceType: "task",
@@ -1468,8 +1532,7 @@ async function updateTask(
             continue;
         }
         if (field === "deadline") {
-            patch.deadline =
-                value === null ? null : requireString(value, "deadline");
+            patch.deadline = value === null ? null : deadlineOf(value);
             continue;
         }
         if (field === "estimate") {
@@ -1523,8 +1586,23 @@ async function updateTask(
     }
 
     // Last: a parent link may move the Task to another Board and Sprint.
+    // Earlier steps are committed by then, so a refused Sprint says so.
     if (nextSprint !== undefined) {
-        await setSprint(taskId, nextSprint, context);
+        const saved = [
+            ...(nextParent === undefined ? [] : ["parent_id"]),
+            ...Object.keys(patch),
+            ...(nextLabels === undefined ? [] : ["label_ids"]),
+        ];
+        try {
+            await setSprint(taskId, nextSprint, context);
+        } catch (error) {
+            if (saved.length === 0) throw error;
+            const reason =
+                error instanceof Error ? error.message : String(error);
+            throw new Error(
+                `Saved ${saved.join(", ")}; only the Sprint change was refused: ${reason}`
+            );
+        }
     }
 
     const { data: task, error: fetchError } = await context.supabase
@@ -1558,12 +1636,12 @@ async function watchTask(
     const task = tasks?.[0];
     if (!task) throw new Error("Task not found");
 
-    const { error } = await context.supabase
-        .from("task_watchers")
-        .upsert(
-            { project_id: task.project_id, task_id: taskId, user_id: userId },
-            { onConflict: "task_id,user_id" }
-        );
+    const { error } = await context.supabase.from("task_watchers").upsert(
+        { project_id: task.project_id, task_id: taskId, user_id: userId },
+        // DO NOTHING on an existing Watch: DO UPDATE would hit the
+        // self-only UPDATE policy and refuse a Manager's re-add.
+        { ignoreDuplicates: true, onConflict: "task_id,user_id" }
+    );
     if (error) refusedAs(error, WATCH_REFUSED);
     return {
         resourceId: taskId,
@@ -1685,13 +1763,13 @@ export const TOOLS: ToolDefinition[] = [
         readOnly: false,
     },
     {
-        description:
-            "List a board's Sprints, newest first: id, name, state (draft / active / closed / canceled), starts_on, ends_on. Use id as sprint_id on create_task, update_task or list_tasks. Creating, starting and closing Sprints stays in the app.",
+        description: `List a board's Sprints, newest first: id, name, state (draft / active / closed / canceled), starts_on, ends_on. At most ${MAX_LIST_LIMIT} per call: when ${MAX_LIST_LIMIT} come back, call again with offset for older ones. Use id as sprint_id on create_task, update_task or list_tasks. Creating, starting and closing Sprints stays in the app.`,
         handler: listSprints,
         inputSchema: {
             additionalProperties: false,
             properties: {
                 board_id: { type: "string" },
+                offset: { minimum: 0, type: "integer" },
             },
             required: ["board_id"],
             type: "object",
@@ -1971,7 +2049,7 @@ export const TOOLS: ToolDefinition[] = [
     },
     {
         description:
-            "Restore an archived Task: back on its board (its column, or the first column if that column is gone), at the end of the column, in the Backlog — not back into a Sprint. Find archived Tasks with list_tasks include_archived.",
+            "Restore an archived Task: back on its board (its column, or the first column if that column is gone), at the end of the column, in the Backlog — not back into a Sprint, except a Subtask, which rejoins its Parent Task's open Sprint. Find archived Tasks with list_tasks include_archived.",
         handler: restoreTask,
         inputSchema: {
             additionalProperties: false,
@@ -2021,7 +2099,7 @@ export const TOOLS: ToolDefinition[] = [
     },
     {
         description:
-            "A task's activity, newest first: actor (user_id, name), kind, changes (field, before, after), created_at.",
+            "A task's activity, newest first: actor (user_id, name; null for automatic rows), kind, changes (field, before, after), source (github_webhook when GitHub made the change, else null), auto_link_key (the Task key GitHub auto-linked a branch or PR by, else null), created_at.",
         handler: getTaskActivity,
         inputSchema: {
             additionalProperties: false,

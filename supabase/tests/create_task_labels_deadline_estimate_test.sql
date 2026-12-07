@@ -3,7 +3,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 
-select plan(6);
+select plan(9);
 
 select set_config('test.owner', 'd6111111-1111-1111-1111-111111111111', true);
 select set_config('test.team', 'd6444444-4444-4444-4444-444444444444', true);
@@ -11,6 +11,8 @@ select set_config('test.project', 'd6555555-5555-5555-5555-555555555555', true);
 select set_config('test.other_project', 'd6555555-5555-5555-5555-555555555556', true);
 select set_config('test.label', 'd6777777-7777-7777-7777-777777777771', true);
 select set_config('test.other_label', 'd6777777-7777-7777-7777-777777777772', true);
+-- The Project's Label, sent twice for the duplicates case.
+select set_config('test.duplicate_label', current_setting('test.label'), true);
 
 set local role postgres;
 
@@ -143,14 +145,52 @@ select throws_ok(
   'create_task fails as a whole on a Label from another Project'
 );
 
+-- '::date' alone reads 'tomorrow' as a date.
 select throws_ok(
   format(
-    $$select public.create_task(%L::uuid, 'Bad Deadline', '{"deadline": "next friday"}'::jsonb)$$,
+    $$select public.create_task(%L::uuid, 'Bad Deadline', '{"deadline": "tomorrow"}'::jsonb)$$,
     current_setting('test.board')
   ),
-  '22007',
-  null,
-  'create_task fails as a whole on a deadline that is not a date'
+  'P0001',
+  'Deadline must be a date in YYYY-MM-DD form',
+  'create_task fails as a whole on a deadline that is not YYYY-MM-DD'
+);
+
+select throws_ok(
+  format(
+    $$select public.create_task(%L::uuid, 'Estimate as text', '{"estimate": "5"}'::jsonb)$$,
+    current_setting('test.board')
+  ),
+  'P0001',
+  'Estimate must be one of 1, 2, 3, 5, 8, 13, 21',
+  'create_task refuses an Estimate sent as a JSON string'
+);
+
+select throws_ok(
+  format(
+    $$select public.create_task(%L::uuid, 'Labels not a list', '{"label_ids": "x"}'::jsonb)$$,
+    current_setting('test.board')
+  ),
+  'P0001',
+  'label_ids must be an array of Label ids',
+  'create_task refuses label_ids that is not an array'
+);
+
+select throws_ok(
+  format(
+    $$select public.create_task(%L::uuid, 'Duplicate Labels', %L::jsonb)$$,
+    current_setting('test.board'),
+    jsonb_build_object(
+      'label_ids',
+      jsonb_build_array(
+        current_setting('test.duplicate_label'),
+        current_setting('test.duplicate_label')
+      )
+    )
+  ),
+  'P0001',
+  'Label id list contains duplicates',
+  'create_task fails as a whole on a duplicate Label id'
 );
 
 select * from finish();

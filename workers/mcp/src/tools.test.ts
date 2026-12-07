@@ -727,6 +727,16 @@ describe("Labels and Sprints (#517)", () => {
         ]);
     });
 
+    it("list_sprints pages past the newest 100 with offset, like list_tasks", async () => {
+        const fake = scriptedSupabase({ sprints: [] });
+        await callTool(
+            "list_sprints",
+            { board_id: BOARD_ID, offset: 100 },
+            contextWith(fake.supabase)
+        );
+        expect(fake.queries[0]?.filters).toContainEqual(["range", 100, 199]);
+    });
+
     it("create_task passes label_ids, deadline and estimate to the RPC", async () => {
         const fake = scriptedSupabase({ tasks: [{ id: TASK_ID }] });
         await callTool(
@@ -759,6 +769,49 @@ describe("Labels and Sprints (#517)", () => {
         expect(fake.rpcs).toEqual([]);
     });
 
+    it("create_task and update_task take a deadline only as a real YYYY-MM-DD date", async () => {
+        // Postgres `::date` would read all of these as some date.
+        for (const deadline of [
+            "tomorrow",
+            "epoch",
+            "infinity",
+            "05/12/2026",
+            "20261231",
+            "2026-02-30",
+        ]) {
+            const fake = scriptedSupabase({ tasks: [{ id: TASK_ID }] });
+            await expect(
+                callTool(
+                    "create_task",
+                    { board_id: BOARD_ID, deadline, title: "Hi" },
+                    contextWith(fake.supabase)
+                )
+            ).rejects.toThrow(
+                new ToolInputError("deadline must be YYYY-MM-DD")
+            );
+            await expect(
+                callTool(
+                    "update_task",
+                    { deadline, task_id: TASK_ID },
+                    contextWith(fake.supabase)
+                )
+            ).rejects.toThrow(
+                new ToolInputError("deadline must be YYYY-MM-DD")
+            );
+            expect(fake.rpcs).toEqual([]);
+        }
+
+        const leapDay = scriptedSupabase({ tasks: [{ id: TASK_ID }] });
+        await callTool(
+            "update_task",
+            { deadline: "2028-02-29", task_id: TASK_ID },
+            contextWith(leapDay.supabase)
+        );
+        expect(leapDay.rpcs[0]?.args?.p_patch).toEqual({
+            deadline: "2028-02-29",
+        });
+    });
+
     it("update_task moves a Task into a Sprint at the end of it", async () => {
         const fake = scriptedSupabase({
             tasks: [{ id: TASK_ID, sprint_position: 6 }],
@@ -782,6 +835,56 @@ describe("Labels and Sprints (#517)", () => {
                 fn: "assign_tasks_to_sprint",
             },
         ]);
+    });
+
+    it("update_task says which fields were saved when the Sprint change is refused", async () => {
+        const fake = scriptedSupabase(
+            { tasks: [{ id: TASK_ID }] },
+            {
+                rpcErrors: {
+                    assign_tasks_to_sprint: {
+                        code: "P0001",
+                        message: "Sprint is closed",
+                    },
+                },
+            }
+        );
+        await expect(
+            callTool(
+                "update_task",
+                {
+                    label_ids: [LABEL_ID],
+                    priority: "high",
+                    sprint_id: SPRINT_ID,
+                    task_id: TASK_ID,
+                },
+                contextWith(fake.supabase)
+            )
+        ).rejects.toThrow(
+            new Error(
+                "Saved priority, label_ids; only the Sprint change was refused: Sprint is closed"
+            )
+        );
+
+        // Nothing else in the call: the refusal is the whole answer.
+        const sprintOnly = scriptedSupabase(
+            { tasks: [{ id: TASK_ID }] },
+            {
+                rpcErrors: {
+                    assign_tasks_to_sprint: {
+                        code: "P0001",
+                        message: "Sprint is closed",
+                    },
+                },
+            }
+        );
+        await expect(
+            callTool(
+                "update_task",
+                { sprint_id: SPRINT_ID, task_id: TASK_ID },
+                contextWith(sprintOnly.supabase)
+            )
+        ).rejects.toThrow(new Error("Sprint is closed"));
     });
 
     it("update_task sprint_id null sends the Task to the Backlog", async () => {
@@ -857,6 +960,13 @@ describe("Labels and Sprints (#517)", () => {
 const COMMENT_ID = "55555555-5555-4555-8555-555555555555";
 
 describe("archive, restore and own comments (#518)", () => {
+    const archivedTask = {
+        archived_at: "2026-12-01T10:00:00Z",
+        board_id: BOARD_ID,
+        id: TASK_ID,
+        status: "todo",
+    };
+
     it("archive_task archives through archive_tasks", async () => {
         const fake = scriptedSupabase({}, { rpcData: { archive_tasks: 2 } });
         const result = await callTool(
@@ -916,6 +1026,68 @@ describe("archive, restore and own comments (#518)", () => {
                 ["not", "archived_at", "is", null],
             ])
         );
+    });
+
+    it("archive_task names the Role when archive_tasks refuses it", async () => {
+        const fake = scriptedSupabase(
+            {},
+            {
+                rpcErrors: {
+                    archive_tasks: {
+                        code: "42501",
+                        message: "Only managers can archive tasks",
+                    },
+                },
+            }
+        );
+        await expect(
+            callTool(
+                "archive_task",
+                { task_ids: [TASK_ID] },
+                contextWith(fake.supabase)
+            )
+        ).rejects.toThrow(new Error("Only Manager+ can archive Tasks"));
+    });
+
+    it("restore_task names the Role when the archive guard refuses it", async () => {
+        // A Contributor passes RLS; the archive guard trigger raises.
+        const fake = scriptedSupabase(
+            {
+                board_columns: [{ id: "todo" }],
+                tasks: [archivedTask],
+            },
+            {
+                writeErrors: {
+                    tasks: {
+                        code: "42501",
+                        message: "Only managers can restore tasks",
+                    },
+                },
+            }
+        );
+        await expect(
+            callTool(
+                "restore_task",
+                { task_id: TASK_ID },
+                contextWith(fake.supabase)
+            )
+        ).rejects.toThrow(new Error("Only Manager+ can restore Tasks"));
+    });
+
+    it("restore_task reports a restore RLS filtered out instead of claiming success", async () => {
+        // A Viewer's update matches no row and returns no error.
+        const fake = scriptedSupabase({
+            board_columns: [{ id: "todo" }],
+            tasks: [archivedTask],
+            "tasks:update": [],
+        });
+        await expect(
+            callTool(
+                "restore_task",
+                { task_id: TASK_ID },
+                contextWith(fake.supabase)
+            )
+        ).rejects.toThrow(new Error("Only Manager+ can restore Tasks"));
     });
 
     it("restore_task refuses a Task that is not archived", async () => {
@@ -1152,6 +1324,49 @@ describe("Custom field values (#519)", () => {
         });
     });
 
+    it("set_custom_field names the Role when RLS refuses the value", async () => {
+        const fake = scriptedSupabase(
+            { custom_field_definitions: [steps], tasks: [bug] },
+            {
+                writeErrors: {
+                    task_custom_field_values: {
+                        code: "42501",
+                        message:
+                            'new row violates row-level security policy for table "task_custom_field_values"',
+                    },
+                },
+            }
+        );
+        await expect(
+            callTool(
+                "set_custom_field",
+                { field_id: FIELD_STEPS, task_id: TASK_ID, value: "x" },
+                contextWith(fake.supabase)
+            )
+        ).rejects.toThrow(
+            new Error("Only Contributor+ can edit Custom fields")
+        );
+    });
+
+    it("set_custom_field reports a clear RLS filtered out instead of claiming success", async () => {
+        // A Viewer's delete matches no row; the value is still there.
+        const fake = scriptedSupabase({
+            custom_field_definitions: [steps],
+            task_custom_field_values: [{ field_id: FIELD_STEPS }],
+            "task_custom_field_values:delete": [],
+            tasks: [bug],
+        });
+        await expect(
+            callTool(
+                "set_custom_field",
+                { field_id: FIELD_STEPS, task_id: TASK_ID, value: null },
+                contextWith(fake.supabase)
+            )
+        ).rejects.toThrow(
+            new Error("Only Contributor+ can edit Custom fields")
+        );
+    });
+
     it("set_custom_field refuses a field that does not apply to the Task's type", async () => {
         const fake = scriptedSupabase({
             custom_field_definitions: [notes],
@@ -1202,12 +1417,14 @@ describe("Task activity and watchers (#520)", () => {
             activity: [
                 {
                     actor: { name: "alex", user_id: USER_A },
+                    auto_link_key: null,
                     changes: [
                         { after: "high", before: "low", field: "priority" },
                     ],
                     created_at: "2026-12-06T09:00:00Z",
                     id: "act-1",
                     kind: "updated",
+                    source: null,
                 },
             ],
         });
@@ -1218,6 +1435,47 @@ describe("Task activity and watchers (#520)", () => {
                 ["limit", 20],
             ])
         );
+    });
+
+    it("get_task_activity tells GitHub-driven rows from system rows", async () => {
+        const fake = scriptedSupabase({
+            activity_log: [
+                {
+                    action: "updated",
+                    created_at: "2026-12-06T10:00:00Z",
+                    id: "act-github",
+                    metadata: {
+                        auto_link: { key: "WEB-1" },
+                        changes: [
+                            { field: "status", from: "doing", to: "done" },
+                        ],
+                        source: "github_webhook",
+                    },
+                    user: null,
+                    user_id: null,
+                },
+            ],
+        });
+        const result = await callTool(
+            "get_task_activity",
+            { task_id: TASK_ID },
+            contextWith(fake.supabase)
+        );
+        expect(payloadOf(result)).toEqual({
+            activity: [
+                {
+                    actor: null,
+                    auto_link_key: "WEB-1",
+                    changes: [
+                        { after: "done", before: "doing", field: "status" },
+                    ],
+                    created_at: "2026-12-06T10:00:00Z",
+                    id: "act-github",
+                    kind: "updated",
+                    source: "github_webhook",
+                },
+            ],
+        });
     });
 
     it("get_task returns the Task's watchers", async () => {
@@ -1252,7 +1510,12 @@ describe("Task activity and watchers (#520)", () => {
         expect(fake.writes).toEqual([
             expect.objectContaining({
                 op: "upsert",
-                options: { onConflict: "task_id,user_id" },
+                // DO NOTHING on an existing Watch: DO UPDATE would hit the
+                // self-only UPDATE policy and refuse a Manager's re-add.
+                options: {
+                    ignoreDuplicates: true,
+                    onConflict: "task_id,user_id",
+                },
                 table: "task_watchers",
                 values: {
                     project_id: PROJECT_ID,
@@ -1289,7 +1552,11 @@ describe("Task activity and watchers (#520)", () => {
                 { task_id: TASK_ID, user_id: USER_A },
                 contextWith(fake.supabase)
             )
-        ).rejects.toThrow(/Contributor\+/);
+        ).rejects.toThrow(
+            new Error(
+                "Only Contributor+ can manage another person's Watch, and only for a Team Owner or Member who can view the Task"
+            )
+        );
     });
 
     it("unwatch_task removes the caller's Watch by default", async () => {

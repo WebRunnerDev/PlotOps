@@ -5,7 +5,8 @@
 -- half-filled in between. Now p_options also takes:
 --   * label_ids: uuid[] of the Project's Labels, written by
 --     replace_task_labels (same checks: no duplicates, no unknown Labels);
---   * deadline: a date (YYYY-MM-DD);
+--   * deadline: a date written YYYY-MM-DD (other forms '::date' reads,
+--     such as 'tomorrow', are refused);
 --   * estimate: Fibonacci story points 1 | 2 | 3 | 5 | 8 | 13 | 21 (ADR 0020).
 -- All three apply in the same transaction as the insert: a refused value
 -- raises, and nothing is created. create_task is Manager+ already, so the
@@ -39,6 +40,7 @@ declare
   v_epic_color text;
   v_parent_id uuid;
   v_deadline date;
+  v_deadline_text text;
   v_estimate integer;
   v_label_ids uuid[];
   v_id uuid;
@@ -71,7 +73,7 @@ begin
   end if;
 
   if not public.can_create_tasks(v_board.project_id) then
-    raise exception 'Only managers can create tasks'
+    raise exception 'Only Manager+ can create Tasks'
       using errcode = '42501';
   end if;
 
@@ -180,7 +182,13 @@ begin
   end if;
 
   if options ? 'deadline' then
-    v_deadline := nullif(btrim(options ->> 'deadline'), '')::date;
+    v_deadline_text := nullif(btrim(options ->> 'deadline'), '');
+    -- '::date' alone also reads 'tomorrow', 'epoch' or '05/12/2026'.
+    if v_deadline_text !~ '^\d{4}-\d{2}-\d{2}$' then
+      raise exception 'Deadline must be a date in YYYY-MM-DD form'
+        using errcode = 'P0001';
+    end if;
+    v_deadline := v_deadline_text::date;
   end if;
 
   if options ? 'estimate' and jsonb_typeof(options -> 'estimate') <> 'null' then
