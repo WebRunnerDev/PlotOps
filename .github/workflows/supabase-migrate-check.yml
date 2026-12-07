@@ -39,7 +39,7 @@ jobs:
             - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
               if: steps.filter.outputs.supabase == 'true'
               with:
-                  node-version: 22
+                  node-version-file: .nvmrc
 
             # `db reset` applies files in any order; `db push` on main refuses
             # one older than the last migration in prod.

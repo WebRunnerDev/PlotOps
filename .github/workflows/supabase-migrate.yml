@@ -113,7 +113,7 @@ jobs:
 
             - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
               with:
-                  node-version: 22
+                  node-version-file: .nvmrc
 
             - name: Setup Supabase CLI
               uses: supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13 # v3.2.0
@@ -156,7 +156,7 @@ jobs:
 
             - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
               with:
-                  node-version: 22
+                  node-version-file: .nvmrc
 
             - name: Setup Supabase CLI
               uses: supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13 # v3.2.0
@@ -193,7 +193,7 @@ jobs:
 
             - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
               with:
-                  node-version: 22
+                  node-version-file: .nvmrc
 
             - name: Setup Supabase CLI
               uses: supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13 # v3.2.0
@@ -232,7 +232,7 @@ jobs:
 
             - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
               with:
-                  node-version: 22
+                  node-version-file: .nvmrc
                   cache: npm
 
             # Install scripts never run here, and the token is only in the

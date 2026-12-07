@@ -179,7 +179,7 @@ Agents are instructed to verify migrations on **local Docker** and leave remote 
 
 ### Prerequisites
 
-- Node.js 20+
+- Node.js 24 (`.nvmrc`; `nvm use` picks it up)
 - Docker Desktop (for local Supabase)
 - A [Supabase](https://supabase.com) project (remote PlotOps, or local Docker only)
 - (Optional) Supabase CLI for migrations: `npx supabase login`
