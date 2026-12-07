@@ -1027,3 +1027,305 @@ describe("archive, restore and own comments (#518)", () => {
         ).rejects.toThrow(/not found or not yours/);
     });
 });
+
+const FIELD_STEPS = "66666666-6666-4666-8666-666666666666";
+const FIELD_NOTES = "77777777-7777-4777-8777-777777777777";
+
+describe("Custom field values (#519)", () => {
+    const steps = {
+        applies_to: ["bug"],
+        id: FIELD_STEPS,
+        name: "Steps to reproduce",
+        position: 0,
+        project_id: PROJECT_ID,
+        system_key: null,
+    };
+    const notes = {
+        applies_to: ["story"],
+        id: FIELD_NOTES,
+        name: "Story notes",
+        position: 1,
+        project_id: PROJECT_ID,
+        system_key: null,
+    };
+    const bug = {
+        archived_at: null,
+        id: TASK_ID,
+        project_id: PROJECT_ID,
+        task_type: "bug",
+    };
+
+    it("list_custom_fields returns the Project's definitions without system rows", async () => {
+        // Shaped like the select: id, name, applies_to, position.
+        const row = {
+            applies_to: steps.applies_to,
+            id: steps.id,
+            name: steps.name,
+            position: steps.position,
+        };
+        const fake = scriptedSupabase({ custom_field_definitions: [row] });
+        const result = await callTool(
+            "list_custom_fields",
+            { project_id: PROJECT_ID },
+            contextWith(fake.supabase)
+        );
+        expect(payloadOf(result)).toEqual({
+            custom_fields: [
+                {
+                    applies_to: ["bug"],
+                    id: FIELD_STEPS,
+                    name: "Steps to reproduce",
+                    position: 0,
+                },
+            ],
+        });
+        expect(fake.queries[0]?.filters).toEqual(
+            expect.arrayContaining([
+                ["eq", "project_id", PROJECT_ID],
+                ["is", "system_key", null],
+            ])
+        );
+    });
+
+    it("get_task returns the values of the fields that apply to its type", async () => {
+        const fake = scriptedSupabase({
+            custom_field_definitions: [steps, notes],
+            task_custom_field_values: [
+                { field_id: FIELD_STEPS, value: "Open the drawer" },
+                { field_id: FIELD_NOTES, value: "Hidden for a bug" },
+            ],
+            tasks: [bug],
+        });
+        const result = await callTool(
+            "get_task",
+            { task_id: TASK_ID },
+            contextWith(fake.supabase)
+        );
+        expect(
+            payloadOf<{ custom_fields: unknown }>(result).custom_fields
+        ).toEqual([
+            {
+                field_id: FIELD_STEPS,
+                name: "Steps to reproduce",
+                value: "Open the drawer",
+            },
+        ]);
+    });
+
+    it("set_custom_field upserts the value like the Task drawer", async () => {
+        const fake = scriptedSupabase({
+            custom_field_definitions: [steps],
+            tasks: [bug],
+        });
+        await callTool(
+            "set_custom_field",
+            { field_id: FIELD_STEPS, task_id: TASK_ID, value: " 1. Open " },
+            contextWith(fake.supabase)
+        );
+        expect(fake.writes).toEqual([
+            expect.objectContaining({
+                op: "upsert",
+                options: { onConflict: "task_id,field_id" },
+                table: "task_custom_field_values",
+                values: {
+                    field_id: FIELD_STEPS,
+                    task_id: TASK_ID,
+                    value: "1. Open",
+                },
+            }),
+        ]);
+    });
+
+    it("set_custom_field with an empty value clears it", async () => {
+        const fake = scriptedSupabase({
+            custom_field_definitions: [steps],
+            tasks: [bug],
+        });
+        await callTool(
+            "set_custom_field",
+            { field_id: FIELD_STEPS, task_id: TASK_ID, value: "  " },
+            contextWith(fake.supabase)
+        );
+        expect(fake.writes[0]).toMatchObject({
+            op: "delete",
+            table: "task_custom_field_values",
+        });
+    });
+
+    it("set_custom_field refuses a field that does not apply to the Task's type", async () => {
+        const fake = scriptedSupabase({
+            custom_field_definitions: [notes],
+            tasks: [bug],
+        });
+        await expect(
+            callTool(
+                "set_custom_field",
+                { field_id: FIELD_NOTES, task_id: TASK_ID, value: "x" },
+                contextWith(fake.supabase)
+            )
+        ).rejects.toThrow(/does not apply to bug/);
+        expect(fake.writes).toEqual([]);
+    });
+});
+
+describe("Task activity and watchers (#520)", () => {
+    const alex = {
+        first_name: null,
+        id: USER_A,
+        last_name: null,
+        username: "alex",
+    };
+
+    it("get_task_activity lists who changed what, newest first", async () => {
+        const fake = scriptedSupabase({
+            activity_log: [
+                {
+                    action: "updated",
+                    created_at: "2026-12-06T09:00:00Z",
+                    id: "act-1",
+                    metadata: {
+                        changes: [
+                            { field: "priority", from: "low", to: "high" },
+                        ],
+                    },
+                    user: alex,
+                    user_id: USER_A,
+                },
+            ],
+        });
+        const result = await callTool(
+            "get_task_activity",
+            { limit: 20, task_id: TASK_ID },
+            contextWith(fake.supabase)
+        );
+        expect(payloadOf(result)).toEqual({
+            activity: [
+                {
+                    actor: { name: "alex", user_id: USER_A },
+                    changes: [
+                        { after: "high", before: "low", field: "priority" },
+                    ],
+                    created_at: "2026-12-06T09:00:00Z",
+                    id: "act-1",
+                    kind: "updated",
+                },
+            ],
+        });
+        expect(fake.queries[0]?.filters).toEqual(
+            expect.arrayContaining([
+                ["eq", "task_id", TASK_ID],
+                ["order", "created_at", { ascending: false }],
+                ["limit", 20],
+            ])
+        );
+    });
+
+    it("get_task returns the Task's watchers", async () => {
+        const fake = scriptedSupabase({
+            task_watchers: [{ user: alex, user_id: USER_A }],
+            tasks: [{ id: TASK_ID, project_id: PROJECT_ID }],
+        });
+        const result = await callTool(
+            "get_task",
+            { task_id: TASK_ID },
+            contextWith(fake.supabase)
+        );
+        expect(payloadOf<{ watchers: unknown }>(result).watchers).toEqual([
+            { name: "alex", user_id: USER_A },
+        ]);
+    });
+
+    it("watch_task watches as the caller by default, or for another member", async () => {
+        const fake = scriptedSupabase({
+            tasks: [{ id: TASK_ID, project_id: PROJECT_ID }],
+        });
+        await callTool(
+            "watch_task",
+            { task_id: TASK_ID },
+            contextWith(fake.supabase)
+        );
+        await callTool(
+            "watch_task",
+            { task_id: TASK_ID, user_id: USER_A },
+            contextWith(fake.supabase)
+        );
+        expect(fake.writes).toEqual([
+            expect.objectContaining({
+                op: "upsert",
+                options: { onConflict: "task_id,user_id" },
+                table: "task_watchers",
+                values: {
+                    project_id: PROJECT_ID,
+                    task_id: TASK_ID,
+                    user_id: "user-1",
+                },
+            }),
+            expect.objectContaining({
+                values: {
+                    project_id: PROJECT_ID,
+                    task_id: TASK_ID,
+                    user_id: USER_A,
+                },
+            }),
+        ]);
+    });
+
+    it("watch_task names the Role when RLS refuses a Watch for someone else", async () => {
+        const fake = scriptedSupabase(
+            { tasks: [{ id: TASK_ID, project_id: PROJECT_ID }] },
+            {
+                writeErrors: {
+                    task_watchers: {
+                        code: "42501",
+                        message:
+                            'new row violates row-level security policy for table "task_watchers"',
+                    },
+                },
+            }
+        );
+        await expect(
+            callTool(
+                "watch_task",
+                { task_id: TASK_ID, user_id: USER_A },
+                contextWith(fake.supabase)
+            )
+        ).rejects.toThrow(/Contributor\+/);
+    });
+
+    it("unwatch_task removes the caller's Watch by default", async () => {
+        const fake = scriptedSupabase({
+            task_watchers: [{ user_id: "user-1" }],
+        });
+        const result = await callTool(
+            "unwatch_task",
+            { task_id: TASK_ID },
+            contextWith(fake.supabase)
+        );
+        expect(fake.writes[0]).toMatchObject({
+            op: "delete",
+            table: "task_watchers",
+        });
+        expect(fake.writes[0]?.filters).toEqual(
+            expect.arrayContaining([
+                ["eq", "task_id", TASK_ID],
+                ["eq", "user_id", "user-1"],
+            ])
+        );
+        expect(payloadOf(result)).toMatchObject({ watching: false });
+    });
+
+    it("unwatch_task reports a refused removal instead of claiming success", async () => {
+        // RLS hides the row from DELETE but the Watch is still there.
+        const fake = scriptedSupabase({
+            task_watchers: [{ user_id: USER_A }],
+            "task_watchers:delete": [],
+        });
+        await expect(
+            callTool(
+                "unwatch_task",
+                { task_id: TASK_ID, user_id: USER_A },
+                contextWith(fake.supabase)
+            )
+        ).rejects.toThrow(/Contributor\+/);
+    });
+});

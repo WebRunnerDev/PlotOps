@@ -7,6 +7,7 @@ import {
     clampLimit,
     clampOffset,
     MAX_COMMENT_LENGTH,
+    MAX_CUSTOM_FIELD_VALUE_LENGTH,
     MAX_DESCRIPTION_LENGTH,
     MAX_LIST_LIMIT,
     MAX_SEARCH_LENGTH,
@@ -65,6 +66,12 @@ const COMMENT_SELECT =
 const TASK_REF_SELECT = "id, task_key, title, task_type, status, archived_at";
 
 const LABEL_SELECT = "id, name, color, custom_color";
+
+const CUSTOM_FIELD_SELECT = "id, name, applies_to, position";
+
+/** RLS on `task_watchers` (ADR 0029), in Role terms. */
+const WATCH_REFUSED =
+    "Only Contributor+ can manage another member's Watch, and only for a Team Owner or Member who can view the Task";
 
 /** `archive_tasks` takes at most 100 Tasks per call. */
 const MAX_ARCHIVE_BATCH = 100;
@@ -383,17 +390,23 @@ async function getTask(
         .eq("task_id", task.id);
     if (labelsError) throw new Error(labelsError.message);
 
-    const relations = await loadRelations(task, context);
+    const [relations, customFields, watchers] = await Promise.all([
+        loadRelations(task, context),
+        loadCustomFieldValues(task, context),
+        loadWatchers(task.id, context),
+    ]);
 
     return {
         resourceId: task.id,
         resourceType: "task",
         text: jsonText({
             comments: comments ?? [],
+            custom_fields: customFields,
             git: gitNamingOf(task),
             labels: labels ?? [],
             ...relations,
             task,
+            watchers,
         }),
     };
 }
@@ -608,6 +621,42 @@ async function listTasks(
 }
 
 /**
+ * Custom fields the Task drawer shows for this Task: the Project's
+ * definitions whose `applies_to` holds the Task's type, with their values.
+ */
+async function loadCustomFieldValues(
+    task: { id: string; project_id: string; task_type: string },
+    context: ToolContext
+) {
+    const [definitions, values] = await Promise.all([
+        context.supabase
+            .from("custom_field_definitions")
+            .select(CUSTOM_FIELD_SELECT)
+            .eq("project_id", task.project_id)
+            .is("system_key", null)
+            .order("position"),
+        context.supabase
+            .from("task_custom_field_values")
+            .select("field_id, value")
+            .eq("task_id", task.id),
+    ]);
+    if (definitions.error) throw new Error(definitions.error.message);
+    if (values.error) throw new Error(values.error.message);
+    const valueByField = new Map(
+        (values.data ?? []).map((row) => [row.field_id, row.value])
+    );
+    return (definitions.data ?? [])
+        .filter((field) =>
+            (field.applies_to as string[]).includes(task.task_type)
+        )
+        .map((field) => ({
+            field_id: field.id,
+            name: field.name,
+            value: valueByField.get(field.id) ?? null,
+        }));
+}
+
+/**
  * Structured relations as the task drawer shows them: Parent Task, Subtasks,
  * Epic (or Epic members when the task is an Epic) and Task Links. A `blocks`
  * link reads "blocks" from the source and "blocked_by" from the target.
@@ -673,6 +722,21 @@ async function loadRelations(task: TaskRelationSource, context: ToolContext) {
         parent,
         subtasks,
     };
+}
+
+/** Watchers with their Display name, as the drawer lists them. */
+async function loadWatchers(taskId: string, context: ToolContext) {
+    const { data, error } = await context.supabase
+        .from("task_watchers")
+        .select(
+            "user_id, user:profiles!task_watchers_user_id_fkey(id, username, first_name, last_name)"
+        )
+        .eq("task_id", taskId);
+    if (error) throw new Error(error.message);
+    return (data ?? []).map((row) => ({
+        name: displayName(firstOf(row.user)),
+        user_id: row.user_id,
+    }));
 }
 
 function optionalString(value: unknown): string | undefined {
@@ -879,6 +943,51 @@ function firstOf<T>(value: null | T | T[] | undefined): null | T {
     return Array.isArray(value) ? (value[0] ?? null) : value;
 }
 
+/** Task activity as the drawer feed reads it (`fetchTaskActivity`). */
+async function getTaskActivity(
+    arguments_: Record<string, unknown>,
+    context: ToolContext
+): Promise<ToolResult> {
+    const taskId = requireUuid(arguments_.task_id, "task_id");
+    const limit = clampLimit(
+        typeof arguments_.limit === "number" ? arguments_.limit : undefined
+    );
+    const { data, error } = await context.supabase
+        .from("activity_log")
+        .select(
+            "id, action, metadata, created_at, user_id, user:profiles!activity_log_user_id_fkey(id, username, first_name, last_name)"
+        )
+        .eq("task_id", taskId)
+        .order("created_at", { ascending: false })
+        .limit(limit);
+    if (error) throw new Error(error.message);
+
+    const activity = (data ?? []).map((row) => {
+        const profile = firstOf(row.user);
+        const metadata = asRecord(row.metadata);
+        const changes = Array.isArray(metadata.changes)
+            ? metadata.changes.map((change) => {
+                  const item = asRecord(change);
+                  return {
+                      after: item.to ?? null,
+                      before: item.from ?? null,
+                      field: item.field,
+                  };
+              })
+            : [];
+        return {
+            actor: row.user_id
+                ? { name: displayName(profile), user_id: row.user_id }
+                : null,
+            changes,
+            created_at: row.created_at,
+            id: row.id,
+            kind: row.action,
+        };
+    });
+    return { text: jsonText({ activity }) };
+}
+
 async function linkTasks(
     arguments_: Record<string, unknown>,
     context: ToolContext
@@ -909,6 +1018,21 @@ async function linkTasks(
             target_task_id: targetId,
         }),
     };
+}
+
+async function listCustomFields(
+    arguments_: Record<string, unknown>,
+    context: ToolContext
+): Promise<ToolResult> {
+    const projectId = requireUuid(arguments_.project_id, "project_id");
+    const { data, error } = await context.supabase
+        .from("custom_field_definitions")
+        .select(CUSTOM_FIELD_SELECT)
+        .eq("project_id", projectId)
+        .is("system_key", null)
+        .order("position");
+    if (error) throw new Error(error.message);
+    return { text: jsonText({ custom_fields: data ?? [] }) };
 }
 
 async function listEpics(
@@ -1060,6 +1184,81 @@ async function restoreTask(
     };
 }
 
+/**
+ * Writes a Custom field value the way the Task drawer does
+ * (`upsertTaskCustomFieldValue`): trimmed, an empty value clears it. A field
+ * the drawer would not show for the Task's type is refused, not stored.
+ */
+async function setCustomField(
+    arguments_: Record<string, unknown>,
+    context: ToolContext
+): Promise<ToolResult> {
+    const taskId = requireUuid(arguments_.task_id, "task_id");
+    const fieldId = requireUuid(arguments_.field_id, "field_id");
+    if (arguments_.value !== null && typeof arguments_.value !== "string") {
+        throw new ToolInputError("value must be a string or null");
+    }
+    const raw = arguments_.value ?? "";
+    if (raw.length > MAX_CUSTOM_FIELD_VALUE_LENGTH) {
+        throw new ToolInputError(
+            `value must be at most ${MAX_CUSTOM_FIELD_VALUE_LENGTH} characters`
+        );
+    }
+    const value = raw.trim();
+
+    const [tasks, fields] = await Promise.all([
+        context.supabase
+            .from("tasks")
+            .select("id, project_id, task_type")
+            .eq("id", taskId)
+            .limit(1),
+        context.supabase
+            .from("custom_field_definitions")
+            .select("id, name, applies_to, project_id, system_key")
+            .eq("id", fieldId)
+            .limit(1),
+    ]);
+    if (tasks.error) throw new Error(tasks.error.message);
+    if (fields.error) throw new Error(fields.error.message);
+    const task = tasks.data?.[0];
+    const field = fields.data?.[0];
+    if (!task) throw new Error("Task not found");
+    if (!field || field.system_key || field.project_id !== task.project_id) {
+        throw new ToolInputError(
+            "Custom field not found in the Task's project (see list_custom_fields)"
+        );
+    }
+    if (!(field.applies_to as string[]).includes(task.task_type)) {
+        throw new ToolInputError(
+            `Custom field "${field.name}" does not apply to ${task.task_type} Tasks (applies to: ${field.applies_to.join(", ")})`
+        );
+    }
+
+    const { error } = value
+        ? await context.supabase
+              .from("task_custom_field_values")
+              .upsert(
+                  { field_id: fieldId, task_id: taskId, value },
+                  { onConflict: "task_id,field_id" }
+              )
+        : await context.supabase
+              .from("task_custom_field_values")
+              .delete()
+              .eq("task_id", taskId)
+              .eq("field_id", fieldId);
+    if (error) throw new Error(error.message);
+    return {
+        resourceId: taskId,
+        resourceType: "task",
+        text: jsonText({
+            field_id: fieldId,
+            name: field.name,
+            task_id: taskId,
+            value: value || null,
+        }),
+    };
+}
+
 /** Detaches from the current parent first: set_task_parent refuses a re-parent. */
 async function setParent(
     taskId: string,
@@ -1135,6 +1334,41 @@ async function unlinkTasks(
         resourceId: linkId,
         resourceType: "task_link",
         text: jsonText({ deleted: true, link_id: linkId }),
+    };
+}
+
+/**
+ * Removes a Watch (`removeTaskWatch`). RLS hides a Watch the caller may not
+ * remove, so an empty delete is checked: a Watch still there was refused.
+ */
+async function unwatchTask(
+    arguments_: Record<string, unknown>,
+    context: ToolContext
+): Promise<ToolResult> {
+    const taskId = requireUuid(arguments_.task_id, "task_id");
+    const userId =
+        optionalUuid(arguments_.user_id, "user_id") ?? context.user.id;
+    const { data, error } = await context.supabase
+        .from("task_watchers")
+        .delete()
+        .eq("task_id", taskId)
+        .eq("user_id", userId)
+        .select("user_id");
+    if (error) refusedAs(error, WATCH_REFUSED);
+    if (!data || data.length === 0) {
+        const { data: still, error: stillError } = await context.supabase
+            .from("task_watchers")
+            .select("user_id")
+            .eq("task_id", taskId)
+            .eq("user_id", userId)
+            .limit(1);
+        if (stillError) throw new Error(stillError.message);
+        if (still && still.length > 0) throw new Error(WATCH_REFUSED);
+    }
+    return {
+        resourceId: taskId,
+        resourceType: "task",
+        text: jsonText({ task_id: taskId, user_id: userId, watching: false }),
     };
 }
 
@@ -1304,6 +1538,37 @@ async function updateTask(
         resourceId: taskId,
         resourceType: "task",
         text: jsonText({ task }),
+    };
+}
+
+/** Adds a Watch as the app does (`addTaskWatch`); RLS holds the Role rules. */
+async function watchTask(
+    arguments_: Record<string, unknown>,
+    context: ToolContext
+): Promise<ToolResult> {
+    const taskId = requireUuid(arguments_.task_id, "task_id");
+    const userId =
+        optionalUuid(arguments_.user_id, "user_id") ?? context.user.id;
+    const { data: tasks, error: taskError } = await context.supabase
+        .from("tasks")
+        .select("id, project_id")
+        .eq("id", taskId)
+        .limit(1);
+    if (taskError) throw new Error(taskError.message);
+    const task = tasks?.[0];
+    if (!task) throw new Error("Task not found");
+
+    const { error } = await context.supabase
+        .from("task_watchers")
+        .upsert(
+            { project_id: task.project_id, task_id: taskId, user_id: userId },
+            { onConflict: "task_id,user_id" }
+        );
+    if (error) refusedAs(error, WATCH_REFUSED);
+    return {
+        resourceId: taskId,
+        resourceType: "task",
+        text: jsonText({ task_id: taskId, user_id: userId, watching: true }),
     };
 }
 
@@ -1482,7 +1747,7 @@ export const TOOLS: ToolDefinition[] = [
         readOnly: true,
     },
     {
-        description: `Read one task with its comments, labels and structured relations: parent, subtasks, epic (epic_tasks when the task is an Epic) and links (blocks / blocked_by / relates_to, each with link_id). ${GIT_NAMING_DESCRIPTION}`,
+        description: `Read one task with its comments, labels, custom_fields (those that apply to its type: field_id, name, value), watchers (user_id, name) and structured relations: parent, subtasks, epic (epic_tasks when the task is an Epic) and links (blocks / blocked_by / relates_to, each with link_id). Archived Tasks only with include_archived. Change history: get_task_activity. ${GIT_NAMING_DESCRIPTION}`,
         handler: getTask,
         inputSchema: {
             additionalProperties: false,
@@ -1717,6 +1982,89 @@ export const TOOLS: ToolDefinition[] = [
             type: "object",
         },
         name: "restore_task",
+        readOnly: false,
+    },
+    {
+        description:
+            "List a project's Custom fields: id, name, applies_to (the Task types the field shows on), position. Definitions are managed in Project Settings.",
+        handler: listCustomFields,
+        inputSchema: {
+            additionalProperties: false,
+            properties: {
+                project_id: { type: "string" },
+            },
+            required: ["project_id"],
+            type: "object",
+        },
+        name: "list_custom_fields",
+        readOnly: true,
+    },
+    {
+        description:
+            "Set a task's Custom field value (plain text). The field must apply to the task's type (applies_to from list_custom_fields), otherwise the call is refused. An empty value or null clears it.",
+        handler: setCustomField,
+        inputSchema: {
+            additionalProperties: false,
+            properties: {
+                field_id: { type: "string" },
+                task_id: { type: "string" },
+                value: {
+                    maxLength: MAX_CUSTOM_FIELD_VALUE_LENGTH,
+                    type: ["string", "null"],
+                },
+            },
+            required: ["task_id", "field_id", "value"],
+            type: "object",
+        },
+        name: "set_custom_field",
+        readOnly: false,
+    },
+    {
+        description:
+            "A task's activity, newest first: actor (user_id, name), kind, changes (field, before, after), created_at.",
+        handler: getTaskActivity,
+        inputSchema: {
+            additionalProperties: false,
+            properties: {
+                limit: { maximum: MAX_LIST_LIMIT, minimum: 1, type: "integer" },
+                task_id: { type: "string" },
+            },
+            required: ["task_id"],
+            type: "object",
+        },
+        name: "get_task_activity",
+        readOnly: true,
+    },
+    {
+        description:
+            "Watch a task (get its Notifications). Default: you. user_id (list_members) adds a Watch for another member — Contributor+ only.",
+        handler: watchTask,
+        inputSchema: {
+            additionalProperties: false,
+            properties: {
+                task_id: { type: "string" },
+                user_id: { type: "string" },
+            },
+            required: ["task_id"],
+            type: "object",
+        },
+        name: "watch_task",
+        readOnly: false,
+    },
+    {
+        description:
+            "Stop watching a task. Default: you. user_id removes another member's Watch — Contributor+ only.",
+        handler: unwatchTask,
+        inputSchema: {
+            additionalProperties: false,
+            properties: {
+                task_id: { type: "string" },
+                user_id: { type: "string" },
+            },
+            required: ["task_id"],
+            type: "object",
+        },
+        name: "unwatch_task",
         readOnly: false,
     },
     {
