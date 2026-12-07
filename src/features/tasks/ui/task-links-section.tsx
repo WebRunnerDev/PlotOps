@@ -1,7 +1,7 @@
 import type { LucideIcon } from "lucide-react";
 
 import { useQueries } from "@tanstack/react-query";
-import { ArrowRight, Ban, Link2, Plus, XIcon } from "lucide-react";
+import { ArrowRight, Ban, CircleCheck, Link2, Plus, XIcon } from "lucide-react";
 import { useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
@@ -25,6 +25,7 @@ import {
     collectTaskLinkCandidates,
     mergeTaskCatalogs,
 } from "@/features/tasks/lib/collect-task-link-candidates";
+import { isLinkPeerDone } from "@/features/tasks/lib/is-link-peer-done";
 import { taskLinkEndpoints } from "@/features/tasks/lib/task-link-endpoints";
 import { TASK_LINK_ERROR } from "@/features/tasks/lib/task-structure";
 import { TASK_TITLE_MAX_LENGTH } from "@/features/tasks/model/constants";
@@ -47,7 +48,7 @@ type AddKind = "blocked_by" | "blocks" | "relates_to";
 
 type AddMode = "create" | "link";
 
-type LinkTone = "blockedBy" | "blocks" | "relates";
+type LinkTone = "blockedBy" | "blocks" | "relates" | "resolvedBlocker";
 
 type TaskLinksSectionProperties = {
     boardId: string;
@@ -502,6 +503,14 @@ const LINK_TONE: Record<
         iconClass: "text-muted-foreground",
         row: "border-border bg-muted/30 hover:bg-muted/60",
     },
+    // A blocker in a Done column: it no longer blocks (BUG-299).
+    resolvedBlocker: {
+        accent: "before:bg-muted-foreground/40",
+        header: "text-muted-foreground",
+        icon: CircleCheck,
+        iconClass: "text-muted-foreground",
+        row: "border-border bg-muted/20 hover:bg-muted/50",
+    },
 };
 
 function isAddFormInteractionTarget(
@@ -542,7 +551,11 @@ function LinkGroup({
     tone: LinkTone;
 }) {
     const { t } = useTranslation("board");
-    const style = LINK_TONE[tone];
+    const isResolved = (peer: TaskLinkPeer) =>
+        tone === "blockedBy" && isLinkPeerDone(columnsByBoardId, peer);
+    const allResolved =
+        peers.length > 0 && peers.every((peer) => isResolved(peer));
+    const style = LINK_TONE[allResolved ? "resolvedBlocker" : tone];
     const Icon = style.icon;
 
     if (peers.length === 0) return;
@@ -568,59 +581,81 @@ function LinkGroup({
                 </Badge>
             </span>
             <ul className="flex flex-col gap-1">
-                {peers.map((peer) => (
-                    <li
-                        className="flex min-w-0 items-center gap-1"
-                        key={peer.id}
-                    >
-                        <button
-                            className={cn(
-                                "relative flex min-w-0 flex-1 items-center gap-2 overflow-hidden rounded-none border px-2 py-1.5 pl-3 text-left outline-none before:absolute before:inset-y-0 before:left-0 before:w-0.5 focus-visible:ring-2 focus-visible:ring-ring",
-                                style.accent,
-                                style.row
-                            )}
-                            onClick={() => {
-                                onOpen(peer.otherId);
-                            }}
-                            type="button"
+                {peers.map((peer) => {
+                    const resolved = isResolved(peer);
+                    const rowStyle = resolved
+                        ? LINK_TONE.resolvedBlocker
+                        : style;
+                    return (
+                        <li
+                            className="flex min-w-0 items-center gap-1"
+                            key={peer.id}
                         >
-                            <Badge
-                                className="max-w-24 shrink-0 truncate rounded-sm font-mono"
-                                variant="outline"
-                            >
-                                {peer.otherKey}
-                            </Badge>
-                            <span className="min-w-0 truncate text-ui">
-                                {peer.otherTitle}
-                            </span>
-                            <span
-                                className="max-w-28 shrink-0 truncate text-meta text-muted-foreground"
-                                title={t("fields.status")}
-                            >
-                                {resolveLinkPeerStatusName(
-                                    columnsByBoardId,
-                                    peer
+                            <button
+                                className={cn(
+                                    "relative flex min-w-0 flex-1 items-center gap-2 overflow-hidden rounded-none border px-2 py-1.5 pl-3 text-left outline-none before:absolute before:inset-y-0 before:left-0 before:w-0.5 focus-visible:ring-2 focus-visible:ring-ring",
+                                    rowStyle.accent,
+                                    rowStyle.row
                                 )}
-                            </span>
-                        </button>
-                        {canEdit ? (
-                            <Button
-                                aria-label={t("taskLinks.remove", {
-                                    key: peer.otherKey,
-                                })}
-                                className="size-8 shrink-0"
                                 onClick={() => {
-                                    void onRemove(peer);
+                                    onOpen(peer.otherId);
                                 }}
-                                size="icon"
+                                title={
+                                    resolved
+                                        ? t("taskLinks.blockerDone")
+                                        : undefined
+                                }
                                 type="button"
-                                variant="ghost"
                             >
-                                <XIcon className="size-4" />
-                            </Button>
-                        ) : undefined}
-                    </li>
-                ))}
+                                <Badge
+                                    className="max-w-24 shrink-0 truncate rounded-sm font-mono"
+                                    variant="outline"
+                                >
+                                    {peer.otherKey}
+                                </Badge>
+                                <span
+                                    className={cn(
+                                        "min-w-0 truncate text-ui",
+                                        resolved &&
+                                            "text-muted-foreground line-through"
+                                    )}
+                                >
+                                    {peer.otherTitle}
+                                </span>
+                                {resolved ? (
+                                    <span className="sr-only">
+                                        {t("taskLinks.blockerDone")}
+                                    </span>
+                                ) : undefined}
+                                <span
+                                    className="max-w-28 shrink-0 truncate text-meta text-muted-foreground"
+                                    title={t("fields.status")}
+                                >
+                                    {resolveLinkPeerStatusName(
+                                        columnsByBoardId,
+                                        peer
+                                    )}
+                                </span>
+                            </button>
+                            {canEdit ? (
+                                <Button
+                                    aria-label={t("taskLinks.remove", {
+                                        key: peer.otherKey,
+                                    })}
+                                    className="size-8 shrink-0"
+                                    onClick={() => {
+                                        void onRemove(peer);
+                                    }}
+                                    size="icon"
+                                    type="button"
+                                    variant="ghost"
+                                >
+                                    <XIcon className="size-4" />
+                                </Button>
+                            ) : undefined}
+                        </li>
+                    );
+                })}
             </ul>
         </div>
     );

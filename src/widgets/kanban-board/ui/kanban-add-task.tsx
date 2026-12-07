@@ -27,6 +27,7 @@ import {
     useTaskDrawerPreferencesStore,
 } from "@/features/tasks";
 import { TaskQuickAddChips } from "@/features/tasks/ui";
+import { blurLeftWindow } from "@/shared/lib/is-window-blur";
 import { Badge } from "@/shared/shadcn/ui/badge";
 import { Button } from "@/shared/shadcn/ui/button";
 import {
@@ -270,12 +271,14 @@ export function KanbanAddTask({
                 className="min-h-8 resize-none rounded-none border-primary/25 bg-background py-1 text-ui shadow-none wrap-anywhere md:text-ui"
                 disabled={isSubmitting}
                 maxLength={TASK_TITLE_MAX_LENGTH}
-                onBlur={() => {
+                onBlur={(event) => {
                     if (skipBlurSubmit.current) {
                         skipBlurSubmit.current = false;
                         return;
                     }
                     if (chipMenuOpen) return;
+                    // Win+Space, Alt+Tab: focus comes back here (BUG-179).
+                    if (blurLeftWindow(event)) return;
                     closeComposer();
                 }}
                 onChange={(event) => {

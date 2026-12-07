@@ -111,9 +111,11 @@ export function TeamsPage() {
                 </div>
 
                 <div className="flex min-w-0 flex-col gap-3 motion-reveal [animation-delay:160ms] sm:flex-row sm:items-center sm:justify-between">
+                    {/* Full width on phones: `flex-1` buttons in a `w-fit` group
+                        size from a 0 basis and cut "All projects" (BUG-176). */}
                     <div
                         aria-label={t("homeViewLabel")}
-                        className="inline-flex w-fit max-w-full min-w-0 rounded-none border border-border p-0.5"
+                        className="inline-flex w-full max-w-full min-w-0 rounded-none border border-border p-0.5 sm:w-fit"
                         role="group"
                     >
                         {(

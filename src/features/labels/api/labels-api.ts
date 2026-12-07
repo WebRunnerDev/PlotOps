@@ -94,14 +94,10 @@ export async function moveProjectLabel(
     labelId: string,
     targetProjectId: string
 ) {
-    // RPC from migration 20260731182504 — regenerate types after local DB includes it.
-    const { error } = await supabase.rpc(
-        "move_project_label" as never,
-        {
-            p_label_id: labelId,
-            p_target_project_id: targetProjectId,
-        } as never
-    );
+    const { error } = await supabase.rpc("move_project_label", {
+        p_label_id: labelId,
+        p_target_project_id: targetProjectId,
+    });
 
     if (error) throw error;
 }

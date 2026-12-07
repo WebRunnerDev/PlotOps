@@ -61,19 +61,15 @@ export async function assignTasksToSprint(
 ): Promise<void> {
     if (updates.length === 0) return;
 
-    // RPC from migration 20260731093815 — regenerate types after local DB includes it.
-    const { error } = await supabase.rpc(
-        "assign_tasks_to_sprint" as never,
-        {
-            p_updates: asJson(
-                updates.map((item) => ({
-                    sprintId: item.sprintId,
-                    sprintPosition: item.sprintPosition,
-                    taskId: item.taskId,
-                }))
-            ),
-        } as never
-    );
+    const { error } = await supabase.rpc("assign_tasks_to_sprint", {
+        p_updates: asJson(
+            updates.map((item) => ({
+                sprintId: item.sprintId,
+                sprintPosition: item.sprintPosition,
+                taskId: item.taskId,
+            }))
+        ),
+    });
 
     if (error) throw error;
 }
@@ -208,18 +204,14 @@ export async function reorderSprintMembership(
 ): Promise<void> {
     if (updates.length === 0) return;
 
-    // RPC from migration 20260731093815 — regenerate types after local DB includes it.
-    const { error } = await supabase.rpc(
-        "assign_tasks_to_sprint" as never,
-        {
-            p_updates: asJson(
-                updates.map((item) => ({
-                    sprintPosition: item.sprintPosition,
-                    taskId: item.id,
-                }))
-            ),
-        } as never
-    );
+    const { error } = await supabase.rpc("assign_tasks_to_sprint", {
+        p_updates: asJson(
+            updates.map((item) => ({
+                sprintPosition: item.sprintPosition,
+                taskId: item.id,
+            }))
+        ),
+    });
 
     if (error) throw error;
 }

@@ -89,17 +89,20 @@ export type DatabaseProjectEpic = {
     unestimated_count: number;
 };
 
-/** Row of the blockers lookup: one `blocks` Task Link and its source's archive. */
+/**
+ * Row of the blockers lookup: one `blocks` Task Link, its source's archive
+ * and whether the source sits in a Done column.
+ */
 export type DatabaseTaskBlockerLink = {
     id: string;
-    source:
-        | Array<{ archived_at: null | string }>
-        | null
-        | {
-              archived_at: null | string;
-          };
+    source: Array<DatabaseTaskBlockerSource> | DatabaseTaskBlockerSource | null;
     source_task_id: string;
     target_task_id: string;
+};
+
+/** A Task's own column, embedded through `tasks_board_column_fkey`. */
+export type DatabaseTaskColumnDone = {
+    column?: Array<{ is_done: boolean }> | null | { is_done: boolean };
 };
 
 /** Row of `TASK_DETAILS_SELECT`: what only the drawer reads. */
@@ -160,6 +163,10 @@ export type TeamTaskColumn = {
     id: string;
     isDone: boolean;
     name: string;
+};
+
+type DatabaseTaskBlockerSource = DatabaseTaskColumnDone & {
+    archived_at: null | string;
 };
 
 const TASK_PRIORITIES = new Set<string>(["high", "low", "medium", "urgent"]);
@@ -236,6 +243,12 @@ const TASK_COLUMN_TYPES: {
     task_type: "text",
     title: "text",
 };
+
+/** The Task's column is a Done column. An unread column counts as open. */
+export function inDoneColumn(row: DatabaseTaskColumnDone): boolean {
+    const column = Array.isArray(row.column) ? row.column[0] : row.column;
+    return column?.is_done === true;
+}
 
 /**
  * List row → {@link Task}. `blockerIds` come from the blockers lookup
@@ -334,8 +347,8 @@ export function mapDatabaseTeamTask(
 }
 
 /**
- * Ids of the not archived blockers of each blocked Task — the same open
- * blocker the Kanban card showed when lists still embedded Task Links.
+ * Ids of the open blockers of each blocked Task: not archived and not in a
+ * Done column, as `has_open_blocker` counts them (BUG-299).
  */
 export function openBlockerIdsByTask(
     rows: readonly Pick<
@@ -347,6 +360,7 @@ export function openBlockerIdsByTask(
     for (const row of rows) {
         const source = Array.isArray(row.source) ? row.source[0] : row.source;
         if (source?.archived_at != undefined) continue;
+        if (source && inDoneColumn(source)) continue;
         const ids = blockers.get(row.target_task_id) ?? [];
         if (!ids.includes(row.source_task_id)) ids.push(row.source_task_id);
         blockers.set(row.target_task_id, ids);

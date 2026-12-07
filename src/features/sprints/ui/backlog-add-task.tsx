@@ -28,6 +28,7 @@ import {
     useTaskDrawerPreferencesStore,
 } from "@/features/tasks";
 import { TaskQuickAddChips } from "@/features/tasks/ui";
+import { blurLeftWindow } from "@/shared/lib/is-window-blur";
 import { Badge } from "@/shared/shadcn/ui/badge";
 import { Button } from "@/shared/shadcn/ui/button";
 import { Input } from "@/shared/shadcn/ui/input";
@@ -229,12 +230,14 @@ export function BacklogAddTask({
                 className="h-8 bg-background text-ui shadow-none"
                 disabled={isSubmitting}
                 maxLength={TASK_TITLE_MAX_LENGTH}
-                onBlur={() => {
+                onBlur={(event) => {
                     if (skipBlurSubmit.current) {
                         skipBlurSubmit.current = false;
                         return;
                     }
                     if (chipMenuOpen) return;
+                    // Win+Space, Alt+Tab: focus comes back here (BUG-179).
+                    if (blurLeftWindow(event)) return;
                     closeComposer();
                 }}
                 onChange={(event) => {
