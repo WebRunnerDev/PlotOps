@@ -853,3 +853,177 @@ describe("Labels and Sprints (#517)", () => {
         ).rejects.toBeInstanceOf(ToolInputError);
     });
 });
+
+const COMMENT_ID = "55555555-5555-4555-8555-555555555555";
+
+describe("archive, restore and own comments (#518)", () => {
+    it("archive_task archives through archive_tasks", async () => {
+        const fake = scriptedSupabase({}, { rpcData: { archive_tasks: 2 } });
+        const result = await callTool(
+            "archive_task",
+            { task_ids: [TASK_ID, PARENT_ID, TASK_ID] },
+            contextWith(fake.supabase)
+        );
+        expect(fake.rpcs).toEqual([
+            { args: { p_task_ids: [TASK_ID, PARENT_ID] }, fn: "archive_tasks" },
+        ]);
+        expect(payloadOf(result)).toEqual({
+            archived_count: 2,
+            task_ids: [TASK_ID, PARENT_ID],
+        });
+    });
+
+    it("archive_task needs at least one Task id", async () => {
+        const fake = scriptedSupabase({});
+        await expect(
+            callTool(
+                "archive_task",
+                { task_ids: [] },
+                contextWith(fake.supabase)
+            )
+        ).rejects.toBeInstanceOf(ToolInputError);
+        expect(fake.rpcs).toEqual([]);
+    });
+
+    it("restore_task puts the Task back on its Board, at the end of its column", async () => {
+        const fake = scriptedSupabase({
+            board_columns: [{ id: "todo" }, { id: "done" }],
+            tasks: [
+                {
+                    archived_at: "2026-12-01T10:00:00Z",
+                    board_id: BOARD_ID,
+                    id: TASK_ID,
+                    position: 3,
+                    status: "in_review",
+                },
+            ],
+        });
+        await callTool(
+            "restore_task",
+            { task_id: TASK_ID },
+            contextWith(fake.supabase)
+        );
+        const restore = fake.writes.find((write) => write.table === "tasks");
+        // A column the Board no longer has falls back to its first column;
+        // no sprint_id: a restored Task lands in the Backlog.
+        expect(restore).toMatchObject({
+            op: "update",
+            values: { archived_at: null, position: 4, status: "todo" },
+        });
+        expect(restore?.filters).toEqual(
+            expect.arrayContaining([
+                ["eq", "id", TASK_ID],
+                ["not", "archived_at", "is", null],
+            ])
+        );
+    });
+
+    it("restore_task refuses a Task that is not archived", async () => {
+        const fake = scriptedSupabase({
+            tasks: [{ archived_at: null, board_id: BOARD_ID, id: TASK_ID }],
+        });
+        await expect(
+            callTool(
+                "restore_task",
+                { task_id: TASK_ID },
+                contextWith(fake.supabase)
+            )
+        ).rejects.toThrow("Task is not archived");
+        expect(fake.writes).toEqual([]);
+    });
+
+    it("get_task leaves archived Tasks out unless include_archived", async () => {
+        const fake = scriptedSupabase({ tasks: [{ id: TASK_ID }] });
+        await callTool(
+            "get_task",
+            { task_id: TASK_ID },
+            contextWith(fake.supabase)
+        );
+        expect(fake.queries[0]?.filters).toContainEqual([
+            "is",
+            "archived_at",
+            null,
+        ]);
+
+        const withArchived = scriptedSupabase({ tasks: [{ id: TASK_ID }] });
+        await callTool(
+            "get_task",
+            { include_archived: true, task_id: TASK_ID },
+            contextWith(withArchived.supabase)
+        );
+        expect(withArchived.queries[0]?.filters).not.toContainEqual([
+            "is",
+            "archived_at",
+            null,
+        ]);
+    });
+
+    it("update_comment edits only the caller's own comment", async () => {
+        const fake = scriptedSupabase({ task_comments: [{ id: COMMENT_ID }] });
+        await callTool(
+            "update_comment",
+            { body: "<p>Fixed</p>", comment_id: COMMENT_ID },
+            contextWith(fake.supabase)
+        );
+        expect(fake.writes[0]).toMatchObject({
+            op: "update",
+            table: "task_comments",
+            values: { body: "<p>Fixed</p>" },
+        });
+        expect(fake.writes[0]?.filters).toEqual(
+            expect.arrayContaining([
+                ["eq", "id", COMMENT_ID],
+                ["eq", "author_id", "user-1"],
+            ])
+        );
+    });
+
+    it("update_comment rejects Markdown and reports a comment it cannot edit", async () => {
+        const markdown = scriptedSupabase({});
+        await expect(
+            callTool(
+                "update_comment",
+                { body: "**bold** claim", comment_id: COMMENT_ID },
+                contextWith(markdown.supabase)
+            )
+        ).rejects.toBeInstanceOf(ToolInputError);
+        expect(markdown.writes).toEqual([]);
+
+        const notMine = scriptedSupabase({ task_comments: [] });
+        await expect(
+            callTool(
+                "update_comment",
+                { body: "<p>Fixed</p>", comment_id: COMMENT_ID },
+                contextWith(notMine.supabase)
+            )
+        ).rejects.toThrow(/not found or not yours/);
+    });
+
+    it("delete_comment deletes only the caller's own comment", async () => {
+        const fake = scriptedSupabase({ task_comments: [{ id: COMMENT_ID }] });
+        await callTool(
+            "delete_comment",
+            { comment_id: COMMENT_ID },
+            contextWith(fake.supabase)
+        );
+        expect(fake.writes[0]).toMatchObject({
+            op: "delete",
+            table: "task_comments",
+        });
+        expect(fake.writes[0]?.filters).toEqual(
+            expect.arrayContaining([
+                ["eq", "id", COMMENT_ID],
+                ["eq", "author_id", "user-1"],
+            ])
+        );
+
+        const notMine = scriptedSupabase({ task_comments: [] });
+        await expect(
+            callTool(
+                "delete_comment",
+                { comment_id: COMMENT_ID },
+                contextWith(notMine.supabase)
+            )
+        ).rejects.toThrow(/not found or not yours/);
+    });
+});

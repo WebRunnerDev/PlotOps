@@ -66,6 +66,12 @@ const TASK_REF_SELECT = "id, task_key, title, task_type, status, archived_at";
 
 const LABEL_SELECT = "id, name, color, custom_color";
 
+/** `archive_tasks` takes at most 100 Tasks per call. */
+const MAX_ARCHIVE_BATCH = 100;
+
+const COMMENT_NOT_YOURS =
+    "Comment not found or not yours: only your own comments can be edited or deleted";
+
 const LINK_KINDS = new Set(["blocks", "relates_to"]);
 
 /**
@@ -340,15 +346,22 @@ async function getTask(
         throw new ToolInputError("task_id or task_key is required");
     }
 
+    const includeArchived = arguments_.include_archived === true;
+
     let request = context.supabase.from("tasks").select(TASK_DETAIL_SELECT);
     if (taskId) request = request.eq("id", taskId);
     if (taskKey) request = request.eq("task_key", taskKey);
     if (projectId) request = request.eq("project_id", projectId);
+    if (!includeArchived) request = request.is("archived_at", null);
 
     const { data: rows, error } = await request.limit(2);
     if (error) throw new Error(error.message);
     if (!rows || rows.length === 0) {
-        throw new Error("Task not found");
+        throw new Error(
+            includeArchived
+                ? "Task not found"
+                : "Task not found (archived Tasks need include_archived: true)"
+        );
     }
     if (rows.length > 1) {
         throw new ToolInputError(
@@ -769,6 +782,36 @@ async function addComment(
     };
 }
 
+/** Soft-archive via `archive_tasks`: activity and Sprint removal server-side. */
+async function archiveTask(
+    arguments_: Record<string, unknown>,
+    context: ToolContext
+): Promise<ToolResult> {
+    const raw = arguments_.task_ids;
+    if (!Array.isArray(raw) || raw.length === 0) {
+        throw new ToolInputError("task_ids must be a non-empty array of UUIDs");
+    }
+    const taskIds = [
+        ...new Set(raw.map((id) => requireUuid(id, "task_ids[]"))),
+    ];
+    if (taskIds.length > MAX_ARCHIVE_BATCH) {
+        throw new ToolInputError(
+            `task_ids holds at most ${MAX_ARCHIVE_BATCH} Tasks`
+        );
+    }
+    const count = await rpcResult(
+        context.supabase.rpc("archive_tasks", { p_task_ids: taskIds })
+    );
+    return {
+        resourceId: taskIds[0] ?? null,
+        resourceType: "task",
+        text: jsonText({
+            archived_count: typeof count === "number" ? count : 0,
+            task_ids: taskIds,
+        }),
+    };
+}
+
 async function changeStatus(
     arguments_: Record<string, unknown>,
     context: ToolContext
@@ -798,6 +841,27 @@ async function changeStatus(
             git: gitNamingOf(task),
             task_id: taskId,
         }),
+    };
+}
+
+/** Deletes one of the caller's own comments. */
+async function deleteComment(
+    arguments_: Record<string, unknown>,
+    context: ToolContext
+): Promise<ToolResult> {
+    const commentId = requireUuid(arguments_.comment_id, "comment_id");
+    const { data, error } = await context.supabase
+        .from("task_comments")
+        .delete()
+        .eq("id", commentId)
+        .eq("author_id", context.user.id)
+        .select("id");
+    if (error) throw new Error(error.message);
+    if (!data || data.length === 0) throw new Error(COMMENT_NOT_YOURS);
+    return {
+        resourceId: commentId,
+        resourceType: "comment",
+        text: jsonText({ comment_id: commentId, deleted: true }),
     };
 }
 
@@ -935,6 +999,67 @@ async function listMembers(
     };
 }
 
+/**
+ * Restores an archived Task as the app does (`restoreTaskRecord`): back on
+ * its Board, in its column if the Board still has it (else the first one),
+ * at the end of that column, and in the Backlog — archive cleared its Sprint.
+ */
+async function restoreTask(
+    arguments_: Record<string, unknown>,
+    context: ToolContext
+): Promise<ToolResult> {
+    const taskId = requireUuid(arguments_.task_id, "task_id");
+    const { data: rows, error } = await context.supabase
+        .from("tasks")
+        .select("id, board_id, status, archived_at")
+        .eq("id", taskId)
+        .limit(1);
+    if (error) throw new Error(error.message);
+    const task = rows?.[0];
+    if (!task) throw new Error("Task not found");
+    if (!task.archived_at) throw new ToolInputError("Task is not archived");
+
+    const { data: columns, error: columnsError } = await context.supabase
+        .from("board_columns")
+        .select("id")
+        .eq("board_id", task.board_id)
+        .order("position");
+    if (columnsError) throw new Error(columnsError.message);
+    const columnIds = (columns ?? []).map((column) => column.id);
+    const status = columnIds.includes(task.status) ? task.status : columnIds[0];
+    if (!status) throw new Error("Cannot restore task: board has no columns");
+
+    const { data: last, error: lastError } = await context.supabase
+        .from("tasks")
+        .select("position")
+        .eq("board_id", task.board_id)
+        .eq("status", status)
+        .is("archived_at", null)
+        .order("position", { ascending: false })
+        .limit(1);
+    if (lastError) throw new Error(lastError.message);
+    const position = (last?.[0]?.position ?? -1) + 1;
+
+    const { error: restoreError } = await context.supabase
+        .from("tasks")
+        .update({ archived_at: null, position, status })
+        .eq("id", taskId)
+        .not("archived_at", "is", null);
+    if (restoreError) throw new Error(restoreError.message);
+
+    const { data: restored, error: fetchError } = await context.supabase
+        .from("tasks")
+        .select(TASK_DETAIL_SELECT)
+        .eq("id", taskId)
+        .single();
+    if (fetchError) throw new Error(fetchError.message);
+    return {
+        resourceId: taskId,
+        resourceType: "task",
+        text: jsonText({ task: restored }),
+    };
+}
+
 /** Detaches from the current parent first: set_task_parent refuses a re-parent. */
 async function setParent(
     taskId: string,
@@ -1010,6 +1135,33 @@ async function unlinkTasks(
         resourceId: linkId,
         resourceType: "task_link",
         text: jsonText({ deleted: true, link_id: linkId }),
+    };
+}
+
+/** Edits one of the caller's own comments; same body rules as add_comment. */
+async function updateComment(
+    arguments_: Record<string, unknown>,
+    context: ToolContext
+): Promise<ToolResult> {
+    const commentId = requireUuid(arguments_.comment_id, "comment_id");
+    const body = requireString(arguments_.body, "body");
+    if (body.length > MAX_COMMENT_LENGTH) {
+        throw new ToolInputError("body is too long");
+    }
+    assertRichText(body, "body");
+    const { data, error } = await context.supabase
+        .from("task_comments")
+        .update({ body })
+        .eq("id", commentId)
+        .eq("author_id", context.user.id)
+        .select(COMMENT_SELECT);
+    if (error) throw new Error(error.message);
+    const comment = data?.[0];
+    if (!comment) throw new Error(COMMENT_NOT_YOURS);
+    return {
+        resourceId: commentId,
+        resourceType: "comment",
+        text: jsonText({ comment }),
     };
 }
 
@@ -1335,6 +1487,11 @@ export const TOOLS: ToolDefinition[] = [
         inputSchema: {
             additionalProperties: false,
             properties: {
+                include_archived: {
+                    description:
+                        "Also find an archived Task (e.g. to restore_task it)",
+                    type: "boolean",
+                },
                 project_id: { type: "string" },
                 task_id: { type: "string" },
                 task_key: { type: "string" },
@@ -1492,6 +1649,74 @@ export const TOOLS: ToolDefinition[] = [
             type: "object",
         },
         name: "add_comment",
+        readOnly: false,
+    },
+    {
+        description:
+            "Edit one of your own comments (comment_id from get_task). Other people's comments are refused.",
+        handler: updateComment,
+        inputSchema: {
+            additionalProperties: false,
+            properties: {
+                body: {
+                    description: RICH_TEXT_SCHEMA_DESCRIPTION,
+                    type: "string",
+                },
+                comment_id: { type: "string" },
+            },
+            required: ["comment_id", "body"],
+            type: "object",
+        },
+        name: "update_comment",
+        readOnly: false,
+    },
+    {
+        description:
+            "Delete one of your own comments (comment_id from get_task). Other people's comments are refused.",
+        handler: deleteComment,
+        inputSchema: {
+            additionalProperties: false,
+            properties: {
+                comment_id: { type: "string" },
+            },
+            required: ["comment_id"],
+            type: "object",
+        },
+        name: "delete_comment",
+        readOnly: false,
+    },
+    {
+        description: `Archive Tasks (Manager+), as the app does: reversible with restore_task, never a delete. Archiving removes a Task from its Sprint. A Parent Task is refused while it has active Subtasks unless they are archived in the same call. At most ${MAX_ARCHIVE_BATCH} Tasks, all in one project.`,
+        handler: archiveTask,
+        inputSchema: {
+            additionalProperties: false,
+            properties: {
+                task_ids: {
+                    items: { type: "string" },
+                    maxItems: MAX_ARCHIVE_BATCH,
+                    minItems: 1,
+                    type: "array",
+                },
+            },
+            required: ["task_ids"],
+            type: "object",
+        },
+        name: "archive_task",
+        readOnly: false,
+    },
+    {
+        description:
+            "Restore an archived Task: back on its board (its column, or the first column if that column is gone), at the end of the column, in the Backlog — not back into a Sprint. Find archived Tasks with list_tasks include_archived.",
+        handler: restoreTask,
+        inputSchema: {
+            additionalProperties: false,
+            properties: {
+                task_id: { type: "string" },
+            },
+            required: ["task_id"],
+            type: "object",
+        },
+        name: "restore_task",
         readOnly: false,
     },
     {
