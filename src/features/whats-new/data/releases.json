@@ -1,5 +1,37 @@
 [
     {
+        "id": "v1-5-1",
+        "version": "1.5.1",
+        "date": "2026-12-07",
+        "changes": [
+            {
+                "kind": "fixed",
+                "en": "A blocker that reaches a Done column no longer marks the Task it blocks as blocked: the Kanban card drops the badge, and the drawer shows that blocker as resolved.",
+                "ru": "Блокер, попавший в колонку Done, больше не помечает задачу заблокированной: значок исчезает с карточки на доске, а в карточке задачи блокер показан как снятый."
+            },
+            {
+                "kind": "fixed",
+                "en": "Adding a Watch for a teammate who already watches the Task no longer fails with a permissions error.",
+                "ru": "Добавление в наблюдатели коллеги, который уже следит за задачей, больше не падает с ошибкой прав."
+            },
+            {
+                "kind": "fixed",
+                "en": "The quick-add field at the bottom of a column stays open when you switch keyboard layout with Win+Space or leave the window.",
+                "ru": "Поле быстрого создания задачи внизу колонки больше не закрывается при переключении раскладки через Win+Пробел или при уходе из окна."
+            },
+            {
+                "kind": "fixed",
+                "en": "Board filter menus show long Epic, Board, Assignee and Label names in full on hover, and the Teams / All projects switch on phones no longer cuts its labels.",
+                "ru": "В фильтрах доски длинные названия эпиков, досок, исполнителей и меток видны целиком при наведении, а переключатель «Команды / Все проекты» на телефоне больше не обрезает подписи."
+            },
+            {
+                "kind": "fixed",
+                "en": "In the Backlog, the bar that appears when you select Tasks sits lower and slimmer, and you can scroll the last rows above it.",
+                "ru": "В бэклоге панель выделения задач стала ниже и компактнее, а последние строки можно прокрутить выше неё."
+            }
+        ]
+    },
+    {
         "id": "v1-5-0",
         "version": "1.5.0",
         "date": "2026-12-07",
