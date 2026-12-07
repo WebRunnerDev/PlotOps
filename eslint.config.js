@@ -113,6 +113,12 @@ function publicApiOnly(own, extraPatterns = []) {
     };
 }
 
+/** A `.rpc(...)` call on the typed Supabase client. */
+const RPC_CALL = "CallExpression[callee.property.name='rpc']";
+/** `x as T` or `<T>x`; `as const` only narrows a literal, so it stays allowed. */
+const CAST =
+    ":matches(TSAsExpression:not([typeAnnotation.typeName.name='const']), TSTypeAssertion)";
+
 const sliceDirectories = (layer) =>
     readdirSync(new URL(`src/${layer}`, import.meta.url), {
         withFileTypes: true,
@@ -234,6 +240,30 @@ export default config(
         rules: {
             // Cloudflare Workers call the bindings bag `env`
             "unicorn/prevent-abbreviations": "off",
+        },
+    },
+    {
+        // The only `no-restricted-syntax` config: a later one for these files
+        // would replace these selectors, so add selectors here instead.
+        files: [
+            "src/**/*.{ts,tsx}",
+            "workers/**/*.ts",
+            "supabase/functions/**/*.ts",
+        ],
+        rules: {
+            "no-restricted-syntax": [
+                "error",
+                ...[
+                    // The RPC name or the whole args object cast
+                    `${RPC_CALL} > ${CAST}.arguments`,
+                    // A cast anywhere inside the args
+                    `${RPC_CALL} > .arguments ${CAST}`,
+                ].map((selector) => ({
+                    message:
+                        "Don't cast RPC names or args: fix a wrong generated type once in NullableRpcFields (src/shared/api/database.ts).",
+                    selector,
+                })),
+            ],
         },
     },
     eslintConfigPrettier
