@@ -4,4 +4,4 @@
  * release-please bumps it in the release PR together with `package.json` (the
  * marker comment below is how it finds the line), so do not edit it by hand.
  */
-export const PLOTOPS_VERSION = "1.6.2"; // x-release-please-version
+export const PLOTOPS_VERSION = "1.6.3"; // x-release-please-version
