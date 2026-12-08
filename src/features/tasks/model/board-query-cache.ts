@@ -43,6 +43,19 @@ export function getBoardSnapshot(
     return composeProjectBoard(columns, labels, tasksCache);
 }
 
+/**
+ * Mark every "does this Board hold Tasks" answer of a Project stale: a
+ * create, move, archive or delete anywhere may change one.
+ */
+export function invalidateBoardHasTasks(
+    queryClient: QueryClient,
+    projectId: string
+): Promise<void> {
+    return queryClient.invalidateQueries({
+        queryKey: [...taskKeys.all, "board-has-tasks", projectId],
+    });
+}
+
 export function invalidateBoardWorkspace(
     queryClient: QueryClient,
     projectId: string
@@ -76,9 +89,9 @@ export function invalidateBoardWorkspaceSlice(
 }
 
 /**
- * Refetch a Project's Board, Project, Epic and drawer details Task queries.
- * Resolves when the active ones have refetched, so a caller can wait instead
- * of cancelling.
+ * Refetch a Project's Board, Project, Epic and drawer details Task queries,
+ * and whether each Board holds Tasks. Resolves when the active ones have
+ * refetched, so a caller can wait instead of cancelling.
  */
 export async function invalidateTasksSlice(
     queryClient: QueryClient,
@@ -88,6 +101,7 @@ export async function invalidateTasksSlice(
         queryClient.invalidateQueries({
             queryKey: [...taskKeys.all, "board", projectId],
         }),
+        invalidateBoardHasTasks(queryClient, projectId),
         queryClient.invalidateQueries({
             queryKey: [...taskKeys.all, "project", projectId],
         }),

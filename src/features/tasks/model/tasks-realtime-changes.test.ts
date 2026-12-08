@@ -681,6 +681,27 @@ describe("applyTaskRealtimeChanges", () => {
         });
     });
 
+    it("marks whether each Board holds Tasks stale on a Task event, not on a Git link event", async () => {
+        const a = task("a");
+        seedBoard(boardA, [a]);
+        const hasTasksKey = taskKeys.boardHasTasks(projectId, boardB);
+        queryClient.setQueryData(hasTasksKey, false);
+        const hasTasksInvalidated = () =>
+            queryClient.getQueryState(hasTasksKey)?.isInvalidated ?? false;
+
+        await apply([
+            {
+                event: "DELETE",
+                kind: "git-link",
+                linkId: "link-1",
+            },
+        ]);
+        expect(hasTasksInvalidated()).toBe(false);
+
+        await apply([update(a, 0, { board_id: boardB })]);
+        expect(hasTasksInvalidated()).toBe(true);
+    });
+
     it("refreshes the drawer of the changed Task and of Tasks linked to it, no other", async () => {
         const a = task("a");
         seedBoard(boardA, [a]);
