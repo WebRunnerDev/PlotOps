@@ -162,10 +162,16 @@ export async function resetPasswordForEmail(
     });
 }
 
-export async function signInWithGitHub() {
+/**
+ * GitHub OAuth sign-in. `returnPath` (same-origin path + query) brings a
+ * reconnect back to the page it started on; a pending invite or OAuth
+ * consent still wins. Supabase falls back to `site_url` for a URL its
+ * redirect allow-list does not hold, which is where sign-in lands anyway.
+ */
+export async function signInWithGitHub(returnPath?: string) {
     return supabase.auth.signInWithOAuth({
         options: {
-            redirectTo: postAuthRedirectTo(),
+            redirectTo: postAuthRedirectTo(returnPath),
             scopes: GITHUB_OAUTH_SCOPES,
         },
         provider: "github",
@@ -222,7 +228,7 @@ export async function unlinkAuthIdentity(identity: UserIdentity) {
     return supabase.auth.unlinkIdentity(identity);
 }
 
-function postAuthRedirectTo(): string {
+function postAuthRedirectTo(returnPath?: string): string {
     const origin = globalThis.location.origin;
     const pendingInvite = safeGetItem("sessionStorage", PENDING_INVITE_KEY);
     if (pendingInvite) {
@@ -233,6 +239,10 @@ function postAuthRedirectTo(): string {
     );
     if (pendingConsent && isOAuthConsentRedirect(pendingConsent)) {
         return `${origin}${pendingConsent}`;
+    }
+    const safeReturnPath = parseSafeAppRedirect(returnPath);
+    if (safeReturnPath) {
+        return `${origin}${safeReturnPath}`;
     }
     // Root URL matches Supabase `site_url` / redirect allow-list; `/` route
     // sends authenticated users to `/home` once Auth boot finishes.

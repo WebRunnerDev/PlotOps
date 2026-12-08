@@ -21,9 +21,10 @@ type AuthPageSeoPath = Extract<
 /**
  * Head for authenticated SPA routes.
  *
- * Production unknown paths fall back to `404.html` (SPA shell). Even with that
- * shell, client navigations from auth pages must reset `<title>`. Pass `labels`
- * (and entity names when known) so the tab shows the current page.
+ * Production serves app routes from `404.html` (SPA shell, `public/_redirects`).
+ * Even with that shell, client navigations from auth pages must reset
+ * `<title>`. Pass `labels` (and entity names when known) so the tab shows the
+ * current page.
  */
 export function buildAppShellSeo(
     path: string,

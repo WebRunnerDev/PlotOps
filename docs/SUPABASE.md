@@ -130,7 +130,7 @@ See [`docs/security/hardening-plan.md`](security/hardening-plan.md) for the full
 
 ## Remote (PlotOps cloud)
 
-Schema changes reach remote via **GitHub Actions** after the migration file is merged to `main`. Day-to-day development should not push schema from a workstation. Edge Functions are **not** deployed by this pipeline (manual / later).
+Schema changes reach remote via **GitHub Actions** after the migration file is merged to `main`. Day-to-day development should not push schema from a workstation. The same pipeline then deploys Edge Functions, the MCP Worker and the frontend (see [Edge Functions](#edge-functions)).
 
 ### CI/CD workflows
 
@@ -167,7 +167,7 @@ Cloudflare Pages/Workers **does not wait** for an arbitrary GitHub check. To kee
 2. Create a **Deploy Hook** for the production branch; paste the URL into `CLOUDFLARE_PAGES_DEPLOY_HOOK_URL`.
 3. Production builds then start only after the `migrate` job succeeds and POSTs the hook.
 
-Until the Deploy Hook secret exists, the migrate job still pushes schema; the CF trigger step no-ops with a log line.
+The `migrate` job pushes schema without the Deploy Hook secret, but the `trigger-cloudflare` job then fails: with automatic deploys off, nothing else would deploy the frontend.
 
 ### Emergency laptop link / push
 

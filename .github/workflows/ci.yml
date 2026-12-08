@@ -32,7 +32,7 @@ jobs:
             - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
             - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
               with:
-                  node-version: 22
+                  node-version-file: .nvmrc
                   cache: npm
             - run: npm ci
             # Gate on shipped (production) deps only; dev-tool advisories are
@@ -53,7 +53,7 @@ jobs:
             - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
             - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
               with:
-                  node-version: 22
+                  node-version-file: .nvmrc
             - uses: denoland/setup-deno@22d081ff2d3a40755e97629de92e3bcbfa7cf2ed # v2.0.5
               with:
                   # Supabase Edge Runtime runs Deno 2 (`deno_version` in config.toml).
@@ -73,7 +73,7 @@ jobs:
             - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
             - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
               with:
-                  node-version: 22
+                  node-version-file: .nvmrc
                   cache: npm
             # Same install as the deploy-mcp release job.
             - run: npm ci --ignore-scripts
@@ -94,7 +94,7 @@ jobs:
             - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
             - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
               with:
-                  node-version: 22
+                  node-version-file: .nvmrc
                   cache: npm
             - run: npm ci
             - run: npm test -- --shard=${{ matrix.shard }}/4
@@ -126,7 +126,7 @@ jobs:
             - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
             - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
               with:
-                  node-version: 22
+                  node-version-file: .nvmrc
                   cache: npm
             - run: npm ci
             - run: npx playwright install --with-deps ${{ matrix.browser }}

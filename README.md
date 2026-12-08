@@ -131,11 +131,11 @@ Portfolio signal beyond the UI: the repo is operated like a small product — pr
 
 ### Branch protection & merge gates
 
-GitHub **Ruleset** on the default branch (`main`):
+GitHub **Rulesets** on `dev` (default branch) and `main`:
 
 | Rule                        | Effect                                              |
 | --------------------------- | --------------------------------------------------- |
-| Block force-push / deletion | `main` cannot be rewritten or removed               |
+| Block force-push / deletion | `dev` and `main` cannot be rewritten or removed     |
 | Required check              | **`supabase-migrate-check`** must pass before merge |
 
 PR workflow ([`.github/workflows/supabase-migrate-check.yml`](.github/workflows/supabase-migrate-check.yml)): path-filtered — when `supabase/migrations/**` (or related paths) change, Actions starts a fresh local Supabase stack and runs `db reset` so broken SQL never lands on `main`.
@@ -179,7 +179,7 @@ Agents are instructed to verify migrations on **local Docker** and leave remote 
 
 ### Prerequisites
 
-- Node.js 20+
+- Node.js 24 (`.nvmrc`; `nvm use` picks it up)
 - Docker Desktop (for local Supabase)
 - A [Supabase](https://supabase.com) project (remote PlotOps, or local Docker only)
 - (Optional) Supabase CLI for migrations: `npx supabase login`

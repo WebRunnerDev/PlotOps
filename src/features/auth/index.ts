@@ -1,10 +1,11 @@
-export { signInWithGitHub, signInWithGoogle } from "./api/auth-api";
+export { signInWithGoogle } from "./api/auth-api";
 export { ensureUserProfile } from "./api/profile-api";
 export {
     DEMO_ACCOUNT_BADGE_I18N_KEY,
     demoAccountBadgeVisible,
 } from "./lib/demo-account-badge";
 export { fetchGitHubAuthenticatedUser } from "./lib/fetch-github-authenticated-user";
+export type { GitHubReconnectNeed } from "./lib/github-reconnect-need";
 export { guestActionPolicy } from "./lib/guest-action-policy";
 export type { GuestActionPolicy } from "./lib/guest-action-policy";
 export { isProfileGateRequired } from "./lib/guest-profile-gate";
@@ -36,4 +37,5 @@ export {
 } from "./model/github-token";
 export type { AuthContextValue } from "./model/types";
 export { useAuth } from "./model/use-auth";
+export { useGitHubReconnect } from "./model/use-github-reconnect";
 export { getVerifiedAuthUser } from "./model/verified-auth-user";

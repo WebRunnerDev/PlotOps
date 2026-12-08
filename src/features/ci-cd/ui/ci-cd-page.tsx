@@ -26,6 +26,7 @@ import type {
 } from "@/features/ci-cd/model/types";
 
 import { useAuth } from "@/features/auth";
+import { GitHubReconnectButton } from "@/features/auth/ui";
 import {
     CiCdMissingTokenError,
     CiCdUnauthorizedError,
@@ -340,7 +341,13 @@ export function CiCdPage({ projectId }: CiCdPageProperties) {
 
             {hasRepositories && (needsGitHubToken || tokenError) ? (
                 <Alert className="relative motion-reveal [animation-delay:80ms]">
-                    <AlertDescription>{t("cicd.needsToken")}</AlertDescription>
+                    <AlertDescription className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                        <span className="min-w-0">{t("cicd.needsToken")}</span>
+                        <GitHubReconnectButton
+                            className="shrink-0 self-start sm:self-auto"
+                            size="sm"
+                        />
+                    </AlertDescription>
                 </Alert>
             ) : undefined}
 

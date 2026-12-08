@@ -1,8 +1,9 @@
 # Dependency updates, batched so the PR list stays short:
 #   - npm minor/patch: one grouped PR per week.
-#   - npm majors: ignored here; migrations are planned as issues and done by hand.
+#   - npm majors: ignored here; migrations are planned as PlotOps tasks and
+#     done by hand. `@types/node` keeps the major of the Node in `.nvmrc`.
 #   - security fixes: one grouped PR (GitHub always opens these against the
-#     default branch, `main`, regardless of target-branch).
+#     default branch, `dev`, regardless of target-branch).
 #   - GitHub Actions: one grouped PR per month, majors included.
 version: 2
 updates:
