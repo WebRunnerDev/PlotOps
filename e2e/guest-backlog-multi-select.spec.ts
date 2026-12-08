@@ -51,6 +51,10 @@ test.describe("Backlog rows select with Ctrl/⌘ and Shift (BUG-307)", () => {
         await expect(rows.nth(0)).toHaveAttribute("data-state", "selected");
         await expect(rows.nth(1)).not.toHaveAttribute("data-state");
         await expect(rows.nth(2)).toHaveAttribute("data-state", "selected");
+        // Firefox selects the clicked table cell on a Ctrl-press.
+        expect(
+            await page.evaluate(() => globalThis.getSelection()?.toString())
+        ).toBe("");
 
         await clickRow(rows.nth(0), [TOGGLE_MODIFIER]);
         await expect(rows.nth(0)).not.toHaveAttribute("data-state");
