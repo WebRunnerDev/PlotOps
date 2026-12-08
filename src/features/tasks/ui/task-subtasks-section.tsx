@@ -7,6 +7,7 @@ import { toast } from "sonner";
 import type { Task } from "@/entities/task";
 import type { BoardColumn } from "@/features/boards";
 
+import { columnDisplayName } from "@/entities/board-column";
 import { taskKeys, useTasksUiStore } from "@/entities/task";
 import { useBoardColumns, useProjectBoards } from "@/features/boards";
 import { isGuest } from "@/features/guest-mode";
@@ -546,9 +547,8 @@ function SubtaskRow({
     t: (key: string, options?: Record<string, string>) => string;
     task: Task;
 }) {
-    const statusName =
-        columns.find((column) => column.id === task.status)?.name ??
-        task.status;
+    const column = columns.find((candidate) => candidate.id === task.status);
+    const statusName = column ? columnDisplayName(column, t) : task.status;
     const assigneeName = task.assignee?.name;
 
     return (

@@ -13,9 +13,9 @@
         "ci": "CI ок",
         "prompt": "git checkout -b feature/TASK-001-…",
         "columns": {
-            "backlog": "Backlog",
-            "progress": "In progress",
-            "done": "Done"
+            "backlog": "Бэклог",
+            "progress": "В работе",
+            "done": "Готово"
         }
     },
     "countTeams_one": "{{count}} команда",

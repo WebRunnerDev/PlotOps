@@ -1,6 +1,17 @@
 import { zipSync } from "fflate";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import i18next from "i18next";
+import {
+    afterEach,
+    beforeAll,
+    beforeEach,
+    describe,
+    expect,
+    it,
+    vi,
+} from "vitest";
 
+import boardEn from "@/app/locales/board/en.json";
+import boardRu from "@/app/locales/board/ru.json";
 import {
     clearGitHubAccessToken,
     getGitHubAccessToken,
@@ -226,6 +237,15 @@ describe("stripLogTimestamp", () => {
 });
 
 describe("streamJobLogs", () => {
+    beforeAll(async () => {
+        // The app's i18next instance (`src/app/i18n.ts`) needs a browser.
+        await i18next.init({
+            initAsync: false,
+            lng: "en",
+            resources: { en: { board: boardEn }, ru: { board: boardRu } },
+        });
+    });
+
     beforeEach(() => {
         vi.useFakeTimers();
         vi.stubGlobal("localStorage", createMemoryStorage());
@@ -233,11 +253,13 @@ describe("streamJobLogs", () => {
         setGitHubAccessToken("token", "user-1");
     });
 
-    afterEach(() => {
+    afterEach(async () => {
         clearGitHubAccessToken();
         vi.unstubAllGlobals();
         vi.restoreAllMocks();
         vi.useRealTimers();
+        // i18next is global: a case that switches to Russian must not leak it.
+        await i18next.changeLanguage("en");
     });
 
     it("downloads only the chosen job's log, without timestamps", async () => {
@@ -285,7 +307,7 @@ describe("streamJobLogs", () => {
         running.stop();
     });
 
-    it("says the log is not ready while the job runs, and gone once it is done", async () => {
+    it("says the log is not ready while the job runs or waits, and gone once it is done", async () => {
         vi.stubGlobal(
             "fetch",
             vi.fn(() => Promise.resolve(textResponse("", 404)))
@@ -293,10 +315,63 @@ describe("streamJobLogs", () => {
 
         expect(
             await collect({ id: "1", name: "e2e", status: "running" })
-        ).toEqual(["Logs not ready yet — job still in progress."]);
+        ).toEqual(["Logs not ready yet — the job hasn't finished."]);
+        expect(
+            await collect({ id: "1", name: "e2e", status: "queued" })
+        ).toEqual(["Logs not ready yet — the job hasn't finished."]);
         expect(
             await collect({ id: "1", name: "e2e", status: "failure" })
         ).toEqual(["Logs unavailable (expired or not retained)."]);
+    });
+
+    it("says the same in Russian when the app is in Russian", async () => {
+        await i18next.changeLanguage("ru");
+        vi.stubGlobal(
+            "fetch",
+            vi.fn(() => Promise.resolve(textResponse("", 404)))
+        );
+
+        expect(
+            await collect({ id: "1", name: "e2e", status: "running" })
+        ).toEqual(["Лог ещё не готов — задание ещё не завершено."]);
+        expect(
+            await collect({ id: "1", name: "e2e", status: "failure" })
+        ).toEqual([
+            "Лог недоступен: срок хранения истёк или GitHub его не сохранил.",
+        ]);
+    });
+
+    it("reports a failed download in the app's language, not GitHub's error text", async () => {
+        await i18next.changeLanguage("ru");
+        vi.stubGlobal(
+            "fetch",
+            vi.fn(() => Promise.resolve(textResponse("", 500)))
+        );
+
+        expect(
+            await collect({ id: "42", name: "e2e", status: "failure" })
+        ).toEqual(["Не удалось скачать лог этого задания."]);
+    });
+
+    it("asks to reconnect GitHub when GitHub rejects the token", async () => {
+        vi.stubGlobal(
+            "fetch",
+            vi.fn(() => Promise.resolve(textResponse("", 401)))
+        );
+
+        expect(
+            await collect({ id: "42", name: "e2e", status: "failure" })
+        ).toEqual(["Reconnect GitHub to download logs for this job."]);
+    });
+
+    it("asks to reconnect GitHub when there is no GitHub token", async () => {
+        clearGitHubAccessToken();
+        await i18next.changeLanguage("ru");
+        vi.stubGlobal("fetch", vi.fn());
+
+        expect(
+            await collect({ id: "42", name: "e2e", status: "failure" })
+        ).toEqual(["Переподключите GitHub, чтобы скачать лог этого задания."]);
     });
 });
 

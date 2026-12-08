@@ -69,11 +69,13 @@ describe("seo seam", () => {
         expect(packageJson).toMatch(/vite\.config\.ssg\.ts/);
     });
 
-    it("routes prerendered HTML through Cloudflare _redirects", () => {
+    it("serves prerendered HTML without Cloudflare _redirects rules", () => {
         const redirects = read("public/_redirects");
         const script = read("scripts/ssg.mjs");
 
-        expect(redirects).toMatch(/\/sign-in\s+\/sign-in\/index\.html/);
+        // Pages serves /sign-in/index.html by plain matching; a 200 rule to
+        // an .html target only adds a pretty-URL 308, or a loop Pages ignores.
+        expect(redirects).not.toMatch(/^[^#\n]*\/index\.html/m);
         // Catch-all to *.html 200 loops with Pages pretty-URLs (308 /spa…).
         expect(redirects).not.toMatch(/\/\*\s+\/(?:spa|404|index)\.html/);
         expect(script).toMatch(/404\.html/);

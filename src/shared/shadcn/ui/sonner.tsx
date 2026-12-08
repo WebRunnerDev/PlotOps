@@ -5,6 +5,7 @@ import {
   OctagonXIcon,
   TriangleAlertIcon,
 } from "lucide-react"
+import { useTranslation } from "react-i18next"
 import { Toaster as Sonner, type ToasterProps } from "sonner"
 
 import { useTheme } from "@/shared/lib/theme"
@@ -14,12 +15,14 @@ const toastIconClass = "size-[1.125rem] shrink-0"
 
 const Toaster = ({ ...props }: ToasterProps) => {
   const { theme } = useTheme()
+  const { t } = useTranslation("common")
 
   return (
     <Sonner
       theme={theme}
       className="plotops-toaster toaster group"
       closeButton
+      containerAriaLabel={t("toasts.region")}
       position="bottom-right"
       icons={{
         success: <CircleCheckIcon className={toastIconClass} strokeWidth={2.25} />,
@@ -39,7 +42,7 @@ const Toaster = ({ ...props }: ToasterProps) => {
       visibleToasts={4}
       duration={4500}
       toastOptions={{
-        closeButtonAriaLabel: "Dismiss notification",
+        closeButtonAriaLabel: t("toasts.dismiss"),
         classNames: {
           toast: "cn-toast",
           title: "text-ui font-semibold leading-snug",

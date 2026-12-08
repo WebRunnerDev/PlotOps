@@ -7,6 +7,7 @@ import type {
     TaskActivityField,
 } from "@/entities/task";
 
+import { statusReferenceLabel } from "@/entities/board-column";
 import { useTaskActivity } from "@/features/tasks/model/use-task-activity";
 import { Avatar, AvatarFallback, AvatarImage } from "@/shared/shadcn/ui/avatar";
 import {
@@ -178,10 +179,6 @@ function asPr(value: unknown): null | { number: number; state: string } {
     return { number, state };
 }
 
-function asStatus(value: unknown): null | { name: string } {
-    return asNamed(value);
-}
-
 function asStringList(value: unknown): null | string[] {
     if (!Array.isArray(value)) return null;
     if (!value.every((item) => typeof item === "string")) return null;
@@ -314,8 +311,8 @@ function formatChangeSummary(change: TaskActivityChange, t: Translate): string {
             return t("activity.change.fromTo", { field: fieldLabel, from, to });
         }
         case "status": {
-            const from = asStatus(change.from)?.name ?? none;
-            const to = asStatus(change.to)?.name ?? none;
+            const from = statusReferenceLabel(change.from, t) ?? none;
+            const to = statusReferenceLabel(change.to, t) ?? none;
             return t("activity.change.fromTo", { field: fieldLabel, from, to });
         }
         case "subtask": {

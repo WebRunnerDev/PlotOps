@@ -5,6 +5,7 @@ import { toast } from "sonner";
 import type { Task } from "@/entities/task";
 import type { Sprint } from "@/features/sprints/model/types";
 
+import { columnDisplayName } from "@/entities/board-column";
 import { isTaskEstimate } from "@/entities/task";
 import {
     defaultSprintEndDate,
@@ -149,8 +150,14 @@ export function CloseSprintDialog({
         [columns, tasks]
     );
     const statusNameById = useMemo(
-        () => new Map(columns.map((column) => [column.id, column.name])),
-        [columns]
+        () =>
+            new Map(
+                columns.map((column) => [
+                    column.id,
+                    columnDisplayName(column, t),
+                ])
+            ),
+        [columns, t]
     );
 
     const [completedIds, setCompletedIds] = useState<Set<string>>(new Set());

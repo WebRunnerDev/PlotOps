@@ -761,7 +761,11 @@ export const RichTextEditor = forwardRef<
 
     useEffect(() => {
         if (!editor) return;
-        editor.setEditable(!readOnly);
+        // No `update` event: TipTap emits one by default, and `onChange` would
+        // report the content as the person's edit. The Task drawer turns the
+        // editor editable once the saved Description loads, while it still
+        // holds "", so that event saved an empty Description.
+        editor.setEditable(!readOnly, false);
     }, [editor, readOnly]);
 
     useEffect(() => {

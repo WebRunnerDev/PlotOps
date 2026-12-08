@@ -25,6 +25,7 @@ import type {
     TaskMentionCandidate,
 } from "@/shared/ui/rich-text-editor";
 
+import { columnDisplayName } from "@/entities/board-column";
 import {
     TASK_ESTIMATE_VALUES,
     useTaskPeekStore,
@@ -434,9 +435,12 @@ export function TaskDrawer({
     });
 
     const selectedColumn = columns.find((column) => column.id === task?.status);
-    const moveToColumnName =
-        moveTarget?.columns.find((column) => column.id === moveTarget.columnId)
-            ?.name ?? "";
+    const moveToColumn = moveTarget?.columns.find(
+        (column) => column.id === moveTarget.columnId
+    );
+    const moveToColumnName = moveToColumn
+        ? columnDisplayName(moveToColumn, t)
+        : "";
     const moveToSprintName =
         moveTarget?.sprintId == undefined
             ? t("sprints.backlog")
@@ -565,7 +569,9 @@ export function TaskDrawer({
                 name: t("fields.status"),
                 value: isArchived
                     ? t("archive.badge")
-                    : (selectedColumn?.name ?? ""),
+                    : selectedColumn
+                      ? columnDisplayName(selectedColumn, t)
+                      : "",
             });
         }
         if (copyMetadataFields.board) {
@@ -1298,7 +1304,12 @@ export function TaskDrawer({
                                                             items={columns}
                                                             itemToStringLabel={(
                                                                 item
-                                                            ) => item.name}
+                                                            ) =>
+                                                                columnDisplayName(
+                                                                    item,
+                                                                    t
+                                                                )
+                                                            }
                                                             onValueChange={(
                                                                 value
                                                             ) => {
@@ -1341,9 +1352,10 @@ export function TaskDrawer({
                                                                                 column
                                                                             }
                                                                         >
-                                                                            {
-                                                                                column.name
-                                                                            }
+                                                                            {columnDisplayName(
+                                                                                column,
+                                                                                t
+                                                                            )}
                                                                         </ComboboxItem>
                                                                     )}
                                                                 </ComboboxList>
@@ -2121,7 +2133,7 @@ export function TaskDrawer({
                                             key={column.id}
                                             value={column.id}
                                         >
-                                            {column.name}
+                                            {columnDisplayName(column, t)}
                                         </SelectItem>
                                     ))}
                                 </SelectContent>

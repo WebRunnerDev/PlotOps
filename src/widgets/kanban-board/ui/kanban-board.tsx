@@ -19,6 +19,7 @@ import { useTranslation } from "react-i18next";
 
 import type { ProjectRepository } from "@/features/projects";
 
+import { columnDisplayName } from "@/entities/board-column";
 import { type Task } from "@/entities/task";
 import { type BoardColumn, useBoardColumns } from "@/features/boards";
 import { type ProjectLabel, useProjectLabels } from "@/features/labels";
@@ -710,7 +711,7 @@ export function KanbanBoard({
                         {activeColumn ? (
                             <div className="flex h-40 w-72 items-start border border-border bg-card/95 p-3 opacity-95 shadow-lg ring-1 ring-primary/40">
                                 <p className="text-meta font-medium">
-                                    {activeColumn.name}
+                                    {columnDisplayName(activeColumn, t)}
                                 </p>
                             </div>
                         ) : undefined}

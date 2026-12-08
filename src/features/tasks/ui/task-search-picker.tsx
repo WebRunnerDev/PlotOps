@@ -6,6 +6,7 @@ import type { Task } from "@/entities/task";
 import type { BoardColumn } from "@/features/boards";
 import type { ProjectLabel } from "@/features/labels";
 
+import { columnDisplayName } from "@/entities/board-column";
 import { boardKeys, resolveBoardsProvider } from "@/features/boards";
 import { isGuest } from "@/features/guest-mode";
 import {
@@ -163,7 +164,8 @@ export function TaskSearchPicker({
                     {(item: Task) => {
                         const statusName = resolveTaskStatusName(
                             columnsByBoardId,
-                            item
+                            item,
+                            t
                         );
                         const showOtherBoard =
                             currentBoardId != undefined &&
@@ -224,10 +226,10 @@ function isFilterMenuInteraction(details: {
 
 function resolveTaskStatusName(
     columnsByBoardId: ReadonlyMap<string, BoardColumn[]>,
-    task: Pick<Task, "boardId" | "status">
+    task: Pick<Task, "boardId" | "status">,
+    t: (key: string) => string
 ): string {
     const columns = columnsByBoardId.get(task.boardId) ?? [];
-    return (
-        columns.find((column) => column.id === task.status)?.name ?? task.status
-    );
+    const column = columns.find((candidate) => candidate.id === task.status);
+    return column ? columnDisplayName(column, t) : task.status;
 }

@@ -1,16 +1,9 @@
 # Cloudflare Pages redirects (https://developers.cloudflare.com/pages/configuration/redirects/).
 #
-# Prerendered public pages (scripts/ssg.mjs, PLOTOPS_PUBLIC_PATHS).
-/sign-in  /sign-in/index.html  200
-/sign-in/  /sign-in/index.html  200
-/sign-up  /sign-up/index.html  200
-/sign-up/  /sign-up/index.html  200
-/privacy  /privacy/index.html  200
-/privacy/  /privacy/index.html  200
-/terms  /terms/index.html  200
-/terms/  /terms/index.html  200
-/whats-new  /whats-new/index.html  200
-/whats-new/  /whats-new/index.html  200
+# Prerendered public pages (scripts/ssg.mjs, PLOTOPS_PUBLIC_PATHS) need no
+# rule: Pages serves `/x/index.html` for `/x/` and answers `/x` with a 308 to
+# `/x/`. A rule `/x/  /x/index.html  200` loops on that pretty-URL redirect,
+# so Pages ignores it (`wrangler pages dev` warns "Infinite loop detected").
 
 # SPA routes are rewritten with 200 to the SPA shell. Without a rule Pages
 # serves 404.html (the same shell) with HTTP 404 — the app still opens, but

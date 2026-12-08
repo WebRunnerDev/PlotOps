@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 
 import type { Notification } from "@/features/notifications/model/types";
 
+import { localeTranslator } from "@/app/locales/test-translator";
+
 import { formatNotificationContext } from "./format-notification-context";
 
 const t = ((key: string, options?: Record<string, string>) => {
@@ -292,6 +294,39 @@ describe("formatNotificationContext", () => {
                 t
             )
         ).toBe("Todo → Doing");
+    });
+
+    it("shows default columns in the app's language and renamed ones as named", () => {
+        const ru = localeTranslator("ru", "common") as Parameters<
+            typeof formatNotificationContext
+        >[1];
+
+        expect(
+            formatNotificationContext(
+                notification({
+                    kind: "status_change",
+                    metadata: {
+                        from: { id: "in_review", name: "In Review" },
+                        to: { id: "done", name: "Done" },
+                    },
+                }),
+                ru
+            )
+        ).toBe("На ревью → Готово");
+        expect(
+            formatNotificationContext(
+                notification({
+                    kind: "board_move",
+                    metadata: {
+                        fromBoard: { id: "b1", name: "Core" },
+                        fromStatus: { id: "todo", name: "To Do" },
+                        toBoard: { id: "b2", name: "Frontend" },
+                        toStatus: { id: "todo", name: "inbox" },
+                    },
+                }),
+                ru
+            )
+        ).toContain("К выполнению → inbox");
     });
 
     it("shows Board from → to with status remap for board_move", () => {

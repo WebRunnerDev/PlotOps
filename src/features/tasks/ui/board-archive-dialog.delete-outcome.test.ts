@@ -1,11 +1,9 @@
-import i18next from "i18next";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 
-import boardEn from "@/app/locales/board/en.json";
-import boardRu from "@/app/locales/board/ru.json";
+import { localeTranslator } from "@/app/locales/test-translator";
 
 const dirname = path.dirname(fileURLToPath(import.meta.url));
 
@@ -18,17 +16,6 @@ function bulkDeleteHandler() {
     const end = source.indexOf("return (", start);
     expect(start, "handleConfirmDelete").toBeGreaterThan(-1);
     return { body: source.slice(start, end), source };
-}
-
-function translator(lng: "en" | "ru") {
-    const instance = i18next.createInstance();
-    void instance.init({
-        defaultNS: "board",
-        initAsync: false,
-        lng,
-        resources: { en: { board: boardEn }, ru: { board: boardRu } },
-    });
-    return instance.t;
 }
 
 describe("bulk delete outcome (#453)", () => {
@@ -68,8 +55,8 @@ describe("bulk delete outcome (#453)", () => {
     });
 
     it("counts deleted and failed Tasks, in EN and RU", () => {
-        const en = translator("en");
-        const ru = translator("ru");
+        const en = localeTranslator("en", "board");
+        const ru = localeTranslator("ru", "board");
 
         expect(en("archive.deleteFailedCount", { count: 1 })).toBe(
             "Could not delete 1 task"
@@ -122,8 +109,8 @@ describe("bulk delete outcome (#453)", () => {
     });
 
     it("names one deleted Task in the singular, in EN and RU", () => {
-        const en = translator("en");
-        const ru = translator("ru");
+        const en = localeTranslator("en", "board");
+        const ru = localeTranslator("ru", "board");
 
         expect(en("archive.deletedCount", { count: 1 })).toBe("Deleted 1 task");
         expect(en("archive.deletedCount", { count: 3 })).toBe(
