@@ -17,6 +17,7 @@ import {
     readBodyText,
     withErrorBoundary,
 } from "../_shared/http.ts";
+import { normalizeGitReference } from "../_shared/task-key.ts";
 import { createAppJwt } from "../github-app-status/github-app.ts";
 import { loadCandidateTasks } from "../github-webhook/git-links.ts";
 import {
@@ -223,10 +224,17 @@ export function createGithubBackfillHandler(
                     ),
                     listBranches(token, row.github_full_name, fetchImpl),
                 ]);
+                // Read once and passed to the replays below, which do not
+                // need each other's writes: each PR replay writes its own PR
+                // number, branch replays only branches no open PR heads, and
+                // stale replays only Git links of PRs no longer open. The
+                // exception is a second PR from the same head (forks): it
+                // must see the Git link the first one bound, so it re-reads.
                 const tasks = await loadCandidateTasks(
                     serviceClient,
                     repository
                 );
+                const scope = { candidates: tasks, repository };
                 const plan = planBackfill(tasks, { branches, pulls });
                 const githubRepository = {
                     full_name: row.github_full_name,
@@ -235,7 +243,11 @@ export function createGithubBackfillHandler(
                 const count = (result: SyncResult) =>
                     result.skipped ? 0 : result.taskIds.length;
 
+                const replayedHeads = new Set<string>();
                 for (const pr of plan.pulls) {
+                    const head = normalizeGitReference(pr.headRef);
+                    const headReplayed = replayedHeads.has(head);
+                    replayedHeads.add(head);
                     linked += count(
                         await syncOpenedPullRequest(
                             serviceClient,
@@ -248,7 +260,7 @@ export function createGithubBackfillHandler(
                                 repository: githubRepository,
                             },
                             log,
-                            { repository }
+                            headReplayed ? { repository } : scope
                         )
                     );
                 }
@@ -263,7 +275,7 @@ export function createGithubBackfillHandler(
                                 repository: githubRepository,
                             },
                             log,
-                            { repository }
+                            scope
                         )
                     );
                 }
@@ -295,7 +307,7 @@ export function createGithubBackfillHandler(
                             ? syncMergedPullRequest
                             : syncClosedPullRequest;
                         const result = await replay(serviceClient, event, log, {
-                            repository,
+                            ...scope,
                             stateOnly: true,
                         });
                         if (!result.skipped) {

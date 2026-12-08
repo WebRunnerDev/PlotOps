@@ -131,7 +131,7 @@ function setup(
         nowSec: () => 1_000_000,
         rateLimiter: { check: async () => ({ allowed: true }) },
     });
-    return { handler, tables };
+    return { handler, reads: service.reads, tables };
 }
 
 function userClient(options: { canEdit?: boolean } = {}) {
@@ -196,7 +196,7 @@ function setupStalePulls(options: { githubFails?: number } = {}) {
         );
         return pull ? reply(pull[1]) : openPullsFetch(url);
     }) as unknown as typeof fetch;
-    const { handler, tables } = setup({ fetchImpl });
+    const { handler, reads, tables } = setup({ fetchImpl });
     Object.assign(tables, {
         board_columns: [
             { board_id: "board-1", id: "todo", is_done: false, position: 0 },
@@ -241,7 +241,7 @@ function setupStalePulls(options: { githubFails?: number } = {}) {
             task_id: id,
         });
     }
-    return { fetchImpl, handler, tables };
+    return { fetchImpl, handler, reads, tables };
 }
 
 describe("github-backfill handler", () => {
@@ -281,6 +281,63 @@ describe("github-backfill handler", () => {
 
         expect(await second.json()).toMatchObject({ linked: 0 });
         expect(tables.activity_log).toHaveLength(2);
+    });
+
+    it("gives a second open PR from a bound branch its own Git link", async () => {
+        // Two forks opened PRs from branches named `shared`; TASK-2 holds
+        // that branch without a PR.
+        const openPulls = [11, 12].map((number) => ({
+            body: null,
+            head: { ref: "shared" },
+            html_url: `https://github.com/acme/web/pull/${number}`,
+            number,
+            title: "Fork PR",
+        }));
+        const githubFetch = github();
+        const fetchImpl = vi.fn(async (url: string) =>
+            url.includes("/repos/acme/web/pulls?")
+                ? reply(openPulls)
+                : githubFetch(url)
+        ) as unknown as typeof fetch;
+        const { handler, tables } = setup({ fetchImpl });
+        tables.task_git_links.push({
+            branch_name: "shared",
+            id: "t2-shared",
+            pr_number: null,
+            pr_state: null,
+            pr_url: null,
+            project_id: "project-1",
+            repository_id: "repo-web",
+            task_id: "t2",
+        });
+
+        await handler(request());
+
+        expect(
+            tables.task_git_links
+                .filter((row) => row.task_id === "t2")
+                .map((row) => [row.branch_name, row.pr_number])
+        ).toEqual([
+            ["shared", 11],
+            ["shared", 12],
+            ["TASK-2-api", null],
+        ]);
+    });
+
+    it("reads the Repository's Tasks once for every PR and branch it replays", async () => {
+        // One open PR and one branch to link, two stale PRs to heal.
+        const { handler, reads } = setupStalePulls();
+
+        const response = await handler(request());
+
+        expect(await response.json()).toMatchObject({ linked: 2, updated: 2 });
+        expect(
+            reads.filter(
+                (read) =>
+                    read.table === "tasks" &&
+                    read.columns.includes("task_git_links (")
+            )
+        ).toHaveLength(1);
     });
 
     // BUG-178: LMS#308 merged on GitHub, its Git link kept `open` for good.
