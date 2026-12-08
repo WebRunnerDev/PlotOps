@@ -352,6 +352,7 @@ describe("github-webhook auto-link by task key (#351)", () => {
 
     const dismiss = (taskId: string, kind: "branch" | "pr", value: string) =>
         (tables.task_git_link_dismissals ??= []).push({
+            id: `dismissal-${taskId}-${kind}-${value}`,
             kind,
             project_id: "project-1",
             repository_id: WEB.id,
@@ -939,6 +940,26 @@ describe("github-webhook candidate Tasks past the row cap (BUG-201)", () => {
             pr_number: 7,
             pr_state: "merged",
         });
+    });
+
+    it("finds the bound Task when the server caps a response below the page size", async () => {
+        // PostgREST `max_rows` set to 500: every page comes back short.
+        fake = createFakeSupabase(tables, { maxRows: 500 });
+        addFillerTasks(600);
+        addTask(tables, "task-9999", "TASK-2");
+        addLink(tables, "task-9999", WEB, { pr_number: 7, pr_state: "open" });
+
+        const result = await syncMergedPullRequest(
+            fake.client,
+            payload(WEB, { head: "feature-login", number: 7 }),
+            log
+        );
+
+        expect(result).toMatchObject({
+            skipped: false,
+            taskIds: ["task-9999"],
+        });
+        expect(status(tables, "task-9999")).toBe("done");
     });
 
     it("keeps a dismissal on page 2 from relinking the PR", async () => {

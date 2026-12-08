@@ -85,6 +85,7 @@ function seed(): Tables {
         ],
         task_git_link_dismissals: [
             {
+                id: "dismissal-t3-pr-12",
                 kind: "pr",
                 repository_id: "repo-web",
                 task_id: "t3",
@@ -331,13 +332,14 @@ describe("github-backfill handler", () => {
         const response = await handler(request());
 
         expect(await response.json()).toMatchObject({ linked: 2, updated: 2 });
+        // One load: a page of Tasks and the empty page that ends it.
         expect(
             reads.filter(
                 (read) =>
                     read.table === "tasks" &&
                     read.columns.includes("task_git_links (")
             )
-        ).toHaveLength(1);
+        ).toHaveLength(2);
     });
 
     // BUG-178: LMS#308 merged on GitHub, its Git link kept `open` for good.

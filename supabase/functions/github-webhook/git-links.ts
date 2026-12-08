@@ -116,26 +116,28 @@ export async function loadCandidateTasks(
     supabase: DatabaseClient,
     repository: RepositoryReference
 ): Promise<CandidateTask[]> {
-    const data = await selectAllPages((from, to) =>
-        supabase
+    const data = await selectAllPages((afterId) => {
+        const query = supabase
             .from("tasks")
             .select(
                 "id, board_id, status, task_key, archived_at, parent_id, task_git_links (id, branch_name, pr_number, pr_state, created_at)"
             )
             .eq("project_id", repository.project_id)
-            .eq("task_git_links.repository_id", repository.id)
+            .eq("task_git_links.repository_id", repository.id);
+        return (afterId === undefined ? query : query.gt("id", afterId))
             .order("id")
-            .range(from, to)
-    );
+            .limit(PAGE_SIZE);
+    });
 
-    const dismissals = await selectAllPages((from, to) =>
-        supabase
+    const dismissals = await selectAllPages((afterId) => {
+        const query = supabase
             .from("task_git_link_dismissals")
-            .select("task_id, kind, value")
-            .eq("repository_id", repository.id)
+            .select("id, task_id, kind, value")
+            .eq("repository_id", repository.id);
+        return (afterId === undefined ? query : query.gt("id", afterId))
             .order("id")
-            .range(from, to)
-    );
+            .limit(PAGE_SIZE);
+    });
 
     const branchesByTask = new Map<string, string[]>();
     const prsByTask = new Map<string, number[]>();
@@ -234,30 +236,36 @@ export async function writeGitLink(
     if (error) throw error;
 }
 
-/**
- * Rows per read: PostgREST's `max_rows` (`supabase/config.toml`). A page
- * shorter than this is the last one.
- */
+/** Rows per read: PostgREST's `max_rows` (`supabase/config.toml`). */
 const PAGE_SIZE = 1000;
 
 const UNIQUE_VIOLATION = "23505";
 
 /**
- * Every row of a select, read `PAGE_SIZE` at a time through `page(from, to)`
- * (inclusive bounds). The select must order by a unique column so pages
- * neither skip nor repeat rows.
+ * Every row of a select, page by page (as `fetchAllPages` in the app's
+ * `tasks-api.ts`, BUG-188). Keyset pages on the primary key: `page(afterId)`
+ * asks for up to `PAGE_SIZE` rows with an id after the last one read, in id
+ * order, so a row deleted or added mid-read never shifts another one past
+ * the cursor. Only an empty page ends the read: a short page may be the
+ * server's `max_rows`, not the end.
  */
-async function selectAllPages<Row>(
+async function selectAllPages<Row extends { id: string }>(
     page: (
-        from: number,
-        to: number
+        afterId: string | undefined
     ) => PromiseLike<{ data: null | Row[]; error: unknown }>
 ): Promise<Row[]> {
     const rows: Row[] = [];
-    for (let from = 0; ; from += PAGE_SIZE) {
-        const { data, error } = await page(from, from + PAGE_SIZE - 1);
+    let afterId: string | undefined;
+    for (;;) {
+        const { data, error } = await page(afterId);
         if (error) throw error;
-        rows.push(...(data ?? []));
-        if ((data ?? []).length < PAGE_SIZE) return rows;
+        const chunk = data ?? [];
+        const lastId = chunk.at(-1)?.id;
+        if (lastId === undefined) return rows;
+        if (afterId !== undefined && lastId <= afterId) {
+            throw new Error("Paging did not advance past its cursor");
+        }
+        rows.push(...chunk);
+        afterId = lastId;
     }
 }

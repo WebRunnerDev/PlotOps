@@ -8,7 +8,7 @@ type QueryResult = { data: unknown; error: null | { code: string } };
 
 /**
  * In-memory stand-in for the PostgREST calls sync.ts makes: select / eq /
- * gt / in / order / range / limit / maybeSingle, the embedded `task_git_links (...)`
+ * gt / in / order / limit / maybeSingle, the embedded `task_git_links (...)`
  * select, insert, update, upsert on `task_id,repository_id,pr_number`, and
  * rpc. `task_git_links` rows get an id, and a second branch-only row for the
  * same Task × Repository × branch fails with 23505 like the unique index.
@@ -47,7 +47,6 @@ export function createFakeSupabase(
         private op: "insert" | "select" | "update" | "upsert" = "select";
         private orderBy: { ascending: boolean; column: string }[] = [];
         private payload: Row = {};
-        private rangeOf: [number, number] | null = null;
         private selectColumns = "*";
         private single = false;
 
@@ -89,11 +88,6 @@ export function createFakeSupabase(
                 ascending: options.ascending ?? true,
                 column,
             });
-            return this;
-        }
-
-        range(from: number, to: number) {
-            this.rangeOf = [from, to];
             return this;
         }
 
@@ -210,10 +204,6 @@ export function createFakeSupabase(
                 });
             }
 
-            if (this.rangeOf) {
-                const [from, to] = this.rangeOf;
-                rows = rows.slice(from, to + 1);
-            }
             if (this.limitTo !== null) rows = rows.slice(0, this.limitTo);
             rows = rows.slice(0, maxRows);
 
