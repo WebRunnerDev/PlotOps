@@ -13,6 +13,7 @@ import {
     composeProjectBoard,
     getBoardSnapshot,
     invalidateBoardWorkspaceSlice,
+    invalidateTasksSlice,
     setTasksCache,
 } from "./board-query-cache";
 
@@ -133,6 +134,23 @@ describe("board workspace query cache seam", () => {
         // Cached data remains until refetch — only the labels slice is marked stale
         expect(queryClient.getQueryData(columnsKey)).toEqual(columns);
         expect(queryClient.getQueryData(tasksKey)).toMatchObject({ tasks });
+    });
+
+    it("marks the Project's 'Board holds Tasks' answers stale with the Tasks slice", async () => {
+        const queryClient = new QueryClient();
+        const hasTasksKey = taskKeys.boardHasTasks(projectId, boardId);
+        const otherProjectKey = taskKeys.boardHasTasks("proj_2", boardId);
+        queryClient.setQueryData(hasTasksKey, false);
+        queryClient.setQueryData(otherProjectKey, false);
+
+        await invalidateTasksSlice(queryClient, projectId);
+
+        expect(queryClient.getQueryState(hasTasksKey)?.isInvalidated).toBe(
+            true
+        );
+        expect(queryClient.getQueryState(otherProjectKey)?.isInvalidated).toBe(
+            false
+        );
     });
 
     it("writes optimistic Task updates into the tasks cache only", () => {

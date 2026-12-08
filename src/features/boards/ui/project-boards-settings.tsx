@@ -14,6 +14,7 @@ import type {
     UpdateBoardPatch,
 } from "@/features/boards/model/types";
 
+import { taskKeys } from "@/entities/task";
 import { resolveBoardsProvider } from "@/features/boards/api/resolve-boards-provider";
 import { parseAllowedHeadPatterns } from "@/features/boards/lib/allowed-head-patterns";
 import {
@@ -118,7 +119,7 @@ export function ProjectBoardsSettings({
         enabled: Boolean(deleteId),
         queryFn: () =>
             resolveBoardsProvider(isGuest()).boardHasTasks(deleteId!),
-        queryKey: ["board-has-tasks", deleteId],
+        queryKey: taskKeys.boardHasTasks(projectId, deleteId ?? ""),
     });
 
     const openBoard = (boardId: string) => {

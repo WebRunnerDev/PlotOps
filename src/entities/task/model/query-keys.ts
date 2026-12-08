@@ -5,6 +5,13 @@ export const taskKeys = {
     /** Active (non-archived) Tasks on a Board — not columns or Labels. */
     board: (projectId: string, boardId: string) =>
         [...taskKeys.all, "board", projectId, boardId] as const,
+    /**
+     * Whether a Board holds any Task, archived included (Board delete
+     * dialog). Beside `board`, not under it: callers read every
+     * `[..., "board", projectId]` cache as a `BoardTasksCache`.
+     */
+    boardHasTasks: (projectId: string, boardId: string) =>
+        [...taskKeys.all, "board-has-tasks", projectId, boardId] as const,
     /** A Task looked up by its key, archived included (deep link). */
     byKey: (projectId: string, taskKey: string) =>
         [...taskKeys.all, "by-key", projectId, taskKey] as const,

@@ -19,6 +19,7 @@ import {
     byNewestFirst,
     type TaskOrderColumns,
 } from "@/features/tasks/lib/task-order";
+import { invalidateBoardHasTasks } from "@/features/tasks/model/board-query-cache";
 
 export type ApplyTaskRealtimeChangesOptions = {
     /** Read Tasks again by id: one request for the whole run. */
@@ -126,6 +127,8 @@ type TaskRun = {
  * - A Git link event: patched from the payload, no request.
  * - Epics refetch only when a change can move an Epic's rollup.
  * - Drawer details refetch for the changed Task and Tasks linked to it.
+ * - Any Task event marks the Project's "does this Board hold Tasks" answers
+ *   stale (Board delete dialog): a create, move or delete may change one.
  */
 export async function applyTaskRealtimeChanges(
     queryClient: QueryClient,
@@ -301,6 +304,9 @@ export async function applyTaskRealtimeChanges(
 
     if (epicsChanged) refetchEpics(queryClient, projectId);
     invalidateDetails(queryClient, projectId, detailsIds);
+    if (changes.some((change) => change.kind === "task")) {
+        void invalidateBoardHasTasks(queryClient, projectId);
+    }
 }
 
 /**

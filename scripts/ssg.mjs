@@ -2,6 +2,8 @@
 /**
  * Post-build SSG for public routes via react-dom/server (no browser).
  * Paths must stay in sync with PLOTOPS_PUBLIC_PATHS in src/shared/config/site.ts.
+ * Pages serves each `dist/<route>/index.html` by plain file matching (`/x`
+ * gets a 308 to `/x/`), so the prerendered routes need no `_redirects` rule.
  *
  * Also writes `404.html` — the Vite shell (default title, empty #root). It is
  * the Cloudflare Pages not-found document, and `_redirects` rewrites the
