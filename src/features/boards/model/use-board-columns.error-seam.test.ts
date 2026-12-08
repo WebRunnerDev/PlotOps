@@ -1,11 +1,9 @@
-import i18next from "i18next";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 
-import boardEn from "@/app/locales/board/en.json";
-import boardRu from "@/app/locales/board/ru.json";
+import { localeTranslator } from "@/app/locales/test-translator";
 
 const dirname = path.dirname(fileURLToPath(import.meta.url));
 
@@ -13,22 +11,11 @@ function readModel(name: string) {
     return readFileSync(path.join(dirname, name), "utf8");
 }
 
-function translator(lng: "en" | "ru") {
-    const instance = i18next.createInstance();
-    void instance.init({
-        defaultNS: "board",
-        initAsync: false,
-        lng,
-        resources: { en: { board: boardEn }, ru: { board: boardRu } },
-    });
-    return (key: string) => instance.t(key);
-}
-
 /** The error toast each mutation shows, as `mutation name → locale key`. */
 const COLUMN_TOASTS = {
     addColumnMutation: "columns.addFailed",
     deleteColumnMutation: "columns.deleteFailed",
-    renameColumnMutation: "columns.renameError",
+    renameColumnMutation: "columns.renameFailed",
     reorderColumnsMutation: "columns.reorderFailed",
     setDoneColumnMutation: "columns.setDoneFailed",
 } as const;
@@ -65,20 +52,26 @@ describe("useBoardColumns mutation error seam", () => {
     });
 
     it("names each failure in EN and RU", () => {
-        const en = translator("en");
-        const ru = translator("ru");
+        const en = localeTranslator("en", "board");
+        const ru = localeTranslator("ru", "board");
 
         expect(en("columns.addFailed")).toBe("Could not add a status");
         expect(ru("columns.addFailed")).toBe("Не удалось добавить статус");
-        expect(en("columns.renameError")).toBe("Could not rename this status");
-        expect(ru("columns.renameError")).toBe(
+        expect(en("columns.renameFailed")).toBe("Could not rename this status");
+        expect(ru("columns.renameFailed")).toBe(
             "Не удалось переименовать статус"
+        );
+        expect(en("columns.renameInvalid")).toBe(
+            "Status name must be unique and not empty"
+        );
+        expect(ru("columns.renameInvalid")).toBe(
+            "Имя статуса должно быть уникальным и непустым"
         );
         expect(en("columns.setDoneFailed")).toBe(
             "Could not update the Done column"
         );
         expect(ru("columns.setDoneFailed")).toBe(
-            "Не удалось обновить Done-колонку"
+            "Не удалось обновить колонку Done"
         );
         expect(en("columns.deleteFailed")).toBe("Could not delete this status");
         expect(ru("columns.deleteFailed")).toBe("Не удалось удалить статус");

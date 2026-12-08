@@ -56,7 +56,7 @@ export function useBoardColumns(projectId: string, boardId: string) {
         mutationFn: ({ columnId, name }: { columnId: string; name: string }) =>
             boardsProvider.renameBoardColumn(boardId, columnId, name),
         onError: () => {
-            toast.error(t("columns.renameError"));
+            toast.error(t("columns.renameFailed"));
         },
         onSuccess: () => {
             invalidateBoardColumns(queryClient, projectId);

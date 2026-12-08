@@ -1,8 +1,6 @@
-import i18next from "i18next";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import boardEn from "@/app/locales/board/en.json";
-import boardRu from "@/app/locales/board/ru.json";
+import { localeTranslator } from "@/app/locales/test-translator";
 
 const toastSuccess = vi.fn();
 const toastError = vi.fn();
@@ -40,18 +38,6 @@ function parentDeleteRefused() {
     return new Error("A Parent Task cannot be deleted while Subtasks exist");
 }
 
-function translator(lng: "en" | "ru") {
-    const instance = i18next.createInstance();
-    void instance.init({
-        defaultNS: "board",
-        initAsync: false,
-        lng,
-        resources: { en: { board: boardEn }, ru: { board: boardRu } },
-    });
-    return (key: string, options?: Record<string, unknown>) =>
-        instance.t(key, options);
-}
-
 describe("toastBulkOutcome", () => {
     beforeEach(() => {
         toastSuccess.mockClear();
@@ -61,7 +47,7 @@ describe("toastBulkOutcome", () => {
 
     it("reports success when every Task went through", () => {
         toastBulkOutcome(
-            translator("en"),
+            localeTranslator("en", "board"),
             { done: ["a"], errors: new Map(), failed: [] },
             RESTORE_KEYS
         );
@@ -72,7 +58,7 @@ describe("toastBulkOutcome", () => {
     });
 
     it("reports an error for one or several Tasks when none went through", () => {
-        const en = translator("en");
+        const en = localeTranslator("en", "board");
 
         toastBulkOutcome(
             en,
@@ -94,12 +80,12 @@ describe("toastBulkOutcome", () => {
 
     it("reports the counts when some failed, in the singular for one", () => {
         toastBulkOutcome(
-            translator("en"),
+            localeTranslator("en", "board"),
             { done: ["a", "b"], errors: new Map(), failed: ["c"] },
             RESTORE_KEYS
         );
         toastBulkOutcome(
-            translator("ru"),
+            localeTranslator("ru", "board"),
             { done: ["a"], errors: new Map(), failed: ["b", "c"] },
             RESTORE_KEYS
         );
@@ -116,7 +102,7 @@ describe("toastBulkOutcome", () => {
         const refusal = new Error(
             "A Parent Task cannot be deleted while Subtasks exist"
         );
-        const en = translator("en");
+        const en = localeTranslator("en", "board");
 
         toastBulkOutcome(
             en,
@@ -171,7 +157,7 @@ describe("toastBulkOutcome", () => {
             }
         );
         toastBulkOutcome(
-            translator("en"),
+            localeTranslator("en", "board"),
             { done, errors, failed },
             DELETE_KEYS
         );
@@ -188,7 +174,7 @@ describe("toastBulkOutcome", () => {
 
     it("adds no reason when no failure was a Parent Task refusal", () => {
         toastBulkOutcome(
-            translator("en"),
+            localeTranslator("en", "board"),
             {
                 done: [],
                 errors: new Map([["a", new Error("network down")]]),
@@ -216,7 +202,7 @@ describe("toastBulkOutcome", () => {
 
         it("one refused Parent Task", () => {
             toastBulkOutcome(
-                translator("en"),
+                localeTranslator("en", "board"),
                 {
                     done: ["other"],
                     errors: new Map([["a", parentDeleteRefused()]]),
@@ -249,12 +235,22 @@ describe("toastBulkOutcome", () => {
                 failed: ["a", "b", "c", "d", "e", "other"],
             };
 
-            toastBulkOutcome(translator("en"), outcome, DELETE_KEYS, {
-                taskKey,
-            });
-            toastBulkOutcome(translator("ru"), outcome, DELETE_KEYS, {
-                taskKey,
-            });
+            toastBulkOutcome(
+                localeTranslator("en", "board"),
+                outcome,
+                DELETE_KEYS,
+                {
+                    taskKey,
+                }
+            );
+            toastBulkOutcome(
+                localeTranslator("ru", "board"),
+                outcome,
+                DELETE_KEYS,
+                {
+                    taskKey,
+                }
+            );
 
             expect(toastError).toHaveBeenNthCalledWith(
                 1,
@@ -276,7 +272,7 @@ describe("toastBulkOutcome", () => {
 
         it("a refused Parent Task whose key is unknown leaves only the reason", () => {
             toastBulkOutcome(
-                translator("en"),
+                localeTranslator("en", "board"),
                 {
                     done: [],
                     errors: new Map([["unknown", parentDeleteRefused()]]),

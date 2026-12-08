@@ -2,8 +2,8 @@
     "changes": [
         {
             "kind": "fixed",
-            "en": "The Russian interface no longer shows or reads out English text: dialog close buttons, loading spinners, error toasts on Boards, Role names in Team members, PR states, Sprint and Flow reports, and CI/CD logs are now in Russian.",
-            "ru": "Русский интерфейс больше не показывает и не озвучивает английский текст: кнопки закрытия диалогов, индикаторы загрузки, тосты об ошибках досок, названия ролей в участниках Команды, статусы PR, отчёты спринтов и потока и логи CI/CD теперь на русском."
+            "en": "In the Russian interface, dialog close buttons, loading indicators, notifications as screen readers announce them, Board and status error messages, Role names in Team members, PR states and merge options, CI/CD jobs and logs, and cycle time in the Flow report are now in Russian.",
+            "ru": "В русском интерфейсе кнопки закрытия диалогов, индикаторы загрузки, уведомления в озвучке экранного диктора, сообщения об ошибках досок и статусов, названия ролей в участниках Команды, статусы и способы слияния PR, задания и логи CI/CD и время цикла в отчёте потока теперь на русском."
         }
     ]
 }

@@ -1,24 +1,11 @@
-import i18next from "i18next";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 
-import boardEn from "@/app/locales/board/en.json";
-import boardRu from "@/app/locales/board/ru.json";
+import { localeTranslator } from "@/app/locales/test-translator";
 
 const dirname = path.dirname(fileURLToPath(import.meta.url));
-
-function translator(lng: "en" | "ru") {
-    const instance = i18next.createInstance();
-    void instance.init({
-        defaultNS: "board",
-        initAsync: false,
-        lng,
-        resources: { en: { board: boardEn }, ru: { board: boardRu } },
-    });
-    return (key: string) => instance.t(key);
-}
 
 describe("Team members show Role names, not Role keys", () => {
     const source = readFileSync(
@@ -49,8 +36,8 @@ describe("Team members show Role names, not Role keys", () => {
     });
 
     it("has a name for every Role in EN and RU", () => {
-        const en = translator("en");
-        const ru = translator("ru");
+        const en = localeTranslator("en", "board");
+        const ru = localeTranslator("ru", "board");
 
         expect(en("members.roles.admin")).toBe("Admin");
         expect(ru("members.roles.admin")).toBe("Админ");

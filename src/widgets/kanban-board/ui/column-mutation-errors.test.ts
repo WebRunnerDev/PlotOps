@@ -18,6 +18,14 @@ describe("Kanban column mutation error handling", () => {
         expect(column).toMatch(/setDeleteOpen\(false\)/);
         expect(column).toMatch(/catch\s*\{[\s\S]*return/);
     });
+
+    it("shows the validation message when renameColumn refuses the name", () => {
+        const column = readUi("kanban-column.tsx");
+
+        expect(column).toMatch(
+            /if \(!ok\) \{\s*toast\.error\(t\("columns\.renameInvalid"\)\)/
+        );
+    });
 });
 
 describe("Kanban board add-column error handling", () => {

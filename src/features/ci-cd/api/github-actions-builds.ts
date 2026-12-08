@@ -299,7 +299,9 @@ async function githubJson<T>(
  * A line the console shows in place of a log. Written in the app's language
  * (the i18next instance `src/app/i18n.ts` sets up), never GitHub's error text.
  */
-function logNotice(key: "downloadFailed" | "notReady" | "unavailable"): string {
+function logNotice(
+    key: "downloadFailed" | "notReady" | "reconnect" | "unavailable"
+): string {
     return i18next.t(`cicd.logs.${key}`, { ns: "board" });
 }
 
@@ -412,9 +414,14 @@ export const githubActionsBuilds: BuildsForProject = {
                 } else {
                     lines = [logNotice("unavailable")];
                 }
-            } catch {
+            } catch (error) {
                 if (cancelled) return;
-                lines = [logNotice("downloadFailed")];
+                const needsGitHub =
+                    error instanceof CiCdUnauthorizedError ||
+                    error instanceof CiCdMissingTokenError;
+                lines = [
+                    logNotice(needsGitHub ? "reconnect" : "downloadFailed"),
+                ];
             }
             if (job.status === "running" || job.status === "queued") {
                 stopProgress = streamLinesProgressively(lines, onLine);

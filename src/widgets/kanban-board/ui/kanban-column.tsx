@@ -165,7 +165,7 @@ export function KanbanColumn({
         try {
             const ok = await renameColumn(status, trimmed);
             if (!ok) {
-                toast.error(t("columns.renameFailed"));
+                toast.error(t("columns.renameInvalid"));
                 setDraft(name);
             }
         } catch {

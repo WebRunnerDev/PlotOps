@@ -1,27 +1,14 @@
-import i18next from "i18next";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 
-import commonEn from "@/app/locales/common/en.json";
-import commonRu from "@/app/locales/common/ru.json";
+import { localeTranslator } from "@/app/locales/test-translator";
 
 const dirname = path.dirname(fileURLToPath(import.meta.url));
 
 function read(relative: string) {
     return fs.readFileSync(path.join(dirname, relative), "utf8");
-}
-
-function translator(lng: "en" | "ru") {
-    const instance = i18next.createInstance();
-    void instance.init({
-        defaultNS: "common",
-        initAsync: false,
-        lng,
-        resources: { en: { common: commonEn }, ru: { common: commonRu } },
-    });
-    return (key: string) => instance.t(key);
 }
 
 describe("shared primitives speak the app's language", () => {
@@ -65,8 +52,8 @@ describe("shared primitives speak the app's language", () => {
     });
 
     it("says it in EN and RU", () => {
-        const en = translator("en");
-        const ru = translator("ru");
+        const en = localeTranslator("en", "common");
+        const ru = localeTranslator("ru", "common");
 
         expect(en("actions.close")).toBe("Close");
         expect(ru("actions.close")).toBe("Закрыть");

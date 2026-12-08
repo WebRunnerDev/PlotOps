@@ -1,24 +1,11 @@
-import i18next from "i18next";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 
-import boardEn from "@/app/locales/board/en.json";
-import boardRu from "@/app/locales/board/ru.json";
+import { localeTranslator } from "@/app/locales/test-translator";
 
 const dirname = path.dirname(fileURLToPath(import.meta.url));
-
-function translator(lng: "en" | "ru") {
-    const instance = i18next.createInstance();
-    void instance.init({
-        defaultNS: "board",
-        initAsync: false,
-        lng,
-        resources: { en: { board: boardEn }, ru: { board: boardRu } },
-    });
-    return instance.t;
-}
 
 describe("bulk restore where every Task fails", () => {
     it("reports the outcome through the shared bulk toast, with the restore texts", () => {
@@ -42,8 +29,8 @@ describe("bulk restore where every Task fails", () => {
     });
 
     it("counts several failed Tasks, in EN and RU", () => {
-        const en = translator("en");
-        const ru = translator("ru");
+        const en = localeTranslator("en", "board");
+        const ru = localeTranslator("ru", "board");
 
         expect(en("archive.restoreFailed")).toBe("Could not restore this task");
         expect(en("archive.restoreFailedCount", { count: 3 })).toBe(
@@ -61,8 +48,8 @@ describe("bulk restore where every Task fails", () => {
     });
 
     it("names one restored or failed Task in the singular, in EN and RU", () => {
-        const en = translator("en");
-        const ru = translator("ru");
+        const en = localeTranslator("en", "board");
+        const ru = localeTranslator("ru", "board");
 
         expect(en("archive.restoredCount", { count: 1 })).toBe(
             "Restored 1 task"
