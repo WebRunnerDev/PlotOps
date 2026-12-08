@@ -14,6 +14,7 @@ import type {
     UpdateBoardPatch,
 } from "@/features/boards/model/types";
 
+import { columnDisplayName } from "@/entities/board-column";
 import { taskKeys } from "@/entities/task";
 import { resolveBoardsProvider } from "@/features/boards/api/resolve-boards-provider";
 import { parseAllowedHeadPatterns } from "@/features/boards/lib/allowed-head-patterns";
@@ -489,15 +490,17 @@ function BoardSettingsCard({
         queryKey: boardKeys.columns(projectId, boardId),
     });
     const columns = columnsQuery.data ?? [];
+    const mergeTargetColumn = columns.find(
+        (column) => toMergeTargetValue("column", column.id) === mergeTarget
+    );
     const mergeTargetLabel =
         mergeTarget === "last_column"
             ? t("boards.mergeTargetLastColumn")
             : mergeTarget === "none"
               ? t("boards.mergeTargetNone")
-              : (columns.find(
-                    (column) =>
-                        toMergeTargetValue("column", column.id) === mergeTarget
-                )?.name ?? "…");
+              : mergeTargetColumn
+                ? columnDisplayName(mergeTargetColumn, t)
+                : "…";
 
     const dirty =
         name.trim() !== initialName ||
@@ -755,7 +758,10 @@ function BoardSettingsCard({
                                                         column.id
                                                     )}
                                                 >
-                                                    {column.name}
+                                                    {columnDisplayName(
+                                                        column,
+                                                        t
+                                                    )}
                                                 </SelectItem>
                                             ))}
                                             <SelectItem value="none">

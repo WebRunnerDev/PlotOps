@@ -12,6 +12,8 @@ import type {
     SubtaskChangeMetadata,
 } from "@/features/notifications/model/types";
 
+import { columnDisplayName } from "@/entities/board-column";
+
 export function formatNotificationContext(
     notification: Notification,
     t: TFunction<"common">
@@ -64,8 +66,8 @@ export function formatNotificationContext(
         const metadata = notification.metadata as BoardMoveMetadata;
         const fromBoard = metadata.fromBoard?.name;
         const toBoard = metadata.toBoard?.name;
-        const fromStatus = metadata.fromStatus?.name;
-        const toStatus = metadata.toStatus?.name;
+        const fromStatus = statusLabel(metadata.fromStatus, t);
+        const toStatus = statusLabel(metadata.toStatus, t);
         if (fromBoard && toBoard && fromStatus && toStatus) {
             return t("notifications.kinds.boardMoveStatusDetail", {
                 fromBoard,
@@ -157,8 +159,8 @@ export function formatNotificationContext(
     }
 
     const metadata = notification.metadata as StatusChangeMetadata;
-    const from = metadata.from?.name;
-    const to = metadata.to?.name;
+    const from = statusLabel(metadata.from, t);
+    const to = statusLabel(metadata.to, t);
     if (from && to) {
         return t("notifications.kinds.statusChangeDetail", { from, to });
     }
@@ -174,4 +176,13 @@ function priorityLabel(
         `notifications.priority.${value}` as `notifications.priority.${string}`;
     const label = t(key);
     return label === key ? value : label;
+}
+
+/** A column as the change saw it (`task_status_reference`), as shown now. */
+function statusLabel(
+    status: null | undefined | { id?: string; name?: string },
+    t: TFunction<"common">
+): string | undefined {
+    if (!status?.name) return undefined;
+    return columnDisplayName({ id: status.id ?? "", name: status.name }, t);
 }

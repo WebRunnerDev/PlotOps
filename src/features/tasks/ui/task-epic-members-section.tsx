@@ -7,6 +7,7 @@ import { toast } from "sonner";
 import type { Task } from "@/entities/task";
 import type { BoardColumn } from "@/features/boards";
 
+import { columnDisplayName } from "@/entities/board-column";
 import { useTasksUiStore } from "@/entities/task";
 import {
     boardKeys,
@@ -292,7 +293,9 @@ export function TaskEpicMembersSection({
                                         className="max-w-28 shrink-0 truncate text-meta text-muted-foreground"
                                         title={t("fields.status")}
                                     >
-                                        {column?.name ?? member.status}
+                                        {column
+                                            ? columnDisplayName(column, t)
+                                            : member.status}
                                     </span>
                                 </button>
                                 {canEdit && !isArchived ? (

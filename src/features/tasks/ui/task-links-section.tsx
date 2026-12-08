@@ -10,6 +10,7 @@ import type { Task, TaskLinkKind, TaskLinkPeer } from "@/entities/task";
 import type { BoardColumn } from "@/features/boards";
 import type { TaskDetailsState } from "@/features/tasks/lib/resolve-task-details-state";
 
+import { columnDisplayName } from "@/entities/board-column";
 import { taskKeys, useTasksUiStore } from "@/entities/task";
 import {
     boardKeys,
@@ -633,7 +634,8 @@ function LinkGroup({
                                 >
                                     {resolveLinkPeerStatusName(
                                         columnsByBoardId,
-                                        peer
+                                        peer,
+                                        t
                                     )}
                                 </span>
                             </button>
@@ -663,14 +665,15 @@ function LinkGroup({
 
 function resolveLinkPeerStatusName(
     columnsByBoardId: ReadonlyMap<string, BoardColumn[]>,
-    peer: Pick<TaskLinkPeer, "otherBoardId" | "otherStatus">
+    peer: Pick<TaskLinkPeer, "otherBoardId" | "otherStatus">,
+    t: (key: string) => string
 ): string {
     if (!peer.otherStatus) return peer.otherStatus;
     const columns = columnsByBoardId.get(peer.otherBoardId) ?? [];
-    return (
-        columns.find((column) => column.id === peer.otherStatus)?.name ??
-        peer.otherStatus
+    const column = columns.find(
+        (candidate) => candidate.id === peer.otherStatus
     );
+    return column ? columnDisplayName(column, t) : peer.otherStatus;
 }
 
 function taskLinkErrorMessage(

@@ -11,6 +11,7 @@ import { ChartYValueAxis } from "@/components/charts/chart-y-value-axis";
 import { Grid } from "@/components/charts/grid";
 import { ChartTooltip } from "@/components/charts/tooltip";
 import { XAxis } from "@/components/charts/x-axis";
+import { columnDisplayName } from "@/entities/board-column";
 import {
     flowColumnColors,
     FlowDataTable,
@@ -122,7 +123,7 @@ export function CumulativeFlowChart({ flow }: { flow: CumulativeFlow }) {
                                     shown
                                         ? "flow.legendHide"
                                         : "flow.legendShow",
-                                    { column: column.name }
+                                    { column: columnDisplayName(column, t) }
                                 )}
                                 type="button"
                             >
@@ -133,7 +134,7 @@ export function CumulativeFlowChart({ flow }: { flow: CumulativeFlow }) {
                                     outlined={!shown}
                                 />
                                 <span className={cn(!shown && "line-through")}>
-                                    {column.name}
+                                    {columnDisplayName(column, t)}
                                 </span>
                             </button>
                         </li>
@@ -188,7 +189,7 @@ export function CumulativeFlowChart({ flow }: { flow: CumulativeFlow }) {
                             rows={(point) => [
                                 ...visible.map(({ color, column, index }) => ({
                                     color,
-                                    label: column.name,
+                                    label: columnDisplayName(column, t),
                                     value: Number(
                                         point[`${COUNT_KEY}${index}`] ?? 0
                                     ),
@@ -242,7 +243,7 @@ function CumulativeFlowTable({
                         >
                             <span className="inline-flex items-center gap-1.5">
                                 <LegendSwatch color={colors[index]!} />
-                                {column.name}
+                                {columnDisplayName(column, t)}
                             </span>
                         </th>
                     ))}

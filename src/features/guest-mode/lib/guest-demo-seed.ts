@@ -103,8 +103,8 @@ export const GUEST_DEMO_SEED: GuestSandbox = {
                 changes: [
                     {
                         field: "status",
-                        from: { name: "To Do" },
-                        to: { name: "In Progress" },
+                        from: { id: "todo", name: "To Do" },
+                        to: { id: "in_progress", name: "In Progress" },
                     },
                 ],
             },
@@ -154,8 +154,8 @@ export const GUEST_DEMO_SEED: GuestSandbox = {
                 changes: [
                     {
                         field: "status",
-                        from: { name: "In Review" },
-                        to: { name: "Done" },
+                        from: { id: "in_review", name: "In Review" },
+                        to: { id: "done", name: "Done" },
                     },
                 ],
             },
@@ -188,8 +188,8 @@ export const GUEST_DEMO_SEED: GuestSandbox = {
                 changes: [
                     {
                         field: "status",
-                        from: { name: "In Progress" },
-                        to: { name: "In Review" },
+                        from: { id: "in_progress", name: "In Progress" },
+                        to: { id: "in_review", name: "In Review" },
                     },
                 ],
             },
@@ -457,8 +457,8 @@ export const GUEST_DEMO_SEED: GuestSandbox = {
             kind: "status_change",
             metadata: {
                 actor: { id: GUEST_SEED_ACTOR_ID, name: "Demo Guest" },
-                from: "todo",
-                to: "in_progress",
+                from: { id: "todo", name: "To Do" },
+                to: { id: "in_progress", name: "In Progress" },
             },
             projectId: PROJ_GIT_ID,
             readAt: "2026-08-04T14:00:00.000Z",

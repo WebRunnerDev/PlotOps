@@ -20,6 +20,7 @@ import { useTranslation } from "react-i18next";
 import type { ProjectEpic, Task, TaskEstimate } from "@/entities/task";
 import type { ProjectLabel } from "@/features/labels";
 
+import { columnDisplayName } from "@/entities/board-column";
 import { TaskLabelChips } from "@/features/labels/ui";
 import { BacklogEstimatePicker } from "@/features/sprints/ui/backlog-estimate-picker";
 import {
@@ -178,10 +179,10 @@ export function SprintTaskTable({
     const statusNameById = useMemo(() => {
         const map = new Map<string, string>();
         for (const column of boardColumns) {
-            map.set(column.id, column.name);
+            map.set(column.id, columnDisplayName(column, t));
         }
         return map;
-    }, [boardColumns]);
+    }, [boardColumns, t]);
 
     const canOpenTask = Boolean(onOpenTask);
 
