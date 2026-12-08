@@ -1,0 +1,9 @@
+{
+    "changes": [
+        {
+            "kind": "fixed",
+            "en": "The Description field on a Task and in Project settings is named in your interface language until you rename it.",
+            "ru": "Поле «Описание» в задаче и в настройках проекта называется на языке интерфейса, пока вы его не переименуете."
+        }
+    ]
+}

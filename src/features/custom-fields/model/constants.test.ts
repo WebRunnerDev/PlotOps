@@ -4,6 +4,7 @@ import type { ProjectCustomField } from "@/features/custom-fields/model/types";
 
 import {
     countCapCustomFields,
+    customFieldDisplayName,
     filterCustomFieldsForTaskType,
     isDescriptionCustomField,
     sortCustomFieldsByPosition,
@@ -68,5 +69,40 @@ describe("system field helpers", () => {
     it("identifies Description and excludes it from the cap", () => {
         expect(isDescriptionCustomField(fields[0]!)).toBe(true);
         expect(countCapCustomFields(fields)).toBe(3);
+    });
+});
+
+describe("customFieldDisplayName (BUG-310)", () => {
+    const description = fields[0]!;
+    const notes = fields[2]!;
+
+    it("shows Description's default name in the UI language", () => {
+        expect(customFieldDisplayName(description, "Описание")).toBe(
+            "Описание"
+        );
+        expect(
+            customFieldDisplayName(
+                { ...description, name: "description" },
+                "Описание"
+            )
+        ).toBe("Описание");
+    });
+
+    it("keeps the name someone gave Description", () => {
+        expect(
+            customFieldDisplayName(
+                { ...description, name: "Brief" },
+                "Описание"
+            )
+        ).toBe("Brief");
+    });
+
+    it("keeps the name of a field that is not Description", () => {
+        expect(
+            customFieldDisplayName(
+                { ...notes, name: "Description" },
+                "Описание"
+            )
+        ).toBe("Description");
     });
 });

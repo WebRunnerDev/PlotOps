@@ -12,6 +12,7 @@ import type {
 
 import {
     CUSTOM_FIELD_VALUE_MAX_LENGTH,
+    customFieldDisplayName,
     filterCustomFieldsForTaskType,
     isDescriptionCustomField,
     sortCustomFieldsByPosition,
@@ -92,7 +93,14 @@ export function TaskCustomFieldsSection({
         return (
             <DescriptionEditor
                 description={description}
-                label={descriptionField?.name ?? t("fields.description")}
+                label={
+                    descriptionField
+                        ? customFieldDisplayName(
+                              descriptionField,
+                              t("fields.description")
+                          )
+                        : t("fields.description")
+                }
                 taskId={taskId}
             />
         );
@@ -121,7 +129,10 @@ export function TaskCustomFieldsSection({
                     <DescriptionEditor
                         description={description}
                         key={field.id}
-                        label={field.name}
+                        label={customFieldDisplayName(
+                            field,
+                            t("fields.description")
+                        )}
                         taskId={taskId}
                     />
                 ) : (
