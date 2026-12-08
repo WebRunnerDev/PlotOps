@@ -1,5 +1,22 @@
 [
     {
+        "id": "v1-6-0",
+        "version": "1.6.0",
+        "date": "2026-12-08",
+        "changes": [
+            {
+                "kind": "improved",
+                "en": "When GitHub is disconnected, you can reconnect it right from the Task drawer, the account menu or CI/CD, and come back to the same page.",
+                "ru": "Если GitHub отключился, его можно переподключить прямо из карточки задачи, меню аккаунта или CI/CD и вернуться на ту же страницу."
+            },
+            {
+                "kind": "fixed",
+                "en": "An account that signs in with Google now links GitHub from the Projects screens instead of signing in with GitHub.",
+                "ru": "Аккаунт с входом через Google теперь привязывает GitHub на экранах проектов, а не входит через GitHub."
+            }
+        ]
+    },
+    {
         "id": "v1-5-1",
         "version": "1.5.1",
         "date": "2026-12-07",
