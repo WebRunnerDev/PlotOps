@@ -13,6 +13,14 @@ const template = readFileSync(
     "utf8"
 );
 
+/** The `Cache-Control` value every matching rule in `source` sets for `pathname`. */
+function cacheControlFor(source: string, pathname: string) {
+    return parseHeadersFile(source)
+        .filter((rule) => rule.pattern.test(pathname))
+        .flatMap((rule) => rule.headers)
+        .find(([name]) => name === "Cache-Control")?.[1];
+}
+
 function cspOf(source: string): string {
     const [rule] = parseHeadersFile(source);
     const csp = rule?.headers.find(
@@ -99,6 +107,15 @@ describe("public/_headers", () => {
         expect(csp).toContain(
             "report-uri https://abc.supabase.co/functions/v1/csp-report"
         );
+    });
+
+    it("caches hashed /assets/* for a year and leaves HTML to revalidate", () => {
+        expect(cacheControlFor(rendered, "/assets/index-Bx3k9Qz1.js")).toBe(
+            "public, max-age=31536000, immutable"
+        );
+        expect(cacheControlFor(rendered, "/")).toBeUndefined();
+        expect(cacheControlFor(rendered, "/sign-in/")).toBeUndefined();
+        expect(cacheControlFor(rendered, "/head-boot.js")).toBeUndefined();
     });
 
     it("keeps each header on one line within the Pages value limit", () => {
