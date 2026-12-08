@@ -257,11 +257,22 @@ Project was the collaboration boundary. Owner = `projects.owner_id`. Members: Ad
 
 ```
 src/
-  app/        # bootstrap, router, global styles, i18n
-  routes/     # TanStack Router file-based routes
-  features/   # user-facing features (auth, tasks, git-integration, ci-cd, …)
-  shared/     # api, ui kit, lib utilities
+  app/        # bootstrap, router, providers, global styles, i18n
+  routes/     # TanStack Router file-based routes; compose widgets and features
+  widgets/    # page blocks composed from features (kanban-board, main-layout, top-bar, …)
+  features/   # user-facing features (auth, tasks, sprints, git-integration, ci-cd, …)
+  entities/   # domain types and caches shared below every feature (task)
+  shared/     # api, ui kit (shadcn), config, lib utilities
+  components/ # vendored chart primitives (stock formatting, outside the layers)
 ```
+
+Imports point down: `app`/`routes` → `widgets` → `features` → `entities` →
+`shared`. ESLint (`eslint.config.js`) enforces it: `shared` imports no slice,
+`entities` import only `shared`, `features` import neither `widgets` nor
+`routes`, and features import only features on a lower `FEATURE_LAYERS` rank.
+Another slice is imported only through its public API (`@/features/x`,
+`@/features/x/ui`, `@/entities/x`). The reasoning is in
+[ADR 0009](adr/0009-split-tasks-feature-modules.md).
 
 ### Environment
 
