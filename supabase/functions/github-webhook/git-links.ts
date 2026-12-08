@@ -347,6 +347,7 @@ const UNIQUE_VIOLATION = "23505";
  * id order, so a row deleted or added mid-read never shifts another one past
  * the cursor. Only an empty page ends the read: a short page may be the
  * server's `max_rows`, not the end. `query` makes a fresh builder per page.
+ * Same contract as `fetchAllPages`: change both together.
  */
 async function selectAllPages<Row extends { id: string }>(
     query: () => KeysetQuery<Row>

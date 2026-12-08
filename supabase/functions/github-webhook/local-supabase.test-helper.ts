@@ -14,7 +14,8 @@ export type LocalTeam = {
 
 /**
  * Integration tests run against a real local Supabase (PostgREST +
- * Postgres), never the fake. `npm run test:integration` reads its URL and
+ * Postgres), never the fake. CI's stack is fresh: roles have only what
+ * migrations grant (see `supabase/config.toml`, `auto_expose_new_tables`). `npm run test:integration` reads its URL and
  * keys from the environment:
  *
  *     eval "$(npx supabase status -o env)"

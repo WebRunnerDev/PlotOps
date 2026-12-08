@@ -1,3 +1,11 @@
+/**
+ * GitHub PR and branch events → Git links and Task moves, across every
+ * Team's Repository of one GitHub repository (ADR 0035, BUG-201).
+ *
+ * Reads: decide where an event runs with one narrow query (`findHolds`),
+ * then read full candidate Tasks only for the Repositories that run. Do not
+ * read every Repository's Tasks to answer a question one indexed query can.
+ */
 import type { DatabaseClient } from "../_shared/database-client.ts";
 
 import {
