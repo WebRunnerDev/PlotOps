@@ -66,34 +66,40 @@ export async function findRepositories(
 }
 
 /**
- * Project Tasks shaped for `matchTasks`, with their Git links to
+ * Every Project Task shaped for `matchTasks`, with its Git links to
  * `repository` (oldest first) and the branches / PRs people unlinked from
- * the Task in that Repository.
+ * the Task in that Repository. Both reads are paged past PostgREST's
+ * `max_rows`: a Task missing from the list lets another Task with the same
+ * branch or key take its PR.
  */
 export async function loadCandidateTasks(
     supabase: DatabaseClient,
     repository: RepositoryReference
 ): Promise<CandidateTask[]> {
-    const { data, error } = await supabase
-        .from("tasks")
-        .select(
-            "id, board_id, status, task_key, archived_at, parent_id, task_git_links (id, branch_name, pr_number, pr_state, created_at)"
-        )
-        .eq("project_id", repository.project_id)
-        .eq("task_git_links.repository_id", repository.id);
+    const data = await selectAllPages((from, to) =>
+        supabase
+            .from("tasks")
+            .select(
+                "id, board_id, status, task_key, archived_at, parent_id, task_git_links (id, branch_name, pr_number, pr_state, created_at)"
+            )
+            .eq("project_id", repository.project_id)
+            .eq("task_git_links.repository_id", repository.id)
+            .order("id")
+            .range(from, to)
+    );
 
-    if (error) throw error;
-
-    const { data: dismissals, error: dismissalsError } = await supabase
-        .from("task_git_link_dismissals")
-        .select("task_id, kind, value")
-        .eq("repository_id", repository.id);
-
-    if (dismissalsError) throw dismissalsError;
+    const dismissals = await selectAllPages((from, to) =>
+        supabase
+            .from("task_git_link_dismissals")
+            .select("task_id, kind, value")
+            .eq("repository_id", repository.id)
+            .order("id")
+            .range(from, to)
+    );
 
     const branchesByTask = new Map<string, string[]>();
     const prsByTask = new Map<string, number[]>();
-    for (const row of dismissals ?? []) {
+    for (const row of dismissals) {
         if (row.kind === "branch") {
             branchesByTask.set(row.task_id, [
                 ...(branchesByTask.get(row.task_id) ?? []),
@@ -107,7 +113,7 @@ export async function loadCandidateTasks(
         }
     }
 
-    return (data ?? []).map(({ task_git_links: links, ...task }) => ({
+    return data.map(({ task_git_links: links, ...task }) => ({
         ...task,
         dismissed_branches: branchesByTask.get(task.id) ?? [],
         dismissed_prs: prsByTask.get(task.id) ?? [],
@@ -188,4 +194,30 @@ export async function writeGitLink(
     if (error) throw error;
 }
 
+/**
+ * Rows per read: PostgREST's `max_rows` (`supabase/config.toml`). A page
+ * shorter than this is the last one.
+ */
+const PAGE_SIZE = 1000;
+
 const UNIQUE_VIOLATION = "23505";
+
+/**
+ * Every row of a select, read `PAGE_SIZE` at a time through `page(from, to)`
+ * (inclusive bounds). The select must order by a unique column so pages
+ * neither skip nor repeat rows.
+ */
+async function selectAllPages<Row>(
+    page: (
+        from: number,
+        to: number
+    ) => PromiseLike<{ data: null | Row[]; error: unknown }>
+): Promise<Row[]> {
+    const rows: Row[] = [];
+    for (let from = 0; ; from += PAGE_SIZE) {
+        const { data, error } = await page(from, from + PAGE_SIZE - 1);
+        if (error) throw error;
+        rows.push(...(data ?? []));
+        if ((data ?? []).length < PAGE_SIZE) return rows;
+    }
+}

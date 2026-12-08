@@ -6,17 +6,25 @@ type QueryResult = { data: unknown; error: null | { code: string } };
 
 /**
  * In-memory stand-in for the PostgREST calls sync.ts makes: select / eq /
- * order / limit / maybeSingle, the embedded `task_git_links (...)` select,
- * insert, update, upsert on `task_id,repository_id,pr_number`, and rpc.
- * `task_git_links` rows get an id, and a second branch-only row for the same
- * Task × Repository × branch fails with 23505 like the unique index.
+ * order / range / limit / maybeSingle, the embedded `task_git_links (...)`
+ * select, insert, update, upsert on `task_id,repository_id,pr_number`, and
+ * rpc. `task_git_links` rows get an id, and a second branch-only row for the
+ * same Task × Repository × branch fails with 23505 like the unique index.
+ * A select returns at most `maxRows` rows (PostgREST `max_rows`, 1000 in
+ * `supabase/config.toml`), so an unpaged read past it loses rows as in prod.
  * `failUpdate` makes an `update` on the rows it picks fail, like a DB error.
+ * `reads` lists every select, in order.
  */
 export function createFakeSupabase(
     tables: Tables,
-    options: { failUpdate?: (table: string, row: Row) => boolean } = {}
+    options: {
+        failUpdate?: (table: string, row: Row) => boolean;
+        maxRows?: number;
+    } = {}
 ) {
+    const maxRows = options.maxRows ?? 1000;
     const rpcCalls: { args: Row; name: string }[] = [];
+    const reads: { columns: string; table: string }[] = [];
     let nextLinkId = 1;
     const withLinkDefaults = (table: string, payload: Row): Row =>
         table === "task_git_links"
@@ -34,8 +42,9 @@ export function createFakeSupabase(
         private filters: [string, unknown][] = [];
         private limitTo: null | number = null;
         private op: "insert" | "select" | "update" | "upsert" = "select";
-        private orderBy: null | { ascending: boolean; column: string } = null;
+        private orderBy: { ascending: boolean; column: string }[] = [];
         private payload: Row = {};
+        private rangeOf: [number, number] | null = null;
         private selectColumns = "*";
         private single = false;
 
@@ -62,8 +71,16 @@ export function createFakeSupabase(
             return this;
         }
 
-        order(column: string, options: { ascending: boolean }) {
-            this.orderBy = { ascending: options.ascending, column };
+        order(column: string, options: { ascending?: boolean } = {}) {
+            this.orderBy.push({
+                ascending: options.ascending ?? true,
+                column,
+            });
+            return this;
+        }
+
+        range(from: number, to: number) {
+            this.rangeOf = [from, to];
             return this;
         }
 
@@ -143,6 +160,7 @@ export function createFakeSupabase(
                 return { data: null, error: null };
             }
 
+            reads.push({ columns: this.selectColumns, table: this.table });
             let rows = this.rows().map((row) => ({ ...row }));
 
             if (this.selectColumns.includes("task_git_links (")) {
@@ -162,16 +180,22 @@ export function createFakeSupabase(
                 }));
             }
 
-            if (this.orderBy) {
-                const { ascending, column } = this.orderBy;
-                rows.sort(
-                    (a, b) =>
-                        ((a[column] as number) - (b[column] as number)) *
-                        (ascending ? 1 : -1)
-                );
+            if (this.orderBy.length > 0) {
+                rows.sort((a, b) => {
+                    for (const { ascending, column } of this.orderBy) {
+                        const order = compare(a[column], b[column]);
+                        if (order !== 0) return ascending ? order : -order;
+                    }
+                    return 0;
+                });
             }
 
+            if (this.rangeOf) {
+                const [from, to] = this.rangeOf;
+                rows = rows.slice(from, to + 1);
+            }
             if (this.limitTo !== null) rows = rows.slice(0, this.limitTo);
+            rows = rows.slice(0, maxRows);
 
             return {
                 data: this.single ? (rows[0] ?? null) : rows,
@@ -188,5 +212,13 @@ export function createFakeSupabase(
         },
     };
 
-    return { client: client as unknown as DatabaseClient, rpcCalls };
+    return { client: client as unknown as DatabaseClient, reads, rpcCalls };
+}
+
+function compare(a: unknown, b: unknown): number {
+    if (typeof a === "number" && typeof b === "number") return a - b;
+    const left = String(a);
+    const right = String(b);
+    if (left === right) return 0;
+    return left < right ? -1 : 1;
 }

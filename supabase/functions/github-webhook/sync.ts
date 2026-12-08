@@ -17,6 +17,7 @@ import {
     type BoardColumnRow,
     type CandidateTask,
     type GitLinkBinding,
+    type GitReferenceEvent,
     matchTasks,
     planGitLinkBinding,
     type TaskMatch,
@@ -40,11 +41,14 @@ export type CreateBranchPayload = {
 };
 
 /**
- * `repository` limits the run to one Repository (backfill of one Project).
+ * `repository` limits the run to one Repository (backfill of one Project);
+ * `candidates` are that Repository's Tasks as `loadCandidateTasks` returned
+ * them, so a backfill reads them once rather than once per PR and branch.
  * `stateOnly` replays a missed merge / close: only Tasks bound to the PR by
  * number take its state, and no Task changes column (BUG-178).
  */
 export type SyncOptions = {
+    candidates?: CandidateTask[];
     repository?: RepositoryReference;
     stateOnly?: boolean;
 };
@@ -120,10 +124,8 @@ type PullRequestPayload = {
     };
 };
 
-/** What `forEachRepository` needs to resolve and log a delivery. */
-type RepositoryEvent = {
-    prNumber?: number;
-    ref?: string;
+/** What `forEachRepository` needs to resolve, match and log a delivery. */
+type RepositoryEvent = GitReferenceEvent & {
     repoFullName: null | string;
     repoId: number;
 };
@@ -150,6 +152,8 @@ type Move = {
     position: number;
     to: { id: string; name: string };
 };
+
+const NO_TASK: SyncResult = { ok: true, reason: "no_task", skipped: true };
 
 /** PostgREST errors are plain objects, not `Error`s — keep their message. */
 export function describeError(error: unknown): string {
@@ -201,7 +205,7 @@ export async function syncCreatedBranch(
     }
 
     const event: RepositoryEvent = {
-        ref: branchName,
+        headRef: branchName,
         repoFullName: payload.repository?.full_name ?? null,
         repoId,
     };
@@ -211,13 +215,8 @@ export async function syncCreatedBranch(
         event,
         log,
         options,
-        async (repository) => {
-            const matches = matchTasks(
-                await loadCandidateTasks(supabase, repository),
-                { headRef: branchName }
-            );
-
-            return applyEach(matches, log, async (match) => {
+        (repository, matches) =>
+            applyEach(matches, log, async (match) => {
                 const binding = planGitLinkBinding(match, {
                     headRef: branchName,
                 });
@@ -272,8 +271,7 @@ export async function syncCreatedBranch(
                     taskId: task.id,
                     taskIds: [task.id],
                 };
-            });
-        }
+            })
     );
 }
 
@@ -297,8 +295,20 @@ export async function syncMergedPullRequest(
         return { ok: true, reason: "not_merged_pr", skipped: true };
     }
 
-    return forEachRepository(supabase, event, log, options, (repository) =>
-        syncMergedInRepository(supabase, event, repository, log, options)
+    return forEachRepository(
+        supabase,
+        event,
+        log,
+        options,
+        (repository, matches) =>
+            syncMergedInRepository(
+                supabase,
+                event,
+                repository,
+                matches,
+                log,
+                options
+            )
     );
 }
 
@@ -334,11 +344,8 @@ export async function syncReopenedPullRequest(
 }
 
 /**
- * Run `apply` for each match in turn. Skipped when every match skipped (the
- * first skip reason wins); otherwise the first change, listing every Task
- * changed. One Task's failure does not stop the others: each is logged, and
- * the first is rethrown after the rest are applied, so the delivery still
- * fails and a redelivery (which skips the Tasks already synced) can finish it.
+ * Run `apply` for each match in turn (see `runEach`), logging each Task that
+ * failed.
  */
 async function applyEach(
     matches: TaskMatch[],
@@ -346,36 +353,16 @@ async function applyEach(
     apply: (match: TaskMatch) => Promise<SyncResult>
 ): Promise<SyncResult> {
     if (matches.length === 0) {
-        return { ok: true, reason: "no_task", skipped: true };
+        return NO_TASK;
     }
 
-    const results: SyncResult[] = [];
-    const failures: unknown[] = [];
-    for (const match of matches) {
-        try {
-            results.push(await apply(match));
-        } catch (error) {
-            log({
-                error: describeError(error),
-                reason: "task_sync_failed",
-                taskId: match.task.id,
-            });
-            failures.push(error);
-        }
-    }
-    if (failures.length > 0) {
-        throw failures[0];
-    }
-
-    const changed = results.flatMap((result) =>
-        result.skipped ? [] : [result]
+    return runEach(matches, apply, (match, error) =>
+        log({
+            error: describeError(error),
+            reason: "task_sync_failed",
+            taskId: match.task.id,
+        })
     );
-    const [first] = changed;
-    if (!first) {
-        return results[0]!;
-    }
-
-    return { ...first, taskIds: changed.map((result) => result.taskId) };
 }
 
 /**
@@ -509,14 +496,22 @@ async function applyPrEvent(
 
 /**
  * Resolve Repository first (ADR 0035): the GitHub repo id maps to at most one
- * Repository per Team; try each until one holds a matching Task.
+ * Repository per Team, and their task keys and branch names may collide.
+ * So a PR bound to a Task (a Git link holds its number) in any of them is
+ * applied only to the Tasks bound to it, in every Repository that has one.
+ * Only when no Repository holds the PR, or for a pushed branch, does
+ * branch / task-key matching run: Repository by Repository, until one holds
+ * a matching Task.
  */
 async function forEachRepository(
     supabase: DatabaseClient,
     event: RepositoryEvent,
     log: Log,
     options: SyncOptions,
-    run: (repository: RepositoryReference) => Promise<SyncResult>
+    run: (
+        repository: RepositoryReference,
+        matches: TaskMatch[]
+    ) => Promise<SyncResult>
 ): Promise<SyncResult> {
     const repositories = options.repository
         ? [options.repository]
@@ -531,8 +526,36 @@ async function forEachRepository(
         return { ok: true, reason: "no_project", skipped: true };
     }
 
+    const matched: { matches: TaskMatch[]; repository: RepositoryReference }[] =
+        [];
     for (const repository of repositories) {
-        const result = await run(repository);
+        const candidates =
+            options.repository && options.candidates
+                ? options.candidates
+                : await loadCandidateTasks(supabase, repository);
+        matched.push({
+            matches: replayableMatches(matchTasks(candidates, event), options),
+            repository,
+        });
+    }
+
+    const bound = matched.flatMap(({ matches, repository }) => {
+        const boundMatches = matches.filter((match) => match.by === "pr");
+        return boundMatches.length > 0
+            ? [{ matches: boundMatches, repository }]
+            : [];
+    });
+    if (bound.length > 0) {
+        return runEach(
+            bound,
+            ({ matches, repository }) => run(repository, matches),
+            // `applyEach` already logged the Task that failed.
+            () => {}
+        );
+    }
+
+    for (const { matches, repository } of matched) {
+        const result = await run(repository, matches);
         if (!result.skipped || result.reason !== "no_task") {
             return result;
         }
@@ -540,12 +563,12 @@ async function forEachRepository(
 
     log({
         ...(event.prNumber === undefined
-            ? { ref: event.ref }
+            ? { ref: event.headRef }
             : { pr: event.prNumber }),
         reason: "no_task",
         repo: event.repoFullName,
     });
-    return { ok: true, reason: "no_task", skipped: true };
+    return NO_TASK;
 }
 
 /**
@@ -657,18 +680,51 @@ function replayableMatches(
         : matches;
 }
 
+/**
+ * Run `apply` for each item in turn. Skipped when every item skipped (the
+ * first skip reason wins); otherwise the first change, listing every Task
+ * changed. One item's failure does not stop the others: `onFailure` sees
+ * each, and the first is rethrown after the rest ran, so the delivery still
+ * fails and a redelivery (which skips the Tasks already synced) can finish it.
+ */
+async function runEach<Item>(
+    items: Item[],
+    apply: (item: Item) => Promise<SyncResult>,
+    onFailure: (item: Item, error: unknown) => void
+): Promise<SyncResult> {
+    const results: SyncResult[] = [];
+    const failures: unknown[] = [];
+    for (const item of items) {
+        try {
+            results.push(await apply(item));
+        } catch (error) {
+            onFailure(item, error);
+            failures.push(error);
+        }
+    }
+    if (failures.length > 0) {
+        throw failures[0];
+    }
+
+    const changed = results.flatMap((result) =>
+        result.skipped ? [] : [result]
+    );
+    const [first] = changed;
+    if (!first) {
+        return results[0] ?? NO_TASK;
+    }
+
+    return { ...first, taskIds: changed.flatMap((result) => result.taskIds) };
+}
+
 async function syncMergedInRepository(
     supabase: DatabaseClient,
     event: PullRequestEvent,
     repository: RepositoryReference,
+    matches: TaskMatch[],
     log: Log,
     options: SyncOptions
 ): Promise<SyncResult> {
-    const matches = replayableMatches(
-        matchTasks(await loadCandidateTasks(supabase, repository), event),
-        options
-    );
-
     return applyEach(matches, log, async (match) => {
         const binding = planGitLinkBinding(match, event);
         if (binding === "dismissed") {
@@ -732,16 +788,8 @@ async function syncPrState(
         event,
         log,
         options,
-        async (repository) => {
-            const matches = replayableMatches(
-                matchTasks(
-                    await loadCandidateTasks(supabase, repository),
-                    event
-                ),
-                options
-            );
-
-            return applyEach(matches, log, async (match) => {
+        (repository, matches) =>
+            applyEach(matches, log, async (match) => {
                 const plan = sync.plan(match, {
                     headRef: event.headRef,
                     prHtmlUrl: event.prHtmlUrl,
@@ -763,7 +811,6 @@ async function syncPrState(
                     repository,
                     syncedReason: sync.syncedReason,
                 });
-            });
-        }
+            })
     );
 }
