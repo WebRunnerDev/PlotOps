@@ -58,7 +58,7 @@ describe("github-webhook delivery against local Supabase", () => {
         fixture = await createLocalFixture(supabase, 1);
         [team] = fixture.teams;
         // The Project's first Task: TASK-1.
-        [taskId] = await insertTasks(supabase, team, 1);
+        [taskId] = await insertTasks(fixture.owner, team, 1);
     });
 
     afterAll(async () => {

@@ -2,11 +2,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import type { DatabaseClient } from "../_shared/database-client.ts";
 
-import {
-    findHoldElsewhere,
-    findRepositoriesOfGithubRepos,
-    loadCandidateTasks,
-} from "./git-links";
+import { findHolds, findRepositories, loadCandidateTasks } from "./git-links";
 import {
     createLocalClient,
     createLocalFixture,
@@ -29,7 +25,7 @@ describe("git-links against local Supabase: candidate Tasks past max_rows", () =
     beforeAll(async () => {
         fixture = await createLocalFixture(supabase, 1);
         [team] = fixture.teams;
-        taskIds = await insertTasks(supabase, team, TASK_COUNT);
+        taskIds = await insertTasks(fixture.owner, team, TASK_COUNT);
         const { error } = await supabase
             .from("task_git_link_dismissals")
             .insert(
@@ -70,7 +66,6 @@ describe("git-links against local Supabase: candidate Tasks past max_rows", () =
     });
 
     it("loses no row when a Task read on page 1 is deleted before page 2", async () => {
-        const plain = createLocalClient();
         let pages = 0;
         let deletedId: string | undefined;
         // After the first page of Tasks arrives, delete its first Task: an
@@ -83,7 +78,7 @@ describe("git-links against local Supabase: candidate Tasks past max_rows", () =
                     id: string;
                 }[];
                 deletedId = page[0].id;
-                await deleteTask(plain, deletedId);
+                await deleteTask(fixture.owner, deletedId);
             }
             return response;
         };
@@ -112,7 +107,7 @@ describe("git-links against local Supabase: other Teams holding a PR or branch",
     beforeAll(async () => {
         fixture = await createLocalFixture(supabase, 2);
         [teamA, teamB] = fixture.teams;
-        [teamBTaskId] = await insertTasks(supabase, teamB, 1);
+        [teamBTaskId] = await insertTasks(fixture.owner, teamB, 1);
     });
 
     afterAll(async () => {
@@ -120,7 +115,7 @@ describe("git-links against local Supabase: other Teams holding a PR or branch",
     });
 
     it("lists every Team's Repository of the GitHub repository", async () => {
-        const repositories = await findRepositoriesOfGithubRepos(supabase, [
+        const repositories = await findRepositories(supabase, [
             fixture.githubRepoId,
         ]);
 
@@ -133,45 +128,41 @@ describe("git-links against local Supabase: other Teams holding a PR or branch",
         const branch = 'feat/a,b.(c)"d';
         await insertLink(supabase, teamB, teamBTaskId, { branch_name: branch });
 
-        await expect(
-            findHoldElsewhere(
-                supabase,
-                [teamB.repository],
-                { headRef: branch, prNumber: 41 },
-                { branch: true }
-            )
-        ).resolves.toBe("branch");
-        await expect(
-            findHoldElsewhere(
-                supabase,
-                [teamB.repository],
-                { headRef: "feat/a", prNumber: 41 },
-                { branch: true }
-            )
-        ).resolves.toBeUndefined();
+        const repositoryIds = [teamA.repository.id, teamB.repository.id];
+
+        expect(
+            await findHolds(supabase, repositoryIds, {
+                headRef: branch,
+                prNumber: 41,
+            })
+        ).toEqual(new Map([[teamB.repository.id, "branch"]]));
+        expect(
+            await findHolds(supabase, repositoryIds, {
+                headRef: "feat/a",
+                prNumber: 41,
+            })
+        ).toEqual(new Map());
     });
 
     it("counts a PR held only by an archived Task", async () => {
-        const [archivedId] = await insertTasks(supabase, teamB, 1);
+        const [archivedId] = await insertTasks(fixture.owner, teamB, 1);
         await insertLink(supabase, teamB, archivedId, {
             branch_name: "spike",
             pr_number: 42,
             pr_state: "open",
         });
-        await archiveTask(supabase, archivedId);
+        await archiveTask(fixture.owner, archivedId);
 
-        await expect(
-            findHoldElsewhere(
-                supabase,
-                [teamB.repository],
-                { headRef: "other", prNumber: 42 },
-                { branch: false }
-            )
-        ).resolves.toBe("pr");
+        expect(
+            await findHolds(supabase, [teamB.repository.id], {
+                headRef: "other",
+                prNumber: 42,
+            })
+        ).toEqual(new Map([[teamB.repository.id, "pr"]]));
     });
 });
 
-describe("sync against local Supabase: precedence across Teams (BUG-201)", () => {
+describe("sync against local Supabase: precedence across Teams", () => {
     const supabase = createLocalClient();
     let fixture: Awaited<ReturnType<typeof createLocalFixture>>;
     let teamA: LocalTeam;
@@ -201,8 +192,8 @@ describe("sync against local Supabase: precedence across Teams (BUG-201)", () =>
         fixture = await createLocalFixture(supabase, 2);
         [teamA, teamB] = fixture.teams;
         // Each Project's first Task is its TASK-1.
-        [teamATaskId] = await insertTasks(supabase, teamA, 1);
-        [teamBTaskId] = await insertTasks(supabase, teamB, 1);
+        [teamATaskId] = await insertTasks(fixture.owner, teamA, 1);
+        [teamBTaskId] = await insertTasks(fixture.owner, teamB, 1);
     });
 
     afterAll(async () => {
@@ -244,14 +235,14 @@ describe("sync against local Supabase: precedence across Teams (BUG-201)", () =>
 
     it("keeps a PR held only by an archived Task from another Team's key match", async () => {
         // Both Projects' second Task is TASK-2; Team B's holds PR 8, archived.
-        [teamATask2Id] = await insertTasks(supabase, teamA, 1);
-        const [archivedId] = await insertTasks(supabase, teamB, 1);
+        [teamATask2Id] = await insertTasks(fixture.owner, teamA, 1);
+        const [archivedId] = await insertTasks(fixture.owner, teamB, 1);
         await insertLink(supabase, teamB, archivedId, {
             branch_name: "TASK-2-signup",
             pr_number: 8,
             pr_state: "open",
         });
-        await archiveTask(supabase, archivedId);
+        await archiveTask(fixture.owner, archivedId);
 
         const result = await syncMergedPullRequest(
             supabase,
@@ -286,6 +277,10 @@ describe("sync against local Supabase: precedence across Teams (BUG-201)", () =>
             ignoreLog,
             {
                 scope: {
+                    candidates: await loadCandidateTasks(
+                        supabase,
+                        teamA.repository
+                    ),
                     repository: teamA.repository,
                     siblings: [teamB.repository],
                 },
@@ -300,17 +295,17 @@ describe("sync against local Supabase: precedence across Teams (BUG-201)", () =>
     });
 });
 
-async function archiveTask(supabase: DatabaseClient, taskId: string) {
-    const { error } = await supabase
-        .from("tasks")
-        .update({ archived_at: new Date().toISOString() })
-        .eq("id", taskId);
+/** Archive as the app does: `owner` is the fixture's signed-in user. */
+async function archiveTask(owner: DatabaseClient, taskId: string) {
+    const { error } = await owner.rpc("archive_tasks", {
+        p_task_ids: [taskId],
+    });
     if (error) throw error;
 }
 
-async function deleteTask(supabase: DatabaseClient, taskId: string) {
-    await archiveTask(supabase, taskId);
-    const { error } = await supabase.from("tasks").delete().eq("id", taskId);
+async function deleteTask(owner: DatabaseClient, taskId: string) {
+    await archiveTask(owner, taskId);
+    const { error } = await owner.from("tasks").delete().eq("id", taskId);
     if (error) throw error;
 }
 
