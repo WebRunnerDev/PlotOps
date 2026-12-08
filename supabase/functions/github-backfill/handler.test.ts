@@ -5,6 +5,7 @@ import type { DatabaseClient } from "../_shared/database-client.ts";
 
 import {
     createFakeSupabase,
+    type FakeRead,
     type Tables,
 } from "../github-webhook/fake-supabase.test-helper";
 import { createGithubBackfillHandler } from "./handler";
@@ -65,6 +66,15 @@ function github(options: { installed?: boolean } = {}) {
     }) as unknown as typeof fetch;
 }
 
+/** Reads asking other Teams' Repositories for the PR number or branch. */
+function holdReads(reads: FakeRead[]) {
+    return reads.filter(
+        (read) =>
+            read.table === "task_git_links" &&
+            read.columns.includes("branch_name")
+    );
+}
+
 function request(body?: unknown): Request {
     return new Request("https://edge.test/github-backfill", {
         body: JSON.stringify(body ?? { projectId: PROJECT_ID }),
@@ -85,6 +95,7 @@ function seed(): Tables {
         ],
         task_git_link_dismissals: [
             {
+                id: "dismissal-t3-pr-12",
                 kind: "pr",
                 repository_id: "repo-web",
                 task_id: "t3",
@@ -131,7 +142,7 @@ function setup(
         nowSec: () => 1_000_000,
         rateLimiter: { check: async () => ({ allowed: true }) },
     });
-    return { handler, tables };
+    return { handler, reads: service.reads, tables };
 }
 
 function userClient(options: { canEdit?: boolean } = {}) {
@@ -196,7 +207,7 @@ function setupStalePulls(options: { githubFails?: number } = {}) {
         );
         return pull ? reply(pull[1]) : openPullsFetch(url);
     }) as unknown as typeof fetch;
-    const { handler, tables } = setup({ fetchImpl });
+    const { handler, reads, tables } = setup({ fetchImpl });
     Object.assign(tables, {
         board_columns: [
             { board_id: "board-1", id: "todo", is_done: false, position: 0 },
@@ -241,7 +252,7 @@ function setupStalePulls(options: { githubFails?: number } = {}) {
             task_id: id,
         });
     }
-    return { fetchImpl, handler, tables };
+    return { fetchImpl, handler, reads, tables };
 }
 
 describe("github-backfill handler", () => {
@@ -281,6 +292,157 @@ describe("github-backfill handler", () => {
 
         expect(await second.json()).toMatchObject({ linked: 0 });
         expect(tables.activity_log).toHaveLength(2);
+    });
+
+    it("gives a second open PR from a bound branch its own Git link", async () => {
+        // Two forks opened PRs from branches named `shared`; TASK-2 holds
+        // that branch without a PR.
+        const openPulls = [11, 12].map((number) => ({
+            body: null,
+            head: { ref: "shared" },
+            html_url: `https://github.com/acme/web/pull/${number}`,
+            number,
+            title: "Fork PR",
+        }));
+        const githubFetch = github();
+        const fetchImpl = vi.fn(async (url: string) =>
+            url.includes("/repos/acme/web/pulls?")
+                ? reply(openPulls)
+                : githubFetch(url)
+        ) as unknown as typeof fetch;
+        const { handler, tables } = setup({ fetchImpl });
+        tables.task_git_links.push({
+            branch_name: "shared",
+            id: "t2-shared",
+            pr_number: null,
+            pr_state: null,
+            pr_url: null,
+            project_id: "project-1",
+            repository_id: "repo-web",
+            task_id: "t2",
+        });
+
+        await handler(request());
+
+        expect(
+            tables.task_git_links
+                .filter((row) => row.task_id === "t2")
+                .map((row) => [row.branch_name, row.pr_number])
+        ).toEqual([
+            ["shared", 11],
+            ["shared", 12],
+            ["TASK-2-api", null],
+        ]);
+    });
+
+    it("reads no Tasks again for fork PRs from one head that name no key and change nothing", async () => {
+        // Three forks opened PRs from branches named `patch-1`; TASK-2
+        // already holds each of them, open.
+        const openPulls = [21, 22, 23].map((number) => ({
+            body: null,
+            head: { ref: "patch-1" },
+            html_url: `https://github.com/acme/web/pull/${number}`,
+            number,
+            title: "Fix typo",
+        }));
+        const githubFetch = github();
+        const fetchImpl = vi.fn(async (url: string) =>
+            url.includes("/repos/acme/web/pulls?")
+                ? reply(openPulls)
+                : githubFetch(url)
+        ) as unknown as typeof fetch;
+        const { handler, reads, tables } = setup({ fetchImpl });
+        for (const pull of openPulls) {
+            tables.task_git_links.push({
+                branch_name: "patch-1",
+                id: `t2-pr-${pull.number}`,
+                pr_number: pull.number,
+                pr_state: "open",
+                pr_url: pull.html_url,
+                project_id: "project-1",
+                repository_id: "repo-web",
+                task_id: "t2",
+            });
+        }
+
+        await handler(request());
+
+        // One load: a page of Tasks and the empty page that ends it.
+        expect(
+            reads.filter(
+                (read) =>
+                    read.table === "tasks" &&
+                    read.columns.includes("task_git_links (")
+            )
+        ).toHaveLength(2);
+    });
+
+    it("reads the Repository's Tasks once for all the PRs and branches it replays", async () => {
+        // One open PR and one branch to link, two stale PRs to heal.
+        const { handler, reads } = setupStalePulls();
+
+        const response = await handler(request());
+
+        expect(await response.json()).toMatchObject({ linked: 2, updated: 2 });
+        const taskReads = reads.filter(
+            (read) =>
+                read.table === "tasks" &&
+                read.columns.includes("task_git_links (")
+        );
+        // One load: a page of Tasks and the empty page that ends it. Then
+        // only the Task the PR replay linked is read again.
+        expect(
+            taskReads.filter((read) => !read.filters.includes("in id"))
+        ).toHaveLength(2);
+        expect(
+            taskReads.filter((read) => read.filters.includes("in id"))
+        ).toHaveLength(1);
+    });
+
+    it("looks up other Teams' Repositories once per backfill, and nothing per PR in a single-Team Project", async () => {
+        // Two open PRs and a branch matched by task key: each would need the
+        // other-Teams check if there were other Teams.
+        const { handler, reads } = setup();
+
+        const response = await handler(request());
+
+        expect(await response.json()).toMatchObject({ linked: 2 });
+        expect(
+            reads.filter((read) => read.table === "project_repositories")
+        ).toHaveLength(1);
+        // No hold query: no other Team's Repository to ask.
+        expect(holdReads(reads)).toEqual([]);
+    });
+
+    it("leaves a PR another Team's Repository holds to it, asking once per PR", async () => {
+        const { handler, reads, tables } = setup();
+        tables.project_repositories.push({
+            github_repo_id: 101,
+            id: "repo-web-team-2",
+            project_id: "project-2",
+        });
+        // Team 2's own task holds PR 11.
+        tables.task_git_links.push({
+            branch_name: "fix-login",
+            id: "team-2-link",
+            pr_number: 11,
+            pr_state: "open",
+            pr_url: null,
+            project_id: "project-2",
+            repository_id: "repo-web-team-2",
+            task_id: "team-2-task",
+        });
+
+        const response = await handler(request());
+
+        // Only branch TASK-2-api: PR 11 stays with Team 2.
+        expect(await response.json()).toMatchObject({ linked: 1 });
+        expect(linkOf(tables, "t1")).toBeUndefined();
+        expect(
+            reads.filter((read) => read.table === "project_repositories")
+        ).toHaveLength(1);
+        // PR 11, PR 12 (matched by key, then dismissed) and branch TASK-2-api.
+        expect(holdReads(reads)).toHaveLength(3);
     });
 
     // BUG-178: LMS#308 merged on GitHub, its Git link kept `open` for good.

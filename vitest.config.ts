@@ -1,5 +1,5 @@
 import path from "node:path";
-import { defineConfig } from "vitest/config";
+import { configDefaults, defineConfig } from "vitest/config";
 
 export default defineConfig({
     resolve: {
@@ -9,6 +9,8 @@ export default defineConfig({
     },
     test: {
         environment: "node",
+        // Need a running local Supabase: `npm run test:integration`.
+        exclude: [...configDefaults.exclude, "**/*.integration.test.ts"],
         include: [
             "src/**/*.test.ts",
             "supabase/functions/**/*.test.ts",
