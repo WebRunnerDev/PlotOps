@@ -342,6 +342,64 @@ describe("github-backfill handler", () => {
         ).toHaveLength(2);
     });
 
+    it("looks up other Teams' Repositories once per backfill, and nothing per PR in a single-Team Project", async () => {
+        // Two open PRs and a branch matched by task key: each would need the
+        // other-Teams check if there were other Teams.
+        const { handler, reads } = setup();
+
+        const response = await handler(request());
+
+        expect(await response.json()).toMatchObject({ linked: 2 });
+        expect(
+            reads.filter((read) => read.table === "project_repositories")
+        ).toHaveLength(1);
+        // No Git link read beyond the Tasks' own (`fetchTaskGitLinks`).
+        expect(
+            reads.filter(
+                (read) =>
+                    read.table === "task_git_links" &&
+                    !read.columns.includes("repository_id")
+            )
+        ).toEqual([]);
+    });
+
+    it("leaves a PR another Team's Repository holds to it, asking once per PR", async () => {
+        const { handler, reads, tables } = setup();
+        tables.project_repositories.push({
+            github_repo_id: 101,
+            id: "repo-web-team-2",
+            project_id: "project-2",
+        });
+        // Team 2's own task holds PR 11.
+        tables.task_git_links.push({
+            branch_name: "fix-login",
+            id: "team-2-link",
+            pr_number: 11,
+            pr_state: "open",
+            pr_url: null,
+            project_id: "project-2",
+            repository_id: "repo-web-team-2",
+            task_id: "team-2-task",
+        });
+
+        const response = await handler(request());
+
+        // Only branch TASK-2-api: PR 11 stays with Team 2.
+        expect(await response.json()).toMatchObject({ linked: 1 });
+        expect(linkOf(tables, "t1")).toBeUndefined();
+        expect(
+            reads.filter((read) => read.table === "project_repositories")
+        ).toHaveLength(1);
+        // PR 11, PR 12 (matched by key, then dismissed) and branch TASK-2-api.
+        expect(
+            reads.filter(
+                (read) =>
+                    read.table === "task_git_links" &&
+                    !read.columns.includes("repository_id")
+            )
+        ).toHaveLength(3);
+    });
+
     // BUG-178: LMS#308 merged on GitHub, its Git link kept `open` for good.
     it("brings a Git link stored open up to GitHub's merged or closed state", async () => {
         const { handler, tables } = setupStalePulls();

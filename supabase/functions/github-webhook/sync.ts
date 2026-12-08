@@ -70,10 +70,15 @@ export type SyncResult =
           taskIds: string[];
       };
 
-/** One Repository to run in, with its Tasks when the caller already read them. */
+/**
+ * One Repository to run in, with its Tasks when the caller already read them,
+ * and `siblings`: the other Teams' Repositories of the same GitHub repository
+ * (looked up when absent), which may hold the PR or branch more strongly.
+ */
 export type SyncScope = {
     candidates?: CandidateTask[];
     repository: RepositoryReference;
+    siblings?: RepositoryReference[];
 };
 
 type Log = (fields: Record<string, unknown>) => void;
@@ -525,6 +530,16 @@ async function applyPrEvent(
     };
 }
 
+/** Other Teams' Repositories of the GitHub repository than `scope`'s. */
+async function findSiblings(
+    supabase: DatabaseClient,
+    githubRepoId: number,
+    scope: SyncScope
+): Promise<RepositoryReference[]> {
+    const repositories = await findRepositories(supabase, githubRepoId);
+    return repositories.filter((other) => other.id !== scope.repository.id);
+}
+
 /**
  * Resolve Repository first (ADR 0035): the GitHub repo id maps to at most one
  * Repository per Team, and their task keys and branch names may collide.
@@ -600,14 +615,9 @@ async function forEachRepository(
         strongest !== "pr" &&
         matched.some(({ matches }) => matches.length > 0)
     ) {
-        const { repository } = options.scope;
-        const sameGithubRepository = await findRepositories(
-            supabase,
-            event.repoId
-        );
-        const siblings = sameGithubRepository.filter(
-            (other) => other.id !== repository.id
-        );
+        const siblings =
+            options.scope.siblings ??
+            (await findSiblings(supabase, event.repoId, options.scope));
         const elsewhere = await findHoldElsewhere(supabase, siblings, event, {
             branch: strongest === undefined,
         });

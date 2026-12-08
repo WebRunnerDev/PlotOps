@@ -133,6 +133,25 @@ export async function findRepositories(
 }
 
 /**
+ * Every Repository linked to these GitHub repository ids, in any Team: a
+ * backfill reads them once and gives each Repository its siblings (other
+ * Teams' Repositories of the same GitHub repository) for `findHoldElsewhere`.
+ */
+export async function findRepositoriesOfGithubRepos(
+    supabase: DatabaseClient,
+    githubRepoIds: number[]
+): Promise<(RepositoryReference & { github_repo_id: number })[]> {
+    if (githubRepoIds.length === 0) return [];
+    const { data, error } = await supabase
+        .from("project_repositories")
+        .select("id, project_id, github_repo_id")
+        .in("github_repo_id", githubRepoIds);
+
+    if (error) throw error;
+    return data ?? [];
+}
+
+/**
  * Every Project Task shaped for `matchTasks`, with its Git links to
  * `repository` (oldest first) and the branches / PRs people unlinked from
  * the Task in that Repository. Both reads are paged past PostgREST's
