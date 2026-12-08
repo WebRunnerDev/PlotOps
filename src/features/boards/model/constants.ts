@@ -7,7 +7,7 @@ import type { BoardColumn, BoardDefaultTaskType } from "./types";
  * the UI shows them through `columnDisplayName`.
  */
 export const DEFAULT_KANBAN_COLUMNS: BoardColumn[] = DEFAULT_BOARD_COLUMNS.map(
-    ({ id, name }) => ({ id, isDone: id === "done", name })
+    ({ id, isDone, name }) => ({ id, isDone, name })
 );
 
 export const KANBAN_COLUMNS = DEFAULT_KANBAN_COLUMNS;

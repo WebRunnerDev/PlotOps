@@ -14,7 +14,7 @@ import { toast } from "sonner";
 
 import type { ProjectLabel } from "@/features/labels";
 
-import { columnDisplayName } from "@/entities/board-column";
+import { columnDisplayName, columnRenameTarget } from "@/entities/board-column";
 import { type Task, taskKeys, type TaskStatus } from "@/entities/task";
 import { useBoardColumns } from "@/features/boards";
 import { useProjectAccess } from "@/features/projects";
@@ -160,17 +160,15 @@ export function KanbanColumn({
     const columnTaskIds = tasks.map((columnTask) => columnTask.id);
 
     const commitRename = async () => {
-        const trimmed = draft.trim();
-        // Unchanged text keeps the stored name, so a default column stays
-        // translated instead of being saved under its translated name.
-        if (!trimmed || trimmed === label || trimmed === name) {
+        const nextName = columnRenameTarget(draft, { id: status, name }, t);
+        if (nextName === undefined) {
             setDraft(label);
             setIsEditing(false);
             return;
         }
 
         try {
-            const ok = await renameColumn(status, trimmed);
+            const ok = await renameColumn(status, nextName);
             if (!ok) {
                 toast.error(t("columns.renameInvalid"));
                 setDraft(label);

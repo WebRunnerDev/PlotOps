@@ -7,6 +7,7 @@ import { toast } from "sonner";
 
 import type { BoardColumn } from "@/features/boards/model/types";
 
+import { isColumnNameTaken } from "@/entities/board-column";
 import { orderColumnsByIds } from "@/features/boards/api/board-mappers";
 import { resolveBoardsProvider } from "@/features/boards/api/resolve-boards-provider";
 import { invalidateBoardColumns } from "@/features/boards/model/invalidate-boards";
@@ -196,12 +197,7 @@ export function useBoardColumns(projectId: string, boardId: string) {
         renameColumn: async (columnId: string, name: string) => {
             const trimmed = name.trim();
             if (!trimmed) return false;
-            const duplicate = columns.some(
-                (column) =>
-                    column.id !== columnId &&
-                    column.name.trim().toLowerCase() === trimmed.toLowerCase()
-            );
-            if (duplicate) return false;
+            if (isColumnNameTaken(trimmed, columnId, columns, t)) return false;
             await renameColumnMutation.mutateAsync({
                 columnId,
                 name: trimmed,

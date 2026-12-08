@@ -7,7 +7,7 @@ import type {
     TaskActivityField,
 } from "@/entities/task";
 
-import { columnDisplayName } from "@/entities/board-column";
+import { statusReferenceLabel } from "@/entities/board-column";
 import { useTaskActivity } from "@/features/tasks/model/use-task-activity";
 import { Avatar, AvatarFallback, AvatarImage } from "@/shared/shadcn/ui/avatar";
 import {
@@ -311,8 +311,8 @@ function formatChangeSummary(change: TaskActivityChange, t: Translate): string {
             return t("activity.change.fromTo", { field: fieldLabel, from, to });
         }
         case "status": {
-            const from = statusLabel(change.from, t) ?? none;
-            const to = statusLabel(change.to, t) ?? none;
+            const from = statusReferenceLabel(change.from, t) ?? none;
+            const to = statusReferenceLabel(change.to, t) ?? none;
             return t("activity.change.fromTo", { field: fieldLabel, from, to });
         }
         case "subtask": {
@@ -379,15 +379,4 @@ function initials(name: string) {
         return `${parts[0]?.[0] ?? ""}${parts[1]?.[0] ?? ""}`.toUpperCase();
     }
     return name.slice(0, 2).toUpperCase();
-}
-
-/** A column as the change saw it (`task_status_reference`), as shown now. */
-function statusLabel(value: unknown, t: Translate): string | undefined {
-    const named = asNamed(value);
-    if (!named) return undefined;
-    const id = (value as { id?: unknown }).id;
-    return columnDisplayName(
-        { id: typeof id === "string" ? id : "", name: named.name },
-        t
-    );
 }
