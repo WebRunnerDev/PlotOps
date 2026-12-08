@@ -7,7 +7,13 @@
         "reload": "Reload page"
     },
     "actions": {
-        "cancel": "Cancel"
+        "cancel": "Cancel",
+        "close": "Close"
+    },
+    "loading": "Loading",
+    "toasts": {
+        "region": "Notifications",
+        "dismiss": "Dismiss notification"
     },
     "en": "English",
     "guest": {

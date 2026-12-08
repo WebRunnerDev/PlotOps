@@ -14,6 +14,7 @@ import { toast } from "sonner";
 
 import type { ProjectLabel } from "@/features/labels";
 
+import { columnDisplayName, columnRenameTarget } from "@/entities/board-column";
 import { type Task, taskKeys, type TaskStatus } from "@/entities/task";
 import { useBoardColumns } from "@/features/boards";
 import { useProjectAccess } from "@/features/projects";
@@ -114,8 +115,11 @@ export function KanbanColumn({
             id: columnTaskDropId(status),
         });
 
+    // Shown everywhere in this column; rename starts from it too, so a default
+    // column reads the same in the header and the input (column-display-name.ts).
+    const label = columnDisplayName({ id: status, name }, t);
     const [isEditing, setIsEditing] = useState(startEditing);
-    const [draft, setDraft] = useState(name);
+    const [draft, setDraft] = useState(label);
     const [deleteOpen, setDeleteOpen] = useState(false);
     const inputReference = useRef<HTMLInputElement>(null);
     const skipBlurCommit = useRef(false);
@@ -127,17 +131,18 @@ export function KanbanColumn({
     const [moveTo, setMoveTo] = useState<TaskStatus | undefined>(
         otherColumns[0]?.id
     );
-    const moveToColumnName = otherColumns.find(
-        (column) => column.id === moveTo
-    )?.name;
+    const moveToColumn = otherColumns.find((column) => column.id === moveTo);
+    const moveToColumnName = moveToColumn
+        ? columnDisplayName(moveToColumn, t)
+        : undefined;
 
     useEffect(() => {
         if (startEditing) setIsEditing(true);
     }, [startEditing]);
 
     useEffect(() => {
-        if (!isEditing) setDraft(name);
-    }, [isEditing, name]);
+        if (!isEditing) setDraft(label);
+    }, [isEditing, label]);
 
     useEffect(() => {
         if (!isEditing) return;
@@ -155,21 +160,21 @@ export function KanbanColumn({
     const columnTaskIds = tasks.map((columnTask) => columnTask.id);
 
     const commitRename = async () => {
-        const trimmed = draft.trim();
-        if (!trimmed || trimmed === name) {
-            setDraft(name);
+        const nextName = columnRenameTarget(draft, { id: status, name }, t);
+        if (nextName === undefined) {
+            setDraft(label);
             setIsEditing(false);
             return;
         }
 
         try {
-            const ok = await renameColumn(status, trimmed);
+            const ok = await renameColumn(status, nextName);
             if (!ok) {
-                toast.error(t("columns.renameFailed"));
-                setDraft(name);
+                toast.error(t("columns.renameInvalid"));
+                setDraft(label);
             }
         } catch {
-            setDraft(name);
+            setDraft(label);
         }
         setIsEditing(false);
     };
@@ -188,7 +193,7 @@ export function KanbanColumn({
             toast.success(
                 isDone
                     ? t("columns.doneCleared")
-                    : t("columns.doneMarked", { name })
+                    : t("columns.doneMarked", { name: label })
             );
         } catch {
             // Toast comes from useBoardColumns onError.
@@ -225,12 +230,10 @@ export function KanbanColumn({
             movedCount > 0
                 ? t("columns.deletedWithMove", {
                       count: movedCount,
-                      name,
-                      target:
-                          otherColumns.find((column) => column.id === moveTo)
-                              ?.name ?? "",
+                      name: label,
+                      target: moveToColumnName ?? "",
                   })
-                : t("columns.deleted", { name })
+                : t("columns.deleted", { name: label })
         );
     };
 
@@ -294,7 +297,7 @@ export function KanbanColumn({
                                 if (event.key === "Escape") {
                                     event.preventDefault();
                                     skipBlurCommit.current = true;
-                                    setDraft(name);
+                                    setDraft(label);
                                     setIsEditing(false);
                                 }
                             }}
@@ -307,11 +310,11 @@ export function KanbanColumn({
                             onClick={() => setIsEditing(true)}
                             type="button"
                         >
-                            {name}
+                            {label}
                         </button>
                     ) : (
                         <span className="min-w-0 flex-1 truncate px-1 py-0.5 text-left text-meta font-medium">
-                            {name}
+                            {label}
                         </span>
                     )}
                     <span className="ml-auto shrink-0 text-meta text-muted-foreground/70 tabular-nums">
@@ -420,7 +423,7 @@ export function KanbanColumn({
                 <AlertDialogContent className="sm:max-w-sm" size="sm">
                     <AlertDialogHeader>
                         <AlertDialogTitle>
-                            {t("columns.deleteTitle", { name })}
+                            {t("columns.deleteTitle", { name: label })}
                         </AlertDialogTitle>
                         <AlertDialogDescription>
                             {tasks.length > 0
@@ -455,7 +458,7 @@ export function KanbanColumn({
                                         key={column.id}
                                         value={column.id}
                                     >
-                                        {column.name}
+                                        {columnDisplayName(column, t)}
                                     </SelectItem>
                                 ))}
                             </SelectContent>

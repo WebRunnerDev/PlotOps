@@ -14,6 +14,7 @@ import type {
     UpdateBoardPatch,
 } from "@/features/boards/model/types";
 
+import { columnDisplayName } from "@/entities/board-column";
 import { taskKeys } from "@/entities/task";
 import { resolveBoardsProvider } from "@/features/boards/api/resolve-boards-provider";
 import { parseAllowedHeadPatterns } from "@/features/boards/lib/allowed-head-patterns";
@@ -25,6 +26,7 @@ import {
     summarizeBaseBranches,
     toBaseBranchDraft,
 } from "@/features/boards/lib/base-branch-draft";
+import { boardDeleteErrorMessage } from "@/features/boards/lib/board-delete-error";
 import { BOARD_DEFAULT_TASK_TYPES } from "@/features/boards/model/constants";
 import { boardKeys } from "@/features/boards/model/query-keys";
 import {
@@ -369,11 +371,12 @@ export function ProjectBoardsSettings({
                                             await deleteBoard(boardId);
                                             toast.success(t("boards.deleted"));
                                         } catch (error) {
-                                            const message =
-                                                error instanceof Error
-                                                    ? error.message
-                                                    : t("boards.deleteFailed");
-                                            toast.error(message);
+                                            toast.error(
+                                                boardDeleteErrorMessage(
+                                                    t,
+                                                    error
+                                                )
+                                            );
                                         } finally {
                                             setDeleteId(null);
                                         }
@@ -487,15 +490,17 @@ function BoardSettingsCard({
         queryKey: boardKeys.columns(projectId, boardId),
     });
     const columns = columnsQuery.data ?? [];
+    const mergeTargetColumn = columns.find(
+        (column) => toMergeTargetValue("column", column.id) === mergeTarget
+    );
     const mergeTargetLabel =
         mergeTarget === "last_column"
             ? t("boards.mergeTargetLastColumn")
             : mergeTarget === "none"
               ? t("boards.mergeTargetNone")
-              : (columns.find(
-                    (column) =>
-                        toMergeTargetValue("column", column.id) === mergeTarget
-                )?.name ?? "…");
+              : mergeTargetColumn
+                ? columnDisplayName(mergeTargetColumn, t)
+                : "…";
 
     const dirty =
         name.trim() !== initialName ||
@@ -753,7 +758,10 @@ function BoardSettingsCard({
                                                         column.id
                                                     )}
                                                 >
-                                                    {column.name}
+                                                    {columnDisplayName(
+                                                        column,
+                                                        t
+                                                    )}
                                                 </SelectItem>
                                             ))}
                                             <SelectItem value="none">

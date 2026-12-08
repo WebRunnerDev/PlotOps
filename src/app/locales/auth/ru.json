@@ -115,7 +115,7 @@
         "disconnectConfirmDescriptionGitHub": "Войти через {{provider}} не получится, пока вы не подключите его снова. PlotOps также потеряет доступ к GitHub: репозитории, pull request и CI не загрузятся, пока вы снова не подключите GitHub.",
         "disconnectConfirm": "Отключить",
         "disconnectCancel": "Отмена",
-        "profileDescription": "Как вас видят участники проектов. Username (handle) остаётся отдельно.",
+        "profileDescription": "Как вас видят участники проектов. Имя пользователя остаётся отдельно.",
         "profileTitle": "Профиль",
         "githubIntegration": {
             "connectedAccountsHint": "Способы входа настраиваются в разделе «Подключённые аккаунты».",
@@ -141,7 +141,7 @@
         "save": "Сохранить",
         "saved": "Профиль обновлён",
         "saving": "Сохранение...",
-        "usernameHint": "Handle из GitHub, Google или регистрации — здесь не меняется."
+        "usernameHint": "Берётся из GitHub, Google или регистрации — здесь не меняется."
     },
     "signIn": "Войти",
     "signInLoading": "Вход...",
@@ -155,7 +155,7 @@
     "signUpPanel": "Создать аккаунт PlotOps",
     "signUpSubtitle": "GitHub, Google или email — email нужен для приглашений без GitHub",
     "signUpTitle": "Создать аккаунт PlotOps",
-    "username": "Username",
+    "username": "Имя пользователя",
     "marketing": {
         "eyebrow": "Git-native трекер проектов",
         "title": "От доски к пайплайну",

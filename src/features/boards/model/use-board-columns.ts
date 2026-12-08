@@ -2,10 +2,12 @@ import type { RealtimeChannel } from "@supabase/supabase-js";
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef } from "react";
+import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 
 import type { BoardColumn } from "@/features/boards/model/types";
 
+import { isColumnNameTaken } from "@/entities/board-column";
 import { orderColumnsByIds } from "@/features/boards/api/board-mappers";
 import { resolveBoardsProvider } from "@/features/boards/api/resolve-boards-provider";
 import { invalidateBoardColumns } from "@/features/boards/model/invalidate-boards";
@@ -20,6 +22,7 @@ const columnChannels = new Map<
 >();
 
 export function useBoardColumns(projectId: string, boardId: string) {
+    const { t } = useTranslation("board");
     const queryClient = useQueryClient();
     const dragGestureColumnsReference = useRef<BoardColumn[] | null>(null);
     const guest = isGuest();
@@ -43,7 +46,7 @@ export function useBoardColumns(projectId: string, boardId: string) {
         mutationFn: (name: string) =>
             boardsProvider.createBoardColumn(projectId, boardId, name),
         onError: () => {
-            toast.error("Failed to add column");
+            toast.error(t("columns.addFailed"));
         },
         onSuccess: () => {
             invalidateBoardColumns(queryClient, projectId);
@@ -54,7 +57,7 @@ export function useBoardColumns(projectId: string, boardId: string) {
         mutationFn: ({ columnId, name }: { columnId: string; name: string }) =>
             boardsProvider.renameBoardColumn(boardId, columnId, name),
         onError: () => {
-            toast.error("Failed to rename column");
+            toast.error(t("columns.renameFailed"));
         },
         onSuccess: () => {
             invalidateBoardColumns(queryClient, projectId);
@@ -65,7 +68,7 @@ export function useBoardColumns(projectId: string, boardId: string) {
         mutationFn: (columnId: null | string) =>
             boardsProvider.setBoardDoneColumn(boardId, columnId),
         onError: () => {
-            toast.error("Failed to update Done column");
+            toast.error(t("columns.setDoneFailed"));
         },
         onSuccess: () => {
             invalidateBoardColumns(queryClient, projectId);
@@ -81,7 +84,7 @@ export function useBoardColumns(projectId: string, boardId: string) {
             moveTasksTo?: string;
         }) => boardsProvider.deleteBoardColumn(boardId, columnId, moveTasksTo),
         onError: () => {
-            toast.error("Failed to delete column");
+            toast.error(t("columns.deleteFailed"));
         },
         onSuccess: () => {
             invalidateBoardColumns(queryClient, projectId);
@@ -92,7 +95,7 @@ export function useBoardColumns(projectId: string, boardId: string) {
         mutationFn: (columnIds: string[]) =>
             boardsProvider.reorderBoardColumns(boardId, columnIds),
         onError: () => {
-            toast.error("Failed to reorder columns");
+            toast.error(t("columns.reorderFailed"));
         },
         onSettled: () => {
             invalidateBoardColumns(queryClient, projectId);
@@ -194,12 +197,7 @@ export function useBoardColumns(projectId: string, boardId: string) {
         renameColumn: async (columnId: string, name: string) => {
             const trimmed = name.trim();
             if (!trimmed) return false;
-            const duplicate = columns.some(
-                (column) =>
-                    column.id !== columnId &&
-                    column.name.trim().toLowerCase() === trimmed.toLowerCase()
-            );
-            if (duplicate) return false;
+            if (isColumnNameTaken(trimmed, columnId, columns, t)) return false;
             await renameColumnMutation.mutateAsync({
                 columnId,
                 name: trimmed,

@@ -12,6 +12,8 @@ import type {
     SubtaskChangeMetadata,
 } from "@/features/notifications/model/types";
 
+import { statusReferenceLabel } from "@/entities/board-column";
+
 export function formatNotificationContext(
     notification: Notification,
     t: TFunction<"common">
@@ -64,8 +66,8 @@ export function formatNotificationContext(
         const metadata = notification.metadata as BoardMoveMetadata;
         const fromBoard = metadata.fromBoard?.name;
         const toBoard = metadata.toBoard?.name;
-        const fromStatus = metadata.fromStatus?.name;
-        const toStatus = metadata.toStatus?.name;
+        const fromStatus = statusReferenceLabel(metadata.fromStatus, t);
+        const toStatus = statusReferenceLabel(metadata.toStatus, t);
         if (fromBoard && toBoard && fromStatus && toStatus) {
             return t("notifications.kinds.boardMoveStatusDetail", {
                 fromBoard,
@@ -157,8 +159,8 @@ export function formatNotificationContext(
     }
 
     const metadata = notification.metadata as StatusChangeMetadata;
-    const from = metadata.from?.name;
-    const to = metadata.to?.name;
+    const from = statusReferenceLabel(metadata.from, t);
+    const to = statusReferenceLabel(metadata.to, t);
     if (from && to) {
         return t("notifications.kinds.statusChangeDetail", { from, to });
     }

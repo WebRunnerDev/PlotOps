@@ -2,6 +2,7 @@ import { Link } from "@tanstack/react-router";
 import { Calendar, User } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
+import { columnDisplayName } from "@/entities/board-column";
 import { type TeamTask } from "@/entities/task";
 import {
     formatDeadline,
@@ -76,7 +77,10 @@ export function TeamTaskRow({ task }: TeamTaskRowProperties) {
                 </span>
                 <span className="min-w-0">
                     <span className="inline-block max-w-full truncate border border-border bg-muted px-1.5 py-0.5 align-middle text-foreground">
-                        {task.statusName}
+                        {columnDisplayName(
+                            { id: task.status, name: task.statusName },
+                            t
+                        )}
                     </span>
                 </span>
 

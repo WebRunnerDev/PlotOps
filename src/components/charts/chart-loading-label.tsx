@@ -1,6 +1,7 @@
 "use client";
 
 import { motion } from "motion/react";
+import { useTranslation } from "react-i18next";
 
 import { cn } from "@/shared/lib/utils";
 
@@ -15,15 +16,17 @@ export interface ChartLoadingLabelProperties {
     className?: string;
     /** Animate down, fade, and blur during loading → ready handoff. */
     exiting?: boolean;
-    /** Label shown centered over the chart. */
+    /** Label shown centered over the chart. Default: "Loading", translated. */
     text?: string;
 }
 
 export function ChartLoadingLabel({
     className,
     exiting = false,
-    text = "Loading",
+    text: textProperty,
 }: ChartLoadingLabelProperties) {
+    const { t } = useTranslation("common");
+    const text = textProperty ?? t("loading");
     if (!text.trim()) {
         return null;
     }

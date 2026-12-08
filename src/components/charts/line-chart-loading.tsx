@@ -2,6 +2,7 @@
 
 import { curveNatural } from "@visx/curve";
 import { useMemo } from "react";
+import { useTranslation } from "react-i18next";
 
 import type { Margin } from "./chart-context";
 import type { LoadingStyle } from "./chart-phase";
@@ -40,7 +41,7 @@ export interface LineChartLoadingProperties {
     gridShimmerSync?: boolean;
     /** Grid line stroke (color and opacity via color-mix or oklch alpha). */
     gridStroke?: string;
-    /** Centered shimmer label text. Default: "Loading" */
+    /** Centered shimmer label text. Default: "Loading", translated. */
     label?: string;
     /** Loading animation: `"pulse"` (default traveling pulse) or `"sweep"` (a
      * diagonal shimmer across the skeleton line). Default: `"pulse"`. */
@@ -62,12 +63,14 @@ export function LineChartLoading({
     gridShimmerStroke = DEFAULT_LOADING_GRID_SHIMMER_STROKE,
     gridShimmerSync = false,
     gridStroke = DEFAULT_LOADING_GRID_STROKE,
-    label = "Loading",
+    label: labelProperty,
     loadingStyle = "pulse",
     margin,
     stroke = DEFAULT_LOADING_STROKE,
     strokeOpacity = DEFAULT_LOADING_STROKE_OPACITY,
 }: LineChartLoadingProperties) {
+    const { t } = useTranslation("common");
+    const label = labelProperty ?? t("loading");
     const data = useMemo(
         () =>
             generateChartSkeletonData({

@@ -1,4 +1,5 @@
 import { unzipSync } from "fflate";
+import i18next from "i18next";
 
 import type {
     BuildJob,
@@ -294,6 +295,16 @@ async function githubJson<T>(
     return response.json() as Promise<T>;
 }
 
+/**
+ * A line the console shows in place of a log. Written in the app's language
+ * (the i18next instance `src/app/i18n.ts` sets up), never GitHub's error text.
+ */
+function logNotice(
+    key: "downloadFailed" | "notReady" | "reconnect" | "unavailable"
+): string {
+    return i18next.t(`cicd.logs.${key}`, { ns: "board" });
+}
+
 function mapJob(job: RawJob): BuildJob {
     return {
         id: String(job.id),
@@ -399,16 +410,17 @@ export const githubActionsBuilds: BuildsForProject = {
                     job.status === "running" ||
                     job.status === "queued"
                 ) {
-                    lines = ["Logs not ready yet — job still in progress."];
+                    lines = [logNotice("notReady")];
                 } else {
-                    lines = ["Logs unavailable (expired or not retained)."];
+                    lines = [logNotice("unavailable")];
                 }
             } catch (error) {
                 if (cancelled) return;
+                const needsGitHub =
+                    error instanceof CiCdUnauthorizedError ||
+                    error instanceof CiCdMissingTokenError;
                 lines = [
-                    error instanceof Error
-                        ? error.message
-                        : "Could not download logs for this job.",
+                    logNotice(needsGitHub ? "reconnect" : "downloadFailed"),
                 ];
             }
             if (job.status === "running" || job.status === "queued") {
