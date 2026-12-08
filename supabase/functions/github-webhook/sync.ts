@@ -58,7 +58,10 @@ export type SyncOptions = {
 /**
  * `taskId` / `status` describe the first Task the event changed; `taskIds`
  * lists every one (a PR naming several task keys links to each of them,
- * unless another Team's Repository holds the PR: see `forEachRepository`).
+ * unless another Team's Repository holds the PR or its head branch: see
+ * `forEachRepository`). Skip reasons from there: `archived_task` (only an
+ * archived Task holds the PR, so nothing changes) and `bound_elsewhere`
+ * (a backfill leaves the PR or branch to another Team's Repository).
  */
 export type SyncResult =
     | { ok: true; reason: string; skipped: true }
@@ -88,8 +91,8 @@ type PrState = "closed" | "merged" | "open";
 /** `pr_state` transition planned from the Task match (open / reopen / close). */
 type PrStateSync = {
     /**
-     * Close / reopen: in a Repository that holds the PR, only the Tasks
-     * bound to it. Open (like merge) also links the Tasks the PR names.
+     * Close / reopen: in a Repository that holds the PR number, only the
+     * Tasks bound to it. Open (like merge) also links the Tasks the PR names.
      */
     boundOnly: boolean;
     plan: (
@@ -219,8 +222,9 @@ export async function syncClosedPullRequest(
 /**
  * Branch pushed (`create`, ref_type=branch) — every Task whose key is in the
  * branch name and that has no Git link with this branch gets a new
- * branch-only one (ADR 0036). A PR opened from it later joins that link
- * (`bind`).
+ * branch-only one (ADR 0036), in the Repository that already holds the
+ * branch, or in the first that matches when none does (see
+ * `forEachRepository`). A PR opened from it later joins that link (`bind`).
  */
 export async function syncCreatedBranch(
     supabase: DatabaseClient,
@@ -349,8 +353,9 @@ export async function syncMergedPullRequest(
 
 /**
  * Opened — `pr_state=open` only; auto-links every Task whose key is in the
- * head branch, PR title or PR body, in the Repository that holds the PR, or
- * in the first that matches when none does (see `forEachRepository`).
+ * head branch, PR title or PR body, in the Repository that holds the PR,
+ * else in the one that holds its head branch, else in the first that matches
+ * (see `forEachRepository`).
  */
 export async function syncOpenedPullRequest(
     supabase: DatabaseClient,
@@ -543,14 +548,18 @@ async function findSiblings(
 /**
  * Resolve Repository first (ADR 0035): the GitHub repo id maps to at most one
  * Repository per Team, and their task keys and branch names may collide.
- * So a PR bound to a Task (a Git link holds its number) in any of them runs
- * only in the Repositories that hold it. There, open and merge also take the
- * Tasks the PR names by branch or task key (so a redelivery after a partly
- * failed one links the rest); close / reopen (`boundOnly`) take only the
- * bound Tasks. When no Repository holds the PR, or for a pushed branch,
- * branch / task-key matching runs Repository by Repository, until one holds
- * a matching Task. A run limited to one Repository (`scope`, backfill) links
- * nothing by branch or key when another Team's Repository holds the PR.
+ * So the event runs only in the Repositories that hold it most strongly
+ * (`findHold`): a Git link with the PR number, else a Git link with the head
+ * branch (the only hold a pushed branch has). There, open and merge also take
+ * the Tasks the PR names by branch or task key (so a redelivery after a
+ * partly failed one links the rest); in a Repository that holds the PR
+ * number, close / reopen (`boundOnly`) take only the bound Tasks. Archived
+ * Tasks hold too but take no change: when nothing else there may take it,
+ * the result is `archived_task`. When no Repository holds the PR or branch,
+ * the first Repository with a task-key match takes the event. A run limited
+ * to one Repository (`scope`, backfill) links nothing (`bound_elsewhere`)
+ * when another Team's Repository holds it more strongly: the PR number, or
+ * the branch while nothing here holds either (`findHoldElsewhere`).
  */
 async function forEachRepository(
     supabase: DatabaseClient,
