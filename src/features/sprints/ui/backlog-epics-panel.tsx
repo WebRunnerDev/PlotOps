@@ -1,6 +1,6 @@
 import { useDroppable } from "@dnd-kit/core";
-import { ArrowUpRight, ChevronDown, Plus, Zap } from "lucide-react";
-import { useState } from "react";
+import { ArrowUpRight, ChevronDown, Layers, Plus, Zap } from "lucide-react";
+import { type ReactNode, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import type { EpicColor, ProjectEpic } from "@/entities/task";
@@ -9,6 +9,7 @@ import { epicDropId } from "@/features/sprints/ui/sprint-task-table";
 import {
     EPIC_COLOR_SWATCH_CLASS,
     EPIC_COLORS,
+    NO_EPIC_FILTER,
     TASK_TITLE_MAX_LENGTH,
 } from "@/features/tasks";
 import { EpicColorDot } from "@/features/tasks/ui";
@@ -21,20 +22,26 @@ type BacklogEpicsPanelProperties = {
     canCreate: boolean;
     canManage: boolean;
     epics: ProjectEpic[];
+    /** Drops every Epic choice (Epic ids and "No epic") from the filter. */
+    onClearEpicFilter: () => void;
     onCreateEpic: (title: string, color: EpicColor) => Promise<void>;
     onOpenEpic: (epicId: string) => void;
+    /** Toggles an Epic id or {@link NO_EPIC_FILTER} in the filter. */
     onToggleEpicFilter: (epicId: string) => void;
     selectedEpicIds: readonly string[];
 };
 
 /**
- * Jira-like Epics panel: Project Epics with rollup progress. Click filters the
- * Backlog by Epic, the arrow opens the Epic, dropping Tasks on a row adds them.
+ * Jira-like Epics panel beside the Sprints (a sidebar from `xl`): "All tasks",
+ * open Project Epics with rollup progress, "No epic". Click filters the
+ * Backlog and Sprints by Epic, the arrow opens the Epic, dropping Tasks on a
+ * row adds them. Done Epics are hidden unless shown or selected (BUG-311).
  */
 export function BacklogEpicsPanel({
     canCreate,
     canManage,
     epics,
+    onClearEpicFilter,
     onCreateEpic,
     onOpenEpic,
     onToggleEpicFilter,
@@ -42,9 +49,16 @@ export function BacklogEpicsPanel({
 }: BacklogEpicsPanelProperties) {
     const { t } = useTranslation("board");
     const [open, setOpen] = useState(true);
+    const [showDone, setShowDone] = useState(false);
     const [title, setTitle] = useState("");
     const [isCreating, setIsCreating] = useState(false);
     const liveEpics = epics.filter((epic) => epic.archivedAt === undefined);
+    const doneCount = liveEpics.filter((epic) => epic.isDone).length;
+    // A selected Done Epic stays listed, so an active filter is never hidden.
+    const listedEpics = liveEpics.filter(
+        (epic) => !epic.isDone || showDone || selectedEpicIds.includes(epic.id)
+    );
+    const noEpicSelected = selectedEpicIds.includes(NO_EPIC_FILTER);
     // Rotate through the palette so new Epics are told apart at a glance.
     const nextColor = EPIC_COLORS[liveEpics.length % EPIC_COLORS.length]!;
 
@@ -87,16 +101,9 @@ export function BacklogEpicsPanel({
                         {t("epics.title")}
                     </h2>
                     <span className="text-meta text-muted-foreground">
-                        ({liveEpics.length})
+                        ({liveEpics.length - doneCount})
                     </span>
                 </button>
-                {open && liveEpics.length > 0 ? (
-                    <p className="hidden text-meta text-muted-foreground sm:block">
-                        {canManage
-                            ? t("epics.panelHintManage")
-                            : t("epics.panelHint")}
-                    </p>
-                ) : null}
             </header>
 
             {open ? (
@@ -108,8 +115,19 @@ export function BacklogEpicsPanel({
                                 : t("epics.empty")}
                         </p>
                     ) : (
-                        <ul className="divide-y divide-border">
-                            {liveEpics.map((epic) => (
+                        <ul className="max-h-[min(24rem,50dvh)] divide-y divide-border overflow-y-auto overscroll-contain xl:max-h-[calc(100dvh-18rem)]">
+                            <FilterRow
+                                icon={
+                                    <Layers
+                                        aria-hidden
+                                        className="size-3.5 shrink-0 text-muted-foreground"
+                                    />
+                                }
+                                label={t("epics.allTasks")}
+                                onClick={onClearEpicFilter}
+                                selected={selectedEpicIds.length === 0}
+                            />
+                            {listedEpics.map((epic) => (
                                 <EpicRow
                                     canManage={canManage}
                                     epic={epic}
@@ -121,8 +139,54 @@ export function BacklogEpicsPanel({
                                     selected={selectedEpicIds.includes(epic.id)}
                                 />
                             ))}
+                            {listedEpics.length === 0 ? (
+                                <li className="px-3 py-3 text-meta text-muted-foreground sm:px-4">
+                                    {t("epics.allDone")}
+                                </li>
+                            ) : null}
+                            <FilterRow
+                                icon={
+                                    <span
+                                        aria-hidden
+                                        className="size-2.5 shrink-0 rounded-full border border-dashed border-muted-foreground"
+                                    />
+                                }
+                                label={t("epics.none")}
+                                onClick={() =>
+                                    onToggleEpicFilter(NO_EPIC_FILTER)
+                                }
+                                selected={noEpicSelected}
+                            />
                         </ul>
                     )}
+
+                    {liveEpics.length > 0 ? (
+                        <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-3 gap-y-1 border-t border-border/80 px-3 py-2 sm:px-4">
+                            <p className="min-w-0 text-meta text-muted-foreground">
+                                {canManage
+                                    ? t("epics.panelHintManage")
+                                    : t("epics.panelHint")}
+                            </p>
+                            {doneCount > 0 ? (
+                                <Button
+                                    aria-pressed={showDone}
+                                    className="shrink-0 rounded-none"
+                                    onClick={() =>
+                                        setShowDone((value) => !value)
+                                    }
+                                    size="xs"
+                                    type="button"
+                                    variant="ghost"
+                                >
+                                    {showDone
+                                        ? t("epics.hideDone")
+                                        : t("epics.showDone", {
+                                              count: doneCount,
+                                          })}
+                                </Button>
+                            ) : null}
+                        </div>
+                    ) : null}
 
                     {canManage && canCreate ? (
                         <form
@@ -263,6 +327,33 @@ function EpicRow({
             >
                 <ArrowUpRight />
             </Button>
+        </li>
+    );
+}
+
+/** "All tasks" / "No epic": a filter row without progress or drop target. */
+function FilterRow({
+    icon,
+    label,
+    onClick,
+    selected,
+}: {
+    icon: ReactNode;
+    label: string;
+    onClick: () => void;
+    selected: boolean;
+}) {
+    return (
+        <li className={cn(selected && "bg-primary/8")}>
+            <button
+                aria-pressed={selected}
+                className="flex w-full min-w-0 items-center gap-2 px-3 py-2 text-left text-ui text-muted-foreground transition-colors duration-300 ease-(--ease-out-expo) outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring aria-pressed:font-medium aria-pressed:text-foreground sm:px-4"
+                onClick={onClick}
+                type="button"
+            >
+                {icon}
+                <span className="min-w-0 truncate">{label}</span>
+            </button>
         </li>
     );
 }
