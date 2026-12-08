@@ -325,7 +325,7 @@ describe("github-backfill handler", () => {
         ]);
     });
 
-    it("reads the Repository's Tasks once for every PR and branch it replays", async () => {
+    it("reads the Repository's Tasks once for all the PRs and branches it replays", async () => {
         // One open PR and one branch to link, two stale PRs to heal.
         const { handler, reads } = setupStalePulls();
 

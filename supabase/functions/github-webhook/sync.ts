@@ -55,7 +55,8 @@ export type SyncOptions = {
 
 /**
  * `taskId` / `status` describe the first Task the event changed; `taskIds`
- * lists every one (a PR naming several task keys links to each of them).
+ * lists every one (a PR naming several task keys links to each of them,
+ * unless another Team's Repository holds the PR: see `forEachRepository`).
  */
 export type SyncResult =
     | { ok: true; reason: string; skipped: true }
@@ -334,7 +335,8 @@ export async function syncMergedPullRequest(
 
 /**
  * Opened — `pr_state=open` only; auto-links every Task whose key is in the
- * head branch, PR title or PR body.
+ * head branch, PR title or PR body, in the Repository that holds the PR, or
+ * in the first that matches when none does (see `forEachRepository`).
  */
 export async function syncOpenedPullRequest(
     supabase: DatabaseClient,
