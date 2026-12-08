@@ -61,7 +61,6 @@
     "loadingRepos": "Loading repositories from GitHub…",
     "reposError": "Failed to load repositories. Try signing out and back in with GitHub.",
     "reposScopeError": "GitHub access is missing the repo scope required for private repositories. Reconnect GitHub and approve access to your repositories.",
-    "reconnectGitHub": "Reconnect GitHub",
     "noReposFound": "No repositories found",
     "createProjectFailed": "Could not connect repository. Try again.",
     "createProjectDuplicate": "This repository is already connected, or the project slug is taken.",

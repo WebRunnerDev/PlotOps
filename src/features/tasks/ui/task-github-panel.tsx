@@ -24,7 +24,8 @@ import type {
     GitLinkTarget,
 } from "@/features/tasks/lib/task-git-links";
 
-import { useAuth } from "@/features/auth";
+import { useAuth, useGitHubReconnect } from "@/features/auth";
+import { GitHubReconnectButton } from "@/features/auth/ui";
 import { matchesAllowedHeadPatterns } from "@/features/boards";
 import {
     approvePrErrorKind,
@@ -179,6 +180,7 @@ export function TaskGithubPanel({
 }: TaskGithubPanelProperties) {
     const { t } = useTranslation("board");
     const { user } = useAuth();
+    const { need: githubReconnectNeed } = useGitHubReconnect();
     const lastRepositoryId = useGitLinkRepositoryStore((state) =>
         state.lastRepositoryId(user?.id, boardId)
     );
@@ -697,6 +699,18 @@ export function TaskGithubPanel({
                         ) : undefined}
                     </div>
                 </div>
+
+                {canFetchGithub || !githubReconnectNeed ? undefined : (
+                    <div
+                        className="flex min-w-0 flex-col items-start gap-2"
+                        data-testid="github-reconnect-notice"
+                    >
+                        <p className="text-ui text-muted-foreground">
+                            {t("github.needsToken")}
+                        </p>
+                        <GitHubReconnectButton size="xs" />
+                    </div>
+                )}
 
                 {attach && canEdit ? (
                     <div

@@ -3,6 +3,7 @@ export { AuthPageSeo } from "./auth-page-seo";
 export { CompleteProfileForm } from "./complete-profile-form";
 export { ConnectedAccountsSettings } from "./connected-accounts-settings";
 export { GitHubIntegrationSettings } from "./github-integration-settings";
+export { GitHubReconnectButton } from "./github-reconnect-button";
 export { LoginForm } from "./login-form";
 export { OAuthConsentPanel } from "./oauth-consent-panel";
 export { ProfileSettingsForm } from "./profile-settings-form";

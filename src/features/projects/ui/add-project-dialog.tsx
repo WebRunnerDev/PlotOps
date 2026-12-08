@@ -5,7 +5,7 @@ import { toast } from "sonner";
 
 import type { GitHubRepo, Project } from "@/features/projects/model/types";
 
-import { signInWithGitHub } from "@/features/auth";
+import { GitHubReconnectButton } from "@/features/auth/ui";
 import { useIsGuest } from "@/features/guest-mode";
 import { GitHubMissingRepoScopeError } from "@/features/projects/api/github-api";
 import {
@@ -392,19 +392,10 @@ export function AddProjectDialog({
                                                                       )}
                                                             </span>
                                                             {missingRepoScope && (
-                                                                <Button
+                                                                <GitHubReconnectButton
                                                                     className="self-start"
-                                                                    onClick={
-                                                                        handleReconnectGitHub
-                                                                    }
                                                                     size="sm"
-                                                                    type="button"
-                                                                    variant="outline"
-                                                                >
-                                                                    {t(
-                                                                        "reconnectGitHub"
-                                                                    )}
-                                                                </Button>
+                                                                />
                                                             )}
                                                         </AlertDescription>
                                                     </Alert>
@@ -524,14 +515,7 @@ export function AddProjectDialog({
                                                 {t("githubRequired")}
                                             </AlertDescription>
                                         </Alert>
-                                        <Button
-                                            className="self-start"
-                                            onClick={handleReconnectGitHub}
-                                            type="button"
-                                            variant="outline"
-                                        >
-                                            {t("reconnectGitHub")}
-                                        </Button>
+                                        <GitHubReconnectButton className="self-start" />
                                     </div>
                                 )}
                             </>
@@ -613,10 +597,6 @@ export function AddProjectDialog({
             </DialogContent>
         </Dialog>
     );
-}
-
-async function handleReconnectGitHub() {
-    await signInWithGitHub();
 }
 
 function RepoOption({
