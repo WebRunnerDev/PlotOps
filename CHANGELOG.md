@@ -4,6 +4,13 @@ Technical log of every release, written by release-please from Conventional
 Commits. The user-facing story lives on the **What's new** page
 (`/whats-new`, notes in `src/features/whats-new/`).
 
+## [1.6.3](https://github.com/WebRunnerDev/PlotOps/compare/v1.6.2...v1.6.3) (2026-12-08)
+
+
+### Bug Fixes
+
+* Ctrl/⌘-click on a Backlog row no longer selects the cell in Firefox (BUG-307) ([012d878](https://github.com/WebRunnerDev/PlotOps/commit/012d878189dc3684e962719046394b4df7e0d7f9))
+
 ## [1.6.2](https://github.com/WebRunnerDev/PlotOps/compare/v1.6.1...v1.6.2) (2026-12-08)
 
 
