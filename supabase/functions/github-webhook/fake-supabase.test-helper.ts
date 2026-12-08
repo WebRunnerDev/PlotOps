@@ -2,11 +2,13 @@ import type { DatabaseClient } from "../_shared/database-client.ts";
 
 export type Row = Record<string, unknown>;
 export type Tables = Record<string, Row[]>;
+type Filter = { column: string; op: "eq" | "gt" | "in"; value: unknown };
+
 type QueryResult = { data: unknown; error: null | { code: string } };
 
 /**
  * In-memory stand-in for the PostgREST calls sync.ts makes: select / eq /
- * order / range / limit / maybeSingle, the embedded `task_git_links (...)`
+ * gt / in / order / range / limit / maybeSingle, the embedded `task_git_links (...)`
  * select, insert, update, upsert on `task_id,repository_id,pr_number`, and
  * rpc. `task_git_links` rows get an id, and a second branch-only row for the
  * same Task × Repository × branch fails with 23505 like the unique index.
@@ -40,7 +42,7 @@ export function createFakeSupabase(
             : { ...payload };
 
     class Query implements PromiseLike<QueryResult> {
-        private filters: [string, unknown][] = [];
+        private filters: Filter[] = [];
         private limitTo: null | number = null;
         private op: "insert" | "select" | "update" | "upsert" = "select";
         private orderBy: { ascending: boolean; column: string }[] = [];
@@ -52,7 +54,17 @@ export function createFakeSupabase(
         constructor(private readonly table: string) {}
 
         eq(column: string, value: unknown) {
-            this.filters.push([column, value]);
+            this.filters.push({ column, op: "eq", value });
+            return this;
+        }
+
+        gt(column: string, value: unknown) {
+            this.filters.push({ column, op: "gt", value });
+            return this;
+        }
+
+        in(column: string, values: unknown[]) {
+            this.filters.push({ column, op: "in", value: values });
             return this;
         }
 
@@ -108,10 +120,10 @@ export function createFakeSupabase(
 
         private rows(): Row[] {
             const own = this.filters.filter(
-                ([column]) => !column.includes(".")
+                ({ column }) => !column.includes(".")
             );
             return (tables[this.table] ??= []).filter((row) =>
-                own.every(([column, value]) => row[column] === value)
+                own.every((filter) => matches(row[filter.column], filter))
             );
         }
 
@@ -169,16 +181,20 @@ export function createFakeSupabase(
 
             if (this.selectColumns.includes("task_git_links (")) {
                 const linkFilters = this.filters
-                    .filter(([column]) => column.startsWith("task_git_links."))
-                    .map(([column, value]) => [column.split(".")[1], value]);
+                    .filter(({ column }) =>
+                        column.startsWith("task_git_links.")
+                    )
+                    .map((filter) => ({
+                        ...filter,
+                        column: filter.column.split(".")[1],
+                    }));
                 rows = rows.map((row) => ({
                     ...row,
                     task_git_links: (tables.task_git_links ?? [])
                         .filter((link) => link.task_id === row.id)
                         .filter((link) =>
-                            linkFilters.every(
-                                ([column, value]) =>
-                                    link[column as string] === value
+                            linkFilters.every((filter) =>
+                                matches(link[filter.column], filter)
                             )
                         ),
                 }));
@@ -225,4 +241,10 @@ function compare(a: unknown, b: unknown): number {
     const right = String(b);
     if (left === right) return 0;
     return left < right ? -1 : 1;
+}
+
+function matches(cell: unknown, filter: Filter): boolean {
+    if (filter.op === "in") return (filter.value as unknown[]).includes(cell);
+    if (filter.op === "gt") return compare(cell, filter.value) > 0;
+    return cell === filter.value;
 }

@@ -8,6 +8,7 @@ import {
     fetchBoardBaseBranch,
     fetchTaskGitLinks,
     findRepositories,
+    isPullRequestBoundElsewhere,
     loadCandidateTasks,
     type RepositoryReference,
     writeBranchLink,
@@ -570,6 +571,27 @@ async function forEachRepository(
             // `applyEach` already logged the Task that failed.
             () => {}
         );
+    }
+
+    // A run limited to one Repository has not looked at the others: another
+    // Team's Repository may hold the PR, and then it is not linked here.
+    if (
+        options.scope &&
+        event.prNumber !== undefined &&
+        matched.some(({ matches }) => matches.length > 0) &&
+        (await isPullRequestBoundElsewhere(
+            supabase,
+            event.repoId,
+            event.prNumber,
+            options.scope.repository.id
+        ))
+    ) {
+        log({
+            pr: event.prNumber,
+            reason: "bound_elsewhere",
+            repo: event.repoFullName,
+        });
+        return { ok: true, reason: "bound_elsewhere", skipped: true };
     }
 
     for (const { matches, repository } of matched) {

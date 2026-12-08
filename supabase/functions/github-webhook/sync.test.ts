@@ -1059,6 +1059,33 @@ describe("github-webhook PR bound in another Team's Repository (BUG-201)", () =>
         expect(link(tables, "team-1-task", WEB)).toBeUndefined();
     });
 
+    it("does not link by task key in a backfill when another Team's Repository holds the PR", async () => {
+        // Team 1's drawer refresh replays opened PR 7 in its Repository only.
+        const result = await syncOpenedPullRequest(
+            fake.client,
+            opened(WEB, { head: "TASK-1-login", number: 7, title: "Login" }),
+            log,
+            { scope: { repository: { id: WEB.id, project_id: "project-1" } } }
+        );
+
+        expect(result).toMatchObject({ skipped: true });
+        expect(link(tables, "team-1-task", WEB)).toBeUndefined();
+    });
+
+    it("still links by task key in a backfill when only an archived Task elsewhere holds the PR", async () => {
+        tables.tasks.find((task) => task.id === "team-2-task")!.archived_at =
+            "2026-12-01";
+
+        await syncOpenedPullRequest(
+            fake.client,
+            opened(WEB, { head: "TASK-1-login", number: 7, title: "Login" }),
+            log,
+            { scope: { repository: { id: WEB.id, project_id: "project-1" } } }
+        );
+
+        expect(link(tables, "team-1-task", WEB)?.pr_number).toBe(7);
+    });
+
     it("still links by task key when no Repository holds the PR", async () => {
         const result = await syncMergedPullRequest(
             fake.client,

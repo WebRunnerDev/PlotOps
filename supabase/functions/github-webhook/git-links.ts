@@ -66,6 +66,46 @@ export async function findRepositories(
 }
 
 /**
+ * Whether a non-archived Task in another Repository of this GitHub
+ * repository (another Team) is bound to PR `prNumber`: a run limited to one
+ * Repository (backfill) must then not link the PR there by branch or task key
+ * (BUG-201). Archived Tasks do not count, as in `matchTasks`.
+ */
+export async function isPullRequestBoundElsewhere(
+    supabase: DatabaseClient,
+    githubRepoId: number,
+    prNumber: number,
+    repositoryId: string
+): Promise<boolean> {
+    const repositories = await findRepositories(supabase, githubRepoId);
+    const others = repositories.filter(
+        (repository) => repository.id !== repositoryId
+    );
+    if (others.length === 0) return false;
+
+    const { data: links, error } = await supabase
+        .from("task_git_links")
+        .select("task_id")
+        .eq("pr_number", prNumber)
+        .in(
+            "repository_id",
+            others.map((repository) => repository.id)
+        );
+    if (error) throw error;
+    if (!links?.length) return false;
+
+    const { data: tasks, error: tasksError } = await supabase
+        .from("tasks")
+        .select("id, archived_at")
+        .in(
+            "id",
+            links.map((link) => link.task_id)
+        );
+    if (tasksError) throw tasksError;
+    return (tasks ?? []).some((task) => task.archived_at == undefined);
+}
+
+/**
  * Every Project Task shaped for `matchTasks`, with its Git links to
  * `repository` (oldest first) and the branches / PRs people unlinked from
  * the Task in that Repository. Both reads are paged past PostgREST's
