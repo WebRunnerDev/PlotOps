@@ -141,6 +141,12 @@ type RepositoryEvent = GitReferenceEvent & {
     repoId: number;
 };
 
+/** The Tasks an event matched in one Repository. */
+type RepositoryMatches = {
+    matches: TaskMatch[];
+    repository: RepositoryReference;
+};
+
 const CLOSED_SYNC: PrStateSync = {
     boundOnly: true,
     plan: planClosePullRequestSync,
@@ -517,7 +523,8 @@ async function applyPrEvent(
  * failed one links the rest); close / reopen (`boundOnly`) take only the
  * bound Tasks. When no Repository holds the PR, or for a pushed branch,
  * branch / task-key matching runs Repository by Repository, until one holds
- * a matching Task.
+ * a matching Task. A run limited to one Repository (`scope`, backfill) links
+ * nothing by branch or key when another Team's Repository holds the PR.
  */
 async function forEachRepository(
     supabase: DatabaseClient,
@@ -542,21 +549,58 @@ async function forEachRepository(
         return { ok: true, reason: "no_project", skipped: true };
     }
 
-    const matched: { matches: TaskMatch[]; repository: RepositoryReference }[] =
-        [];
-    for (const repository of repositories) {
+    const matchIn = async (
+        repository: RepositoryReference
+    ): Promise<RepositoryMatches> => {
         const candidates =
             options.scope?.candidates ??
             (await loadCandidateTasks(supabase, repository));
-        matched.push({
+        return {
             matches: replayableMatches(matchTasks(candidates, event), options),
             repository,
+        };
+    };
+
+    // The first Repository that holds a matching Task takes the event.
+    const runFirstMatch = async (
+        entries: AsyncIterable<RepositoryMatches> | RepositoryMatches[]
+    ) => {
+        for await (const { matches, repository } of entries) {
+            const result = await run(repository, matches);
+            if (!result.skipped || result.reason !== "no_task") {
+                return result;
+            }
+        }
+
+        log({
+            ...(event.prNumber === undefined
+                ? { ref: event.headRef }
+                : { pr: event.prNumber }),
+            reason: "no_task",
+            repo: event.repoFullName,
         });
+        return NO_TASK;
+    };
+
+    // A pushed branch has no PR number, so no Repository can hold it: read
+    // each Repository's Tasks only until one matches.
+    if (event.prNumber === undefined) {
+        return runFirstMatch(
+            (async function* () {
+                for (const repository of repositories) {
+                    yield await matchIn(repository);
+                }
+            })()
+        );
     }
 
-    const isBound = (match: TaskMatch) => match.by === "pr";
+    const matched: RepositoryMatches[] = [];
+    for (const repository of repositories) {
+        matched.push(await matchIn(repository));
+    }
+
     const bound = matched.filter(({ matches }) =>
-        matches.some((match) => isBound(match))
+        matches.some((match) => isBoundToPr(match))
     );
     if (bound.length > 0) {
         return runEach(
@@ -565,7 +609,7 @@ async function forEachRepository(
                 run(
                     repository,
                     options.boundOnly
-                        ? matches.filter((match) => isBound(match))
+                        ? matches.filter((match) => isBoundToPr(match))
                         : matches
                 ),
             // `applyEach` already logged the Task that failed.
@@ -577,7 +621,6 @@ async function forEachRepository(
     // Team's Repository may hold the PR, and then it is not linked here.
     if (
         options.scope &&
-        event.prNumber !== undefined &&
         matched.some(({ matches }) => matches.length > 0) &&
         (await isPullRequestBoundElsewhere(
             supabase,
@@ -594,21 +637,12 @@ async function forEachRepository(
         return { ok: true, reason: "bound_elsewhere", skipped: true };
     }
 
-    for (const { matches, repository } of matched) {
-        const result = await run(repository, matches);
-        if (!result.skipped || result.reason !== "no_task") {
-            return result;
-        }
-    }
+    return runFirstMatch(matched);
+}
 
-    log({
-        ...(event.prNumber === undefined
-            ? { ref: event.headRef }
-            : { pr: event.prNumber }),
-        reason: "no_task",
-        repo: event.repoFullName,
-    });
-    return NO_TASK;
+/** The Task's Git link holds the event's PR number. */
+function isBoundToPr(match: TaskMatch): boolean {
+    return match.by === "pr";
 }
 
 /**

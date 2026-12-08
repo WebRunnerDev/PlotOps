@@ -1080,6 +1080,24 @@ describe("github-webhook PR bound in another Team's Repository (BUG-201)", () =>
         expect(link(tables, "team-1-task", WEB)).toBeUndefined();
     });
 
+    it("reads a pushed branch's candidates only until a Repository matches", async () => {
+        const result = await syncCreatedBranch(
+            fake.client,
+            created(WEB, "TASK-1-signup"),
+            log
+        );
+
+        expect(result).toMatchObject({ taskIds: ["team-1-task"] });
+        // Team 1's Tasks only: a page and the empty page that ends it.
+        expect(
+            fake.reads.filter(
+                (read) =>
+                    read.table === "tasks" &&
+                    read.columns.includes("task_git_links (")
+            )
+        ).toHaveLength(2);
+    });
+
     it("does not link by task key in a backfill when another Team's Repository holds the PR", async () => {
         // Team 1's drawer refresh replays opened PR 7 in its Repository only.
         const result = await syncOpenedPullRequest(
