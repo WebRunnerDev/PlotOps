@@ -11,26 +11,28 @@ const rlsError = {
 };
 let rows: Record<string, unknown>[] = [];
 const insert = vi.fn(async () => ({ error: rlsError }));
+const eq = vi.fn();
 
 /** A PostgREST read: chainable filters, awaited for `{ count, data, error }`. */
 function readQuery() {
     const result = Promise.resolve({
         count: rows.length,
         data: rows,
-        error: undefined,
+        error: null,
     });
     const query = Object.assign(result, {
-        eq: () => query,
+        eq: (column: string, value: unknown) => {
+            eq(column, value);
+            return query;
+        },
         order: () => query,
     });
     return query;
 }
 
-vi.mock("@/shared/api/supabase", () => ({
-    supabase: {
-        from: () => ({ insert, select: () => readQuery() }),
-    },
-}));
+const from = vi.fn(() => ({ insert, select: () => readQuery() }));
+
+vi.mock("@/shared/api/supabase", () => ({ supabase: { from } }));
 
 const { fetchBoardColumns } = await import("./board-columns-api");
 
@@ -38,6 +40,8 @@ describe("fetchBoardColumns", () => {
     beforeEach(() => {
         rows = [];
         insert.mockClear();
+        eq.mockClear();
+        from.mockClear();
     });
 
     // Seeding default columns on read failed RLS for a Viewer and raced on the
@@ -59,5 +63,7 @@ describe("fetchBoardColumns", () => {
             { id: "todo", isDone: false, name: "To Do" },
             { id: "done", isDone: true, name: "Done" },
         ]);
+        expect(from).toHaveBeenCalledWith("board_columns");
+        expect(eq).toHaveBeenCalledWith("board_id", "board");
     });
 });
