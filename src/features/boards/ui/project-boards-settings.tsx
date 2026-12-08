@@ -25,6 +25,7 @@ import {
     summarizeBaseBranches,
     toBaseBranchDraft,
 } from "@/features/boards/lib/base-branch-draft";
+import { boardDeleteErrorMessage } from "@/features/boards/lib/board-delete-error";
 import { BOARD_DEFAULT_TASK_TYPES } from "@/features/boards/model/constants";
 import { boardKeys } from "@/features/boards/model/query-keys";
 import {
@@ -369,11 +370,12 @@ export function ProjectBoardsSettings({
                                             await deleteBoard(boardId);
                                             toast.success(t("boards.deleted"));
                                         } catch (error) {
-                                            const message =
-                                                error instanceof Error
-                                                    ? error.message
-                                                    : t("boards.deleteFailed");
-                                            toast.error(message);
+                                            toast.error(
+                                                boardDeleteErrorMessage(
+                                                    t,
+                                                    error
+                                                )
+                                            );
                                         } finally {
                                             setDeleteId(null);
                                         }

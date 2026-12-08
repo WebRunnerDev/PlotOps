@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 
 import type {
@@ -12,6 +13,7 @@ import { boardKeys } from "@/features/boards/model/query-keys";
 import { isGuest } from "@/features/guest-mode";
 
 export function useBoardMutations(projectId: string) {
+    const { t } = useTranslation("board");
     const queryClient = useQueryClient();
     const boardsProvider = resolveBoardsProvider(isGuest());
 
@@ -28,7 +30,7 @@ export function useBoardMutations(projectId: string) {
             name: string;
         }) => boardsProvider.createBoard(projectId, name, input),
         onError: () => {
-            toast.error("Could not create board");
+            toast.error(t("boards.createFailed"));
         },
         onSuccess: () => {
             invalidate();
@@ -44,7 +46,7 @@ export function useBoardMutations(projectId: string) {
             patch: UpdateBoardPatch;
         }) => boardsProvider.updateBoard(boardId, patch),
         onError: () => {
-            toast.error("Could not update board");
+            toast.error(t("boards.updateFailed"));
         },
         onSuccess: () => {
             invalidate();

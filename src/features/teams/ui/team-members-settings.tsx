@@ -175,7 +175,8 @@ export function TeamMembersSettings({
             return (
                 email.includes(query) ||
                 (invite.kind === "open" && openLabel.includes(query)) ||
-                invite.role.toLowerCase().includes(query)
+                invite.role.toLowerCase().includes(query) ||
+                roleLabel(invite.role, t).toLowerCase().includes(query)
             );
         });
     }, [invites, query, t]);
@@ -484,7 +485,10 @@ export function TeamMembersSettings({
                                                     {(value) =>
                                                         typeof value ===
                                                         "string"
-                                                            ? value
+                                                            ? roleLabel(
+                                                                  value,
+                                                                  t
+                                                              )
                                                             : null
                                                     }
                                                 </SelectValue>
@@ -495,7 +499,7 @@ export function TeamMembersSettings({
                                                         key={item}
                                                         value={item}
                                                     >
-                                                        {item}
+                                                        {roleLabel(item, t)}
                                                     </SelectItem>
                                                 ))}
                                             </SelectContent>
@@ -597,7 +601,7 @@ export function TeamMembersSettings({
                                                         : (invite.email ?? "")}
                                                 </p>
                                                 <p className="text-meta text-muted-foreground">
-                                                    {invite.role}
+                                                    {roleLabel(invite.role, t)}
                                                     {" · "}
                                                     {formatExpiresAt(
                                                         invite.expires_at,
@@ -980,14 +984,15 @@ function initials(name: string) {
 }
 
 function RoleBadge({ role }: { role: string }) {
+    const { t } = useTranslation("board");
     return (
         <Badge className={roleBadgeClass(role)} variant="outline">
-            {role}
+            {roleLabel(role, t)}
         </Badge>
     );
 }
 
-/** Outline badges as in Figma — uppercase role key, colored border + text. */
+/** Outline badges as in Figma — uppercase Role name, colored border + text. */
 function roleBadgeClass(role: string) {
     switch (role) {
         case "admin": {
