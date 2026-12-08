@@ -1,9 +1,0 @@
-{
-    "changes": [
-        {
-            "kind": "fixed",
-            "en": "AI agents connected over MCP find a Task by its key as you type it, bug-12 or BUG-12, on the first try.",
-            "ru": "ИИ-агенты, подключённые по MCP, находят задачу по ключу в любом регистре — bug-12 или BUG-12 — с первой попытки."
-        }
-    ]
-}

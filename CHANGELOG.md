@@ -4,6 +4,18 @@ Technical log of every release, written by release-please from Conventional
 Commits. The user-facing story lives on the **What's new** page
 (`/whats-new`, notes in `src/features/whats-new/`).
 
+## [1.6.2](https://github.com/WebRunnerDev/PlotOps/compare/v1.6.1...v1.6.2) (2026-12-08)
+
+
+### Bug Fixes
+
+* a merged PR moves only the Tasks it names, never an Epic (TASK-189) ([dedf6bf](https://github.com/WebRunnerDev/PlotOps/commit/dedf6bf51635311fcd4f40f16376325c84d06290))
+* ask once which Team's Repository holds a PR, read Tasks only there (BUG-201) ([ffd2b03](https://github.com/WebRunnerDev/PlotOps/commit/ffd2b03d5c34e06fd6254360f501cc0760e8daf8))
+* Ctrl/⌘ and Shift select Backlog rows instead of opening the Task (BUG-307) ([34a3a96](https://github.com/WebRunnerDev/PlotOps/commit/34a3a96b02ff4150d37fa5e7662324e4bcd53a7a))
+* grant service_role what the GitHub functions write (BUG-201, TASK-295) ([62b2ce8](https://github.com/WebRunnerDev/PlotOps/commit/62b2ce818d6a4158dda1bb6b122cac8c2afadc70))
+* MCP get_task finds a Task by its key in any case, also passed as task_id (BUG-309) ([9772a05](https://github.com/WebRunnerDev/PlotOps/commit/9772a056b84a12e9d26565efb54d8cf8f6ced07e))
+* the Description field reads in the UI language until renamed (BUG-310) ([297f92a](https://github.com/WebRunnerDev/PlotOps/commit/297f92a48f73140bf488004a74789fd008d8e1be))
+
 ## [1.6.1](https://github.com/WebRunnerDev/PlotOps/compare/v1.6.0...v1.6.1) (2026-12-08)
 
 
