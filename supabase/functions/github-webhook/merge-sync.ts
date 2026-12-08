@@ -1,4 +1,16 @@
-import { type BoardColumnRow, pickLastColumnId } from "./match-task.ts";
+import { textReferencesTaskKey } from "../_shared/task-key.ts";
+import {
+    type BoardColumnRow,
+    type GitReferenceEvent,
+    pickLastColumnId,
+} from "./match-task.ts";
+
+/**
+ * GitHub's closing keywords before a task key: `Closes TASK-1`, `fixes:
+ * BUG-2`, `Resolved TASK-3`.
+ */
+const CLOSING_KEY_PATTERN =
+    /\b(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?)\b\s*:?\s*([A-Za-z]+-\d+)(?!\d)/gi;
 
 /** PR fields of one Git link, as merge sync counts them. */
 export type GitLinkPrState = {
@@ -39,6 +51,32 @@ export function isMergeSetComplete(links: GitLinkPrState[]): boolean {
     return (
         counted.length > 0 &&
         counted.every((link) => link.pr_state === "merged")
+    );
+}
+
+/**
+ * TASK-189: whether a merged PR may move `task` to its merge target column.
+ * An Epic never moves. A Task the PR only mentions in its body (its key is
+ * not in the head branch or title, and no closing keyword such as `Closes
+ * KEY` precedes it) gets the PR as a Git link but keeps its column: a PR
+ * body names neighbours and Epics for context. A Task the PR names, and one
+ * a person linked to the PR without its key in the text, move as before.
+ */
+export function mayMoveOnMerge(
+    task: { task_key: string; task_type?: null | string },
+    event: Pick<GitReferenceEvent, "body" | "headRef" | "title">
+): boolean {
+    if (task.task_type === "epic") return false;
+
+    const named = [event.headRef, event.title ?? ""].join("\n");
+    if (textReferencesTaskKey(named, task.task_key)) return true;
+
+    const body = event.body ?? "";
+    if (!textReferencesTaskKey(body, task.task_key)) return true;
+
+    const target = task.task_key.toUpperCase();
+    return [...body.matchAll(CLOSING_KEY_PATTERN)].some(
+        (match) => match[1]?.toUpperCase() === target
     );
 }
 

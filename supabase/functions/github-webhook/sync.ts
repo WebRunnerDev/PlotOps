@@ -38,6 +38,7 @@ import {
 import {
     type GitLinkPrState,
     isMergeSetComplete,
+    mayMoveOnMerge,
     planMergeCompletion,
 } from "./merge-sync.ts";
 import {
@@ -899,7 +900,7 @@ async function syncMergedInRepository(
             headRef: event.headRef,
             log,
             match,
-            mayMove: !options.stateOnly,
+            mayMove: !options.stateOnly && mayMoveOnMerge(task, event),
             prUpdate:
                 binding === "linked" && match.link?.pr_state === "merged"
                     ? null
@@ -950,7 +951,9 @@ async function syncPrState(
                     headRef: event.headRef,
                     log,
                     match,
-                    mayMove: !options.stateOnly,
+                    // An Epic never moves with its PRs (TASK-189).
+                    mayMove:
+                        !options.stateOnly && match.task.task_type !== "epic",
                     prUpdate: plan.update,
                     repository,
                     syncedReason: sync.syncedReason,

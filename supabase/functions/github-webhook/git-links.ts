@@ -287,7 +287,7 @@ function candidateQuery(
     return supabase
         .from("tasks")
         .select(
-            "id, board_id, status, task_key, archived_at, parent_id, task_git_links (id, branch_name, pr_number, pr_state, created_at)"
+            "id, board_id, status, task_key, task_type, archived_at, parent_id, task_git_links (id, branch_name, pr_number, pr_state, created_at)"
         )
         .eq("project_id", repository.project_id)
         .eq("task_git_links.repository_id", repository.id);
