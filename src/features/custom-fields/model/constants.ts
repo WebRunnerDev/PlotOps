@@ -24,6 +24,21 @@ export function countCapCustomFields(fields: ProjectCustomField[]): number {
     return fields.filter((field) => !isSystemCustomField(field)).length;
 }
 
+/**
+ * The name to show for a field. The DB seeds Description in English
+ * ("Description", or promotes a field named "description"): until someone
+ * renames it, it reads as `descriptionLabel`, the UI-language word.
+ */
+export function customFieldDisplayName(
+    field: ProjectCustomField,
+    descriptionLabel: string
+): string {
+    return isDescriptionCustomField(field) &&
+        field.name.trim().toLowerCase() === DESCRIPTION_SYSTEM_KEY
+        ? descriptionLabel
+        : field.name;
+}
+
 /** Definitions whose `appliesTo` includes the Task’s current type. */
 export function filterCustomFieldsForTaskType(
     fields: ProjectCustomField[],

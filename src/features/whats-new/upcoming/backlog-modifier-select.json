@@ -1,0 +1,9 @@
+{
+    "changes": [
+        {
+            "kind": "fixed",
+            "en": "In the Backlog, Ctrl/⌘-click adds a Task to the selection and Shift-click selects every Task between two clicks.",
+            "ru": "В бэклоге Ctrl/⌘-клик добавляет задачу к выделению, а Shift-клик выделяет все задачи между двумя кликами."
+        }
+    ]
+}

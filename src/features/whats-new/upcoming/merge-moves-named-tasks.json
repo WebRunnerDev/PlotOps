@@ -1,0 +1,9 @@
+{
+    "changes": [
+        {
+            "kind": "fixed",
+            "en": "A merged pull request moves only the Tasks named in its branch, title or a closing keyword (Closes TASK-1); Tasks it only mentions in the description, and Epics, are linked but keep their column.",
+            "ru": "Слитый pull request переносит только задачи, названные в ветке, заголовке или через ключевое слово закрытия (Closes TASK-1); задачи, лишь упомянутые в описании, и эпики получают ссылку, но остаются в своей колонке."
+        }
+    ]
+}

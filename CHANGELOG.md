@@ -4,6 +4,27 @@ Technical log of every release, written by release-please from Conventional
 Commits. The user-facing story lives on the **What's new** page
 (`/whats-new`, notes in `src/features/whats-new/`).
 
+## [1.6.1](https://github.com/WebRunnerDev/PlotOps/compare/v1.6.0...v1.6.1) (2026-12-08)
+
+
+### Bug Fixes
+
+* address review on the Russian UI strings (TASK-267, TASK-265, TASK-266) ([7076f6c](https://github.com/WebRunnerDev/PlotOps/commit/7076f6c5975f68cf6bd012ca8c1c20d12227ef1f))
+* key the Board delete dialog's has-Tasks query under taskKeys and refresh it on Task changes (TASK-242) ([8ccb6dc](https://github.com/WebRunnerDev/PlotOps/commit/8ccb6dcc46c98e5f91eab38f2983017710905e4e))
+* name the Contributor Role «Контрибьютор» and add GitHub's terms to RU merge methods (TASK-265, TASK-266) ([c37435c](https://github.com/WebRunnerDev/PlotOps/commit/c37435c7aa1ab78aec3cba381f8a1d1dbbb77c15))
+* opening a Task no longer saves an empty Description (BUG-308) ([ce33910](https://github.com/WebRunnerDev/PlotOps/commit/ce33910321d0849c7add38b3de82f0b4d0caf821))
+* **pages:** drop the prerendered pages' _redirects rules that Pages ignores (TASK-301) ([0f2f90b](https://github.com/WebRunnerDev/PlotOps/commit/0f2f90becb8700d679e59e587795f5b5af1b66bd))
+* refuse a column name another column shows, and share the status label (TASK-265) ([70c27db](https://github.com/WebRunnerDev/PlotOps/commit/70c27db008ca4b2483e2e601107edd376d4ca7f3))
+* say «колонка Done» in RU messages beside the translated Done column (TASK-265, TASK-266) ([8521af0](https://github.com/WebRunnerDev/PlotOps/commit/8521af06d959146eaf5d292937887714cd6c8154))
+* shared primitives announce Close, Loading and toast labels in the app's language (TASK-267) ([4e9a5c6](https://github.com/WebRunnerDev/PlotOps/commit/4e9a5c64350e413c0e17acae39a1d980f2cbedae))
+* show the default Board columns in the app's language (TASK-265) ([20b3577](https://github.com/WebRunnerDev/PlotOps/commit/20b35773cf6581c742065fd5839828e03d3401fc))
+* translate Board toasts, Role names, CI/CD log notices and untranslated RU values (TASK-265, TASK-266) ([a2c65f1](https://github.com/WebRunnerDev/PlotOps/commit/a2c65f121526b78700e913d9ac8689a49b9a6ced))
+
+
+### Performance Improvements
+
+* **pages:** cache hashed /assets/* for a year as immutable (TASK-226) ([a8711f0](https://github.com/WebRunnerDev/PlotOps/commit/a8711f06fd6a4e54e7b0631e4f297c698386d7bf))
+
 ## [1.6.0](https://github.com/WebRunnerDev/PlotOps/compare/v1.5.1...v1.6.0) (2026-12-08)
 
 

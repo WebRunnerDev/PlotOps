@@ -1,4 +1,5 @@
-# PR gate: apply all migrations on a fresh local DB (no remote).
+# PR gate: apply all migrations on a fresh local DB (no remote), then run the
+# pgTAP tests and the GitHub Edge Function integration tests against it.
 # Required status check name: supabase-migrate-check
 name: supabase-migrate-check
 
@@ -35,11 +36,17 @@ jobs:
                         - 'supabase/tests/**'
                         - '.github/workflows/supabase-migrate-check.yml'
                         - 'scripts/migration-order-check.ts'
+                        - 'supabase/functions/github-webhook/**'
+                        - 'supabase/functions/github-backfill/**'
+                        - 'supabase/functions/_shared/**'
+                        - 'vitest.integration.config.ts'
+                        - 'package-lock.json'
 
             - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
               if: steps.filter.outputs.supabase == 'true'
               with:
                   node-version-file: .nvmrc
+                  cache: npm
 
             # `db reset` applies files in any order; `db push` on main refuses
             # one older than the last migration in prod.
@@ -67,6 +74,19 @@ jobs:
             - name: pgTAP tests (RLS / cross-team isolation)
               if: steps.filter.outputs.supabase == 'true'
               run: supabase test db
+
+            # Edge Function code against the real PostgREST and Postgres of the
+            # stack above (`*.integration.test.ts`, kept out of `npm test`):
+            # paging past max_rows, a signed webhook delivery.
+            - name: Install node deps
+              if: steps.filter.outputs.supabase == 'true'
+              run: npm ci --ignore-scripts
+
+            - name: Integration tests (Edge Functions against local Supabase)
+              if: steps.filter.outputs.supabase == 'true'
+              run: |
+                  eval "$(supabase status -o env)"
+                  SUPABASE_URL="$API_URL" SUPABASE_ANON_KEY="$ANON_KEY" SUPABASE_SERVICE_ROLE_KEY="$SERVICE_ROLE_KEY" npm run test:integration
 
             - name: Skip (no supabase schema paths changed)
               if: steps.filter.outputs.supabase != 'true'

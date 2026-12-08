@@ -18,7 +18,11 @@ import {
     withErrorBoundary,
 } from "../_shared/http.ts";
 import { createAppJwt } from "../github-app-status/github-app.ts";
-import { loadCandidateTasks } from "../github-webhook/git-links.ts";
+import {
+    findRepositories,
+    loadCandidateTasks,
+    reloadCandidateTasks,
+} from "../github-webhook/git-links.ts";
 import {
     describeError,
     syncClosedPullRequest,
@@ -187,6 +191,12 @@ export function createGithubBackfillHandler(
             } satisfies BackfillResponse);
         }
 
+        // Other Teams' Repositories of the same GitHub repositories, read
+        // once: a replay leaves to them a PR or branch they hold (BUG-201).
+        const sameGithubRepository = await findRepositories(serviceClient, [
+            ...new Set(rows.map((row) => row.github_repo_id)),
+        ]);
+
         const jwt = await createAppJwt(appId, privateKey, nowSec());
         const log = (fields: Record<string, unknown>) =>
             console.log(
@@ -201,6 +211,13 @@ export function createGithubBackfillHandler(
         // One Repository at a time keeps GitHub and the DB load predictable.
         for (const row of rows) {
             const repository = { id: row.id, project_id: row.project_id };
+            const siblings = sameGithubRepository
+                .filter(
+                    (other) =>
+                        other.github_repo_id === row.github_repo_id &&
+                        other.id !== row.id
+                )
+                .map(({ id, project_id }) => ({ id, project_id }));
             try {
                 const token = await createRepositoryToken(
                     jwt,
@@ -223,10 +240,17 @@ export function createGithubBackfillHandler(
                     ),
                     listBranches(token, row.github_full_name, fetchImpl),
                 ]);
+                // Read once and passed to the replays below. Each PR replay
+                // writes its own PR number, branch replays only branches no
+                // open PR heads, and stale replays only Git links of PRs no
+                // longer open; but a second PR from the same head (forks)
+                // must see the Git link the first one bound, so the Tasks a
+                // PR replay changed are read again into the list.
                 const tasks = await loadCandidateTasks(
                     serviceClient,
                     repository
                 );
+                const scope = { candidates: tasks, repository, siblings };
                 const plan = planBackfill(tasks, { branches, pulls });
                 const githubRepository = {
                     full_name: row.github_full_name,
@@ -236,21 +260,28 @@ export function createGithubBackfillHandler(
                     result.skipped ? 0 : result.taskIds.length;
 
                 for (const pr of plan.pulls) {
-                    linked += count(
-                        await syncOpenedPullRequest(
-                            serviceClient,
-                            {
-                                action: "opened",
-                                pull_request: {
-                                    ...pullRequestFields(pr),
-                                    state: "open",
-                                },
-                                repository: githubRepository,
+                    const result = await syncOpenedPullRequest(
+                        serviceClient,
+                        {
+                            action: "opened",
+                            pull_request: {
+                                ...pullRequestFields(pr),
+                                state: "open",
                             },
-                            log,
-                            { repository }
-                        )
+                            repository: githubRepository,
+                        },
+                        log,
+                        { scope }
                     );
+                    linked += count(result);
+                    if (!result.skipped) {
+                        await reloadCandidateTasks(
+                            serviceClient,
+                            repository,
+                            tasks,
+                            result.taskIds
+                        );
+                    }
                 }
 
                 for (const branchName of plan.branches) {
@@ -263,7 +294,7 @@ export function createGithubBackfillHandler(
                                 repository: githubRepository,
                             },
                             log,
-                            { repository }
+                            { scope }
                         )
                     );
                 }
@@ -295,7 +326,7 @@ export function createGithubBackfillHandler(
                             ? syncMergedPullRequest
                             : syncClosedPullRequest;
                         const result = await replay(serviceClient, event, log, {
-                            repository,
+                            scope,
                             stateOnly: true,
                         });
                         if (!result.skipped) {

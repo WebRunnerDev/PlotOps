@@ -21,6 +21,7 @@ export {
     CUSTOM_FIELD_DEFINITIONS_CAP,
     CUSTOM_FIELD_TASK_TYPES,
     CUSTOM_FIELD_VALUE_MAX_LENGTH,
+    customFieldDisplayName,
     DESCRIPTION_SYSTEM_KEY,
     filterCustomFieldsForTaskType,
     isDescriptionCustomField,

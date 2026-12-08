@@ -1,7 +1,7 @@
 {
     "name": "plotops",
     "private": true,
-    "version": "1.6.0",
+    "version": "1.6.1",
     "license": "MIT",
     "type": "module",
     "engines": {
@@ -37,6 +37,7 @@
         "secrets:scan:history": "gitleaks git --redact --verbose",
         "test": "vitest run",
         "test:watch": "vitest",
+        "test:integration": "vitest run --config vitest.integration.config.ts --maxWorkers=1",
         "test:e2e": "playwright test",
         "test:e2e:auth": "E2E_AUTH=1 playwright test e2e/auth-*.spec.ts --project=chromium",
         "test:e2e:dev": "E2E_USE_DEV=true playwright test",
