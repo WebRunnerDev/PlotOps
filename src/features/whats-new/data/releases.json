@@ -1,5 +1,27 @@
 [
     {
+        "id": "v1-6-1",
+        "version": "1.6.1",
+        "date": "2026-12-08",
+        "changes": [
+            {
+                "kind": "fixed",
+                "en": "Opening a Task no longer erases its Description when the Description loads slowly.",
+                "ru": "Открытие задачи больше не стирает её описание, если оно загружается медленно."
+            },
+            {
+                "kind": "fixed",
+                "en": "In the Russian interface, dialog close buttons, loading indicators, notifications as screen readers announce them, Board and status error messages, Role names in Team members, PR states and merge options, CI/CD jobs and logs, and cycle time in the Flow report are now in Russian.",
+                "ru": "В русском интерфейсе кнопки закрытия диалогов, индикаторы загрузки, уведомления в озвучке экранного диктора, сообщения об ошибках досок и статусов, названия ролей в участниках Команды, статусы и способы слияния PR, задания и логи CI/CD и время цикла в отчёте потока теперь на русском."
+            },
+            {
+                "kind": "fixed",
+                "en": "In the Russian interface, a Board's default columns To Do, In Progress, In Review and Done are now shown in Russian, until someone renames them.",
+                "ru": "В русском интерфейсе стандартные колонки доски To Do, In Progress, In Review и Done теперь называются «К выполнению», «В работе», «На ревью» и «Готово» — пока их не переименуют."
+            }
+        ]
+    },
+    {
         "id": "v1-6-0",
         "version": "1.6.0",
         "date": "2026-12-08",
