@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import {
     isMergeSetComplete,
+    mayMoveOnMerge,
     type MergeTargetBoard,
     planMergeCompletion,
     resolveMergeTarget,
@@ -164,4 +165,53 @@ describe("planMergeCompletion", () => {
             status: overrides.status ?? "in_review",
         });
     }
+});
+
+describe("mayMoveOnMerge", () => {
+    const task = { task_key: "TASK-7", task_type: "task" };
+    const event = { body: null, headRef: "feature/x", title: "Refactor" };
+
+    it("moves a Task the head branch or title names", () => {
+        expect(
+            mayMoveOnMerge(task, { ...event, headRef: "fix/task-7-login" })
+        ).toBe(true);
+        expect(mayMoveOnMerge(task, { ...event, title: "TASK-7: Login" })).toBe(
+            true
+        );
+    });
+
+    it("moves a Task linked to the PR without its key in the text", () => {
+        expect(mayMoveOnMerge(task, event)).toBe(true);
+    });
+
+    it("keeps a Task the body only mentions", () => {
+        expect(
+            mayMoveOnMerge(task, { ...event, body: "blocks TASK-7; TASK-70" })
+        ).toBe(false);
+    });
+
+    it("moves a Task the body closes with a keyword", () => {
+        for (const body of [
+            "Closes TASK-7",
+            "fixes: task-7",
+            "Resolved TASK-7",
+        ]) {
+            expect(mayMoveOnMerge(task, { ...event, body })).toBe(true);
+        }
+        expect(
+            mayMoveOnMerge(task, {
+                ...event,
+                body: "Closes TASK-70, see TASK-7",
+            })
+        ).toBe(false);
+    });
+
+    it("never moves an Epic", () => {
+        expect(
+            mayMoveOnMerge(
+                { task_key: "EPIC-1", task_type: "epic" },
+                { ...event, title: "EPIC-1: all" }
+            )
+        ).toBe(false);
+    });
 });

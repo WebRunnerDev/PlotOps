@@ -14,7 +14,7 @@ import {
     useReactTable,
 } from "@tanstack/react-table";
 import { Calendar, User } from "lucide-react";
-import { useMemo } from "react";
+import { useCallback, useMemo, useRef } from "react";
 import { useTranslation } from "react-i18next";
 
 import type { ProjectEpic, Task, TaskEstimate } from "@/entities/task";
@@ -22,6 +22,10 @@ import type { ProjectLabel } from "@/features/labels";
 
 import { columnDisplayName } from "@/entities/board-column";
 import { TaskLabelChips } from "@/features/labels/ui";
+import {
+    selectRowRange,
+    toggleRowSelection,
+} from "@/features/sprints/model/backlog-row-selection";
 import { BacklogEstimatePicker } from "@/features/sprints/ui/backlog-estimate-picker";
 import {
     formatDeadline,
@@ -148,6 +152,9 @@ function guardDragReleaseClick(event: DragStartEvent) {
 
 const DRAG_RELEASE_MONITOR = { onDragStart: guardDragReleaseClick };
 
+/** Ctrl/⌘ toggles one row; Shift selects a range from the anchor (BUG-307). */
+type SelectClick = (rowId: string, mode: "range" | "toggle") => void;
+
 export function SprintTaskTable({
     canManage,
     columns: boardColumns,
@@ -186,6 +193,26 @@ export function SprintTaskTable({
 
     const canOpenTask = Boolean(onOpenTask);
 
+    // Row last toggled in this list: where a Shift-click range starts.
+    const rangeAnchor = useRef<string | undefined>(undefined);
+    const handleSelectClick = useCallback<SelectClick>(
+        (rowId, mode) => {
+            const anchorId = rangeAnchor.current;
+            rangeAnchor.current = rowId;
+            onRowSelectionChange((previous) =>
+                mode === "range"
+                    ? selectRowRange({
+                          anchorId,
+                          orderedIds: tasks.map((task) => task.id),
+                          selection: previous,
+                          targetId: rowId,
+                      })
+                    : toggleRowSelection(previous, rowId)
+            );
+        },
+        [onRowSelectionChange, tasks]
+    );
+
     const columns = useMemo<ColumnDef<Task>[]>(
         () => [
             {
@@ -195,6 +222,14 @@ export function SprintTaskTable({
                             className="flex items-center"
                             data-no-row-activate
                             onClick={(event) => event.stopPropagation()}
+                            // Capture: runs before the Checkbox's own toggle.
+                            onClickCapture={(event) => {
+                                if (!event.shiftKey) return;
+                                event.preventDefault();
+                                event.stopPropagation();
+                                handleSelectClick(row.id, "range");
+                            }}
+                            onMouseDown={preventShiftTextSelection}
                             onPointerDown={(event) => event.stopPropagation()}
                         >
                             <Checkbox
@@ -203,6 +238,7 @@ export function SprintTaskTable({
                                 })}
                                 checked={row.getIsSelected()}
                                 onCheckedChange={(checked) => {
+                                    rangeAnchor.current = row.id;
                                     row.toggleSelected(checked === true);
                                 }}
                             />
@@ -406,6 +442,7 @@ export function SprintTaskTable({
             canManage,
             canOpenTask,
             epicsById,
+            handleSelectClick,
             i18n.language,
             labelsById,
             onEstimateChange,
@@ -470,6 +507,7 @@ export function SprintTaskTable({
                         isDragging={draggingTaskIds.includes(row.id)}
                         key={row.id}
                         onOpenTask={onOpenTask}
+                        onSelectClick={handleSelectClick}
                         row={row}
                         rowSelection={rowSelection}
                     />
@@ -511,6 +549,7 @@ export function SprintTaskTable({
                                 isDragging={draggingTaskIds.includes(row.id)}
                                 key={row.id}
                                 onOpenTask={onOpenTask}
+                                onSelectClick={handleSelectClick}
                                 row={row}
                                 rowSelection={rowSelection}
                             />
@@ -527,6 +566,7 @@ function DraggableTaskCard({
     containerId,
     isDragging,
     onOpenTask,
+    onSelectClick,
     row,
     rowSelection,
 }: {
@@ -534,6 +574,7 @@ function DraggableTaskCard({
     containerId: string;
     isDragging: boolean;
     onOpenTask?: (taskId: string) => void;
+    onSelectClick: SelectClick;
     row: Row<Task>;
     rowSelection: RowSelectionState;
 }) {
@@ -574,9 +615,17 @@ function DraggableTaskCard({
                 ) {
                     return;
                 }
+                const selectMode = canManage
+                    ? selectClickMode(event)
+                    : undefined;
+                if (selectMode) {
+                    onSelectClick(row.id, selectMode);
+                    return;
+                }
                 onOpenTask?.(row.id);
             }}
             onFocus={onOpenTask ? preloadRichTextEditor : undefined}
+            onMouseDown={canManage ? preventShiftTextSelection : undefined}
             onPointerEnter={onOpenTask ? preloadRichTextEditor : undefined}
             ref={setNodeRef}
             {...(canDrag ? listeners : {})}
@@ -643,6 +692,7 @@ function DraggableTaskRow({
     containerId,
     isDragging,
     onOpenTask,
+    onSelectClick,
     row,
     rowSelection,
 }: {
@@ -650,6 +700,7 @@ function DraggableTaskRow({
     containerId: string;
     isDragging: boolean;
     onOpenTask?: (taskId: string) => void;
+    onSelectClick: SelectClick;
     row: Row<Task>;
     rowSelection: RowSelectionState;
 }) {
@@ -678,9 +729,17 @@ function DraggableTaskRow({
                 ) {
                     return;
                 }
+                const selectMode = canManage
+                    ? selectClickMode(event)
+                    : undefined;
+                if (selectMode) {
+                    onSelectClick(row.id, selectMode);
+                    return;
+                }
                 onOpenTask?.(row.id);
             }}
             onFocus={onOpenTask ? preloadRichTextEditor : undefined}
+            onMouseDown={canManage ? preventShiftTextSelection : undefined}
             onPointerEnter={onOpenTask ? preloadRichTextEditor : undefined}
             ref={setNodeRef}
         >
@@ -730,6 +789,20 @@ function initials(name: string): string {
 /** Mouse click that ended a drag's press; keyboard clicks (detail 0) never are. */
 function isDragReleaseClick(event: React.MouseEvent) {
     return dragReleaseClickPending && event.detail !== 0;
+}
+
+/** Shift-press would select the page's text between the two rows. */
+function preventShiftTextSelection(event: React.MouseEvent) {
+    if (event.shiftKey) event.preventDefault();
+}
+
+/** Modifier click on a row selects instead of opening the Task. */
+function selectClickMode(
+    event: React.MouseEvent
+): "range" | "toggle" | undefined {
+    if (event.shiftKey) return "range";
+    if (event.ctrlKey || event.metaKey) return "toggle";
+    return undefined;
 }
 
 function useTaskDrag({

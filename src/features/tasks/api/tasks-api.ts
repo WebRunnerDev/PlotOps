@@ -107,7 +107,9 @@ function byArchivedLatestFirst(
  * read, so a row archived, moved or created mid-read never shifts another
  * one past the cursor. Only an empty page ends the read — a short page may
  * be the server's `max_rows`, not the end. Rows come back in `id` order:
- * the caller sorts them for display.
+ * the caller sorts them for display. `selectAllPages` in
+ * `supabase/functions/github-webhook/git-links.ts` keeps the same contract:
+ * change both together.
  */
 async function fetchAllPages<T extends { id: string }>(
     list: () => ListQuery

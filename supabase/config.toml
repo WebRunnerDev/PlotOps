@@ -22,6 +22,10 @@ max_rows = 1000
 # default. Set to `true` to keep the legacy behaviour of auto-exposing new entities; this is
 # deprecated and the field is removed on 2026-10-30 once the always-revoked behaviour is permanent.
 # auto_expose_new_tables = true
+# Tests: CI builds a fresh stack, where `service_role` and `authenticated` get only what
+# migrations GRANT. A long-lived local stack may still carry the legacy default ACLs, so a test
+# passing locally proves nothing about grants: write fixtures as the role the app uses, and
+# grant what an Edge Function writes in a migration.
 
 [api.tls]
 # Enable HTTPS endpoints locally using a self-signed certificate.

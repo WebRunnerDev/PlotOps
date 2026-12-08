@@ -17,6 +17,9 @@ import {
 const UUID_PATTERN =
     /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
+/** A Task key: type prefix and project sequence, e.g. BUG-12 (DB writes it upper case). */
+const TASK_KEY_PATTERN = /^[a-z]+-\d+$/i;
+
 const TASK_TYPES = new Set(["bug", "epic", "story", "task"]);
 const PRIORITIES = new Set(["high", "low", "medium", "urgent"]);
 /** Fibonacci story points (ADR 0020); the DB check refuses anything else. */
@@ -383,8 +386,15 @@ async function getTask(
     arguments_: Record<string, unknown>,
     context: ToolContext
 ): Promise<ToolResult> {
-    const taskId = optionalUuid(arguments_.task_id, "task_id");
-    const taskKey = optionalString(arguments_.task_key)?.trim();
+    // Agents pass the key as the person typed it ("bug-12"), often as
+    // task_id: both are read as the key, which is always upper case.
+    const idAsKey = taskKeyOf(arguments_.task_id);
+    const taskId = idAsKey
+        ? undefined
+        : optionalUuid(arguments_.task_id, "task_id");
+    const taskKey = (
+        optionalString(arguments_.task_key)?.trim() || idAsKey
+    )?.toUpperCase();
     const projectId = optionalUuid(arguments_.project_id, "project_id");
 
     if (!taskId && !taskKey) {
@@ -782,7 +792,12 @@ function optionalString(value: unknown): string | undefined {
 function optionalUuid(value: unknown, field: string): string | undefined {
     if (value == undefined || value === "") return undefined;
     if (typeof value !== "string" || !UUID_PATTERN.test(value)) {
-        throw new ToolInputError(`${field} must be a UUID`);
+        const key = field.endsWith("task_id") ? taskKeyOf(value) : undefined;
+        throw new ToolInputError(
+            key
+                ? `${field} must be the Task's UUID, not its key: get_task with task_key "${key.toUpperCase()}" returns it as task.id`
+                : `${field} must be a UUID`
+        );
     }
     return value;
 }
@@ -819,6 +834,13 @@ async function rpcResult<T>(
     if (error) throw new Error(error.message);
     // supabase-js returns `data: null` only alongside an error.
     return data as T;
+}
+
+/** The value, trimmed, when it reads as a Task key such as BUG-12 (any case). */
+function taskKeyOf(value: unknown): string | undefined {
+    if (typeof value !== "string") return undefined;
+    const trimmed = value.trim();
+    return TASK_KEY_PATTERN.test(trimmed) ? trimmed : undefined;
 }
 
 async function whoami(
@@ -1837,7 +1859,11 @@ export const TOOLS: ToolDefinition[] = [
                 },
                 project_id: { type: "string" },
                 task_id: { type: "string" },
-                task_key: { type: "string" },
+                task_key: {
+                    description:
+                        "Task key such as BUG-12, in any case (bug-12 works too)",
+                    type: "string",
+                },
             },
             type: "object",
         },

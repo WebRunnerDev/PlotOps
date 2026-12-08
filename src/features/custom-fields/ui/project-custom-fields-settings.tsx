@@ -23,6 +23,7 @@ import {
     countCapCustomFields,
     CUSTOM_FIELD_DEFINITIONS_CAP,
     CUSTOM_FIELD_TASK_TYPES,
+    customFieldDisplayName,
     isSystemCustomField,
     sortCustomFieldsByPosition,
 } from "@/features/custom-fields/model/constants";
@@ -129,9 +130,11 @@ export function ProjectCustomFieldsSettings({
         const query = searchQuery.trim().toLowerCase();
         if (!query) return projectFields;
         return projectFields.filter((field) =>
-            field.name.toLowerCase().includes(query)
+            customFieldDisplayName(field, t("fields.description"))
+                .toLowerCase()
+                .includes(query)
         );
-    }, [projectFields, searchQuery]);
+    }, [projectFields, searchQuery, t]);
 
     const usageByField = useMemo(() => {
         const map = new Map<string, CustomFieldValueUsage[]>();
@@ -416,8 +419,9 @@ function FieldRow({
         setCustomFieldAppliesTo,
     } = fieldsApi;
     const isSystem = isSystemCustomField(field);
+    const name = customFieldDisplayName(field, t("fields.description"));
 
-    const [draft, setDraft] = useState(field.name);
+    const [draft, setDraft] = useState(name);
     const [deleteOpen, setDeleteOpen] = useState(false);
     const [transferOpen, setTransferOpen] = useState(false);
     const [taskPage, setTaskPage] = useState(0);
@@ -433,8 +437,8 @@ function FieldRow({
     );
 
     useEffect(() => {
-        setDraft(field.name);
-    }, [field.name]);
+        setDraft(name);
+    }, [name]);
 
     useEffect(() => {
         if (deleteOpen) setTaskPage(0);
@@ -446,19 +450,19 @@ function FieldRow({
 
     const commitRename = async () => {
         const trimmed = draft.trim();
-        if (!trimmed || trimmed === field.name) {
-            setDraft(field.name);
+        if (!trimmed || trimmed === name) {
+            setDraft(name);
             return;
         }
         try {
             const ok = await renameCustomField(field.id, trimmed);
             if (!ok) {
                 toast.error(t("customFieldSettings.duplicateName"));
-                setDraft(field.name);
+                setDraft(name);
             }
         } catch {
             toast.error(t("customFieldSettings.updateFailed"));
-            setDraft(field.name);
+            setDraft(name);
         }
     };
 
@@ -478,9 +482,7 @@ function FieldRow({
         if (!usageKnown) return;
         try {
             await deleteCustomField(field.id);
-            toast.success(
-                t("customFieldSettings.deleted", { name: field.name })
-            );
+            toast.success(t("customFieldSettings.deleted", { name }));
             setDeleteOpen(false);
         } catch {
             toast.error(t("customFieldSettings.deleteFailed"));
@@ -507,7 +509,7 @@ function FieldRow({
             }
             toast.success(
                 t("customFieldSettings.copied", {
-                    name: field.name,
+                    name,
                     target: target?.name ?? "",
                 })
             );
@@ -558,7 +560,7 @@ function FieldRow({
                             event.currentTarget.blur();
                         }
                         if (event.key === "Escape") {
-                            setDraft(field.name);
+                            setDraft(name);
                             event.currentTarget.blur();
                         }
                     }}
@@ -626,7 +628,7 @@ function FieldRow({
                             <AlertDialogHeader>
                                 <AlertDialogTitle>
                                     {t("customFieldSettings.deleteTitle", {
-                                        name: field.name,
+                                        name,
                                     })}
                                 </AlertDialogTitle>
                                 <AlertDialogDescription>
@@ -763,7 +765,7 @@ function FieldRow({
                             <DialogHeader>
                                 <DialogTitle>
                                     {t("customFieldSettings.transferTitle", {
-                                        name: field.name,
+                                        name,
                                     })}
                                 </DialogTitle>
                                 <DialogDescription>
