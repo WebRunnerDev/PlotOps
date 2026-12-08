@@ -133,9 +133,8 @@ describe("What's new public route", () => {
         expect(read("public/sitemap.xml")).toMatch(
             /<loc>https:\/\/plotops\.webrunner\.dev\/whats-new<\/loc>/
         );
-        expect(read("public/_redirects")).toMatch(
-            /\/whats-new\s+\/whats-new\/index\.html\s+200/
-        );
+        // Pages serves the prerendered file itself; a rule would shadow it.
+        expect(read("public/_redirects")).not.toMatch(/^\/whats-new/m);
     });
 
     it("is linked from the user menu and the About page", () => {

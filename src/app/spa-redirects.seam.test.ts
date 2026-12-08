@@ -51,6 +51,10 @@ const SPA_SHELL = "/404";
 
 const publicPaths = new Set<string>(PLOTOPS_PUBLIC_PATHS);
 
+function isSplat(from: string) {
+    return from.includes("*") || from.includes(":");
+}
+
 /**
  * The `_redirects` sources that rewrite router paths to the SPA shell: an
  * exact path (plus its trailing-slash form) for a route without params, and
@@ -90,17 +94,6 @@ function spaRewriteSources(paths: readonly string[]): string[] {
                 !splatPrefixes.some((prefix) => source.startsWith(prefix))
         )
         .toSorted();
-}
-
-/** `/sign-in` and `/sign-in/` for each prerendered page except `/`. */
-const prerenderedSources = new Set(
-    PLOTOPS_PUBLIC_PATHS.filter((publicPath) => publicPath !== "/").flatMap(
-        (publicPath) => [publicPath, `${publicPath}/`]
-    )
-);
-
-function isSplat(from: string) {
-    return from.includes("*") || from.includes(":");
 }
 
 describe("Cloudflare Pages _redirects", () => {
@@ -148,21 +141,30 @@ describe("Cloudflare Pages _redirects", () => {
         expect(redirectRules().map((rule) => rule.from)).not.toContain("/*");
     });
 
-    it("rewrites with 200 only to the SPA shell, apart from the prerendered pages", () => {
-        // Pages pretty URLs answer `/x.html` with 308 → `/x`, so a 200 rule to
-        // a `.html` target redirects instead of rewriting, and loops when the
-        // rule matches `/x` again. The prerendered pages' own
-        // `/x/ /x/index.html 200` rules are such loops (wrangler flags and
-        // ignores them; the files are served by plain matching); removing
-        // them is a separate cleanup.
+    it("rewrites with 200 only to the SPA shell", () => {
+        // Pages pretty URLs answer `/x.html` with 308 → `/x` and
+        // `/x/index.html` with 308 → `/x/`, so a 200 rule to a `.html` target
+        // redirects instead of rewriting, and loops when the rule matches the
+        // stripped path again (wrangler flags and ignores such rules). The
+        // prerendered pages need no rule: their files are served by plain
+        // matching.
         const offShell = redirectRules().filter(
-            (rule) =>
-                rule.status === "200" &&
-                rule.to !== SPA_SHELL &&
-                !prerenderedSources.has(rule.from)
+            (rule) => rule.status === "200" && rule.to !== SPA_SHELL
         );
 
         expect(offShell).toEqual([]);
+    });
+
+    it("has no rule for the prerendered pages", () => {
+        const prerendered = new Set(
+            PLOTOPS_PUBLIC_PATHS.flatMap((publicPath) =>
+                publicPath === "/" ? [] : [publicPath, `${publicPath}/`]
+            )
+        );
+
+        expect(
+            redirectRules().filter((rule) => prerendered.has(rule.from))
+        ).toEqual([]);
     });
 
     it("lists every static rule before the first splat rule", () => {
