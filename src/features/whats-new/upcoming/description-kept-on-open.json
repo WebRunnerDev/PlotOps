@@ -1,9 +1,0 @@
-{
-    "changes": [
-        {
-            "kind": "fixed",
-            "en": "Opening a Task no longer erases its Description when the Description loads slowly.",
-            "ru": "Открытие задачи больше не стирает её описание, если оно загружается медленно."
-        }
-    ]
-}
