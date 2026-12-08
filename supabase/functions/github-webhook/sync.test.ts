@@ -81,17 +81,26 @@ function links(tables: Tables, taskId: string, repo: typeof WEB) {
 
 function payload(
     repo: typeof WEB,
-    pr: { base?: string; head: string; merged?: boolean; number: number },
+    pr: {
+        base?: string;
+        body?: string;
+        head: string;
+        merged?: boolean;
+        number: number;
+        title?: string;
+    },
     action = "closed"
 ) {
     return {
         action,
         pull_request: {
             base: { ref: pr.base ?? (repo === WEB ? "main" : "develop") },
+            body: pr.body,
             head: { ref: pr.head },
             html_url: `https://github.com/${repo.name}/pull/${pr.number}`,
             merged: pr.merged ?? (action === "closed" ? true : undefined),
             number: pr.number,
+            title: pr.title,
         },
         repository: { full_name: repo.name, id: repo.github },
     };
@@ -317,6 +326,46 @@ describe("github-webhook sync across Repositories", () => {
             pr_state: "merged",
         });
         expect(status(tables, "t1")).toBe("done");
+    });
+
+    // TASK-189: PR #528 moved EPIC-191 and TASK-232, named in its body only.
+    it("links but does not move Tasks the PR only mentions in its body", async () => {
+        addTask(tables, "t1", "TASK-1");
+        addTask(tables, "t2", "TASK-2");
+        addTask(tables, "t3", "TASK-3");
+
+        await syncMergedPullRequest(
+            fake.client,
+            payload(WEB, {
+                body: "Follows TASK-2 for context.\n\nCloses TASK-3",
+                head: "feature/TASK-1-ui",
+                number: 3,
+                title: "TASK-1: UI",
+            }),
+            log
+        );
+
+        expect(status(tables, "t1")).toBe("done");
+        expect(link(tables, "t2", WEB)).toMatchObject({
+            pr_number: 3,
+            pr_state: "merged",
+        });
+        expect(status(tables, "t2")).toBe("review");
+        expect(status(tables, "t3")).toBe("done");
+    });
+
+    it("never moves an Epic with its PR", async () => {
+        addTask(tables, "e1", "EPIC-1");
+        tables.tasks[0].task_type = "epic";
+
+        await syncMergedPullRequest(
+            fake.client,
+            payload(WEB, { head: "feature/EPIC-1", number: 3 }),
+            log
+        );
+
+        expect(link(tables, "e1", WEB)).toMatchObject({ pr_state: "merged" });
+        expect(status(tables, "e1")).toBe("review");
     });
 
     it("resolves the Repository by GitHub repo id, not full name", async () => {

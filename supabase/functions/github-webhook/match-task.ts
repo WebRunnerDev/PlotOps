@@ -30,6 +30,8 @@ export type CandidateTask = {
     parent_id?: null | string;
     status: string;
     task_key: string;
+    /** `epic` never moves on merge (TASK-189, `mayMoveOnMerge`). */
+    task_type?: null | string;
 };
 
 /**
