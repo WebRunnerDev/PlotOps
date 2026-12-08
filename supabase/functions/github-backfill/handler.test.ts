@@ -5,6 +5,7 @@ import type { DatabaseClient } from "../_shared/database-client.ts";
 
 import {
     createFakeSupabase,
+    type FakeRead,
     type Tables,
 } from "../github-webhook/fake-supabase.test-helper";
 import { createGithubBackfillHandler } from "./handler";
@@ -63,6 +64,15 @@ function github(options: { installed?: boolean } = {}) {
         }
         return reply({}, 404);
     }) as unknown as typeof fetch;
+}
+
+/** Reads asking other Teams' Repositories for the PR number or branch. */
+function holdReads(reads: FakeRead[]) {
+    return reads.filter(
+        (read) =>
+            read.table === "task_git_links" &&
+            read.columns.includes("branch_name")
+    );
 }
 
 function request(body?: unknown): Request {
@@ -325,13 +335,38 @@ describe("github-backfill handler", () => {
         ]);
     });
 
-    it("reads the Repository's Tasks once for all the PRs and branches it replays", async () => {
-        // One open PR and one branch to link, two stale PRs to heal.
-        const { handler, reads } = setupStalePulls();
+    it("reads no Tasks again for fork PRs from one head that name no key and change nothing", async () => {
+        // Three forks opened PRs from branches named `patch-1`; TASK-2
+        // already holds each of them, open.
+        const openPulls = [21, 22, 23].map((number) => ({
+            body: null,
+            head: { ref: "patch-1" },
+            html_url: `https://github.com/acme/web/pull/${number}`,
+            number,
+            title: "Fix typo",
+        }));
+        const githubFetch = github();
+        const fetchImpl = vi.fn(async (url: string) =>
+            url.includes("/repos/acme/web/pulls?")
+                ? reply(openPulls)
+                : githubFetch(url)
+        ) as unknown as typeof fetch;
+        const { handler, reads, tables } = setup({ fetchImpl });
+        for (const pull of openPulls) {
+            tables.task_git_links.push({
+                branch_name: "patch-1",
+                id: `t2-pr-${pull.number}`,
+                pr_number: pull.number,
+                pr_state: "open",
+                pr_url: pull.html_url,
+                project_id: "project-1",
+                repository_id: "repo-web",
+                task_id: "t2",
+            });
+        }
 
-        const response = await handler(request());
+        await handler(request());
 
-        expect(await response.json()).toMatchObject({ linked: 2, updated: 2 });
         // One load: a page of Tasks and the empty page that ends it.
         expect(
             reads.filter(
@@ -340,6 +375,28 @@ describe("github-backfill handler", () => {
                     read.columns.includes("task_git_links (")
             )
         ).toHaveLength(2);
+    });
+
+    it("reads the Repository's Tasks once for all the PRs and branches it replays", async () => {
+        // One open PR and one branch to link, two stale PRs to heal.
+        const { handler, reads } = setupStalePulls();
+
+        const response = await handler(request());
+
+        expect(await response.json()).toMatchObject({ linked: 2, updated: 2 });
+        const taskReads = reads.filter(
+            (read) =>
+                read.table === "tasks" &&
+                read.columns.includes("task_git_links (")
+        );
+        // One load: a page of Tasks and the empty page that ends it. Then
+        // only the Task the PR replay linked is read again.
+        expect(
+            taskReads.filter((read) => !read.filters.includes("in id"))
+        ).toHaveLength(2);
+        expect(
+            taskReads.filter((read) => read.filters.includes("in id"))
+        ).toHaveLength(1);
     });
 
     it("looks up other Teams' Repositories once per backfill, and nothing per PR in a single-Team Project", async () => {
@@ -353,14 +410,8 @@ describe("github-backfill handler", () => {
         expect(
             reads.filter((read) => read.table === "project_repositories")
         ).toHaveLength(1);
-        // No Git link read beyond the Tasks' own (`fetchTaskGitLinks`).
-        expect(
-            reads.filter(
-                (read) =>
-                    read.table === "task_git_links" &&
-                    !read.columns.includes("repository_id")
-            )
-        ).toEqual([]);
+        // No hold query: no other Team's Repository to ask.
+        expect(holdReads(reads)).toEqual([]);
     });
 
     it("leaves a PR another Team's Repository holds to it, asking once per PR", async () => {
@@ -391,13 +442,7 @@ describe("github-backfill handler", () => {
             reads.filter((read) => read.table === "project_repositories")
         ).toHaveLength(1);
         // PR 11, PR 12 (matched by key, then dismissed) and branch TASK-2-api.
-        expect(
-            reads.filter(
-                (read) =>
-                    read.table === "task_git_links" &&
-                    !read.columns.includes("repository_id")
-            )
-        ).toHaveLength(3);
+        expect(holdReads(reads)).toHaveLength(3);
     });
 
     // BUG-178: LMS#308 merged on GitHub, its Git link kept `open` for good.

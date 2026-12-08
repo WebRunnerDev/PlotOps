@@ -17,11 +17,11 @@ import {
     readBodyText,
     withErrorBoundary,
 } from "../_shared/http.ts";
-import { normalizeGitReference } from "../_shared/task-key.ts";
 import { createAppJwt } from "../github-app-status/github-app.ts";
 import {
-    findRepositoriesOfGithubRepos,
+    findRepositories,
     loadCandidateTasks,
+    reloadCandidateTasks,
 } from "../github-webhook/git-links.ts";
 import {
     describeError,
@@ -193,10 +193,9 @@ export function createGithubBackfillHandler(
 
         // Other Teams' Repositories of the same GitHub repositories, read
         // once: a replay leaves to them a PR or branch they hold (BUG-201).
-        const sameGithubRepository = await findRepositoriesOfGithubRepos(
-            serviceClient,
-            [...new Set(rows.map((row) => row.github_repo_id))]
-        );
+        const sameGithubRepository = await findRepositories(serviceClient, [
+            ...new Set(rows.map((row) => row.github_repo_id)),
+        ]);
 
         const jwt = await createAppJwt(appId, privateKey, nowSec());
         const log = (fields: Record<string, unknown>) =>
@@ -241,12 +240,12 @@ export function createGithubBackfillHandler(
                     ),
                     listBranches(token, row.github_full_name, fetchImpl),
                 ]);
-                // Read once and passed to the replays below, which do not
-                // need each other's writes: each PR replay writes its own PR
-                // number, branch replays only branches no open PR heads, and
-                // stale replays only Git links of PRs no longer open. The
-                // exception is a second PR from the same head (forks): it
-                // must see the Git link the first one bound, so it re-reads.
+                // Read once and passed to the replays below. Each PR replay
+                // writes its own PR number, branch replays only branches no
+                // open PR heads, and stale replays only Git links of PRs no
+                // longer open; but a second PR from the same head (forks)
+                // must see the Git link the first one bound, so the Tasks a
+                // PR replay changed are read again into the list.
                 const tasks = await loadCandidateTasks(
                     serviceClient,
                     repository
@@ -260,30 +259,29 @@ export function createGithubBackfillHandler(
                 const count = (result: SyncResult) =>
                     result.skipped ? 0 : result.taskIds.length;
 
-                const replayedHeads = new Set<string>();
                 for (const pr of plan.pulls) {
-                    const head = normalizeGitReference(pr.headRef);
-                    const headReplayed = replayedHeads.has(head);
-                    replayedHeads.add(head);
-                    linked += count(
-                        await syncOpenedPullRequest(
-                            serviceClient,
-                            {
-                                action: "opened",
-                                pull_request: {
-                                    ...pullRequestFields(pr),
-                                    state: "open",
-                                },
-                                repository: githubRepository,
+                    const result = await syncOpenedPullRequest(
+                        serviceClient,
+                        {
+                            action: "opened",
+                            pull_request: {
+                                ...pullRequestFields(pr),
+                                state: "open",
                             },
-                            log,
-                            {
-                                scope: headReplayed
-                                    ? { repository, siblings }
-                                    : scope,
-                            }
-                        )
+                            repository: githubRepository,
+                        },
+                        log,
+                        { scope }
                     );
+                    linked += count(result);
+                    if (!result.skipped) {
+                        await reloadCandidateTasks(
+                            serviceClient,
+                            repository,
+                            tasks,
+                            result.taskIds
+                        );
+                    }
                 }
 
                 for (const branchName of plan.branches) {

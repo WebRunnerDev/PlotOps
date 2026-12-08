@@ -1,11 +1,14 @@
 import type { DatabaseClient } from "../_shared/database-client.ts";
-import type {
-    CandidateGitLink,
-    CandidateTask,
-    RepositoryHold,
-} from "./match-task.ts";
 
 import { normalizeGitReference } from "../_shared/task-key.ts";
+import {
+    type CandidateGitLink,
+    type CandidateTask,
+    type GitReferenceEvent,
+    type HoldKind,
+    linkHold,
+    strongestHold,
+} from "./match-task.ts";
 
 export type GitLinkPrRow = {
     id: string;
@@ -16,6 +19,19 @@ export type GitLinkPrRow = {
 
 /** A `project_repositories` row a delivery resolved to. */
 export type RepositoryReference = { id: string; project_id: string };
+
+/** A select `selectAllPages` can page: filter on, order by and cap `id`. */
+type KeysetQuery<Row> = OrderedById<Row> & {
+    gt(column: "id", value: string): OrderedById<Row>;
+};
+
+type OrderedById<Row> = {
+    order(column: "id"): {
+        limit(
+            count: number
+        ): PromiseLike<{ data: null | Row[]; error: unknown }>;
+    };
+};
 
 /**
  * Base branch of a Board for one Repository (`board_repositories`); null when
@@ -55,26 +71,24 @@ export async function fetchTaskGitLinks(
 }
 
 /**
- * How other Teams' Repositories of the same GitHub repository (`siblings`)
- * hold the event: `pr` when a Git link there holds its PR number, else
- * `branch` when one holds its head branch (asked only with `branch`). A run
- * limited to one Repository (backfill) then leaves the PR or branch to them
- * (BUG-201). Archived Tasks count: what they hold is not free for another
- * Team. One read, none without siblings or without anything to ask.
+ * How each of `repositoryIds` holds the event in a Git link (`linkHold`):
+ * its PR number, else its head branch. One read across them all, none
+ * without Repositories. Archived Tasks' Git links count: what they hold is
+ * not free for another Team (BUG-201).
  */
-export async function findHoldElsewhere(
+export async function findHolds(
     supabase: DatabaseClient,
-    siblings: RepositoryReference[],
-    event: { headRef: string; prNumber?: number },
-    options: { branch: boolean }
-): Promise<RepositoryHold["by"] | undefined> {
+    repositoryIds: string[],
+    event: Pick<GitReferenceEvent, "headRef" | "prNumber">
+): Promise<Map<string, HoldKind>> {
+    const holds = new Map<string, HoldKind>();
     const head = normalizeGitReference(event.headRef);
     const filters = [
         ...(event.prNumber === undefined
             ? []
             : [`pr_number.eq.${event.prNumber}`]),
         // Stored names may still carry a ref prefix: ask for each spelling.
-        ...(options.branch && head
+        ...(head
             ? [
                   `branch_name.in.(${[
                       head,
@@ -86,58 +100,31 @@ export async function findHoldElsewhere(
               ]
             : []),
     ];
-    if (siblings.length === 0 || filters.length === 0) return undefined;
+    if (repositoryIds.length === 0 || filters.length === 0) return holds;
 
     const { data, error } = await supabase
         .from("task_git_links")
-        .select("branch_name, pr_number")
-        .in(
-            "repository_id",
-            siblings.map((repository) => repository.id)
-        )
+        .select("repository_id, branch_name, pr_number")
+        .in("repository_id", repositoryIds)
         .or(filters.join(","));
     if (error) throw error;
 
-    const links = data ?? [];
-    if (
-        event.prNumber !== undefined &&
-        links.some((link) => link.pr_number === event.prNumber)
-    ) {
-        return "pr";
+    for (const link of data ?? []) {
+        const hold = strongestHold([
+            holds.get(link.repository_id),
+            linkHold(link, event),
+        ]);
+        if (hold) holds.set(link.repository_id, hold);
     }
-    const holdsBranch =
-        options.branch &&
-        links.some(
-            (link) =>
-                link.branch_name != undefined &&
-                normalizeGitReference(link.branch_name) === head
-        );
-    return holdsBranch ? "branch" : undefined;
+    return holds;
 }
 
 /**
- * Repositories linked to this GitHub repository id (at most one per Team).
- * The id survives renames and transfers, unlike `full_name`.
+ * Every Repository linked to these GitHub repository ids, in any Team (at
+ * most one per Team each). The id survives renames and transfers, unlike
+ * `full_name`.
  */
 export async function findRepositories(
-    supabase: DatabaseClient,
-    githubRepoId: number
-): Promise<RepositoryReference[]> {
-    const { data, error } = await supabase
-        .from("project_repositories")
-        .select("id, project_id")
-        .eq("github_repo_id", githubRepoId);
-
-    if (error) throw error;
-    return data ?? [];
-}
-
-/**
- * Every Repository linked to these GitHub repository ids, in any Team: a
- * backfill reads them once and gives each Repository its siblings (other
- * Teams' Repositories of the same GitHub repository) for `findHoldElsewhere`.
- */
-export async function findRepositoriesOfGithubRepos(
     supabase: DatabaseClient,
     githubRepoIds: number[]
 ): Promise<(RepositoryReference & { github_repo_id: number })[]> {
@@ -162,28 +149,16 @@ export async function loadCandidateTasks(
     supabase: DatabaseClient,
     repository: RepositoryReference
 ): Promise<CandidateTask[]> {
-    const data = await selectAllPages((afterId) => {
-        const query = supabase
-            .from("tasks")
-            .select(
-                "id, board_id, status, task_key, archived_at, parent_id, task_git_links (id, branch_name, pr_number, pr_state, created_at)"
-            )
-            .eq("project_id", repository.project_id)
-            .eq("task_git_links.repository_id", repository.id);
-        return (afterId === undefined ? query : query.gt("id", afterId))
-            .order("id")
-            .limit(PAGE_SIZE);
-    });
+    const data = await selectAllPages(() =>
+        candidateQuery(supabase, repository)
+    );
 
-    const dismissals = await selectAllPages((afterId) => {
-        const query = supabase
+    const dismissals = await selectAllPages(() =>
+        supabase
             .from("task_git_link_dismissals")
             .select("id, task_id, kind, value")
-            .eq("repository_id", repository.id);
-        return (afterId === undefined ? query : query.gt("id", afterId))
-            .order("id")
-            .limit(PAGE_SIZE);
-    });
+            .eq("repository_id", repository.id)
+    );
 
     const branchesByTask = new Map<string, string[]>();
     const prsByTask = new Map<string, number[]>();
@@ -201,23 +176,42 @@ export async function loadCandidateTasks(
         }
     }
 
-    return data.map(({ task_git_links: links, ...task }) => ({
-        ...task,
-        dismissed_branches: branchesByTask.get(task.id) ?? [],
-        dismissed_prs: prsByTask.get(task.id) ?? [],
-        git_links: (
-            (links ?? []) as (CandidateGitLink & { created_at?: string })[]
-        )
-            .toSorted((a, b) =>
-                (a.created_at ?? "").localeCompare(b.created_at ?? "")
-            )
-            .map(({ branch_name, id, pr_number, pr_state }) => ({
-                branch_name,
-                id,
-                pr_number,
-                pr_state,
-            })),
-    }));
+    return data.map((row) =>
+        toCandidateTask(row, {
+            dismissed_branches: branchesByTask.get(row.id) ?? [],
+            dismissed_prs: prsByTask.get(row.id) ?? [],
+        })
+    );
+}
+
+/**
+ * Read the Tasks `taskIds` of `candidates` again, in one request, and put
+ * them in place of their old entries: a replay that wrote their Git links
+ * leaves the next replay of the same list (backfill) up to date without
+ * reading every Task again. Dismissals are kept: a replay writes none.
+ */
+export async function reloadCandidateTasks(
+    supabase: DatabaseClient,
+    repository: RepositoryReference,
+    candidates: CandidateTask[],
+    taskIds: string[]
+): Promise<void> {
+    if (taskIds.length === 0) return;
+    const { data, error } = await candidateQuery(supabase, repository).in(
+        "id",
+        taskIds
+    );
+    if (error) throw error;
+
+    for (const row of data ?? []) {
+        const index = candidates.findIndex((task) => task.id === row.id);
+        if (index === -1) continue;
+        const { dismissed_branches, dismissed_prs } = candidates[index];
+        candidates[index] = toCandidateTask(row, {
+            dismissed_branches,
+            dismissed_prs,
+        });
+    }
 }
 
 /**
@@ -283,6 +277,23 @@ export async function writeGitLink(
 }
 
 /**
+ * The Project's Tasks with their Git links to `repository`, as
+ * `toCandidateTask` takes them.
+ */
+function candidateQuery(
+    supabase: DatabaseClient,
+    repository: RepositoryReference
+) {
+    return supabase
+        .from("tasks")
+        .select(
+            "id, board_id, status, task_key, archived_at, parent_id, task_git_links (id, branch_name, pr_number, pr_state, created_at)"
+        )
+        .eq("project_id", repository.project_id)
+        .eq("task_git_links.repository_id", repository.id);
+}
+
+/**
  * A value inside a PostgREST `or` / `in` filter string, double-quoted so a
  * comma, dot or parenthesis in a branch name stays part of the value.
  */
@@ -293,6 +304,37 @@ function quoteFilterValue(value: string): string {
     return `"${escaped}"`;
 }
 
+/** A `candidateQuery` row shaped for `matchTasks`, its Git links oldest first. */
+function toCandidateTask(
+    {
+        task_git_links: links,
+        ...task
+    }: Omit<
+        CandidateTask,
+        "dismissed_branches" | "dismissed_prs" | "git_links"
+    > & {
+        task_git_links: unknown;
+    },
+    dismissed: Pick<CandidateTask, "dismissed_branches" | "dismissed_prs">
+): CandidateTask {
+    return {
+        ...task,
+        ...dismissed,
+        git_links: (
+            (links ?? []) as (CandidateGitLink & { created_at?: string })[]
+        )
+            .toSorted((a, b) =>
+                (a.created_at ?? "").localeCompare(b.created_at ?? "")
+            )
+            .map(({ branch_name, id, pr_number, pr_state }) => ({
+                branch_name,
+                id,
+                pr_number,
+                pr_state,
+            })),
+    };
+}
+
 /** Rows per read: PostgREST's `max_rows` (`supabase/config.toml`). */
 const PAGE_SIZE = 1000;
 
@@ -300,21 +342,24 @@ const UNIQUE_VIOLATION = "23505";
 
 /**
  * Every row of a select, page by page (as `fetchAllPages` in the app's
- * `tasks-api.ts`, BUG-188). Keyset pages on the primary key: `page(afterId)`
- * asks for up to `PAGE_SIZE` rows with an id after the last one read, in id
- * order, so a row deleted or added mid-read never shifts another one past
+ * `tasks-api.ts`, BUG-188). Keyset pages on the primary key: each page asks
+ * `query()` for up to `PAGE_SIZE` rows with an id after the last one read, in
+ * id order, so a row deleted or added mid-read never shifts another one past
  * the cursor. Only an empty page ends the read: a short page may be the
- * server's `max_rows`, not the end.
+ * server's `max_rows`, not the end. `query` makes a fresh builder per page.
  */
 async function selectAllPages<Row extends { id: string }>(
-    page: (
-        afterId: string | undefined
-    ) => PromiseLike<{ data: null | Row[]; error: unknown }>
+    query: () => KeysetQuery<Row>
 ): Promise<Row[]> {
     const rows: Row[] = [];
     let afterId: string | undefined;
     for (;;) {
-        const { data, error } = await page(afterId);
+        const base = query();
+        const { data, error } = await (
+            afterId === undefined ? base : base.gt("id", afterId)
+        )
+            .order("id")
+            .limit(PAGE_SIZE);
         if (error) throw error;
         const chunk = data ?? [];
         const lastId = chunk.at(-1)?.id;

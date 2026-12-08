@@ -1,10 +1,13 @@
 import { beforeEach, describe, expect, it } from "vitest";
 
+import type { DatabaseClient } from "../_shared/database-client.ts";
+
 import {
     createFakeSupabase,
     type Row,
     type Tables,
 } from "./fake-supabase.test-helper";
+import { loadCandidateTasks, type RepositoryReference } from "./git-links";
 import {
     syncClosedPullRequest,
     syncCreatedBranch,
@@ -14,6 +17,8 @@ import {
 } from "./sync";
 
 const WEB = { github: 101, id: "repo-web", name: "acme/web" };
+/** WEB as the `project_repositories` row of Team 1's Project. */
+const TEAM_1_WEB = { id: WEB.id, project_id: "project-1" };
 const API = { github: 202, id: "repo-api", name: "acme/api" };
 
 function addLink(
@@ -46,6 +51,22 @@ function addTask(tables: Tables, id: string, taskKey: string) {
         status: "review",
         task_key: taskKey,
     });
+}
+
+/**
+ * A backfill's scope: `repository`'s Tasks read once, and the other Teams'
+ * Repositories of the same GitHub repository.
+ */
+async function backfillScope(
+    client: DatabaseClient,
+    repository: RepositoryReference,
+    siblings: RepositoryReference[]
+) {
+    return {
+        candidates: await loadCandidateTasks(client, repository),
+        repository,
+        siblings,
+    };
 }
 
 function link(tables: Tables, taskId: string, repo: typeof WEB) {
@@ -723,12 +744,11 @@ describe("github-webhook auto-link by task key (#351)", () => {
             created(WEB, "TASK-1-login"),
             log,
             {
-                scope: {
-                    repository: {
-                        id: "repo-web-other",
-                        project_id: "project-2",
-                    },
-                },
+                scope: await backfillScope(
+                    fake.client,
+                    { id: "repo-web-other", project_id: "project-2" },
+                    [{ id: WEB.id, project_id: "project-1" }]
+                ),
             }
         );
 
@@ -1086,7 +1106,11 @@ describe("github-webhook PR bound in another Team's Repository (BUG-201)", () =>
             fake.client,
             opened(WEB, { head: "TASK-1-login", number: 7, title: "Login" }),
             log,
-            { scope: { repository: { id: WEB.id, project_id: "project-1" } } }
+            {
+                scope: await backfillScope(fake.client, TEAM_1_WEB, [
+                    WEB_TEAM_2,
+                ]),
+            }
         );
 
         expect(result).toMatchObject({ skipped: true });
@@ -1100,7 +1124,11 @@ describe("github-webhook PR bound in another Team's Repository (BUG-201)", () =>
             fake.client,
             opened(WEB, { head: "TASK-1-login", number: 7, title: "Login" }),
             log,
-            { scope: { repository: { id: WEB.id, project_id: "project-1" } } }
+            {
+                scope: await backfillScope(fake.client, TEAM_1_WEB, [
+                    WEB_TEAM_2,
+                ]),
+            }
         );
 
         expect(result).toMatchObject({
@@ -1118,7 +1146,11 @@ describe("github-webhook PR bound in another Team's Repository (BUG-201)", () =>
             fake.client,
             opened(WEB, { head: "TASK-1-login", number: 7, title: "Login" }),
             log,
-            { scope: { repository: { id: WEB.id, project_id: "project-1" } } }
+            {
+                scope: await backfillScope(fake.client, TEAM_1_WEB, [
+                    WEB_TEAM_2,
+                ]),
+            }
         );
 
         expect(result).toMatchObject({
@@ -1300,7 +1332,11 @@ describe("github-webhook head branch held in another Team's Repository (BUG-201)
             fake.client,
             opened(WEB, { head: "TASK-1-login", number: 7, title: "Login" }),
             log,
-            { scope: { repository: { id: WEB.id, project_id: "project-1" } } }
+            {
+                scope: await backfillScope(fake.client, TEAM_1_WEB, [
+                    WEB_TEAM_B,
+                ]),
+            }
         );
 
         expect(result).toMatchObject({
@@ -1315,7 +1351,11 @@ describe("github-webhook head branch held in another Team's Repository (BUG-201)
             fake.client,
             created(WEB, "TASK-1-login"),
             log,
-            { scope: { repository: { id: WEB.id, project_id: "project-1" } } }
+            {
+                scope: await backfillScope(fake.client, TEAM_1_WEB, [
+                    WEB_TEAM_B,
+                ]),
+            }
         );
 
         expect(result).toMatchObject({
@@ -1323,5 +1363,120 @@ describe("github-webhook head branch held in another Team's Repository (BUG-201)
             skipped: true,
         });
         expect(link(tables, "team-a-task", WEB)).toBeUndefined();
+    });
+});
+
+describe("github-webhook reads across Teams' Repositories (BUG-201)", () => {
+    let tables: Tables;
+    let fake: ReturnType<typeof createFakeSupabase>;
+    const log = ignoreLog;
+    /** Teams 2 and 3 link the same GitHub repository as WEB (Team 1). */
+    const WEB_TEAM_2 = { id: "repo-web-team-2", project_id: "project-2" };
+    const WEB_TEAM_3 = { id: "repo-web-team-3", project_id: "project-3" };
+
+    /** Pages of a Repository's candidate Tasks (`loadCandidateTasks`). */
+    const candidateReads = () =>
+        fake.reads.filter(
+            (read) =>
+                read.table === "tasks" &&
+                read.columns.includes("task_git_links (")
+        );
+    /** Reads asking which Repository holds the PR number or head branch. */
+    const holdReads = () =>
+        fake.reads.filter(
+            (read) =>
+                read.table === "task_git_links" &&
+                read.columns.includes("branch_name")
+        );
+
+    const addTeamTask = (id: string, projectId: string, taskKey: string) =>
+        tables.tasks.push({
+            archived_at: null,
+            board_id: "board-1",
+            id,
+            parent_id: null,
+            position: 0,
+            project_id: projectId,
+            status: "review",
+            task_key: taskKey,
+        });
+
+    beforeEach(() => {
+        tables = seed();
+        for (const repository of [WEB_TEAM_2, WEB_TEAM_3]) {
+            tables.project_repositories.push({
+                github_repo_id: WEB.github,
+                ...repository,
+            });
+        }
+        fake = createFakeSupabase(tables);
+    });
+
+    it("reads Repositories only until one matches a PR no Repository holds, after one hold query", async () => {
+        addTask(tables, "team-1-task", "TASK-1");
+
+        const result = await syncOpenedPullRequest(
+            fake.client,
+            opened(WEB, { head: "TASK-1-login", number: 7, title: "Login" }),
+            log
+        );
+
+        expect(result).toMatchObject({ taskIds: ["team-1-task"] });
+        expect(holdReads()).toHaveLength(1);
+        // Team 1's Tasks: a page and the empty page that ends it.
+        expect(candidateReads()).toHaveLength(2);
+    });
+
+    it("reads Repositories only until one matches a pushed branch no Repository holds", async () => {
+        addTeamTask("team-2-task", WEB_TEAM_2.project_id, "TASK-1");
+
+        const result = await syncCreatedBranch(
+            fake.client,
+            created(WEB, "TASK-1-login"),
+            log
+        );
+
+        expect(result).toMatchObject({ taskIds: ["team-2-task"] });
+        expect(holdReads()).toHaveLength(1);
+        // Team 1's Tasks (none), then Team 2's: Team 3's are never read.
+        expect(candidateReads()).toHaveLength(3);
+    });
+
+    it("reads only the Tasks of the Repository holding the PR", async () => {
+        addTask(tables, "team-1-task", "TASK-1");
+        addTeamTask("team-3-task", WEB_TEAM_3.project_id, "TASK-1");
+        tables.task_git_links.push({
+            branch_name: "TASK-1-login",
+            id: "team-3-link",
+            pr_number: 7,
+            pr_state: "open",
+            pr_url: null,
+            project_id: WEB_TEAM_3.project_id,
+            repository_id: WEB_TEAM_3.id,
+            task_id: "team-3-task",
+        });
+
+        const result = await syncClosedPullRequest(
+            fake.client,
+            payload(WEB, { head: "TASK-1-login", merged: false, number: 7 }),
+            log
+        );
+
+        expect(result).toMatchObject({ taskIds: ["team-3-task"] });
+        expect(holdReads()).toHaveLength(1);
+        expect(candidateReads()).toHaveLength(2);
+    });
+
+    it("asks no hold query when only one Repository links the GitHub repository", async () => {
+        addTask(tables, "t1", "TASK-1");
+
+        await syncOpenedPullRequest(
+            fake.client,
+            opened(API, { head: "TASK-1-login", number: 7, title: "Login" }),
+            log
+        );
+
+        expect(holdReads()).toEqual([]);
+        expect(candidateReads()).toHaveLength(2);
     });
 });

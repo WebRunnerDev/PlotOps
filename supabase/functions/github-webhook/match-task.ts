@@ -51,6 +51,9 @@ export type GitReferenceEvent = {
     title?: null | string;
 };
 
+/** A hold by PR number outranks a hold by head branch. */
+export type HoldKind = "branch" | "pr";
+
 /** How `matchTasks` found the Task, which decides what the event may write. */
 export type MatchedBy = "branch" | "pr" | "task_key";
 
@@ -58,13 +61,13 @@ export type MatchedBy = "branch" | "pr" | "task_key";
  * How a Repository's Tasks hold the event in their Git links: by its PR
  * number, else by its head branch. Across the Repositories of one GitHub
  * repository (one per Team) the strongest hold takes the event before any
- * task-key match (BUG-201, `forEachRepository`). Archived Tasks hold too, so
- * their PR is not free for another Team; `archivedOnly` says no other Task
- * holds it as strongly, so nothing in the Repository may take the event.
+ * task-key match (BUG-201, `runInHoldingRepositories`). Archived Tasks hold
+ * too, so their PR is not free for another Team; `archivedOnly` says no other
+ * Task holds it as strongly, so nothing in the Repository may take the event.
  */
 export type RepositoryHold = {
     archivedOnly: boolean;
-    by: "branch" | "pr";
+    by: HoldKind;
 };
 
 /**
@@ -78,32 +81,43 @@ export type TaskMatch = {
     task: CandidateTask;
 };
 
+/** How one Repository's `tasks` hold the event, if they do. */
 export function findHold(
     tasks: CandidateTask[],
     event: Pick<GitReferenceEvent, "headRef" | "prNumber">
 ): RepositoryHold | undefined {
-    const head = normalizeGitReference(event.headRef);
-    const holds = {
-        branch: (link: CandidateGitLink) =>
-            link.branch_name != undefined &&
-            normalizeGitReference(link.branch_name) === head,
-        pr: (link: CandidateGitLink) =>
-            event.prNumber !== undefined && link.pr_number === event.prNumber,
+    const by = strongestHold(
+        tasks.flatMap((task) =>
+            task.git_links.map((link) => linkHold(link, event))
+        )
+    );
+    if (by === undefined) return undefined;
+    const holders = tasks.filter((task) =>
+        task.git_links.some((link) => linkHold(link, event) === by)
+    );
+    return {
+        archivedOnly: holders.every((task) => task.archived_at != undefined),
+        by,
     };
-    for (const by of ["pr", "branch"] as const) {
-        const holders = tasks.filter((task) =>
-            task.git_links.some((link) => holds[by](link))
-        );
-        if (holders.length > 0) {
-            return {
-                archivedOnly: holders.every(
-                    (task) => task.archived_at != undefined
-                ),
-                by,
-            };
-        }
+}
+
+/**
+ * How one Git link holds the event: `pr` when it has the event's PR number,
+ * else `branch` when its branch is the event's head branch (stored names may
+ * still carry a ref prefix).
+ */
+export function linkHold(
+    link: Pick<CandidateGitLink, "branch_name" | "pr_number">,
+    event: Pick<GitReferenceEvent, "headRef" | "prNumber">
+): HoldKind | undefined {
+    if (event.prNumber !== undefined && link.pr_number === event.prNumber) {
+        return "pr";
     }
-    return undefined;
+    const holdsBranch =
+        link.branch_name != undefined &&
+        normalizeGitReference(link.branch_name) ===
+            normalizeGitReference(event.headRef);
+    return holdsBranch ? "branch" : undefined;
 }
 
 /**
@@ -210,4 +224,16 @@ export function planGitLinkBinding(
         if (branchDismissed) return "dismissed";
     }
     return "auto_link";
+}
+
+/** The strongest of `holds`: PR number, then branch. */
+export function strongestHold(
+    holds: Iterable<HoldKind | undefined>
+): HoldKind | undefined {
+    let strongest: HoldKind | undefined;
+    for (const hold of holds) {
+        if (hold === "pr") return "pr";
+        if (hold === "branch") strongest = "branch";
+    }
+    return strongest;
 }

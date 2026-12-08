@@ -1,5 +1,7 @@
 import type { DatabaseClient } from "../_shared/database-client.ts";
 
+/** One select the fake answered. */
+export type FakeRead = { columns: string; filters: string[]; table: string };
 export type Row = Record<string, unknown>;
 export type Tables = Record<string, Row[]>;
 type Filter =
@@ -18,7 +20,8 @@ type QueryResult = { data: unknown; error: null | { code: string } };
  * `supabase/config.toml`), so an unpaged read past it loses rows as in prod.
  * `failUpdate` makes an `update` on the rows it picks, or an `upsert` of the
  * row it would write, fail like a DB error.
- * `reads` lists every select, in order.
+ * `reads` lists every select, in order, with its filters as `op column`
+ * (`in id`; `or` for an `or()` filter).
  */
 export function createFakeSupabase(
     tables: Tables,
@@ -29,7 +32,7 @@ export function createFakeSupabase(
 ) {
     const maxRows = options.maxRows ?? 1000;
     const rpcCalls: { args: Row; name: string }[] = [];
-    const reads: { columns: string; table: string }[] = [];
+    const reads: FakeRead[] = [];
     let nextLinkId = 1;
     const withLinkDefaults = (table: string, payload: Row): Row =>
         table === "task_git_links"
@@ -181,7 +184,13 @@ export function createFakeSupabase(
                 return { data: null, error: null };
             }
 
-            reads.push({ columns: this.selectColumns, table: this.table });
+            reads.push({
+                columns: this.selectColumns,
+                filters: this.filters.map(({ column, op }) =>
+                    op === "or" ? op : `${op} ${column}`
+                ),
+                table: this.table,
+            });
             let rows = this.rows().map((row) => ({ ...row }));
 
             if (this.selectColumns.includes("task_git_links (")) {

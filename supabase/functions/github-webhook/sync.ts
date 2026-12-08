@@ -7,7 +7,7 @@ import {
 import {
     fetchBoardBaseBranch,
     fetchTaskGitLinks,
-    findHoldElsewhere,
+    findHolds,
     findRepositories,
     loadCandidateTasks,
     type RepositoryReference,
@@ -20,9 +20,11 @@ import {
     findHold,
     type GitLinkBinding,
     type GitReferenceEvent,
+    type HoldKind,
     matchTasks,
     planGitLinkBinding,
     type RepositoryHold,
+    strongestHold,
     type TaskMatch,
 } from "./match-task.ts";
 import {
@@ -59,7 +61,7 @@ export type SyncOptions = {
  * `taskId` / `status` describe the first Task the event changed; `taskIds`
  * lists every one (a PR naming several task keys links to each of them,
  * unless another Team's Repository holds the PR or its head branch: see
- * `forEachRepository`). Skip reasons from there: `archived_task` (only an
+ * `runInHoldingRepositories`). Skip reasons from there: `archived_task` (only an
  * archived Task holds the PR, so nothing changes) and `bound_elsewhere`
  * (a backfill leaves the PR or branch to another Team's Repository).
  */
@@ -74,14 +76,14 @@ export type SyncResult =
       };
 
 /**
- * One Repository to run in, with its Tasks when the caller already read them,
- * and `siblings`: the other Teams' Repositories of the same GitHub repository
- * (looked up when absent), which may hold the PR or branch more strongly.
+ * One Repository to run in, with its Tasks as the caller read them
+ * (`loadCandidateTasks`), and `siblings`: the other Teams' Repositories of the
+ * same GitHub repository, which may hold the PR or branch more strongly.
  */
 export type SyncScope = {
-    candidates?: CandidateTask[];
+    candidates: CandidateTask[];
     repository: RepositoryReference;
-    siblings?: RepositoryReference[];
+    siblings: RepositoryReference[];
 };
 
 type Log = (fields: Record<string, unknown>) => void;
@@ -146,7 +148,7 @@ type PullRequestPayload = {
     };
 };
 
-/** What `forEachRepository` needs to resolve, match and log a delivery. */
+/** What `runInHoldingRepositories` needs to resolve, match and log a delivery. */
 type RepositoryEvent = GitReferenceEvent & {
     repoFullName: null | string;
     repoId: number;
@@ -224,7 +226,7 @@ export async function syncClosedPullRequest(
  * branch name and that has no Git link with this branch gets a new
  * branch-only one (ADR 0036), in the Repository that already holds the
  * branch, or in the first that matches when none does (see
- * `forEachRepository`). A PR opened from it later joins that link (`bind`).
+ * `runInHoldingRepositories`). A PR opened from it later joins that link (`bind`).
  */
 export async function syncCreatedBranch(
     supabase: DatabaseClient,
@@ -249,7 +251,7 @@ export async function syncCreatedBranch(
         repoId,
     };
 
-    return forEachRepository(
+    return runInHoldingRepositories(
         supabase,
         event,
         log,
@@ -334,7 +336,7 @@ export async function syncMergedPullRequest(
         return { ok: true, reason: "not_merged_pr", skipped: true };
     }
 
-    return forEachRepository(
+    return runInHoldingRepositories(
         supabase,
         event,
         log,
@@ -355,7 +357,7 @@ export async function syncMergedPullRequest(
  * Opened — `pr_state=open` only; auto-links every Task whose key is in the
  * head branch, PR title or PR body, in the Repository that holds the PR,
  * else in the one that holds its head branch, else in the first that matches
- * (see `forEachRepository`).
+ * (see `runInHoldingRepositories`).
  */
 export async function syncOpenedPullRequest(
     supabase: DatabaseClient,
@@ -535,138 +537,9 @@ async function applyPrEvent(
     };
 }
 
-/** Other Teams' Repositories of the GitHub repository than `scope`'s. */
-async function findSiblings(
-    supabase: DatabaseClient,
-    githubRepoId: number,
-    scope: SyncScope
-): Promise<RepositoryReference[]> {
-    const repositories = await findRepositories(supabase, githubRepoId);
-    return repositories.filter((other) => other.id !== scope.repository.id);
-}
-
-/**
- * Resolve Repository first (ADR 0035): the GitHub repo id maps to at most one
- * Repository per Team, and their task keys and branch names may collide.
- * So the event runs only in the Repositories that hold it most strongly
- * (`findHold`): a Git link with the PR number, else a Git link with the head
- * branch (the only hold a pushed branch has). There, open and merge also take
- * the Tasks the PR names by branch or task key (so a redelivery after a
- * partly failed one links the rest); in a Repository that holds the PR
- * number, close / reopen (`boundOnly`) take only the bound Tasks. Archived
- * Tasks hold too but take no change: when nothing else there may take it,
- * the result is `archived_task`. When no Repository holds the PR or branch,
- * the first Repository with a task-key match takes the event. A run limited
- * to one Repository (`scope`, backfill) links nothing (`bound_elsewhere`)
- * when another Team's Repository holds it more strongly: the PR number, or
- * the branch while nothing here holds either (`findHoldElsewhere`).
- */
-async function forEachRepository(
-    supabase: DatabaseClient,
-    event: RepositoryEvent,
-    log: Log,
-    options: SyncOptions & { boundOnly?: boolean },
-    run: (
-        repository: RepositoryReference,
-        matches: TaskMatch[]
-    ) => Promise<SyncResult>
-): Promise<SyncResult> {
-    const repositories = options.scope
-        ? [options.scope.repository]
-        : await findRepositories(supabase, event.repoId);
-
-    if (repositories.length === 0) {
-        log({
-            reason: "no_project",
-            repo: event.repoFullName,
-            repoId: event.repoId,
-        });
-        return { ok: true, reason: "no_project", skipped: true };
-    }
-
-    const reference =
-        event.prNumber === undefined
-            ? { ref: event.headRef }
-            : { pr: event.prNumber };
-
-    // The first Repository that holds a matching Task takes the event.
-    const runFirstMatch = async (entries: RepositoryMatches[]) => {
-        for (const { matches, repository } of entries) {
-            const result = await run(repository, matches);
-            if (!result.skipped || result.reason !== "no_task") {
-                return result;
-            }
-        }
-
-        log({ ...reference, reason: "no_task", repo: event.repoFullName });
-        return NO_TASK;
-    };
-
-    const matched: RepositoryMatches[] = [];
-    for (const repository of repositories) {
-        const candidates =
-            options.scope?.candidates ??
-            (await loadCandidateTasks(supabase, repository));
-        matched.push({
-            hold: findHold(candidates, event),
-            matches: replayableMatches(matchTasks(candidates, event), options),
-            repository,
-        });
-    }
-
-    const strongest = strongestHold(matched);
-
-    // A run limited to one Repository has not looked at the others: another
-    // Team's Repository may hold the PR more strongly (its number, or its
-    // branch while nothing here holds either), and then it is not linked here.
-    if (
-        options.scope &&
-        strongest !== "pr" &&
-        matched.some(({ matches }) => matches.length > 0)
-    ) {
-        const siblings =
-            options.scope.siblings ??
-            (await findSiblings(supabase, event.repoId, options.scope));
-        const elsewhere = await findHoldElsewhere(supabase, siblings, event, {
-            branch: strongest === undefined,
-        });
-        if (elsewhere) {
-            log({
-                ...reference,
-                heldBy: elsewhere,
-                reason: "bound_elsewhere",
-                repo: event.repoFullName,
-            });
-            return { ok: true, reason: "bound_elsewhere", skipped: true };
-        }
-    }
-
-    if (strongest) {
-        return runEach(
-            matched.filter(({ hold }) => hold?.by === strongest),
-            ({ hold, matches, repository }) => {
-                const runnable =
-                    options.boundOnly && strongest === "pr"
-                        ? matches.filter((match) => isBoundToPr(match))
-                        : matches;
-                // Only an archived Task holds it here: it takes no change,
-                // and the Repository still keeps the PR from the others.
-                if (runnable.length === 0 && hold?.archivedOnly) {
-                    log({
-                        ...reference,
-                        reason: "archived_task",
-                        repo: event.repoFullName,
-                    });
-                    return Promise.resolve(ARCHIVED_TASK);
-                }
-                return run(repository, runnable);
-            },
-            // `applyEach` already logged the Task that failed.
-            () => {}
-        );
-    }
-
-    return runFirstMatch(matched);
+/** `entries` as an async iterable, for `runFirstMatch`. */
+async function* each<Item>(entries: Item[]): AsyncIterable<Item> {
+    yield* entries;
 }
 
 /** The Task's Git link holds the event's PR number. */
@@ -779,7 +652,7 @@ function replayableMatches(
     options: SyncOptions
 ): TaskMatch[] {
     return options.stateOnly
-        ? matches.filter((match) => match.by === "pr")
+        ? matches.filter((match) => isBoundToPr(match))
         : matches;
 }
 
@@ -820,13 +693,164 @@ async function runEach<Item>(
     return { ...first, taskIds: changed.flatMap((result) => result.taskIds) };
 }
 
-/** The strongest hold any Repository has on the event: PR number, then branch. */
-function strongestHold(
-    matched: RepositoryMatches[]
-): RepositoryHold["by"] | undefined {
-    if (matched.some(({ hold }) => hold?.by === "pr")) return "pr";
-    if (matched.some(({ hold }) => hold?.by === "branch")) return "branch";
-    return undefined;
+/**
+ * Resolve Repository first (ADR 0035): the GitHub repo id maps to at most one
+ * Repository per Team, and their task keys and branch names may collide.
+ * So the event runs only in the Repositories that hold it most strongly
+ * (`linkHold`): a Git link with the PR number, else a Git link with the head
+ * branch (the only hold a pushed branch has). One read (`findHolds`) finds
+ * them across every Team's Repository; only their Tasks are read. There,
+ * open and merge also take the Tasks the PR names by branch or task key (so a
+ * redelivery after a partly failed one links the rest); in a Repository that
+ * holds the PR number, close / reopen (`boundOnly`) take only the bound
+ * Tasks. Archived Tasks hold too but take no change: when nothing else there
+ * may take it, the result is `archived_task`. When no Repository holds the
+ * PR or branch, Repositories are read one by one until one has a task-key
+ * match, and it takes the event. A run limited to one Repository (`scope`,
+ * backfill) links nothing (`bound_elsewhere`) when another Team's Repository
+ * holds it more strongly: the PR number, or the branch while nothing here
+ * holds either.
+ */
+async function runInHoldingRepositories(
+    supabase: DatabaseClient,
+    event: RepositoryEvent,
+    log: Log,
+    options: SyncOptions & { boundOnly?: boolean },
+    run: (
+        repository: RepositoryReference,
+        matches: TaskMatch[]
+    ) => Promise<SyncResult>
+): Promise<SyncResult> {
+    const { scope } = options;
+    const repositories = scope
+        ? [scope.repository]
+        : await findRepositories(supabase, [event.repoId]);
+
+    if (repositories.length === 0) {
+        log({
+            reason: "no_project",
+            repo: event.repoFullName,
+            repoId: event.repoId,
+        });
+        return { ok: true, reason: "no_project", skipped: true };
+    }
+
+    const reference =
+        event.prNumber === undefined
+            ? { ref: event.headRef }
+            : { pr: event.prNumber };
+
+    const matchIn = async (
+        repository: RepositoryReference,
+        candidates?: CandidateTask[]
+    ): Promise<RepositoryMatches> => {
+        const tasks =
+            candidates ?? (await loadCandidateTasks(supabase, repository));
+        return {
+            hold: findHold(tasks, event),
+            matches: replayableMatches(matchTasks(tasks, event), options),
+            repository,
+        };
+    };
+
+    // The first Repository that holds a matching Task takes the event.
+    const runFirstMatch = async (entries: AsyncIterable<RepositoryMatches>) => {
+        for await (const { matches, repository } of entries) {
+            const result = await run(repository, matches);
+            if (!result.skipped || result.reason !== "no_task") {
+                return result;
+            }
+        }
+
+        log({ ...reference, reason: "no_task", repo: event.repoFullName });
+        return NO_TASK;
+    };
+
+    // Every Repository holding the event as strongly as `by` runs it.
+    const runHolding = (entries: RepositoryMatches[], by: HoldKind) =>
+        runEach(
+            entries,
+            ({ hold, matches, repository }) => {
+                const runnable =
+                    options.boundOnly && by === "pr"
+                        ? matches.filter((match) => isBoundToPr(match))
+                        : matches;
+                // Only an archived Task holds it here: it takes no change,
+                // and the Repository still keeps the PR from the others.
+                if (runnable.length === 0 && hold?.archivedOnly) {
+                    log({
+                        ...reference,
+                        reason: "archived_task",
+                        repo: event.repoFullName,
+                    });
+                    return Promise.resolve(ARCHIVED_TASK);
+                }
+                return run(repository, runnable);
+            },
+            // `applyEach` already logged the Task that failed.
+            () => {}
+        );
+
+    if (scope) {
+        const here = await matchIn(scope.repository, scope.candidates);
+        // A run limited to one Repository has not looked at the others:
+        // another Team's Repository may hold the PR more strongly (its
+        // number, or its branch while nothing here holds either), and then
+        // it is not linked here.
+        if (here.hold?.by !== "pr" && here.matches.length > 0) {
+            const holdsElsewhere = await findHolds(
+                supabase,
+                scope.siblings.map((sibling) => sibling.id),
+                event
+            );
+            const elsewhere = strongestHold(holdsElsewhere.values());
+            if (elsewhere === "pr" || (elsewhere && !here.hold)) {
+                log({
+                    ...reference,
+                    heldBy: elsewhere,
+                    reason: "bound_elsewhere",
+                    repo: event.repoFullName,
+                });
+                return { ok: true, reason: "bound_elsewhere", skipped: true };
+            }
+        }
+        return here.hold
+            ? runHolding([here], here.hold.by)
+            : runFirstMatch(each([here]));
+    }
+
+    // One Repository: its own Tasks say whether it holds the event.
+    if (repositories.length === 1) {
+        const [only] = repositories;
+        const here = await matchIn(only);
+        return here.hold
+            ? runHolding([here], here.hold.by)
+            : runFirstMatch(each([here]));
+    }
+
+    const holds = await findHolds(
+        supabase,
+        repositories.map((repository) => repository.id),
+        event
+    );
+    const strongest = strongestHold(holds.values());
+    if (strongest) {
+        const holding: RepositoryMatches[] = [];
+        for (const repository of repositories) {
+            if (holds.get(repository.id) === strongest) {
+                holding.push(await matchIn(repository));
+            }
+        }
+        return runHolding(holding, strongest);
+    }
+
+    return runFirstMatch(
+        (async function* () {
+            for (const repository of repositories) {
+                yield await matchIn(repository);
+            }
+        })()
+    );
 }
 
 async function syncMergedInRepository(
@@ -895,7 +919,7 @@ async function syncPrState(
         return { ok: true, reason: sync.skipReason, skipped: true };
     }
 
-    return forEachRepository(
+    return runInHoldingRepositories(
         supabase,
         event,
         log,
