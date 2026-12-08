@@ -229,7 +229,7 @@ export function SprintTaskTable({
                                 event.stopPropagation();
                                 handleSelectClick(row.id, "range");
                             }}
-                            onMouseDown={preventShiftTextSelection}
+                            onMouseDown={preventModifierTextSelection}
                             onPointerDown={(event) => event.stopPropagation()}
                         >
                             <Checkbox
@@ -625,7 +625,7 @@ function DraggableTaskCard({
                 onOpenTask?.(row.id);
             }}
             onFocus={onOpenTask ? preloadRichTextEditor : undefined}
-            onMouseDown={canManage ? preventShiftTextSelection : undefined}
+            onMouseDown={canManage ? preventModifierTextSelection : undefined}
             onPointerEnter={onOpenTask ? preloadRichTextEditor : undefined}
             ref={setNodeRef}
             {...(canDrag ? listeners : {})}
@@ -739,7 +739,7 @@ function DraggableTaskRow({
                 onOpenTask?.(row.id);
             }}
             onFocus={onOpenTask ? preloadRichTextEditor : undefined}
-            onMouseDown={canManage ? preventShiftTextSelection : undefined}
+            onMouseDown={canManage ? preventModifierTextSelection : undefined}
             onPointerEnter={onOpenTask ? preloadRichTextEditor : undefined}
             ref={setNodeRef}
         >
@@ -791,9 +791,14 @@ function isDragReleaseClick(event: React.MouseEvent) {
     return dragReleaseClickPending && event.detail !== 0;
 }
 
-/** Shift-press would select the page's text between the two rows. */
-function preventShiftTextSelection(event: React.MouseEvent) {
-    if (event.shiftKey) event.preventDefault();
+/**
+ * Shift-press would select the page's text between the two rows; Firefox
+ * selects the table cell on a Ctrl-press (BUG-307).
+ */
+function preventModifierTextSelection(event: React.MouseEvent) {
+    if (event.shiftKey || event.ctrlKey || event.metaKey) {
+        event.preventDefault();
+    }
 }
 
 /** Modifier click on a row selects instead of opening the Task. */
