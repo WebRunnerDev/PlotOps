@@ -4,6 +4,7 @@ import {
     InfoIcon,
     LogOutIcon,
     MoonIcon,
+    RefreshCwIcon,
     RotateCcwIcon,
     SettingsIcon,
     SparklesIcon,
@@ -20,6 +21,7 @@ import {
     getUserDisplayName,
     getUserInitials,
     useAuth,
+    useGitHubReconnect,
 } from "@/features/auth";
 import {
     resetCommandPaletteLocalState,
@@ -68,6 +70,9 @@ export function UserMenu() {
     const [isLoggingOut, setIsLoggingOut] = useState(false);
     const [logoutDialogOpen, setLogoutDialogOpen] = useState(false);
     const hasUnseenRelease = useHasUnseenRelease();
+    const githubReconnect = useGitHubReconnect();
+    // Guest Mode works on the fake demo account; no GitHub to reconnect.
+    const githubReconnectNeed = guest ? undefined : githubReconnect.need;
 
     const guestIdentity = guest ? getGuestDisplayIdentity() : null;
     const guestDisplayName = guestIdentity
@@ -165,6 +170,25 @@ export function UserMenu() {
                     className="w-56"
                     sideOffset={8}
                 >
+                    {githubReconnectNeed ? (
+                        <>
+                            <DropdownMenuGroup>
+                                <DropdownMenuItem
+                                    className="cursor-pointer"
+                                    disabled={githubReconnect.pending}
+                                    onClick={() =>
+                                        void githubReconnect.reconnect()
+                                    }
+                                >
+                                    <RefreshCwIcon />
+                                    {githubReconnectNeed === "connect"
+                                        ? t("auth:githubReconnect.connect")
+                                        : t("auth:githubReconnect.reconnect")}
+                                </DropdownMenuItem>
+                            </DropdownMenuGroup>
+                            <DropdownMenuSeparator />
+                        </>
+                    ) : null}
                     <DropdownMenuGroup>
                         <DropdownMenuLabel>
                             {t("nav.settings")}

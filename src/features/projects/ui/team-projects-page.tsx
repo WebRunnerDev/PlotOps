@@ -7,7 +7,8 @@ import { toast } from "sonner";
 
 import type { Project } from "@/features/projects/model/types";
 
-import { signInWithGitHub, useAuth } from "@/features/auth";
+import { useAuth } from "@/features/auth";
+import { GitHubReconnectButton } from "@/features/auth/ui";
 import { isGuest } from "@/features/guest-mode";
 import {
     canAddProjectToTeam,
@@ -189,15 +190,7 @@ export function TeamProjectsPage({ teamId }: TeamProjectsPageProperties) {
                                 {t("addProject")}
                             </Button>
                         ) : null}
-                        {showGitHubReconnect ? (
-                            <Button
-                                onClick={() => signInWithGitHub()}
-                                type="button"
-                                variant="outline"
-                            >
-                                {t("reconnectGitHub")}
-                            </Button>
-                        ) : null}
+                        {showGitHubReconnect ? <GitHubReconnectButton /> : null}
                         <Button
                             nativeButton={false}
                             render={

@@ -5,7 +5,8 @@ import { toast } from "sonner";
 
 import type { GitHubRepo, Project } from "@/features/projects/model/types";
 
-import { signInWithGitHub, useAuth } from "@/features/auth";
+import { useAuth } from "@/features/auth";
+import { GitHubReconnectButton } from "@/features/auth/ui";
 import { useIsGuest } from "@/features/guest-mode";
 import { GitHubMissingRepoScopeError } from "@/features/projects/api/github-api";
 import { githubRepositoryAccessReason } from "@/features/projects/api/verify-github-repositories-api";
@@ -151,16 +152,7 @@ export function ConnectProjectRepository({
                         {t("settings.repository.githubRequired")}
                     </AlertDescription>
                 </Alert>
-                <Button
-                    className="self-start"
-                    onClick={() => {
-                        void signInWithGitHub();
-                    }}
-                    type="button"
-                    variant="outline"
-                >
-                    {t("settings.repository.reconnectGitHub")}
-                </Button>
+                <GitHubReconnectButton className="self-start" />
             </div>
         );
     }
@@ -194,19 +186,10 @@ export function ConnectProjectRepository({
                                         : t("settings.repository.reposError")}
                                 </span>
                                 {missingRepoScope ? (
-                                    <Button
+                                    <GitHubReconnectButton
                                         className="self-start"
-                                        onClick={() => {
-                                            void signInWithGitHub();
-                                        }}
                                         size="sm"
-                                        type="button"
-                                        variant="outline"
-                                    >
-                                        {t(
-                                            "settings.repository.reconnectGitHub"
-                                        )}
-                                    </Button>
+                                    />
                                 ) : undefined}
                             </AlertDescription>
                         </Alert>
