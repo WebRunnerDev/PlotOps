@@ -1,6 +1,5 @@
 import type { BoardColumn } from "@/features/boards/model/types";
 
-import { DEFAULT_KANBAN_COLUMNS } from "@/features/boards/model/constants";
 import { supabase } from "@/shared/api/supabase";
 
 import { type DatabaseBoardColumn, mapDatabaseColumn } from "./board-mappers";
@@ -60,12 +59,17 @@ export async function fetchBoardColumnIds(boardId: string): Promise<string[]> {
     return columns.map((column) => column.id);
 }
 
+/**
+ * Reads a Board's columns and never writes. Boards get their default columns
+ * when they are created (`create_board_with_columns`,
+ * `handle_new_project_board`), so a Board without columns shows empty instead
+ * of being seeded here: a seed on read failed RLS for a Viewer and raced on the
+ * primary key across tabs. `_projectId` keeps the `BoardsProvider` signature.
+ */
 export async function fetchBoardColumns(
-    projectId: string,
+    _projectId: string,
     boardId: string
 ): Promise<BoardColumn[]> {
-    await ensureDefaultColumns(projectId, boardId);
-
     const { data, error } = await supabase
         .from("board_columns")
         .select("id, project_id, board_id, name, position, is_done")
@@ -78,7 +82,7 @@ export async function fetchBoardColumns(
     );
 }
 
-/** Lightweight column list for move-to-Board UI (no default-column seed). */
+/** Lightweight column list for move-to-Board UI. */
 export async function fetchBoardColumnSummaries(
     boardId: string
 ): Promise<BoardColumn[]> {
@@ -136,29 +140,4 @@ export async function setBoardDoneColumn(
     });
 
     if (error) throw error;
-}
-
-async function ensureDefaultColumns(projectId: string, boardId: string) {
-    const { count, error } = await supabase
-        .from("board_columns")
-        .select("id", { count: "exact", head: true })
-        .eq("board_id", boardId);
-
-    if (error) throw error;
-    if ((count ?? 0) > 0) return;
-
-    const rows = DEFAULT_KANBAN_COLUMNS.map((column, index) => ({
-        board_id: boardId,
-        id: column.id,
-        is_done: column.isDone,
-        name: column.name,
-        position: index,
-        project_id: projectId,
-    }));
-
-    const { error: insertError } = await supabase
-        .from("board_columns")
-        .insert(rows);
-
-    if (insertError) throw insertError;
 }
