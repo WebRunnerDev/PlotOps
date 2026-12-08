@@ -1596,3 +1596,48 @@ describe("Task activity and watchers (#520)", () => {
         ).rejects.toThrow(/Contributor\+/);
     });
 });
+
+describe("Task keys as agents pass them (BUG-309)", () => {
+    it("get_task finds a Task by its key in any case", async () => {
+        const fake = scriptedSupabase({ tasks: [{ id: TASK_ID }] });
+        await callTool(
+            "get_task",
+            { task_key: " bug-309 " },
+            contextWith(fake.supabase)
+        );
+        expect(fake.queries[0]?.filters).toContainEqual([
+            "eq",
+            "task_key",
+            "BUG-309",
+        ]);
+    });
+
+    it("get_task takes a key passed as task_id for the key", async () => {
+        const fake = scriptedSupabase({ tasks: [{ id: TASK_ID }] });
+        await callTool(
+            "get_task",
+            { task_id: "bug-309" },
+            contextWith(fake.supabase)
+        );
+        expect(fake.queries[0]?.filters).toContainEqual([
+            "eq",
+            "task_key",
+            "BUG-309",
+        ]);
+        expect(fake.queries[0]?.filters).not.toContainEqual(
+            expect.arrayContaining(["eq", "id"])
+        );
+    });
+
+    it("a key passed as another tool's task_id is refused with the way to its id", async () => {
+        const fake = scriptedSupabase({});
+        await expect(
+            callTool(
+                "change_status",
+                { column_id: "in_progress", task_id: "BUG-309" },
+                contextWith(fake.supabase)
+            )
+        ).rejects.toThrow('get_task with task_key "BUG-309"');
+        expect(fake.rpcs).toEqual([]);
+    });
+});
