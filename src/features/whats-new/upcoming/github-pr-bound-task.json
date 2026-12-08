@@ -1,9 +1,0 @@
-{
-    "changes": [
-        {
-            "kind": "fixed",
-            "en": "A merged, closed or reopened pull request now updates the Tasks of the Project it is linked in, not a Task with the same branch or key in another Team's Project, and finds its linked Task also in Projects with over 1000 Tasks.",
-            "ru": "Слитый, закрытый или переоткрытый pull request теперь обновляет задачи проекта, где он связан, а не задачу с той же веткой или ключом в проекте другой Команды, и находит связанную задачу и в проектах больше чем на 1000 задач."
-        }
-    ]
-}
