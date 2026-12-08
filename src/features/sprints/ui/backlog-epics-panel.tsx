@@ -1,5 +1,5 @@
 import { useDroppable } from "@dnd-kit/core";
-import { ArrowUpRight, ChevronDown, Layers, Plus, Zap } from "lucide-react";
+import { ArrowUpRight, ChevronDown, Layers, Plus, X, Zap } from "lucide-react";
 import { type ReactNode, useState } from "react";
 import { useTranslation } from "react-i18next";
 
@@ -30,6 +30,75 @@ type BacklogEpicsPanelProperties = {
     onToggleEpicFilter: (epicId: string) => void;
     selectedEpicIds: readonly string[];
 };
+
+/**
+ * Names the Epic filter above the Sprints, so it stays visible after the Epics
+ * panel scrolls away (BUG-311). Renders nothing without an Epic choice.
+ */
+export function BacklogEpicFilterBar({
+    epicsById,
+    onClear,
+    onToggle,
+    selectedEpicIds,
+}: {
+    epicsById: ReadonlyMap<string, ProjectEpic>;
+    onClear: () => void;
+    onToggle: (epicId: string) => void;
+    selectedEpicIds: readonly string[];
+}) {
+    const { t } = useTranslation("board");
+    if (selectedEpicIds.length === 0) return null;
+
+    return (
+        <div className="flex min-w-0 flex-wrap items-center gap-2 border border-primary/30 bg-primary/5 px-3 py-2 sm:px-4">
+            <span className="shrink-0 text-meta text-muted-foreground">
+                {t("epics.filterActive")}
+            </span>
+            {selectedEpicIds.map((epicId) => {
+                const epic = epicsById.get(epicId);
+                const label =
+                    epicId === NO_EPIC_FILTER
+                        ? t("epics.none")
+                        : epic
+                          ? `${epic.key} · ${epic.title}`
+                          : t("epics.field");
+                return (
+                    <Button
+                        aria-label={t("epics.removeFilter", { title: label })}
+                        className="h-7 max-w-full min-w-0 rounded-none"
+                        key={epicId}
+                        onClick={() => onToggle(epicId)}
+                        size="sm"
+                        type="button"
+                        variant="outline"
+                    >
+                        {epic ? (
+                            <EpicColorDot color={epic.color} />
+                        ) : (
+                            <span
+                                aria-hidden
+                                className="size-2.5 shrink-0 rounded-full border border-dashed border-muted-foreground"
+                            />
+                        )}
+                        <span className="min-w-0 truncate">{label}</span>
+                        <X aria-hidden data-icon="inline-end" />
+                    </Button>
+                );
+            })}
+            {selectedEpicIds.length > 1 ? (
+                <Button
+                    className="h-7 rounded-none"
+                    onClick={onClear}
+                    size="sm"
+                    type="button"
+                    variant="ghost"
+                >
+                    {t("epics.allTasks")}
+                </Button>
+            ) : null}
+        </div>
+    );
+}
 
 /**
  * Jira-like Epics panel beside the Sprints (a sidebar from `xl`): "All tasks",
@@ -115,49 +184,58 @@ export function BacklogEpicsPanel({
                                 : t("epics.empty")}
                         </p>
                     ) : (
-                        <ul className="max-h-[min(24rem,50dvh)] divide-y divide-border overflow-y-auto overscroll-contain xl:max-h-[calc(100dvh-18rem)]">
-                            <FilterRow
-                                icon={
-                                    <Layers
-                                        aria-hidden
-                                        className="size-3.5 shrink-0 text-muted-foreground"
-                                    />
-                                }
-                                label={t("epics.allTasks")}
-                                onClick={onClearEpicFilter}
-                                selected={selectedEpicIds.length === 0}
-                            />
-                            {listedEpics.map((epic) => (
-                                <EpicRow
-                                    canManage={canManage}
-                                    epic={epic}
-                                    key={epic.id}
-                                    onOpen={() => onOpenEpic(epic.id)}
-                                    onToggleFilter={() =>
-                                        onToggleEpicFilter(epic.id)
+                        <>
+                            {/* "All tasks" and "No epic" stay in view; only the Epics scroll. */}
+                            <ul className="bg-muted/30">
+                                <FilterRow
+                                    icon={
+                                        <Layers
+                                            aria-hidden
+                                            className="size-3.5 shrink-0 text-muted-foreground"
+                                        />
                                     }
-                                    selected={selectedEpicIds.includes(epic.id)}
+                                    label={t("epics.allTasks")}
+                                    onClick={onClearEpicFilter}
+                                    selected={selectedEpicIds.length === 0}
                                 />
-                            ))}
-                            {listedEpics.length === 0 ? (
-                                <li className="px-3 py-3 text-meta text-muted-foreground sm:px-4">
-                                    {t("epics.allDone")}
-                                </li>
-                            ) : null}
-                            <FilterRow
-                                icon={
-                                    <span
-                                        aria-hidden
-                                        className="size-2.5 shrink-0 rounded-full border border-dashed border-muted-foreground"
+                            </ul>
+                            <ul className="max-h-[min(24rem,50dvh)] divide-y divide-border overflow-y-auto overscroll-contain border-y border-border xl:max-h-[calc(100dvh-20rem)]">
+                                {listedEpics.map((epic) => (
+                                    <EpicRow
+                                        canManage={canManage}
+                                        epic={epic}
+                                        key={epic.id}
+                                        onOpen={() => onOpenEpic(epic.id)}
+                                        onToggleFilter={() =>
+                                            onToggleEpicFilter(epic.id)
+                                        }
+                                        selected={selectedEpicIds.includes(
+                                            epic.id
+                                        )}
                                     />
-                                }
-                                label={t("epics.none")}
-                                onClick={() =>
-                                    onToggleEpicFilter(NO_EPIC_FILTER)
-                                }
-                                selected={noEpicSelected}
-                            />
-                        </ul>
+                                ))}
+                                {listedEpics.length === 0 ? (
+                                    <li className="px-3 py-3 text-meta text-muted-foreground sm:px-4">
+                                        {t("epics.allDone")}
+                                    </li>
+                                ) : null}
+                            </ul>
+                            <ul className="bg-muted/30">
+                                <FilterRow
+                                    icon={
+                                        <span
+                                            aria-hidden
+                                            className="size-2.5 shrink-0 rounded-full border border-dashed border-muted-foreground"
+                                        />
+                                    }
+                                    label={t("epics.none")}
+                                    onClick={() =>
+                                        onToggleEpicFilter(NO_EPIC_FILTER)
+                                    }
+                                    selected={noEpicSelected}
+                                />
+                            </ul>
+                        </>
                     )}
 
                     {liveEpics.length > 0 ? (

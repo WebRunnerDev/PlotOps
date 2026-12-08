@@ -69,7 +69,10 @@ import {
 import { useVisibleSprintId } from "@/features/sprints/model/use-visible-sprint-id";
 import { ActiveSprintLiveStrip } from "@/features/sprints/ui/active-sprint-live-strip";
 import { BacklogAddTask } from "@/features/sprints/ui/backlog-add-task";
-import { BacklogEpicsPanel } from "@/features/sprints/ui/backlog-epics-panel";
+import {
+    BacklogEpicFilterBar,
+    BacklogEpicsPanel,
+} from "@/features/sprints/ui/backlog-epics-panel";
 import {
     CancelSprintDialog,
     CloseSprintDialog,
@@ -776,6 +779,12 @@ export function BacklogPage({ boardId, projectId }: BacklogPageProperties) {
                                 />
                             </div>
                             <div className="flex min-w-0 flex-col gap-5 sm:gap-6">
+                                <BacklogEpicFilterBar
+                                    epicsById={epicsById}
+                                    onClear={handleClearEpicFilter}
+                                    onToggle={handleToggleEpicFilter}
+                                    selectedEpicIds={filters.epicIds ?? []}
+                                />
                                 {filtersActive &&
                                 visibleTasks.length === 0 ? null : (
                                     <>

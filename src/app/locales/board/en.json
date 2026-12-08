@@ -260,6 +260,8 @@
         "allDone": "Every epic is done.",
         "showDone": "Show done ({{count}})",
         "hideDone": "Hide done",
+        "filterActive": "Filtered by epic:",
+        "removeFilter": "Remove “{{title}}” from the filter",
         "panelHintManage": "Click to filter · drop tasks on an epic to add them.",
         "empty": "No epics in this project yet.",
         "emptyManage": "No epics yet. Group related stories, tasks, and bugs under an epic to track a bigger goal across sprints and boards.",
