@@ -526,6 +526,66 @@ describe("github-webhook auto-link by task key (#351)", () => {
         expect(status(tables, "t3")).toBe("done");
     });
 
+    it("links the rest of a PR's Tasks when a redelivery follows a failed write (BUG-201)", async () => {
+        addTask(tables, "t1", "TASK-1");
+        addTask(tables, "t2", "TASK-2");
+        let failing = true;
+        fake = createFakeSupabase(tables, {
+            failUpdate: (table, row) =>
+                failing && table === "task_git_links" && row.task_id === "t2",
+        });
+        // The opened delivery was missed: neither Task is bound to PR 7.
+        const base = payload(WEB, { head: "shared-login", number: 7 });
+        const merged = {
+            ...base,
+            pull_request: { ...base.pull_request, title: "TASK-1 TASK-2" },
+        };
+
+        await expect(
+            syncMergedPullRequest(fake.client, merged, log)
+        ).rejects.toBeDefined();
+        expect(link(tables, "t1", WEB)?.pr_state).toBe("merged");
+        expect(link(tables, "t2", WEB)).toBeUndefined();
+
+        failing = false;
+        const redelivery = await syncMergedPullRequest(
+            fake.client,
+            merged,
+            log
+        );
+
+        expect(redelivery).toMatchObject({ skipped: false, taskIds: ["t2"] });
+        expect(link(tables, "t2", WEB)).toMatchObject({
+            pr_number: 7,
+            pr_state: "merged",
+        });
+        expect(status(tables, "t2")).toBe("done");
+    });
+
+    it("closes only the Tasks bound to the PR, not others its title names", async () => {
+        addTask(tables, "t1", "TASK-1");
+        addTask(tables, "t2", "TASK-2");
+        addLink(tables, "t1", WEB, { pr_number: 7, pr_state: "open" });
+        const base = payload(WEB, {
+            head: "shared-login",
+            merged: false,
+            number: 7,
+        });
+
+        const result = await syncClosedPullRequest(
+            fake.client,
+            {
+                ...base,
+                pull_request: { ...base.pull_request, title: "TASK-1 TASK-2" },
+            },
+            log
+        );
+
+        expect(result).toMatchObject({ skipped: false, taskIds: ["t1"] });
+        expect(link(tables, "t1", WEB)?.pr_state).toBe("closed");
+        expect(link(tables, "t2", WEB)).toBeUndefined();
+    });
+
     it("logs every Task whose write failed, not just the first", async () => {
         addTask(tables, "t1", "TASK-1");
         addTask(tables, "t2", "TASK-2");
@@ -662,7 +722,12 @@ describe("github-webhook auto-link by task key (#351)", () => {
             created(WEB, "TASK-1-login"),
             log,
             {
-                repository: { id: "repo-web-other", project_id: "project-2" },
+                scope: {
+                    repository: {
+                        id: "repo-web-other",
+                        project_id: "project-2",
+                    },
+                },
             }
         );
 
@@ -844,8 +909,8 @@ describe("github-webhook candidate Tasks past the row cap (BUG-201)", () => {
         fake = createFakeSupabase(tables);
     });
 
-    it("moves the Task bound to the PR on page 2, not a Task on page 1 with the same branch", async () => {
-        // The impostor holds the PR's branch without a PR and sorts first.
+    it("moves the Task bound to the PR on page 2, not only a Task on page 1 with the same branch", async () => {
+        // This Task holds the PR's branch without a PR and sorts first.
         addTask(tables, "task-0000", "TASK-1");
         addLink(tables, "task-0000", WEB, { branch_name: "feature-login" });
         addFillerTasks(1000);
@@ -864,12 +929,16 @@ describe("github-webhook candidate Tasks past the row cap (BUG-201)", () => {
 
         expect(result).toMatchObject({
             skipped: false,
-            taskIds: ["task-9999"],
+            taskIds: ["task-9999", "task-0000"],
         });
         expect(status(tables, "task-9999")).toBe("done");
         expect(link(tables, "task-9999", WEB)?.pr_state).toBe("merged");
-        expect(status(tables, "task-0000")).toBe("review");
-        expect(link(tables, "task-0000", WEB)?.pr_number).toBeNull();
+        // The PR's Repository holds it, so its head branch's Git link takes
+        // it too (bind, ADR 0036), as an opened delivery would have done.
+        expect(link(tables, "task-0000", WEB)).toMatchObject({
+            pr_number: 7,
+            pr_state: "merged",
+        });
     });
 
     it("keeps a dismissal on page 2 from relinking the PR", async () => {

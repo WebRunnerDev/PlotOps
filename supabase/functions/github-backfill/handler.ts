@@ -260,7 +260,7 @@ export function createGithubBackfillHandler(
                                 repository: githubRepository,
                             },
                             log,
-                            headReplayed ? { repository } : scope
+                            { scope: headReplayed ? { repository } : scope }
                         )
                     );
                 }
@@ -275,7 +275,7 @@ export function createGithubBackfillHandler(
                                 repository: githubRepository,
                             },
                             log,
-                            scope
+                            { scope }
                         )
                     );
                 }
@@ -307,7 +307,7 @@ export function createGithubBackfillHandler(
                             ? syncMergedPullRequest
                             : syncClosedPullRequest;
                         const result = await replay(serviceClient, event, log, {
-                            ...scope,
+                            scope,
                             stateOnly: true,
                         });
                         if (!result.skipped) {

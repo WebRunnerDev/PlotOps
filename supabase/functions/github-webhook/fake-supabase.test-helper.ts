@@ -12,7 +12,8 @@ type QueryResult = { data: unknown; error: null | { code: string } };
  * same Task × Repository × branch fails with 23505 like the unique index.
  * A select returns at most `maxRows` rows (PostgREST `max_rows`, 1000 in
  * `supabase/config.toml`), so an unpaged read past it loses rows as in prod.
- * `failUpdate` makes an `update` on the rows it picks fail, like a DB error.
+ * `failUpdate` makes an `update` on the rows it picks, or an `upsert` of the
+ * row it would write, fail like a DB error.
  * `reads` lists every select, in order.
  */
 export function createFakeSupabase(
@@ -146,6 +147,9 @@ export function createFakeSupabase(
             }
 
             if (this.op === "upsert") {
+                if (options.failUpdate?.(this.table, this.payload)) {
+                    return { data: null, error: { code: "57014" } };
+                }
                 const existing = table.find(
                     (row) =>
                         row.task_id === this.payload.task_id &&

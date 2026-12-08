@@ -41,15 +41,14 @@ export type CreateBranchPayload = {
 };
 
 /**
- * `repository` limits the run to one Repository (backfill of one Project);
- * `candidates` are that Repository's Tasks as `loadCandidateTasks` returned
- * them, so a backfill reads them once rather than once per PR and branch.
- * `stateOnly` replays a missed merge / close: only Tasks bound to the PR by
- * number take its state, and no Task changes column (BUG-178).
+ * `scope` limits the run to one Repository (backfill of one Project);
+ * `scope.candidates` are that Repository's Tasks as `loadCandidateTasks`
+ * returned them, so a backfill reads them once rather than once per PR and
+ * branch. `stateOnly` replays a missed merge / close: only Tasks bound to the
+ * PR by number take its state, and no Task changes column (BUG-178).
  */
 export type SyncOptions = {
-    candidates?: CandidateTask[];
-    repository?: RepositoryReference;
+    scope?: SyncScope;
     stateOnly?: boolean;
 };
 
@@ -67,12 +66,23 @@ export type SyncResult =
           taskIds: string[];
       };
 
+/** One Repository to run in, with its Tasks when the caller already read them. */
+export type SyncScope = {
+    candidates?: CandidateTask[];
+    repository: RepositoryReference;
+};
+
 type Log = (fields: Record<string, unknown>) => void;
 
 type PrState = "closed" | "merged" | "open";
 
 /** `pr_state` transition planned from the Task match (open / reopen / close). */
 type PrStateSync = {
+    /**
+     * Close / reopen: in a Repository that holds the PR, only the Tasks
+     * bound to it. Open (like merge) also links the Tasks the PR names.
+     */
+    boundOnly: boolean;
     plan: (
         match: null | TaskMatch,
         input: { headRef: string; prHtmlUrl: null | string; prNumber: number }
@@ -131,18 +141,21 @@ type RepositoryEvent = GitReferenceEvent & {
 };
 
 const CLOSED_SYNC: PrStateSync = {
+    boundOnly: true,
     plan: planClosePullRequestSync,
     skipReason: "not_closed_unmerged_pr",
     syncedReason: "closed_pr_synced",
 };
 
 const OPENED_SYNC: PrStateSync = {
+    boundOnly: false,
     plan: planReopenPullRequestSync,
     skipReason: "not_opened_pr",
     syncedReason: "opened_pr_synced",
 };
 
 const REOPENED_SYNC: PrStateSync = {
+    boundOnly: true,
     plan: planReopenPullRequestSync,
     skipReason: "not_reopened_pr",
     syncedReason: "reopened_pr_synced",
@@ -497,24 +510,26 @@ async function applyPrEvent(
 /**
  * Resolve Repository first (ADR 0035): the GitHub repo id maps to at most one
  * Repository per Team, and their task keys and branch names may collide.
- * So a PR bound to a Task (a Git link holds its number) in any of them is
- * applied only to the Tasks bound to it, in every Repository that has one.
- * Only when no Repository holds the PR, or for a pushed branch, does
- * branch / task-key matching run: Repository by Repository, until one holds
+ * So a PR bound to a Task (a Git link holds its number) in any of them runs
+ * only in the Repositories that hold it. There, open and merge also take the
+ * Tasks the PR names by branch or task key (so a redelivery after a partly
+ * failed one links the rest); close / reopen (`boundOnly`) take only the
+ * bound Tasks. When no Repository holds the PR, or for a pushed branch,
+ * branch / task-key matching runs Repository by Repository, until one holds
  * a matching Task.
  */
 async function forEachRepository(
     supabase: DatabaseClient,
     event: RepositoryEvent,
     log: Log,
-    options: SyncOptions,
+    options: SyncOptions & { boundOnly?: boolean },
     run: (
         repository: RepositoryReference,
         matches: TaskMatch[]
     ) => Promise<SyncResult>
 ): Promise<SyncResult> {
-    const repositories = options.repository
-        ? [options.repository]
+    const repositories = options.scope
+        ? [options.scope.repository]
         : await findRepositories(supabase, event.repoId);
 
     if (repositories.length === 0) {
@@ -530,25 +545,28 @@ async function forEachRepository(
         [];
     for (const repository of repositories) {
         const candidates =
-            options.repository && options.candidates
-                ? options.candidates
-                : await loadCandidateTasks(supabase, repository);
+            options.scope?.candidates ??
+            (await loadCandidateTasks(supabase, repository));
         matched.push({
             matches: replayableMatches(matchTasks(candidates, event), options),
             repository,
         });
     }
 
-    const bound = matched.flatMap(({ matches, repository }) => {
-        const boundMatches = matches.filter((match) => match.by === "pr");
-        return boundMatches.length > 0
-            ? [{ matches: boundMatches, repository }]
-            : [];
-    });
+    const isBound = (match: TaskMatch) => match.by === "pr";
+    const bound = matched.filter(({ matches }) =>
+        matches.some((match) => isBound(match))
+    );
     if (bound.length > 0) {
         return runEach(
             bound,
-            ({ matches, repository }) => run(repository, matches),
+            ({ matches, repository }) =>
+                run(
+                    repository,
+                    options.boundOnly
+                        ? matches.filter((match) => isBound(match))
+                        : matches
+                ),
             // `applyEach` already logged the Task that failed.
             () => {}
         );
@@ -787,7 +805,7 @@ async function syncPrState(
         supabase,
         event,
         log,
-        options,
+        { ...options, boundOnly: sync.boundOnly },
         (repository, matches) =>
             applyEach(matches, log, async (match) => {
                 const plan = sync.plan(match, {
