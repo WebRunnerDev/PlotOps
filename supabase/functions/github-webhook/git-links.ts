@@ -1,5 +1,11 @@
 import type { DatabaseClient } from "../_shared/database-client.ts";
-import type { CandidateGitLink, CandidateTask } from "./match-task.ts";
+import type {
+    CandidateGitLink,
+    CandidateTask,
+    RepositoryHold,
+} from "./match-task.ts";
+
+import { normalizeGitReference } from "../_shared/task-key.ts";
 
 export type GitLinkPrRow = {
     id: string;
@@ -49,6 +55,67 @@ export async function fetchTaskGitLinks(
 }
 
 /**
+ * How other Teams' Repositories of the same GitHub repository (`siblings`)
+ * hold the event: `pr` when a Git link there holds its PR number, else
+ * `branch` when one holds its head branch (asked only with `branch`). A run
+ * limited to one Repository (backfill) then leaves the PR or branch to them
+ * (BUG-201). Archived Tasks count: what they hold is not free for another
+ * Team. One read, none without siblings or without anything to ask.
+ */
+export async function findHoldElsewhere(
+    supabase: DatabaseClient,
+    siblings: RepositoryReference[],
+    event: { headRef: string; prNumber?: number },
+    options: { branch: boolean }
+): Promise<RepositoryHold["by"] | undefined> {
+    const head = normalizeGitReference(event.headRef);
+    const filters = [
+        ...(event.prNumber === undefined
+            ? []
+            : [`pr_number.eq.${event.prNumber}`]),
+        // Stored names may still carry a ref prefix: ask for each spelling.
+        ...(options.branch && head
+            ? [
+                  `branch_name.in.(${[
+                      head,
+                      `refs/heads/${head}`,
+                      `origin/${head}`,
+                  ]
+                      .map((name) => quoteFilterValue(name))
+                      .join(",")})`,
+              ]
+            : []),
+    ];
+    if (siblings.length === 0 || filters.length === 0) return undefined;
+
+    const { data, error } = await supabase
+        .from("task_git_links")
+        .select("branch_name, pr_number")
+        .in(
+            "repository_id",
+            siblings.map((repository) => repository.id)
+        )
+        .or(filters.join(","));
+    if (error) throw error;
+
+    const links = data ?? [];
+    if (
+        event.prNumber !== undefined &&
+        links.some((link) => link.pr_number === event.prNumber)
+    ) {
+        return "pr";
+    }
+    const holdsBranch =
+        options.branch &&
+        links.some(
+            (link) =>
+                link.branch_name != undefined &&
+                normalizeGitReference(link.branch_name) === head
+        );
+    return holdsBranch ? "branch" : undefined;
+}
+
+/**
  * Repositories linked to this GitHub repository id (at most one per Team).
  * The id survives renames and transfers, unlike `full_name`.
  */
@@ -63,46 +130,6 @@ export async function findRepositories(
 
     if (error) throw error;
     return data ?? [];
-}
-
-/**
- * Whether a non-archived Task in another Repository of this GitHub
- * repository (another Team) is bound to PR `prNumber`: a run limited to one
- * Repository (backfill) must then not link the PR there by branch or task key
- * (BUG-201). Archived Tasks do not count, as in `matchTasks`.
- */
-export async function isPullRequestBoundElsewhere(
-    supabase: DatabaseClient,
-    githubRepoId: number,
-    prNumber: number,
-    repositoryId: string
-): Promise<boolean> {
-    const repositories = await findRepositories(supabase, githubRepoId);
-    const others = repositories.filter(
-        (repository) => repository.id !== repositoryId
-    );
-    if (others.length === 0) return false;
-
-    const { data: links, error } = await supabase
-        .from("task_git_links")
-        .select("task_id")
-        .eq("pr_number", prNumber)
-        .in(
-            "repository_id",
-            others.map((repository) => repository.id)
-        );
-    if (error) throw error;
-    if (!links?.length) return false;
-
-    const { data: tasks, error: tasksError } = await supabase
-        .from("tasks")
-        .select("id, archived_at")
-        .in(
-            "id",
-            links.map((link) => link.task_id)
-        );
-    if (tasksError) throw tasksError;
-    return (tasks ?? []).some((task) => task.archived_at == undefined);
 }
 
 /**
@@ -234,6 +261,17 @@ export async function writeGitLink(
     );
 
     if (error) throw error;
+}
+
+/**
+ * A value inside a PostgREST `or` / `in` filter string, double-quoted so a
+ * comma, dot or parenthesis in a branch name stays part of the value.
+ */
+function quoteFilterValue(value: string): string {
+    const escaped = value
+        .replaceAll("\\", "\\\\")
+        .replaceAll('"', String.raw`\"`);
+    return `"${escaped}"`;
 }
 
 /** Rows per read: PostgREST's `max_rows` (`supabase/config.toml`). */

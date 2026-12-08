@@ -55,6 +55,19 @@ export type GitReferenceEvent = {
 export type MatchedBy = "branch" | "pr" | "task_key";
 
 /**
+ * How a Repository's Tasks hold the event in their Git links: by its PR
+ * number, else by its head branch. Across the Repositories of one GitHub
+ * repository (one per Team) the strongest hold takes the event before any
+ * task-key match (BUG-201, `forEachRepository`). Archived Tasks hold too, so
+ * their PR is not free for another Team; `archivedOnly` says no other Task
+ * holds it as strongly, so nothing in the Repository may take the event.
+ */
+export type RepositoryHold = {
+    archivedOnly: boolean;
+    by: "branch" | "pr";
+};
+
+/**
  * `key` is the task key found in the event when `by` is `task_key`; `link`
  * is the Git link that matched when `by` is `pr` or `branch`.
  */
@@ -64,6 +77,34 @@ export type TaskMatch = {
     link?: CandidateGitLink;
     task: CandidateTask;
 };
+
+export function findHold(
+    tasks: CandidateTask[],
+    event: Pick<GitReferenceEvent, "headRef" | "prNumber">
+): RepositoryHold | undefined {
+    const head = normalizeGitReference(event.headRef);
+    const holds = {
+        branch: (link: CandidateGitLink) =>
+            link.branch_name != undefined &&
+            normalizeGitReference(link.branch_name) === head,
+        pr: (link: CandidateGitLink) =>
+            event.prNumber !== undefined && link.pr_number === event.prNumber,
+    };
+    for (const by of ["pr", "branch"] as const) {
+        const holders = tasks.filter((task) =>
+            task.git_links.some((link) => holds[by](link))
+        );
+        if (holders.length > 0) {
+            return {
+                archivedOnly: holders.every(
+                    (task) => task.archived_at != undefined
+                ),
+                by,
+            };
+        }
+    }
+    return undefined;
+}
 
 /**
  * Every Task the event refers to inside one Repository, strongest match per

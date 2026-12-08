@@ -2,13 +2,15 @@ import type { DatabaseClient } from "../_shared/database-client.ts";
 
 export type Row = Record<string, unknown>;
 export type Tables = Record<string, Row[]>;
-type Filter = { column: string; op: "eq" | "gt" | "in"; value: unknown };
+type Filter =
+    | { column: ""; op: "or"; value: Filter[] }
+    | { column: string; op: "eq" | "gt" | "in"; value: unknown };
 
 type QueryResult = { data: unknown; error: null | { code: string } };
 
 /**
  * In-memory stand-in for the PostgREST calls sync.ts makes: select / eq /
- * gt / in / order / limit / maybeSingle, the embedded `task_git_links (...)`
+ * gt / in / or (of `eq` and `in` filters) / order / limit / maybeSingle, the embedded `task_git_links (...)`
  * select, insert, update, upsert on `task_id,repository_id,pr_number`, and
  * rpc. `task_git_links` rows get an id, and a second branch-only row for the
  * same Task × Repository × branch fails with 23505 like the unique index.
@@ -83,6 +85,15 @@ export function createFakeSupabase(
             return this;
         }
 
+        or(expression: string) {
+            this.filters.push({
+                column: "",
+                op: "or",
+                value: parseOr(expression),
+            });
+            return this;
+        }
+
         order(column: string, options: { ascending?: boolean } = {}) {
             this.orderBy.push({
                 ascending: options.ascending ?? true,
@@ -117,7 +128,7 @@ export function createFakeSupabase(
                 ({ column }) => !column.includes(".")
             );
             return (tables[this.table] ??= []).filter((row) =>
-                own.every((filter) => matches(row[filter.column], filter))
+                own.every((filter) => matchesRow(row, filter))
             );
         }
 
@@ -234,7 +245,70 @@ function compare(a: unknown, b: unknown): number {
 }
 
 function matches(cell: unknown, filter: Filter): boolean {
+    if (filter.op === "or") throw new Error("Use matchesRow for or()");
     if (filter.op === "in") return (filter.value as unknown[]).includes(cell);
     if (filter.op === "gt") return compare(cell, filter.value) > 0;
     return cell === filter.value;
+}
+
+function matchesRow(row: Row, filter: Filter): boolean {
+    if (filter.op !== "or") return matches(row[filter.column], filter);
+    return filter.value.some((inner) => {
+        const cell = row[inner.column];
+        return matches(cell == undefined ? cell : String(cell), inner);
+    });
+}
+
+/**
+ * `a.eq.1,b.in.("x,y",z)` → filters that compare as text, like PostgREST
+ * reading them from the query string.
+ */
+function parseOr(expression: string): Filter[] {
+    return splitTopLevel(expression).map((part) => {
+        const [column, op, ...rest] = part.split(".");
+        const raw = rest.join(".");
+        if (op === "eq") return { column, op: "eq", value: unquote(raw) };
+        if (op === "in") {
+            return {
+                column,
+                op: "in",
+                value: splitTopLevel(raw.slice(1, -1)).map((item) =>
+                    unquote(item)
+                ),
+            };
+        }
+        throw new Error(`Fake or() does not support ${part}`);
+    });
+}
+
+/** Split on commas outside double quotes and parentheses. */
+function splitTopLevel(text: string): string[] {
+    const parts: string[] = [];
+    let current = "";
+    let depth = 0;
+    let quoted = false;
+    for (let index = 0; index < text.length; index++) {
+        const char = text[index];
+        if (quoted && char === "\\") {
+            current += char + text[++index];
+            continue;
+        }
+        if (char === '"') quoted = !quoted;
+        if (!quoted && char === "(") depth++;
+        if (!quoted && char === ")") depth--;
+        if (!quoted && depth === 0 && char === ",") {
+            parts.push(current);
+            current = "";
+            continue;
+        }
+        current += char;
+    }
+    if (current) parts.push(current);
+    return parts;
+}
+
+function unquote(value: string): string {
+    return value.startsWith('"') && value.endsWith('"')
+        ? value.slice(1, -1).replaceAll(/\\(.)/g, "$1")
+        : value;
 }

@@ -1080,24 +1080,6 @@ describe("github-webhook PR bound in another Team's Repository (BUG-201)", () =>
         expect(link(tables, "team-1-task", WEB)).toBeUndefined();
     });
 
-    it("reads a pushed branch's candidates only until a Repository matches", async () => {
-        const result = await syncCreatedBranch(
-            fake.client,
-            created(WEB, "TASK-1-signup"),
-            log
-        );
-
-        expect(result).toMatchObject({ taskIds: ["team-1-task"] });
-        // Team 1's Tasks only: a page and the empty page that ends it.
-        expect(
-            fake.reads.filter(
-                (read) =>
-                    read.table === "tasks" &&
-                    read.columns.includes("task_git_links (")
-            )
-        ).toHaveLength(2);
-    });
-
     it("does not link by task key in a backfill when another Team's Repository holds the PR", async () => {
         // Team 1's drawer refresh replays opened PR 7 in its Repository only.
         const result = await syncOpenedPullRequest(
@@ -1111,28 +1093,235 @@ describe("github-webhook PR bound in another Team's Repository (BUG-201)", () =>
         expect(link(tables, "team-1-task", WEB)).toBeUndefined();
     });
 
-    it("still links by task key in a backfill when only an archived Task elsewhere holds the PR", async () => {
-        tables.tasks.find((task) => task.id === "team-2-task")!.archived_at =
-            "2026-12-01";
+    it("does not bind the PR to a branch held here in a backfill when another Team's Repository holds the PR", async () => {
+        addLink(tables, "team-1-task", WEB, { branch_name: "TASK-1-login" });
 
-        await syncOpenedPullRequest(
+        const result = await syncOpenedPullRequest(
             fake.client,
             opened(WEB, { head: "TASK-1-login", number: 7, title: "Login" }),
             log,
             { scope: { repository: { id: WEB.id, project_id: "project-1" } } }
         );
 
-        expect(link(tables, "team-1-task", WEB)?.pr_number).toBe(7);
+        expect(result).toMatchObject({
+            reason: "bound_elsewhere",
+            skipped: true,
+        });
+        expect(link(tables, "team-1-task", WEB)?.pr_number).toBeNull();
     });
 
-    it("still links by task key when no Repository holds the PR", async () => {
+    it("does not link by task key in a backfill when only an archived Task elsewhere holds the PR", async () => {
+        tables.tasks.find((task) => task.id === "team-2-task")!.archived_at =
+            "2026-12-01";
+
+        const result = await syncOpenedPullRequest(
+            fake.client,
+            opened(WEB, { head: "TASK-1-login", number: 7, title: "Login" }),
+            log,
+            { scope: { repository: { id: WEB.id, project_id: "project-1" } } }
+        );
+
+        expect(result).toMatchObject({
+            reason: "bound_elsewhere",
+            skipped: true,
+        });
+        expect(link(tables, "team-1-task", WEB)).toBeUndefined();
+    });
+
+    it("leaves a PR bound only to an archived Task to that Task's Repository", async () => {
+        tables.tasks.find((task) => task.id === "team-2-task")!.archived_at =
+            "2026-12-01";
+
         const result = await syncMergedPullRequest(
             fake.client,
-            payload(WEB, { head: "TASK-1-login", number: 8 }),
+            payload(WEB, { head: "TASK-1-login", number: 7 }),
+            log
+        );
+
+        expect(result).toMatchObject({
+            reason: "archived_task",
+            skipped: true,
+        });
+        // Nothing is applied to the archived Task, nor to Team 1's key match.
+        expect(teamTwoLink()?.pr_state).toBe("open");
+        expect(status(tables, "team-2-task")).toBe("review");
+        expect(status(tables, "team-1-task")).toBe("review");
+        expect(link(tables, "team-1-task", WEB)).toBeUndefined();
+    });
+
+    it("still links the other Tasks a PR names in the Repository where an archived Task holds it", async () => {
+        tables.tasks.find((task) => task.id === "team-2-task")!.archived_at =
+            "2026-12-01";
+        tables.tasks.push({
+            archived_at: null,
+            board_id: "board-1",
+            id: "team-2-task-2",
+            parent_id: null,
+            position: 0,
+            project_id: "project-2",
+            status: "review",
+            task_key: "TASK-2",
+        });
+
+        const result = await syncOpenedPullRequest(
+            fake.client,
+            opened(WEB, {
+                head: "TASK-1-login",
+                number: 7,
+                title: "TASK-2: Login",
+            }),
+            log
+        );
+
+        expect(result).toMatchObject({
+            skipped: false,
+            taskIds: ["team-2-task-2"],
+        });
+        expect(
+            tables.task_git_links.find((row) => row.task_id === "team-2-task-2")
+        ).toMatchObject({ pr_number: 7, repository_id: WEB_TEAM_2.id });
+        expect(link(tables, "team-1-task", WEB)).toBeUndefined();
+    });
+
+    it("still links by task key when no Repository holds the PR or its branch", async () => {
+        const result = await syncMergedPullRequest(
+            fake.client,
+            payload(WEB, { head: "TASK-1-signup", number: 8 }),
             log
         );
 
         expect(result).toMatchObject({ taskIds: ["team-1-task"] });
         expect(link(tables, "team-1-task", WEB)?.pr_number).toBe(8);
+    });
+});
+
+describe("github-webhook head branch held in another Team's Repository (BUG-201)", () => {
+    let tables: Tables;
+    let fake: ReturnType<typeof createFakeSupabase>;
+    const log = ignoreLog;
+    /** Team B's Repository for the same GitHub repository as WEB. */
+    const WEB_TEAM_B = { id: "repo-web-team-b", project_id: "project-b" };
+
+    beforeEach(() => {
+        tables = seed();
+        tables.project_repositories.push({
+            github_repo_id: WEB.github,
+            ...WEB_TEAM_B,
+        });
+        tables.board_repositories.push({
+            base_branch: "main",
+            board_id: "board-1",
+            repository_id: WEB_TEAM_B.id,
+        });
+        fake = createFakeSupabase(tables);
+
+        // Team A (its Repository comes first): TASK-1 by key only.
+        addTask(tables, "team-a-task", "TASK-1");
+        // Team B: its own TASK-1 holds branch TASK-1-login, no PR yet.
+        tables.tasks.push({
+            archived_at: null,
+            board_id: "board-1",
+            id: "team-b-task",
+            parent_id: null,
+            position: 0,
+            project_id: "project-b",
+            status: "review",
+            task_key: "TASK-1",
+        });
+        tables.task_git_links.push({
+            branch_name: "TASK-1-login",
+            id: "team-b-link",
+            pr_number: null,
+            pr_state: null,
+            pr_url: null,
+            project_id: "project-b",
+            repository_id: WEB_TEAM_B.id,
+            task_id: "team-b-task",
+        });
+    });
+
+    const teamBLink = () =>
+        tables.task_git_links.find((row) => row.id === "team-b-link");
+
+    it("gives the PR to the Task holding its head branch, then merges only that Task", async () => {
+        const openedResult = await syncOpenedPullRequest(
+            fake.client,
+            opened(WEB, { head: "TASK-1-login", number: 7, title: "Login" }),
+            log
+        );
+
+        expect(openedResult).toMatchObject({
+            skipped: false,
+            taskIds: ["team-b-task"],
+        });
+        expect(teamBLink()).toMatchObject({ pr_number: 7, pr_state: "open" });
+        expect(link(tables, "team-a-task", WEB)).toBeUndefined();
+
+        await syncMergedPullRequest(
+            fake.client,
+            payload(WEB, { head: "TASK-1-login", number: 7 }),
+            log
+        );
+
+        expect(status(tables, "team-b-task")).toBe("done");
+        expect(teamBLink()?.pr_state).toBe("merged");
+        expect(status(tables, "team-a-task")).toBe("review");
+        expect(link(tables, "team-a-task", WEB)).toBeUndefined();
+    });
+
+    it("closes a PR no Repository holds into the Task holding its head branch", async () => {
+        await syncClosedPullRequest(
+            fake.client,
+            payload(WEB, { head: "TASK-1-login", merged: false, number: 7 }),
+            log
+        );
+
+        expect(teamBLink()).toMatchObject({ pr_number: 7, pr_state: "closed" });
+        expect(link(tables, "team-a-task", WEB)).toBeUndefined();
+    });
+
+    it("leaves a pushed branch to the Team whose Task already holds it", async () => {
+        const result = await syncCreatedBranch(
+            fake.client,
+            created(WEB, "TASK-1-login"),
+            log
+        );
+
+        expect(result).toMatchObject({
+            reason: "already_linked",
+            skipped: true,
+        });
+        expect(link(tables, "team-a-task", WEB)).toBeUndefined();
+    });
+
+    it("does not link by task key in a backfill when another Team's Repository holds the head branch", async () => {
+        // Team A's drawer refresh replays opened PR 7 in its Repository only.
+        const result = await syncOpenedPullRequest(
+            fake.client,
+            opened(WEB, { head: "TASK-1-login", number: 7, title: "Login" }),
+            log,
+            { scope: { repository: { id: WEB.id, project_id: "project-1" } } }
+        );
+
+        expect(result).toMatchObject({
+            reason: "bound_elsewhere",
+            skipped: true,
+        });
+        expect(link(tables, "team-a-task", WEB)).toBeUndefined();
+    });
+
+    it("does not link a pushed branch by task key in a backfill when another Team's Repository holds it", async () => {
+        const result = await syncCreatedBranch(
+            fake.client,
+            created(WEB, "TASK-1-login"),
+            log,
+            { scope: { repository: { id: WEB.id, project_id: "project-1" } } }
+        );
+
+        expect(result).toMatchObject({
+            reason: "bound_elsewhere",
+            skipped: true,
+        });
+        expect(link(tables, "team-a-task", WEB)).toBeUndefined();
     });
 });
