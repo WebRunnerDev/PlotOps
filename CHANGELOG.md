@@ -4,6 +4,20 @@ Technical log of every release, written by release-please from Conventional
 Commits. The user-facing story lives on the **What's new** page
 (`/whats-new`, notes in `src/features/whats-new/`).
 
+## [1.6.0](https://github.com/WebRunnerDev/PlotOps/compare/v1.5.1...v1.6.0) (2026-12-08)
+
+
+### Features
+
+* offer GitHub reconnect in the Task drawer, account menu, CI/CD and Projects screens (TASK-302) ([4a7b579](https://github.com/WebRunnerDev/PlotOps/commit/4a7b5796fb86e11b5f13d352c8ebc25433c1b371))
+* shared GitHub reconnect button that links or signs in and returns to the page (TASK-302) ([814d87c](https://github.com/WebRunnerDev/PlotOps/commit/814d87c0648d98212e2de0c586ec8bbfcfde5179))
+
+
+### Bug Fixes
+
+* **pages:** derive SPA rewrites exactly from the router (TASK-250) ([ad1645d](https://github.com/WebRunnerDev/PlotOps/commit/ad1645d3767213ae069088ebe96ab5c66255e487))
+* **pages:** serve SPA routes with HTTP 200 (TASK-250) ([1ccb440](https://github.com/WebRunnerDev/PlotOps/commit/1ccb44055bda74d935ba70294f90cb5ea1969717))
+
 ## [1.5.1](https://github.com/WebRunnerDev/PlotOps/compare/v1.5.0...v1.5.1) (2026-12-07)
 
 
