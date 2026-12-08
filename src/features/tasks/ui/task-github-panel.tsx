@@ -1629,16 +1629,22 @@ function GitLinkRow({
                             }}
                             value={mergeMethod}
                         >
+                            {/* RU labels carry GitHub's term in parentheses
+                                and need up to two lines in the 320 px dialog */}
                             <SelectTrigger
                                 aria-label={t("github.mergeMethod")}
-                                className="w-full font-mono text-code"
+                                className="min-h-8 w-full font-mono text-code whitespace-normal data-[size=default]:h-auto"
                             >
-                                <span>{mergeMethodLabel(mergeMethod)}</span>
+                                <span className="min-w-0 flex-1 text-left">
+                                    {mergeMethodLabel(mergeMethod)}
+                                </span>
                             </SelectTrigger>
                             <SelectContent alignItemWithTrigger={false}>
                                 {MERGE_METHODS.map((method) => (
                                     <SelectItem key={method} value={method}>
-                                        {mergeMethodLabel(method)}
+                                        <span className="whitespace-normal">
+                                            {mergeMethodLabel(method)}
+                                        </span>
                                     </SelectItem>
                                 ))}
                             </SelectContent>

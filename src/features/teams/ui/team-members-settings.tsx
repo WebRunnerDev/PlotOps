@@ -480,7 +480,7 @@ export function TeamMembersSettings({
                                             }}
                                             value={member.role}
                                         >
-                                            <SelectTrigger className="h-8 w-36">
+                                            <SelectTrigger className="h-8 w-40">
                                                 <SelectValue>
                                                     {(value) =>
                                                         typeof value ===

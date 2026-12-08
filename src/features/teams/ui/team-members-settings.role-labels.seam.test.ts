@@ -43,7 +43,9 @@ describe("Team members show Role names, not Role keys", () => {
         expect(ru("members.roles.admin")).toBe("Админ");
         expect(ru("members.roles.owner")).toBe("Владелец");
         expect(ru("members.roles.manager")).toBe("Менеджер");
-        expect(ru("members.roles.contributor")).toBe("Исполнитель");
+        // Not «Исполнитель»: that is the Assignee field, and CONTEXT.md
+        // lists "Executor" under _Avoid_ for Contributor
+        expect(ru("members.roles.contributor")).toBe("Контрибьютор");
         expect(ru("members.roles.viewer")).toBe("Наблюдатель");
     });
 });

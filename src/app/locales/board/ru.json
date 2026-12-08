@@ -797,7 +797,7 @@
             "owner": "Владелец",
             "admin": "Админ",
             "manager": "Менеджер",
-            "contributor": "Исполнитель",
+            "contributor": "Контрибьютор",
             "viewer": "Наблюдатель"
         }
     },
@@ -987,9 +987,9 @@
         "mergePrConfirm": "Слить pull request",
         "mergePrCancel": "Отмена",
         "mergeMethod": "Способ слияния",
-        "mergeMethodSquash": "Объединить коммиты и слить",
-        "mergeMethodMerge": "Слить с коммитом слияния",
-        "mergeMethodRebase": "Перебазировать и слить",
+        "mergeMethodSquash": "Объединить коммиты и слить (Squash and merge)",
+        "mergeMethodMerge": "Слить с коммитом слияния (Create a merge commit)",
+        "mergeMethodRebase": "Перебазировать и слить (Rebase and merge)",
         "mergePrToast": "Слит PR #{{number}}",
         "mergePrFailed": "Не удалось слить pull request",
         "mergePrAlreadyMerged": "PR #{{number}} уже слит на GitHub",
