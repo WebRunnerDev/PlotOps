@@ -50,6 +50,11 @@
     "firstNamePlaceholder": "Ada",
     "githubRedirecting": "Redirecting...",
     "githubSignIn": "Sign in with GitHub",
+    "githubReconnect": {
+        "connect": "Connect GitHub",
+        "reconnect": "Reconnect GitHub",
+        "redirecting": "Redirecting..."
+    },
     "googleRedirecting": "Redirecting...",
     "googleSignIn": "Sign in with Google",
     "lastName": "Last name",
@@ -118,8 +123,6 @@
             "githubLoginLabel": "Linked GitHub account",
             "githubLoginMissing": "Not linked",
             "googleOnlyExplanation": "You signed in with Google. Connect GitHub here so PlotOps can list repositories, show pull requests, and load CI status.",
-            "reconnectGitHub": "Reconnect GitHub",
-            "reconnecting": "Redirecting...",
             "title": "GitHub integration",
             "tokenStatus": {
                 "checking": "Checking…",

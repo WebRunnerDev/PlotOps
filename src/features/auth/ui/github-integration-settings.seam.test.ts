@@ -36,8 +36,7 @@ describe("github integration settings seam", () => {
         expect(component).toMatch(/fetchGitHubAuthenticatedUser/);
         expect(component).toMatch(/validateGitHubAccessToken/);
         expect(component).toMatch(/hasGitHubIdentity/);
-        expect(component).toMatch(/linkIdentityWithGitHub/);
-        expect(component).toMatch(/signInWithGitHub/);
+        expect(component).toMatch(/GitHubReconnectButton/);
         expect(component).toMatch(
             /settings\.githubIntegration\.googleOnlyExplanation/
         );
@@ -49,9 +48,7 @@ describe("github integration settings seam", () => {
 
         expect(en.settings.githubIntegration.title).toBe("GitHub integration");
         expect(en.settings.githubIntegration.tokenStatus.valid).toBe("Valid");
-        expect(en.settings.githubIntegration.reconnectGitHub).toMatch(
-            /Reconnect/i
-        );
+        expect(en.githubReconnect.reconnect).toMatch(/Reconnect/i);
         expect(ru.settings.githubIntegration.title).toMatch(/GitHub/i);
         expect(ru.settings.githubIntegration.tokenStatus.valid).toMatch(
             /действ/i

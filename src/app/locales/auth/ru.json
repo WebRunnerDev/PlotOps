@@ -50,6 +50,11 @@
     "firstNamePlaceholder": "Ада",
     "githubRedirecting": "Перенаправление...",
     "githubSignIn": "Войти через GitHub",
+    "githubReconnect": {
+        "connect": "Подключить GitHub",
+        "reconnect": "Переподключить GitHub",
+        "redirecting": "Перенаправление..."
+    },
     "googleRedirecting": "Перенаправление...",
     "googleSignIn": "Войти через Google",
     "lastName": "Фамилия",
@@ -118,8 +123,6 @@
             "githubLoginLabel": "Привязанный аккаунт GitHub",
             "githubLoginMissing": "Не привязан",
             "googleOnlyExplanation": "Вы вошли через Google. Подключите GitHub, чтобы PlotOps мог показывать репозитории, pull request и статус CI.",
-            "reconnectGitHub": "Переподключить GitHub",
-            "reconnecting": "Перенаправление...",
             "title": "Интеграция GitHub",
             "tokenStatus": {
                 "checking": "Проверка…",

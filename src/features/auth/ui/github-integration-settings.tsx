@@ -1,11 +1,6 @@
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 
-import {
-    getIdentityActionErrorKey,
-    linkIdentityWithGitHub,
-    signInWithGitHub,
-} from "@/features/auth/api/auth-api";
 import { fetchGitHubAuthenticatedUser } from "@/features/auth/lib/fetch-github-authenticated-user";
 import {
     githubIdentityFromUser,
@@ -14,9 +9,9 @@ import {
 import { validateGitHubAccessToken } from "@/features/auth/model/github-token";
 import { useAuth } from "@/features/auth/model/use-auth";
 import { AuthProviderIcon } from "@/features/auth/ui/auth-provider-icon";
+import { GitHubReconnectButton } from "@/features/auth/ui/github-reconnect-button";
 import { Alert, AlertDescription } from "@/shared/shadcn/ui/alert";
 import { Badge } from "@/shared/shadcn/ui/badge";
-import { Button } from "@/shared/shadcn/ui/button";
 import {
     Card,
     CardContent,
@@ -33,8 +28,6 @@ export function GitHubIntegrationSettings() {
     const [tokenStatus, setTokenStatus] =
         useState<GitHubTokenStatus>("checking");
     const [githubLogin, setGithubLogin] = useState("");
-    const [reconnecting, setReconnecting] = useState(false);
-    const [error, setError] = useState<null | string>(null);
 
     const githubLinked = user ? hasGitHubIdentity(user) : false;
     const googleOnly = Boolean(user && !githubLinked);
@@ -94,24 +87,6 @@ export function GitHubIntegrationSettings() {
     const showReconnect =
         googleOnly || tokenStatus === "missing" || tokenStatus === "expired";
 
-    const handleReconnect = async () => {
-        setError(null);
-        setReconnecting(true);
-
-        if (googleOnly) {
-            const { error: linkError } = await linkIdentityWithGitHub();
-
-            if (linkError) {
-                setReconnecting(false);
-                setError(t(getIdentityActionErrorKey(linkError)));
-            }
-
-            return;
-        }
-
-        void signInWithGitHub();
-    };
-
     const tokenStatusBadgeVariant =
         tokenStatus === "valid"
             ? "secondary"
@@ -137,12 +112,6 @@ export function GitHubIntegrationSettings() {
                 </div>
             </CardHeader>
             <CardContent className="flex flex-col gap-4 pt-5">
-                {error ? (
-                    <Alert variant="destructive">
-                        <AlertDescription>{error}</AlertDescription>
-                    </Alert>
-                ) : null}
-
                 {googleOnly ? (
                     <Alert>
                         <AlertDescription>
@@ -195,19 +164,10 @@ export function GitHubIntegrationSettings() {
                 </div>
 
                 {showReconnect ? (
-                    <Button
+                    <GitHubReconnectButton
                         className="self-start"
-                        disabled={reconnecting || tokenStatus === "checking"}
-                        onClick={() => {
-                            void handleReconnect();
-                        }}
-                        type="button"
-                        variant="outline"
-                    >
-                        {reconnecting
-                            ? t("settings.githubIntegration.reconnecting")
-                            : t("settings.githubIntegration.reconnectGitHub")}
-                    </Button>
+                        disabled={tokenStatus === "checking"}
+                    />
                 ) : null}
             </CardContent>
         </Card>
