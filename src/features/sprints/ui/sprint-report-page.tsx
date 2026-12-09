@@ -1,6 +1,6 @@
 import { Link, useNavigate } from "@tanstack/react-router";
 import { ArrowLeft } from "lucide-react";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 
@@ -68,7 +68,7 @@ export function SprintReportPage({
 
     const sprints = useMemo(() => sprintsData ?? [], [sprintsData]);
     const tasks = useMemo(() => withoutEpics(tasksApi.tasks), [tasksApi.tasks]);
-    const sprint = sprints.find((item) => item.id === sprintId);
+    const foundSprint = sprints.find((item) => item.id === sprintId);
     const members = useMemo(
         () => tasks.filter((task) => task.sprintId === sprintId),
         [sprintId, tasks]
@@ -93,7 +93,7 @@ export function SprintReportPage({
             hasData: columnsApi.columnsReady,
             isError: Boolean(columnsApi.error),
         },
-        sprintFound: sprint !== undefined,
+        sprint: foundSprint,
         sprints: {
             hasData: sprintsData !== undefined,
             isError: sprintsQuery.isError,
@@ -103,6 +103,18 @@ export function SprintReportPage({
             isError: Boolean(tasksApi.error),
         },
     });
+
+    // Retry swaps the page to the spinner, unmounting the focused button: when
+    // the request fails again, give focus back to Retry instead of <body>.
+    const retryReference = useRef<HTMLButtonElement>(null);
+    const retryPressed = useRef(false);
+    useEffect(() => {
+        if (view.kind === "loading") return;
+        if (view.kind === "error" && retryPressed.current) {
+            retryReference.current?.focus();
+        }
+        retryPressed.current = false;
+    }, [view.kind]);
 
     if (view.kind === "loading") {
         return (
@@ -132,10 +144,12 @@ export function SprintReportPage({
                 <Button
                     className="self-start"
                     onClick={() => {
+                        retryPressed.current = true;
                         for (const name of view.failed) {
                             void refetchers[name]();
                         }
                     }}
+                    ref={retryReference}
                     type="button"
                     variant="outline"
                 >
@@ -145,7 +159,7 @@ export function SprintReportPage({
         );
     }
 
-    if (view.kind === "notFound" || !sprint) {
+    if (view.kind === "notFound") {
         return (
             <SprintsPageFrame>
                 {backLink}
@@ -158,6 +172,7 @@ export function SprintReportPage({
         );
     }
 
+    const { sprint } = view;
     const isPast = sprint.state === "closed" || sprint.state === "canceled";
     const dateRange = formatSprintDateRange({
         endsOn: sprint.endsOn,

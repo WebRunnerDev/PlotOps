@@ -5,35 +5,42 @@ import { resolveSprintReportView } from "./resolve-sprint-report-view";
 const loaded = { hasData: true, isError: false };
 const failed = { hasData: false, isError: true };
 const loading = { hasData: false, isError: false };
+const sprint = { id: "sprint-1" };
 
 describe("resolveSprintReportView", () => {
     it("shows a load error, not Sprint not found, when the Sprints request fails", () => {
         expect(
             resolveSprintReportView({
                 columns: loaded,
-                sprintFound: false,
+                sprint: undefined,
                 sprints: failed,
                 tasks: loaded,
             })
         ).toEqual({ failed: ["sprints"], kind: "error" });
     });
 
-    it("shows Sprint not found only when the loaded Sprints lack it, whatever else failed", () => {
-        expect(
-            resolveSprintReportView({
-                columns: failed,
-                sprintFound: false,
-                sprints: loaded,
-                tasks: loaded,
-            })
-        ).toEqual({ kind: "notFound" });
-    });
+    it.each([
+        ["Board columns", failed, loaded],
+        ["Tasks", loaded, failed],
+    ] as const)(
+        "shows Sprint not found when the loaded Sprints lack it, even though the %s request failed",
+        (_failedRequest, columns, tasks) => {
+            expect(
+                resolveSprintReportView({
+                    columns,
+                    sprint: undefined,
+                    sprints: loaded,
+                    tasks,
+                })
+            ).toEqual({ kind: "notFound" });
+        }
+    );
 
     it("shows a load error naming the failed Board columns and Tasks requests", () => {
         expect(
             resolveSprintReportView({
                 columns: failed,
-                sprintFound: true,
+                sprint,
                 sprints: loaded,
                 tasks: failed,
             })
@@ -48,32 +55,38 @@ describe("resolveSprintReportView", () => {
         expect(
             resolveSprintReportView({
                 columns: staleAfterFailedRefetch,
-                sprintFound: true,
+                sprint,
                 sprints: staleAfterFailedRefetch,
                 tasks: staleAfterFailedRefetch,
             })
-        ).toEqual({ kind: "ready" });
+        ).toEqual({ kind: "ready", sprint });
     });
 
     it("shows loading, not Sprint not found, while the Sprints have neither loaded nor failed (as when paused offline)", () => {
         expect(
             resolveSprintReportView({
                 columns: loaded,
-                sprintFound: false,
+                sprint: undefined,
                 sprints: loading,
                 tasks: loaded,
             })
         ).toEqual({ kind: "loading" });
     });
 
-    it("shows loading while the Board columns or Tasks are still loading", () => {
-        expect(
-            resolveSprintReportView({
-                columns: loaded,
-                sprintFound: true,
-                sprints: loaded,
-                tasks: loading,
-            })
-        ).toEqual({ kind: "loading" });
-    });
+    it.each([
+        ["Board columns", loading, loaded],
+        ["Tasks", loaded, loading],
+    ] as const)(
+        "shows loading while the %s are still loading",
+        (_stillLoading, columns, tasks) => {
+            expect(
+                resolveSprintReportView({
+                    columns,
+                    sprint,
+                    sprints: loaded,
+                    tasks,
+                })
+            ).toEqual({ kind: "loading" });
+        }
+    );
 });

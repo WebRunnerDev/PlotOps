@@ -14,26 +14,31 @@ export type SprintReportQueryName = "columns" | "sprints" | "tasks";
  * What the Sprint report page shows from its three queries. Sprint not found
  * only once the Board's Sprints loaded without it: a failed request is a load
  * error with Retry, and `failed` names the requests Retry should refetch.
+ * `ready` carries the Sprint, so the page reads it from the view.
  */
-export type SprintReportView =
+export type SprintReportView<TSprint> =
     | { failed: SprintReportQueryName[]; kind: "error" }
     | { kind: "loading" }
     | { kind: "notFound" }
-    | { kind: "ready" };
+    | { kind: "ready"; sprint: TSprint };
 
-type SprintReportQueries = Record<SprintReportQueryName, SprintReportQuery> & {
-    /** The Sprint is in the loaded list of the Board's Sprints. */
-    sprintFound: boolean;
+type SprintReportQueries<TSprint> = Record<
+    SprintReportQueryName,
+    SprintReportQuery
+> & {
+    /** The Sprint from the loaded list of the Board's Sprints, if it is there. */
+    sprint: TSprint | undefined;
 };
 
-export function resolveSprintReportView(
-    queries: SprintReportQueries
-): SprintReportView {
+export function resolveSprintReportView<TSprint>(
+    queries: SprintReportQueries<TSprint>
+): SprintReportView<TSprint> {
     if (hasFailed(queries.sprints)) {
         return { failed: ["sprints"], kind: "error" };
     }
     if (isWaiting(queries.sprints)) return { kind: "loading" };
-    if (!queries.sprintFound) return { kind: "notFound" };
+    const { sprint } = queries;
+    if (sprint === undefined) return { kind: "notFound" };
 
     const failed = (["columns", "tasks"] as const).filter((name) =>
         hasFailed(queries[name])
@@ -42,7 +47,7 @@ export function resolveSprintReportView(
     if (isWaiting(queries.columns) || isWaiting(queries.tasks)) {
         return { kind: "loading" };
     }
-    return { kind: "ready" };
+    return { kind: "ready", sprint };
 }
 
 /** A failed refetch over earlier data keeps that data on screen. */
