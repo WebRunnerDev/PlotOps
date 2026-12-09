@@ -32,7 +32,10 @@ import {
 } from "@/features/sprints/model/build-sprint-report-summary";
 import { computeSprintTimeline } from "@/features/sprints/model/compute-sprint-timeline";
 import { formatSprintDateRange } from "@/features/sprints/model/format-sprint-dates";
-import { resolveSprintsPageLoad } from "@/features/sprints/model/resolve-sprints-page-load";
+import {
+    resolveSprintsPageLoad,
+    sprintsPageLoadFailedMessage,
+} from "@/features/sprints/model/resolve-sprints-page-load";
 import {
     useBoardSprints,
     useSprintEvents,
@@ -162,11 +165,7 @@ export function SprintsPage({
                 {header}
                 <Alert variant="destructive">
                     <AlertDescription>
-                        {t(
-                            view === "flow"
-                                ? "boardLoadFailed"
-                                : "sprintsPage.loadFailed"
-                        )}
+                        {t(sprintsPageLoadFailedMessage(load.failed))}
                     </AlertDescription>
                 </Alert>
                 <Button

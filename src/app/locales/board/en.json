@@ -1440,7 +1440,6 @@
         "columnCompleted": "Completed",
         "columnCompletion": "Completion",
         "backToSprints": "All sprints",
-        "loadFailed": "Could not load the sprints page.",
         "reportLoadFailed": "Could not load this sprint report.",
         "sprintNotFound": "Sprint not found. It may have been deleted.",
         "draftNoReport": "This sprint hasn't started yet. Its report appears once it starts.",

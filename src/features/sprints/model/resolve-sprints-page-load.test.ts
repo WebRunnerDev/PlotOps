@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest";
 
-import { resolveSprintsPageLoad } from "./resolve-sprints-page-load";
+import {
+    resolveSprintsPageLoad,
+    sprintsPageLoadFailedMessage,
+} from "./resolve-sprints-page-load";
 
 const loaded = { hasData: true, isError: false };
 const failed = { hasData: false, isError: true };
@@ -95,5 +98,28 @@ describe("resolveSprintsPageLoad", () => {
                 tasks: staleAfterFailedRefetch,
             })
         ).toEqual({ kind: "ready" });
+    });
+});
+
+describe("sprintsPageLoadFailedMessage", () => {
+    it.each([
+        ["Sprints", ["sprints"], "sprints.loadFailed"],
+        ["Board columns", ["columns"], "boardLoadFailed"],
+        ["Tasks", ["tasks"], "boardLoadFailed"],
+        ["Boards", ["boards"], "boardsLoadFailed"],
+    ] as const)(
+        "says the %s failed as the Backlog does",
+        (_request, failed, message) => {
+            expect(sprintsPageLoadFailedMessage(failed)).toBe(message);
+        }
+    );
+
+    it("names the Sprints first, then the Board, then the Boards, like the Backlog", () => {
+        expect(
+            sprintsPageLoadFailedMessage(["boards", "columns", "sprints"])
+        ).toBe("sprints.loadFailed");
+        expect(sprintsPageLoadFailedMessage(["boards", "tasks"])).toBe(
+            "boardLoadFailed"
+        );
     });
 });

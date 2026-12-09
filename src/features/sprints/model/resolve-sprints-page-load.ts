@@ -41,3 +41,18 @@ export function resolveSprintsPageLoad(
     if (!queries.boardFound) return { kind: "boardNotFound" };
     return resolveQueryLoadView(boardQueries);
 }
+
+/**
+ * The `board` message for a load error, worded and ordered as on the Backlog
+ * so the same failure reads the same on both pages: Sprints, then the Board
+ * (its columns or Tasks), then the Project's Boards.
+ */
+export function sprintsPageLoadFailedMessage(
+    failed: readonly SprintsPageQueryName[]
+): "boardLoadFailed" | "boardsLoadFailed" | "sprints.loadFailed" {
+    if (failed.includes("sprints")) return "sprints.loadFailed";
+    if (failed.includes("columns") || failed.includes("tasks")) {
+        return "boardLoadFailed";
+    }
+    return "boardsLoadFailed";
+}
