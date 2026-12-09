@@ -23,6 +23,17 @@ describe("Sprint pages' query loads", () => {
         expect(read(name)).not.toMatch(/\bhasData:/);
     });
 
+    // The hooks' own `load`, which the pages use, is the hook's query as
+    // `toQueryLoad` reads it.
+    it.each([
+        ["../../boards/model/use-board-columns.ts", "columnsQuery"],
+        ["../../tasks/model/use-board-tasks.ts", "tasksQuery"],
+    ])("%s returns its load from toQueryLoad(%s)", (name, query) => {
+        const source = read(name);
+        expect(source).toMatch(new RegExp(String.raw`toQueryLoad\(${query}\)`));
+        expect(source).not.toMatch(/\bhasData:/);
+    });
+
     it("blocks the Board's Sprint controls only on Sprints that failed with no data", () => {
         expect(read("board-sprint-controls.tsx")).toMatch(
             /isBlockingQueryFailure\(toQueryLoad\(sprintsQuery\)\)/
