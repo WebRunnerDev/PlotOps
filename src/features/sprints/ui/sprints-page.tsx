@@ -32,6 +32,7 @@ import {
 } from "@/features/sprints/model/build-sprint-report-summary";
 import { computeSprintTimeline } from "@/features/sprints/model/compute-sprint-timeline";
 import { formatSprintDateRange } from "@/features/sprints/model/format-sprint-dates";
+import { resolveSprintsPageLoad } from "@/features/sprints/model/resolve-sprints-page-load";
 import {
     useBoardSprints,
     useSprintEvents,
@@ -41,6 +42,8 @@ import { CloseSprintDialog } from "@/features/sprints/ui/sprint-lifecycle-dialog
 import { SprintStateBadge } from "@/features/sprints/ui/sprint-state-badge";
 import { useBoardTasks, withoutEpics } from "@/features/tasks";
 import { TaskDrawer } from "@/features/tasks/ui";
+import { resolveQueryLoadView } from "@/shared/lib/query-load-view";
+import { useRetryFocus } from "@/shared/lib/use-retry-focus";
 import { cn } from "@/shared/lib/utils";
 import { Alert, AlertDescription } from "@/shared/shadcn/ui/alert";
 import { Button, buttonVariants } from "@/shared/shadcn/ui/button";
@@ -69,16 +72,11 @@ export function SprintsPage({
     const { canManageBoard, isSettled } = useProjectAccess(projectId);
     const canManage = isSettled && canManageBoard;
     const { data: project } = useProject(projectId);
-    const { data: boards, isPending: boardsLoading } =
-        useProjectBoards(projectId);
+    const boardsQuery = useProjectBoards(projectId);
     const columnsApi = useBoardColumns(projectId, boardId);
     const tasksApi = useBoardTasks(projectId, boardId);
-    const {
-        data: sprintsData,
-        error: sprintsQueryError,
-        isLoading: sprintsLoading,
-        refetch: refetchSprints,
-    } = useBoardSprints(boardId);
+    const sprintsQuery = useBoardSprints(boardId);
+    const sprintsData = sprintsQuery.data;
     const sprints = useMemo(() => sprintsData ?? [], [sprintsData]);
     const tasks = useMemo(() => withoutEpics(tasksApi.tasks), [tasksApi.tasks]);
     const { columns } = columnsApi;
@@ -97,6 +95,34 @@ export function SprintsPage({
     );
 
     const selectTask = useTasksUiStore((state) => state.selectTask);
+
+    const columnsLoad = {
+        hasData: columnsApi.columnsReady,
+        isError: Boolean(columnsApi.error),
+    };
+    // The Flow tab reads only the Board columns; its charts load their own data.
+    const load =
+        view === "flow"
+            ? resolveQueryLoadView({ columns: columnsLoad })
+            : resolveSprintsPageLoad({
+                  boardFound: (boardsQuery.data ?? []).some(
+                      (board) => board.id === boardId
+                  ),
+                  boards: {
+                      hasData: boardsQuery.data !== undefined,
+                      isError: boardsQuery.isError,
+                  },
+                  columns: columnsLoad,
+                  sprints: {
+                      hasData: sprintsData !== undefined,
+                      isError: sprintsQuery.isError,
+                  },
+                  tasks: {
+                      hasData: tasksApi.tasksReady,
+                      isError: Boolean(tasksApi.error),
+                  },
+              });
+    const { markRetryPressed, retryReference } = useRetryFocus(load.kind);
 
     const header = (
         <SprintsPageHeader
@@ -124,11 +150,58 @@ export function SprintsPage({
         />
     );
 
+    if (load.kind === "error") {
+        const refetchers = {
+            boards: boardsQuery.refetch,
+            columns: columnsApi.refetch,
+            sprints: sprintsQuery.refetch,
+            tasks: tasksApi.refetch,
+        };
+        return (
+            <SprintsPageFrame>
+                {header}
+                <Alert variant="destructive">
+                    <AlertDescription>
+                        {t(
+                            view === "flow"
+                                ? "boardLoadFailed"
+                                : "sprintsPage.loadFailed"
+                        )}
+                    </AlertDescription>
+                </Alert>
+                <Button
+                    className="self-start"
+                    onClick={() => {
+                        markRetryPressed();
+                        for (const name of load.failed) {
+                            void refetchers[name]();
+                        }
+                    }}
+                    ref={retryReference}
+                    type="button"
+                    variant="outline"
+                >
+                    {t("sprints.retry")}
+                </Button>
+            </SprintsPageFrame>
+        );
+    }
+
+    if (load.kind === "boardNotFound") {
+        return (
+            <SprintsPageFrame>
+                <Alert variant="destructive">
+                    <AlertDescription>{t("boardNotFound")}</AlertDescription>
+                </Alert>
+            </SprintsPageFrame>
+        );
+    }
+
     if (view === "flow") {
         return (
             <SprintsPageFrame>
                 {header}
-                {columnsApi.isLoading ? (
+                {load.kind === "loading" ? (
                     <div aria-busy className="flex flex-col gap-8">
                         <Skeleton className="h-72 w-full" />
                         <Skeleton className="h-72 w-full" />
@@ -145,47 +218,10 @@ export function SprintsPage({
         );
     }
 
-    if (Boolean(sprintsQueryError) && sprintsData === undefined) {
-        return (
-            <SprintsPageFrame>
-                {header}
-                <Alert variant="destructive">
-                    <AlertDescription>
-                        {t("sprints.loadFailed")}
-                    </AlertDescription>
-                </Alert>
-                <Button
-                    className="self-start"
-                    onClick={() => void refetchSprints()}
-                    type="button"
-                    variant="outline"
-                >
-                    {t("sprints.retry")}
-                </Button>
-            </SprintsPageFrame>
-        );
-    }
-
-    if (
-        !boardsLoading &&
-        !(boards ?? []).some((board) => board.id === boardId)
-    ) {
-        return (
-            <SprintsPageFrame>
-                <Alert variant="destructive">
-                    <AlertDescription>{t("boardNotFound")}</AlertDescription>
-                </Alert>
-            </SprintsPageFrame>
-        );
-    }
-
-    const loading =
-        sprintsLoading || columnsApi.isLoading || tasksApi.isLoading;
-
     return (
         <SprintsPageFrame>
             {header}
-            {loading ? (
+            {load.kind === "loading" ? (
                 <div aria-busy className="flex flex-col gap-8">
                     <Skeleton className="h-44 w-full" />
                     <Skeleton className="h-64 w-full" />
