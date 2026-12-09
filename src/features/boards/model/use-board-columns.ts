@@ -10,6 +10,7 @@ import type { BoardColumn } from "@/features/boards/model/types";
 import { isColumnNameTaken } from "@/entities/board-column";
 import { orderColumnsByIds } from "@/features/boards/api/board-mappers";
 import { resolveBoardsProvider } from "@/features/boards/api/resolve-boards-provider";
+import { boardColumnsQuery } from "@/features/boards/model/board-columns-query";
 import { invalidateBoardColumns } from "@/features/boards/model/invalidate-boards";
 import { boardKeys } from "@/features/boards/model/query-keys";
 import { isGuest } from "@/features/guest-mode";
@@ -31,9 +32,8 @@ export function useBoardColumns(projectId: string, boardId: string) {
     const boardsProvider = resolveBoardsProvider(guest);
 
     const columnsQuery = useQuery({
+        ...boardColumnsQuery(boardsProvider, projectId, boardId),
         enabled: Boolean(projectId && boardId),
-        queryFn: () => boardsProvider.fetchBoardColumns(boardId),
-        queryKey: boardKeys.columns(projectId, boardId),
     });
 
     useEffect(() => {

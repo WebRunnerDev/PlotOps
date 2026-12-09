@@ -28,7 +28,11 @@ import type { BoardColumn } from "@/features/boards";
 import type { TaskTreeMove } from "@/features/tasks/api/tasks-provider";
 
 import { taskKeys, taskMoveMutationKey } from "@/entities/task";
-import { boardKeys, resolveBoardsProvider } from "@/features/boards";
+import {
+    boardColumnsQuery,
+    boardKeys,
+    resolveBoardsProvider,
+} from "@/features/boards";
 import { isGuest } from "@/features/guest-mode";
 import { notificationsKeys } from "@/features/notifications";
 import { resolveTasksProvider } from "@/features/tasks/api/resolve-tasks-provider";
@@ -1049,19 +1053,28 @@ export function useBoardTasks(projectId: string, boardId: string) {
             }
 
             const sourceColumns = snapshot?.columns ?? [];
-            let targetColumns = queryClient.getQueryData<BoardColumn[]>(
-                boardKeys.columns(projectId, targetBoardId)
+            const targetColumnsQuery = boardColumnsQuery(
+                boardsProvider,
+                projectId,
+                targetBoardId
             );
+            let targetColumns = queryClient.getQueryData(
+                targetColumnsQuery.queryKey
+            );
+            // Cached columns are used even when stale; missing or empty ones
+            // are always loaded, whatever the default `staleTime`.
             if (!targetColumns || targetColumns.length === 0) {
-                targetColumns =
-                    await boardsProvider.fetchBoardColumns(targetBoardId);
+                targetColumns = await queryClient.fetchQuery({
+                    ...targetColumnsQuery,
+                    staleTime: 0,
+                });
             }
-            if (!targetColumns || targetColumns.length === 0) {
+            if (targetColumns.length === 0) {
                 throw new Error("Target board has no columns");
             }
 
             queryClient.setQueryData(
-                boardKeys.columns(projectId, targetBoardId),
+                targetColumnsQuery.queryKey,
                 targetColumns
             );
 

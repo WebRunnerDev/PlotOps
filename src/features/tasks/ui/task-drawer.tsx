@@ -33,7 +33,7 @@ import {
 } from "@/entities/task";
 import {
     type BoardColumn,
-    boardKeys,
+    boardColumnsQuery,
     useBoardColumns,
     useProjectBoards,
 } from "@/features/boards";
@@ -793,19 +793,20 @@ export function TaskDrawer({
 
         setIsLoadingMoveColumns(true);
         try {
-            const targetColumns =
-                await resolveBoardsProvider(
-                    isGuestSessionActive
-                ).fetchBoardColumns(targetBoardId);
+            // Always loads fresh columns (the cache may be up to `staleTime`
+            // old) and stores them under the Board's columns key.
+            const targetColumns = await queryClient.fetchQuery({
+                ...boardColumnsQuery(
+                    resolveBoardsProvider(isGuestSessionActive),
+                    projectId,
+                    targetBoardId
+                ),
+                staleTime: 0,
+            });
             if (targetColumns.length === 0) {
                 toast.error(t("boards.taskMoveFailed"));
                 return;
             }
-
-            queryClient.setQueryData(
-                boardKeys.columns(projectId, targetBoardId),
-                targetColumns
-            );
 
             const remappedStatus = remapTaskStatusForBoard(
                 task.status,

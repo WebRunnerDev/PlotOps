@@ -1,4 +1,3 @@
-import { useQueries } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 
@@ -7,8 +6,7 @@ import type { BoardColumn } from "@/features/boards";
 import type { ProjectLabel } from "@/features/labels";
 
 import { columnDisplayName } from "@/entities/board-column";
-import { boardKeys, resolveBoardsProvider } from "@/features/boards";
-import { isGuest } from "@/features/guest-mode";
+import { useColumnsByBoardId } from "@/features/boards";
 import {
     doneColumnIdSet,
     hideCompletedBoardTasks,
@@ -64,27 +62,13 @@ export function TaskSearchPicker({
         useState<BoardTaskFilters>(EMPTY_BOARD_FILTERS);
     const [hideCompleted, setHideCompleted] = useState(false);
     const emptySelection: null | Task = null;
-    const boardsProvider = resolveBoardsProvider(isGuest());
-    const columnQueries = useQueries({
-        queries: boards.map((board) => ({
-            enabled: Boolean(projectId && board.id),
-            queryFn: () => boardsProvider.fetchBoardColumns(board.id),
-            queryKey: boardKeys.columns(projectId, board.id),
-        })),
-    });
 
     const boardNameById = useMemo(
         () => new Map(boards.map((board) => [board.id, board.name])),
         [boards]
     );
 
-    const columnsByBoardId = useMemo(() => {
-        const map = new Map<string, BoardColumn[]>();
-        for (const [index, board] of boards.entries()) {
-            map.set(board.id, columnQueries[index]?.data ?? []);
-        }
-        return map;
-    }, [boards, columnQueries]);
+    const columnsByBoardId = useColumnsByBoardId(projectId, boards);
 
     const doneColumnIds = useMemo(() => {
         const ids = new Set<string>();
