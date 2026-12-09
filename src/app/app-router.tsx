@@ -30,12 +30,15 @@ export function AppRouter() {
     const { t } = useTranslation("auth");
     const showBoot = useBootVisible(auth.isLoading, auth.bootError);
     const [authEntryResolved, setAuthEntryResolved] = useState(false);
+    // Effects key on the id: a token refresh may hand out a new `user` object
+    // for the same user, and must not reload every route.
+    const userId = auth.user?.id;
 
     useEffect(() => {
-        if (!auth.user) {
+        if (!userId) {
             clearGitQueryCache(queryClient);
         }
-    }, [auth.user]);
+    }, [userId]);
 
     // Mount the router under the boot cover as soon as auth settled so `/` can
     // redirect to `/home` while BootScreen still paints. AnimatePresence
@@ -43,7 +46,7 @@ export function AppRouter() {
     useEffect(() => {
         if (auth.isLoading || showBoot) return;
 
-        if (!auth.user) {
+        if (!userId) {
             setAuthEntryResolved(true);
             return;
         }
@@ -72,7 +75,7 @@ export function AppRouter() {
         void router.invalidate().then(releaseIfPastEntry);
 
         return unsubscribe;
-    }, [auth.isLoading, auth.profileNamesComplete, auth.user, showBoot]);
+    }, [auth.isLoading, auth.profileNamesComplete, showBoot, userId]);
 
     useEffect(() => {
         return subscribeGitHubAccessToken(() => {

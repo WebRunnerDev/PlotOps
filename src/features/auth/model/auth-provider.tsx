@@ -45,6 +45,7 @@ import {
     validateGitHubAccessToken,
 } from "@/features/auth/model/github-token";
 import { createIdentityCacheReset } from "@/features/auth/model/identity-cache-reset";
+import { tokenRefreshKeepsUser } from "@/features/auth/model/token-refresh-keeps-user";
 import { validatePersistedSession } from "@/features/auth/model/validate-persisted-session";
 import {
     isGuest,
@@ -338,6 +339,16 @@ export function AuthProvider({
 
                 const nextUser = sessionToApply?.user ?? null;
                 setSession(sessionToApply);
+                if (
+                    tokenRefreshKeepsUser({
+                        appliedUserId: sessionUserIdReference.current,
+                        event,
+                        nextUserId: nextUser?.id ?? null,
+                    })
+                ) {
+                    finishBoot();
+                    return;
+                }
                 applySessionUser(nextUser);
                 await loadProfile(nextUser);
                 if (mounted && authEventGate.isCurrent(eventGeneration)) {
