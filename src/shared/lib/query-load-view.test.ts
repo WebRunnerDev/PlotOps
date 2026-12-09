@@ -4,6 +4,7 @@ import {
     isBlockingQueryFailure,
     isWaitingQuery,
     resolveQueryLoadView,
+    toQueryLoad,
 } from "@/shared/lib/query-load-view";
 
 const loaded = { hasData: true, isError: false };
@@ -63,5 +64,18 @@ describe("resolveQueryLoadView", () => {
         expect(resolveQueryLoadView({ a: loaded, b: failedRefetch })).toEqual({
             kind: "ready",
         });
+    });
+});
+
+describe("toQueryLoad", () => {
+    it.each([
+        ["an empty list (an empty Board is loaded)", [], false, loaded],
+        ["null (a query that found nothing)", null, false, loaded],
+        ["a list", [{ id: "t1" }], false, loaded],
+        ["no data yet (also paused offline)", undefined, false, waiting],
+        ["no data and an error", undefined, true, failed],
+        ["cached data and a failed refetch", [], true, failedRefetch],
+    ])("reads %s", (_case, data, isError, expected) => {
+        expect(toQueryLoad({ data, isError })).toEqual(expected);
     });
 });

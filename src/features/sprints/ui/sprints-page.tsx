@@ -1,6 +1,6 @@
 import { Link, useNavigate } from "@tanstack/react-router";
 import { ArrowRight } from "lucide-react";
-import { type ReactNode, useMemo, useState } from "react";
+import { type ReactNode, type Ref, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import type { Task } from "@/entities/task";
@@ -45,7 +45,10 @@ import { CloseSprintDialog } from "@/features/sprints/ui/sprint-lifecycle-dialog
 import { SprintStateBadge } from "@/features/sprints/ui/sprint-state-badge";
 import { useBoardTasks, withoutEpics } from "@/features/tasks";
 import { TaskDrawer } from "@/features/tasks/ui";
-import { resolveQueryLoadView } from "@/shared/lib/query-load-view";
+import {
+    resolveQueryLoadView,
+    toQueryLoad,
+} from "@/shared/lib/query-load-view";
 import { useRetryFocus } from "@/shared/lib/use-retry-focus";
 import { cn } from "@/shared/lib/utils";
 import { Alert, AlertDescription } from "@/shared/shadcn/ui/alert";
@@ -99,38 +102,27 @@ export function SprintsPage({
 
     const selectTask = useTasksUiStore((state) => state.selectTask);
 
-    const columnsLoad = {
-        hasData: columnsApi.columnsReady,
-        isError: Boolean(columnsApi.error),
-    };
     // The Flow tab reads only the Board columns; its charts load their own data.
     const load =
         view === "flow"
-            ? resolveQueryLoadView({ columns: columnsLoad })
+            ? resolveQueryLoadView({ columns: columnsApi.load })
             : resolveSprintsPageLoad({
                   boardFound: (boardsQuery.data ?? []).some(
                       (board) => board.id === boardId
                   ),
-                  boards: {
-                      hasData: boardsQuery.data !== undefined,
-                      isError: boardsQuery.isError,
-                  },
-                  columns: columnsLoad,
-                  sprints: {
-                      hasData: sprintsData !== undefined,
-                      isError: sprintsQuery.isError,
-                  },
-                  tasks: {
-                      hasData: tasksApi.tasksReady,
-                      isError: Boolean(tasksApi.error),
-                  },
+                  boards: toQueryLoad(boardsQuery),
+                  columns: columnsApi.load,
+                  sprints: toQueryLoad(sprintsQuery),
+                  tasks: tasksApi.load,
               });
-    const { markRetryPressed, retryReference } = useRetryFocus(load.kind);
+    const { headingReference, markRetryPressed, retryReference } =
+        useRetryFocus(load.kind);
 
     const header = (
         <SprintsPageHeader
             boardId={boardId}
             canManage={canManage}
+            headingReference={headingReference}
             project={project}
             projectId={projectId}
             subtitle={view === "flow" ? undefined : t("sprintsPage.subtitle")}
@@ -287,6 +279,7 @@ export function SprintsPageHeader({
     boardId,
     canManage,
     children,
+    headingReference,
     project,
     projectId,
     subtitle,
@@ -295,6 +288,8 @@ export function SprintsPageHeader({
     boardId: string;
     canManage: boolean;
     children?: ReactNode;
+    /** Focus target after a successful Retry (`useRetryFocus`). */
+    headingReference?: Ref<HTMLHeadingElement>;
     project: ReturnType<typeof useProject>["data"];
     projectId: string;
     subtitle?: string;
@@ -314,7 +309,11 @@ export function SprintsPageHeader({
                 }
             />
             <div className="flex min-w-0 flex-col gap-1.5">
-                <h1 className="min-w-0 font-heading text-[clamp(1.75rem,1rem+2vw,2.5rem)] font-bold leading-tight tracking-[-0.03em] text-balance wrap-break-word">
+                <h1
+                    className="min-w-0 font-heading text-[clamp(1.75rem,1rem+2vw,2.5rem)] font-bold leading-tight tracking-[-0.03em] text-balance wrap-break-word outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+                    ref={headingReference}
+                    tabIndex={-1}
+                >
                     {title}
                 </h1>
                 {subtitle ? (

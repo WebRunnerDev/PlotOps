@@ -1,0 +1,14 @@
+{
+    "changes": [
+        {
+            "kind": "fixed",
+            "en": "While offline, the Backlog now shows that it is still loading instead of empty Sprints, and when it fails to load it offers Retry.",
+            "ru": "Без сети бэклог теперь показывает, что ещё загружается, а не пустые спринты, а если он не загрузился, предлагает «Повторить»."
+        },
+        {
+            "kind": "improved",
+            "en": "After a successful Retry on the Backlog, the Sprints page or a Sprint report, keyboard focus moves to the page title instead of being lost.",
+            "ru": "После успешного «Повторить» на бэклоге, странице спринтов или в отчёте спринта фокус клавиатуры переходит на заголовок страницы, а не теряется."
+        }
+    ]
+}

@@ -1,7 +1,10 @@
 /**
  * Whether a page's queries have loaded, failed or are still on their way: the
- * one rule for "error without data". Pages pass each TanStack query as
- * `{ hasData, isError }` and branch on the view, not on `isLoading`.
+ * one rule for "error without data". Pages pass each query as a `QueryLoad`
+ * and branch on the view, not on `isLoading`. A `QueryLoad` comes from one
+ * place only: `toQueryLoad` for a TanStack query result, or the `load` that a
+ * hook wrapping a query returns (`useBoardColumns`, `useBoardTasks`). Never
+ * build one by hand: `hasData: tasks.length > 0` keeps an empty Board loading.
  *
  * - Failed with no data: an error with Retry, naming the failed queries.
  * - No data and no error: still loading. This also covers a fetch paused while
@@ -43,4 +46,15 @@ export function resolveQueryLoadView<TName extends string>(
     if (failed.length > 0) return { failed, kind: "error" };
     const waiting = names.some((name) => isWaitingQuery(queries[name]));
     return waiting ? { kind: "loading" } : { kind: "ready" };
+}
+
+/**
+ * A TanStack query result as a `QueryLoad`. Any data counts, an empty list or
+ * `null` included; only `undefined` means none yet.
+ */
+export function toQueryLoad(query: {
+    data: unknown;
+    isError: boolean;
+}): QueryLoad {
+    return { hasData: query.data !== undefined, isError: query.isError };
 }

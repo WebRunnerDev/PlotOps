@@ -15,11 +15,13 @@ type SprintsPageQueries = Record<SprintsPageQueryName, QueryLoad> & {
 type SprintsPageQueryName = "boards" | "columns" | "sprints" | "tasks";
 
 /**
- * What the Sprints page shows from its queries, by the shared rule in
+ * What the Sprints page and the Backlog show from their queries (the same
+ * four requests, so one rule for both), by the shared rule in
  * `@/shared/lib/query-load-view`: a request that failed with no data is a
  * load error with Retry (`failed` names every request Retry refetches), never
- * an empty page saying No active sprint. Board not found only once the Project's Boards
- * loaded without it, and then even if the Board's own requests failed.
+ * an empty page saying No active sprint or an empty Backlog. Board not found
+ * only once the Project's Boards loaded without it, and then even if the
+ * Board's own requests failed.
  */
 export function resolveSprintsPageLoad(
     queries: SprintsPageQueries
@@ -43,8 +45,8 @@ export function resolveSprintsPageLoad(
 }
 
 /**
- * The `board` message for a load error, worded and ordered as on the Backlog
- * so the same failure reads the same on both pages: Sprints, then the Board
+ * The `board` message for a load error, shared by the Sprints page and the
+ * Backlog so the same failure reads the same on both: Sprints, then the Board
  * (its columns or Tasks), then the Project's Boards.
  */
 export function sprintsPageLoadFailedMessage(
