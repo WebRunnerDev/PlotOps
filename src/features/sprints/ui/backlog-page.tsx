@@ -546,7 +546,7 @@ export function BacklogPage({ boardId, projectId }: BacklogPageProperties) {
                 >
                     <div className="flex min-w-0 flex-col gap-1">
                         <h1
-                            className="min-w-0 font-heading text-[clamp(1.75rem,1rem+2vw,2.5rem)] font-bold leading-tight tracking-[-0.03em] text-balance wrap-break-word outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                            className="min-w-0 font-heading text-[clamp(1.75rem,1rem+2vw,2.5rem)] font-bold leading-tight tracking-[-0.03em] text-balance wrap-break-word outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
                             ref={headingReference}
                             tabIndex={-1}
                         >
