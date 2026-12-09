@@ -6,7 +6,7 @@ import { describe, expect, it } from "vitest";
 const dirname = path.dirname(fileURLToPath(import.meta.url));
 
 describe("useNotificationsRealtime seam", () => {
-    it("keeps its channel across a token refresh: the effect keys on the user id, not the user object", () => {
+    it("keeps its channel for the same user: the effect keys on the user id, not the user object", () => {
         const source = readFileSync(
             path.join(dirname, "use-notifications.ts"),
             "utf8"
@@ -17,11 +17,18 @@ describe("useNotificationsRealtime seam", () => {
         )?.[1];
         expect(hook, "useNotificationsRealtime body").toBeDefined();
 
-        // TOKEN_REFRESHED hands out a new `user` object for the same user;
-        // an effect on it removed and re-created the channel every hour.
-        const deps = hook?.match(/\}, \[([^\]]*)\]\);\s*$/)?.[1];
-        expect(deps, "effect dependency list").toBeDefined();
-        expect(deps?.split(/,\s*/)).toContain("userId");
-        expect(deps?.split(/,\s*/)).not.toContain("user");
+        // On tab focus auth-js emits SIGNED_IN (_recoverAndRefresh), and
+        // USER_UPDATED, each with a new `user` object for the same user; an
+        // effect on that object removed and re-created the channel.
+        const effect = hook?.match(
+            /useEffect\(\(\) => \{([\s\S]*?)\n {4}\}, \[([^\]]*)\]\);\s*$/
+        );
+        expect(effect, "useEffect body and dependency list").not.toBeNull();
+        const [, body = "", deps = ""] = effect ?? [];
+        expect(deps.split(/,\s*/)).toContain("userId");
+        expect(deps.split(/,\s*/)).not.toContain("user");
+        // Reading `user` in the body would go stale against these deps.
+        expect(body).toMatch(/\buserId\b/);
+        expect(body).not.toMatch(/\buser\b/);
     });
 });

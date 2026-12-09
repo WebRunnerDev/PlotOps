@@ -1,6 +1,6 @@
 import type { REALTIME_SUBSCRIBE_STATES } from "@supabase/supabase-js";
 
-export type RealtimeSubscribeStatus = `${REALTIME_SUBSCRIBE_STATES}`;
+type RealtimeSubscribeStatus = `${REALTIME_SUBSCRIBE_STATES}`;
 
 /**
  * Status callback for a Realtime `channel.subscribe(...)`. Pass one to every

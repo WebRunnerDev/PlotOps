@@ -7,16 +7,31 @@ describe("tokenRefreshKeepsUser", () => {
         expect(
             tokenRefreshKeepsUser({
                 appliedUserId: "user-a",
+                bootFinished: true,
                 event: "TOKEN_REFRESHED",
                 nextUserId: "user-a",
             })
         ).toBe(true);
     });
 
+    it("applies the user when the refresh lands while the boot still loads the Profile", () => {
+        // The boot's event set the user and awaits its Profile; ending the
+        // boot here would open the app with no Profile (→ /complete-profile).
+        expect(
+            tokenRefreshKeepsUser({
+                appliedUserId: "user-a",
+                bootFinished: false,
+                event: "TOKEN_REFRESHED",
+                nextUserId: "user-a",
+            })
+        ).toBe(false);
+    });
+
     it("applies the user when the refresh brings another user (sign-in in another tab)", () => {
         expect(
             tokenRefreshKeepsUser({
                 appliedUserId: "user-a",
+                bootFinished: true,
                 event: "TOKEN_REFRESHED",
                 nextUserId: "user-b",
             })
@@ -27,6 +42,7 @@ describe("tokenRefreshKeepsUser", () => {
         expect(
             tokenRefreshKeepsUser({
                 appliedUserId: null,
+                bootFinished: true,
                 event: "TOKEN_REFRESHED",
                 nextUserId: "user-a",
             })
@@ -37,6 +53,7 @@ describe("tokenRefreshKeepsUser", () => {
         expect(
             tokenRefreshKeepsUser({
                 appliedUserId: "user-a",
+                bootFinished: true,
                 event: "USER_UPDATED",
                 nextUserId: "user-a",
             })
@@ -47,6 +64,7 @@ describe("tokenRefreshKeepsUser", () => {
         expect(
             tokenRefreshKeepsUser({
                 appliedUserId: "user-a",
+                bootFinished: true,
                 event: "SIGNED_IN",
                 nextUserId: "user-a",
             })

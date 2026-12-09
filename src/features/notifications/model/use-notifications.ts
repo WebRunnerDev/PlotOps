@@ -160,8 +160,9 @@ export function useNotificationsRealtime() {
     const userId = user?.id;
     const guest = isGuest();
 
-    // Keyed on the id: a token refresh may hand out a new `user` object for
-    // the same user, and must not tear the channel down.
+    // Keyed on the id: on tab focus auth-js emits SIGNED_IN
+    // (_recoverAndRefresh), and USER_UPDATED, each with a new `user` object
+    // for the same user; that must not tear the channel down.
     useEffect(() => {
         if (guest || !userId) return;
 

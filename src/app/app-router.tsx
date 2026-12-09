@@ -30,8 +30,9 @@ export function AppRouter() {
     const { t } = useTranslation("auth");
     const showBoot = useBootVisible(auth.isLoading, auth.bootError);
     const [authEntryResolved, setAuthEntryResolved] = useState(false);
-    // Effects key on the id: a token refresh may hand out a new `user` object
-    // for the same user, and must not reload every route.
+    // Effects key on the id: on tab focus auth-js emits SIGNED_IN
+    // (_recoverAndRefresh), and USER_UPDATED, each with a new `user` object
+    // for the same user; that must not reload every route.
     const userId = auth.user?.id;
 
     useEffect(() => {
