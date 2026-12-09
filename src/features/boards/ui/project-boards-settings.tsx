@@ -27,8 +27,8 @@ import {
     toBaseBranchDraft,
 } from "@/features/boards/lib/base-branch-draft";
 import { boardDeleteErrorMessage } from "@/features/boards/lib/board-delete-error";
+import { boardColumnsQuery } from "@/features/boards/model/board-columns-query";
 import { BOARD_DEFAULT_TASK_TYPES } from "@/features/boards/model/constants";
-import { boardKeys } from "@/features/boards/model/query-keys";
 import {
     useBoardMutations,
     useProjectBoards,
@@ -481,10 +481,12 @@ function BoardSettingsCard({
     const showDevelopmentFields = showGitBranchSettings && isDevelopment;
 
     const columnsQuery = useQuery({
+        ...boardColumnsQuery(
+            resolveBoardsProvider(isGuest()),
+            projectId,
+            boardId
+        ),
         enabled: expanded && showDevelopmentFields,
-        queryFn: () =>
-            resolveBoardsProvider(isGuest()).fetchBoardColumns(boardId),
-        queryKey: boardKeys.columns(projectId, boardId),
     });
     const columns = columnsQuery.data ?? [];
     const mergeTargetColumn = columns.find(

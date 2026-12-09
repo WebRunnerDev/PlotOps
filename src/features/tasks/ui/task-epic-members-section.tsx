@@ -1,21 +1,17 @@
-import { useQueries } from "@tanstack/react-query";
 import { Plus, X } from "lucide-react";
 import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 
 import type { Task } from "@/entities/task";
-import type { BoardColumn } from "@/features/boards";
 
 import { columnDisplayName } from "@/entities/board-column";
 import { useTasksUiStore } from "@/entities/task";
 import {
-    boardKeys,
-    resolveBoardsProvider,
     useBoardColumns,
+    useColumnsByBoardId,
     useProjectBoards,
 } from "@/features/boards";
-import { isGuest } from "@/features/guest-mode";
 import { useProjectLabels } from "@/features/labels";
 import { useProjectPeople } from "@/features/projects";
 import {
@@ -65,25 +61,10 @@ export function TaskEpicMembersSection({
     const { labels } = useProjectLabels(projectId);
     const people = useProjectPeople(projectId);
     const selectTask = useTasksUiStore((state) => state.selectTask);
-    const boardsProvider = resolveBoardsProvider(isGuest());
-    const columnQueries = useQueries({
-        queries: boards.map((board) => ({
-            enabled: Boolean(projectId && board.id),
-            queryFn: () => boardsProvider.fetchBoardColumns(board.id),
-            queryKey: boardKeys.columns(projectId, board.id),
-        })),
-    });
+    const columnsByBoardId = useColumnsByBoardId(projectId, boards);
     const [addMode, setAddMode] = useState<AddMode>(null);
     const [title, setTitle] = useState("");
     const [isSubmitting, setIsSubmitting] = useState(false);
-
-    const columnsByBoardId = useMemo(() => {
-        const map = new Map<string, BoardColumn[]>();
-        for (const [index, board] of boards.entries()) {
-            map.set(board.id, columnQueries[index]?.data ?? []);
-        }
-        return map;
-    }, [boards, columnQueries]);
 
     const members = useMemo(
         () => projectTasks.filter((task) => task.epicId === epic.id),

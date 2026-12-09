@@ -13,9 +13,8 @@ import type { TaskDetailsState } from "@/features/tasks/lib/resolve-task-details
 import { columnDisplayName } from "@/entities/board-column";
 import { taskKeys, useTasksUiStore } from "@/entities/task";
 import {
-    boardKeys,
-    resolveBoardsProvider,
     useBoardColumns,
+    useColumnsByBoardId,
     useProjectBoards,
 } from "@/features/boards";
 import { isGuest } from "@/features/guest-mode";
@@ -90,21 +89,7 @@ export function TaskLinksSection({
             queryKey: taskKeys.board(projectId, board.id),
         })),
     });
-    const boardsProvider = resolveBoardsProvider(isGuest());
-    const columnQueries = useQueries({
-        queries: boards.map((board) => ({
-            enabled: Boolean(projectId && board.id),
-            queryFn: () => boardsProvider.fetchBoardColumns(board.id),
-            queryKey: boardKeys.columns(projectId, board.id),
-        })),
-    });
-    const columnsByBoardId = useMemo(() => {
-        const map = new Map<string, BoardColumn[]>();
-        for (const [index, board] of boards.entries()) {
-            map.set(board.id, columnQueries[index]?.data ?? []);
-        }
-        return map;
-    }, [boards, columnQueries]);
+    const columnsByBoardId = useColumnsByBoardId(projectId, boards);
     const selectTask = useTasksUiStore((state) => state.selectTask);
     const [open, setOpen] = useState(false);
     const [addKind, setAddKind] = useState<AddKind>("relates_to");

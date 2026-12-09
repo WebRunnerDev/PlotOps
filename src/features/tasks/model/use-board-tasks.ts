@@ -28,7 +28,11 @@ import type { BoardColumn } from "@/features/boards";
 import type { TaskTreeMove } from "@/features/tasks/api/tasks-provider";
 
 import { taskKeys, taskMoveMutationKey } from "@/entities/task";
-import { boardKeys, resolveBoardsProvider } from "@/features/boards";
+import {
+    boardColumnsQuery,
+    boardKeys,
+    resolveBoardsProvider,
+} from "@/features/boards";
 import { isGuest } from "@/features/guest-mode";
 import { notificationsKeys } from "@/features/notifications";
 import { resolveTasksProvider } from "@/features/tasks/api/resolve-tasks-provider";
@@ -1049,9 +1053,15 @@ export function useBoardTasks(projectId: string, boardId: string) {
             }
 
             const sourceColumns = snapshot?.columns ?? [];
-            let targetColumns = queryClient.getQueryData<BoardColumn[]>(
-                boardKeys.columns(projectId, targetBoardId)
-            );
+            const targetColumnsKey = boardColumnsQuery(
+                boardsProvider,
+                projectId,
+                targetBoardId
+            ).queryKey;
+            let targetColumns = queryClient.getQueryData(targetColumnsKey);
+            // Missing columns come from the provider itself, not
+            // `fetchQuery`: offline its retryer would hold the move until
+            // reconnect (see `loadMoveTargetColumns`).
             if (!targetColumns || targetColumns.length === 0) {
                 targetColumns =
                     await boardsProvider.fetchBoardColumns(targetBoardId);
@@ -1060,10 +1070,7 @@ export function useBoardTasks(projectId: string, boardId: string) {
                 throw new Error("Target board has no columns");
             }
 
-            queryClient.setQueryData(
-                boardKeys.columns(projectId, targetBoardId),
-                targetColumns
-            );
+            queryClient.setQueryData(targetColumnsKey, targetColumns);
 
             const parentGateTasks = collectParentGateTasks(
                 queryClient,
