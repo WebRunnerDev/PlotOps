@@ -1,0 +1,9 @@
+{
+    "changes": [
+        {
+            "kind": "fixed",
+            "en": "While offline, the Backlog now shows that it is still loading instead of empty Sprints, and when it fails to load it offers Retry.",
+            "ru": "Без сети бэклог теперь показывает, что ещё загружается, а не пустые спринты, а если он не загрузился, предлагает «Повторить»."
+        }
+    ]
+}

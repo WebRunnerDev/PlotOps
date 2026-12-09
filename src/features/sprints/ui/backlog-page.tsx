@@ -57,6 +57,10 @@ import { todayIsoDate } from "@/features/sprints/api/sprints-api";
 import { buildSprintReportSummary } from "@/features/sprints/model/build-sprint-report-summary";
 import { formatSprintDateRange } from "@/features/sprints/model/format-sprint-dates";
 import {
+    resolveSprintsPageLoad,
+    sprintsPageLoadFailedMessage,
+} from "@/features/sprints/model/resolve-sprints-page-load";
+import {
     closestScrollRoot,
     offsetToBringSectionToTop,
     scrollPortMetrics,
@@ -108,8 +112,8 @@ import {
 } from "@/features/tasks";
 import { BoardTaskToolbar, TaskDrawer } from "@/features/tasks/ui";
 import { EASE_OUT, SPRING_PRESS } from "@/shared/lib/ease";
-import { isBlockingQueryFailure } from "@/shared/lib/query-load-view";
 import { useIdlePreload } from "@/shared/lib/use-idle-preload";
+import { useRetryFocus } from "@/shared/lib/use-retry-focus";
 import { cn } from "@/shared/lib/utils";
 import { Alert, AlertDescription } from "@/shared/shadcn/ui/alert";
 import { Button, buttonVariants } from "@/shared/shadcn/ui/button";
@@ -126,7 +130,7 @@ import {
     SelectItem,
     SelectTrigger,
 } from "@/shared/shadcn/ui/select";
-import { Spinner } from "@/shared/shadcn/ui/spinner";
+import { Skeleton } from "@/shared/shadcn/ui/skeleton";
 import { preloadRichTextEditor } from "@/shared/ui/rich-text-editor";
 
 const backlogCollisionDetection: CollisionDetection = (collisionArguments) => {
@@ -149,6 +153,14 @@ type BacklogPageProperties = {
 
 type BacklogSectionAccent = "active" | "draft" | "history" | "pool";
 
+/**
+ * Backlog: plan Drafts and the Active sprint from the Board's Tasks.
+ * Loading, load errors and Retry come from `resolveSprintsPageLoad`, the
+ * Sprints page's rule: the header stays on screen while the body shows a
+ * skeleton (also when a request is paused offline) or the error with Retry.
+ * The header's counts wait for data (a skeleton line, never "0 Tasks"), and
+ * the error drops the new-Draft form and the filters: nothing to act on.
+ */
 export function BacklogPage({ boardId, projectId }: BacklogPageProperties) {
     useIdlePreload(preloadRichTextEditor);
     const { t } = useTranslation("board");
@@ -157,12 +169,7 @@ export function BacklogPage({ boardId, projectId }: BacklogPageProperties) {
     const { canManageBoard, isSettled } = useProjectAccess(projectId);
     const canManage = isSettled && canManageBoard;
     const { data: project } = useProject(projectId);
-    const {
-        data: boards,
-        error: boardsQueryError,
-        isPending: boardsLoading,
-        refetch: refetchBoards,
-    } = useProjectBoards(projectId);
+    const boardsQuery = useProjectBoards(projectId);
     const { labels } = useProjectLabels(projectId);
     const people = useProjectPeople(projectId);
     const selectTask = useTasksUiStore((state) => state.selectTask);
@@ -195,33 +202,32 @@ export function BacklogPage({ boardId, projectId }: BacklogPageProperties) {
     const setHideCompleted = useBoardCompletedVisibilityStore(
         (state) => state.setHideCompleted
     );
-    const {
-        data: sprintsData,
-        error: sprintsQueryError,
-        isLoading: sprintsLoading,
-        refetch: refetchSprints,
-    } = useBoardSprints(boardId);
-    const boardsList = boards ?? [];
-    const sprints = sprintsData ?? [];
-    // Refetch failures keep prior cache — don't replace the page with "no access".
-    const sprintsError = isBlockingQueryFailure({
-        hasData: sprintsData !== undefined,
-        isError: Boolean(sprintsQueryError),
-    });
-    const boardsError = isBlockingQueryFailure({
-        hasData: boards !== undefined,
-        isError: Boolean(boardsQueryError),
-    });
-    const error =
-        isBlockingQueryFailure({
+    const sprintsQuery = useBoardSprints(boardId);
+    const sprints = sprintsQuery.data ?? [];
+    // The same requests and rule as the Sprints page: a failed refetch keeps
+    // the cached data, a request paused offline is loading, not empty Sprints.
+    const load = resolveSprintsPageLoad({
+        boardFound: (boardsQuery.data ?? []).some(
+            (board) => board.id === boardId
+        ),
+        boards: {
+            hasData: boardsQuery.data !== undefined,
+            isError: boardsQuery.isError,
+        },
+        columns: {
             hasData: columnsApi.columnsReady,
             isError: Boolean(columnsApi.error),
-        }) ||
-        isBlockingQueryFailure({
+        },
+        sprints: {
+            hasData: sprintsQuery.data !== undefined,
+            isError: sprintsQuery.isError,
+        },
+        tasks: {
             hasData: tasksApi.tasksReady,
             isError: Boolean(tasksApi.error),
-        });
-    const isLoading = columnsApi.isLoading || tasksApi.isLoading;
+        },
+    });
+    const { markRetryPressed, retryReference } = useRetryFocus(load.kind);
     const { createDraft, moveTasks, moveTasksToSprint } = useSprintMutations(
         projectId,
         boardId
@@ -495,53 +501,7 @@ export function BacklogPage({ boardId, projectId }: BacklogPageProperties) {
           }
         : undefined;
 
-    if (sprintsError) {
-        return (
-            <BacklogPageFrame>
-                <Alert variant="destructive">
-                    <AlertDescription>
-                        {t("sprints.loadFailed")}
-                    </AlertDescription>
-                </Alert>
-                <Button
-                    onClick={() => void refetchSprints()}
-                    type="button"
-                    variant="outline"
-                >
-                    {t("sprints.retry")}
-                </Button>
-            </BacklogPageFrame>
-        );
-    }
-
-    if (error) {
-        return (
-            <BacklogPageFrame>
-                <Alert variant="destructive">
-                    <AlertDescription>{t("boardLoadFailed")}</AlertDescription>
-                </Alert>
-            </BacklogPageFrame>
-        );
-    }
-
-    if (boardsError) {
-        return (
-            <BacklogPageFrame>
-                <Alert variant="destructive">
-                    <AlertDescription>{t("boardsLoadFailed")}</AlertDescription>
-                </Alert>
-                <Button
-                    onClick={() => void refetchBoards()}
-                    type="button"
-                    variant="outline"
-                >
-                    {t("sprints.retry")}
-                </Button>
-            </BacklogPageFrame>
-        );
-    }
-
-    if (!boardsLoading && !boardsList.some((board) => board.id === boardId)) {
+    if (load.kind === "boardNotFound") {
         return (
             <BacklogPageFrame>
                 <Alert variant="destructive">
@@ -551,8 +511,13 @@ export function BacklogPage({ boardId, projectId }: BacklogPageProperties) {
         );
     }
 
-    const showBodySpinner = isLoading || sprintsLoading || boardsLoading;
     const firstColumnId = columns[0]?.id;
+    const refetchers = {
+        boards: boardsQuery.refetch,
+        columns: columnsApi.refetch,
+        sprints: sprintsQuery.refetch,
+        tasks: tasksApi.refetch,
+    };
 
     return (
         <BacklogPageFrame>
@@ -593,15 +558,20 @@ export function BacklogPage({ boardId, projectId }: BacklogPageProperties) {
                         <h1 className="min-w-0 font-heading text-[clamp(1.75rem,1rem+2vw,2.5rem)] font-bold leading-tight tracking-[-0.03em] text-balance wrap-break-word">
                             {t("sprints.backlogTitle")}
                         </h1>
-                        <p className="text-ui text-muted-foreground">
-                            {t("sprints.backlogSummary", {
-                                backlog: backlogTasks.length,
-                                sprints: planningSprints.length,
-                            })}
-                        </p>
+                        {load.kind === "ready" ? (
+                            <p className="text-ui text-muted-foreground">
+                                {t("sprints.backlogSummary", {
+                                    backlog: backlogTasks.length,
+                                    sprints: planningSprints.length,
+                                })}
+                            </p>
+                        ) : null}
+                        {load.kind === "loading" ? (
+                            <Skeleton className="h-5 w-56 max-w-full" />
+                        ) : null}
                     </div>
 
-                    {canManage ? (
+                    {canManage && load.kind !== "error" ? (
                         <form
                             className="flex min-w-0 gap-2"
                             onSubmit={(event) => {
@@ -633,52 +603,86 @@ export function BacklogPage({ boardId, projectId }: BacklogPageProperties) {
                     ) : null}
                 </div>
 
-                <div
-                    className="flex min-w-0 flex-col gap-2 motion-reveal"
-                    style={{ animationDelay: "120ms" }}
-                >
-                    <BoardTaskToolbar
-                        epics={epicFilterOptions}
-                        filters={filters}
-                        hideCompleted={hideCompleted}
-                        labels={projectLabels}
-                        onChange={setFilters}
-                        onHideCompletedChange={(next) => {
-                            setHideCompleted(boardId, next);
-                        }}
-                        onSearchQueryChange={setSearchQuery}
-                        onSortChange={(sort) => {
-                            setBoardSort(boardId, sort);
-                        }}
-                        people={people}
-                        searchQuery={searchQuery}
-                        sort={boardSort}
-                    />
-                    {onlyUnestimated ? (
-                        <div className="flex flex-wrap items-center gap-2">
-                            <span className="inline-flex items-center gap-2 border border-primary/40 bg-primary/10 px-2 py-1 text-sm">
-                                {t("sprints.filterUnestimatedActive")}
-                                <button
-                                    aria-label={t(
-                                        "sprints.filterUnestimatedClear"
-                                    )}
-                                    className="text-muted-foreground hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
-                                    onClick={() => setOnlyUnestimated(false)}
-                                    type="button"
-                                >
-                                    <X className="size-3.5" />
-                                </button>
-                            </span>
-                        </div>
-                    ) : null}
-                </div>
+                {load.kind === "error" ? null : (
+                    <div
+                        className="flex min-w-0 flex-col gap-2 motion-reveal"
+                        style={{ animationDelay: "120ms" }}
+                    >
+                        <BoardTaskToolbar
+                            epics={epicFilterOptions}
+                            filters={filters}
+                            hideCompleted={hideCompleted}
+                            labels={projectLabels}
+                            onChange={setFilters}
+                            onHideCompletedChange={(next) => {
+                                setHideCompleted(boardId, next);
+                            }}
+                            onSearchQueryChange={setSearchQuery}
+                            onSortChange={(sort) => {
+                                setBoardSort(boardId, sort);
+                            }}
+                            people={people}
+                            searchQuery={searchQuery}
+                            sort={boardSort}
+                        />
+                        {onlyUnestimated ? (
+                            <div className="flex flex-wrap items-center gap-2">
+                                <span className="inline-flex items-center gap-2 border border-primary/40 bg-primary/10 px-2 py-1 text-sm">
+                                    {t("sprints.filterUnestimatedActive")}
+                                    <button
+                                        aria-label={t(
+                                            "sprints.filterUnestimatedClear"
+                                        )}
+                                        className="text-muted-foreground hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                                        onClick={() =>
+                                            setOnlyUnestimated(false)
+                                        }
+                                        type="button"
+                                    >
+                                        <X className="size-3.5" />
+                                    </button>
+                                </span>
+                            </div>
+                        ) : null}
+                    </div>
+                )}
             </header>
 
-            {showBodySpinner ? (
-                <div className="relative flex h-48 items-center justify-center motion-reveal [animation-delay:120ms]">
-                    <Spinner className="size-8 text-primary" />
+            {load.kind === "error" ? (
+                <div className="relative flex flex-col items-start gap-4">
+                    <Alert className="rounded-none" variant="destructive">
+                        <AlertDescription>
+                            {t(sprintsPageLoadFailedMessage(load.failed))}
+                        </AlertDescription>
+                    </Alert>
+                    <Button
+                        className="rounded-none"
+                        onClick={() => {
+                            markRetryPressed();
+                            for (const name of load.failed) {
+                                void refetchers[name]();
+                            }
+                        }}
+                        ref={retryReference}
+                        type="button"
+                        variant="outline"
+                    >
+                        {t("sprints.retry")}
+                    </Button>
                 </div>
-            ) : (
+            ) : null}
+
+            {load.kind === "loading" ? (
+                <div
+                    aria-busy
+                    className="relative flex flex-col gap-8 motion-reveal [animation-delay:120ms]"
+                >
+                    <Skeleton className="h-40 w-full rounded-none" />
+                    <Skeleton className="h-64 w-full rounded-none" />
+                </div>
+            ) : null}
+
+            {load.kind === "ready" ? (
                 <>
                     {canManage && planningSprints.length === 0 ? (
                         <Alert className="relative motion-reveal rounded-none border-primary/25 [animation-delay:80ms]">
@@ -991,7 +995,7 @@ export function BacklogPage({ boardId, projectId }: BacklogPageProperties) {
                         repositories={project?.repositories ?? []}
                     />
                 </>
-            )}
+            ) : null}
         </BacklogPageFrame>
     );
 }
