@@ -26,15 +26,21 @@ type SprintReportQueries<TSprint> = Record<SprintReportQueryName, QueryLoad> & {
 export function resolveSprintReportView<TSprint>(
     queries: SprintReportQueries<TSprint>
 ): SprintReportView<TSprint> {
+    const reportQueries = { columns: queries.columns, tasks: queries.tasks };
     const sprintsLoad = resolveQueryLoadView({ sprints: queries.sprints });
+    const allLoad = resolveQueryLoadView({
+        sprints: queries.sprints,
+        ...reportQueries,
+    });
+    // Retry refetches every failed request, not just the Sprints.
+    if (sprintsLoad.kind === "error" && allLoad.kind === "error") {
+        return allLoad;
+    }
     if (sprintsLoad.kind !== "ready") return sprintsLoad;
     const { sprint } = queries;
     if (sprint === undefined) return { kind: "notFound" };
 
-    const reportLoad = resolveQueryLoadView({
-        columns: queries.columns,
-        tasks: queries.tasks,
-    });
+    const reportLoad = resolveQueryLoadView(reportQueries);
     if (reportLoad.kind !== "ready") return reportLoad;
     return { kind: "ready", sprint };
 }

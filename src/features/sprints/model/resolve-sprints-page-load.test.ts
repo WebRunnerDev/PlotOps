@@ -37,6 +37,18 @@ describe("resolveSprintsPageLoad", () => {
         ).toEqual({ failed: ["boards"], kind: "error" });
     });
 
+    it("names every request that failed with the Boards one, so one Retry refetches them all", () => {
+        expect(
+            resolveSprintsPageLoad({
+                boardFound: false,
+                boards: failed,
+                columns: loaded,
+                sprints: waiting,
+                tasks: failed,
+            })
+        ).toEqual({ failed: ["boards", "tasks"], kind: "error" });
+    });
+
     it.each([
         ["columns", failed, loaded, loaded],
         ["Sprints", loaded, failed, loaded],
