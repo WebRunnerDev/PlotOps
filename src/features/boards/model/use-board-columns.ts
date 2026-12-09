@@ -157,12 +157,14 @@ export function useBoardColumns(projectId: string, boardId: string) {
         dragGestureColumnsReference.current = null;
     };
 
+    const load = toQueryLoad(columnsQuery);
+
     return {
         addColumn: (name: string) => addColumnMutation.mutateAsync(name),
         columns,
         columnsError: columnsQuery.isError,
         /** True once columns have been fetched (including an empty list). */
-        columnsReady: columnsQuery.data !== undefined,
+        columnsReady: load.hasData,
         commitColumnDragGesture: () => {
             const previous = dragGestureColumnsReference.current;
             if (!previous) return;
@@ -197,7 +199,7 @@ export function useBoardColumns(projectId: string, boardId: string) {
         error: columnsQuery.error ?? null,
         isLoading: columnsQuery.isLoading,
         /** The columns request for `resolveQueryLoadView` (`@/shared/lib/query-load-view`). */
-        load: toQueryLoad(columnsQuery),
+        load,
         /** Retry after a load error. */
         refetch: () => columnsQuery.refetch(),
         renameColumn: async (columnId: string, name: string) => {

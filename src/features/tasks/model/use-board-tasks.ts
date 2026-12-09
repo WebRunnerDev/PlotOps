@@ -935,6 +935,8 @@ export function useBoardTasks(projectId: string, boardId: string) {
         applyMoveResult(result, persist);
     };
 
+    const load = toQueryLoad(tasksQuery);
+
     return {
         archiveTask: async (taskId: string) => {
             await archiveTasks([taskId]);
@@ -1017,7 +1019,7 @@ export function useBoardTasks(projectId: string, boardId: string) {
         error: tasksQuery.error ?? null,
         isLoading: tasksQuery.isLoading,
         /** The Tasks request for `resolveQueryLoadView` (`@/shared/lib/query-load-view`). */
-        load: toQueryLoad(tasksQuery),
+        load,
         moveTasksToColumn,
         moveTaskToColumn: (
             activeId: string,
@@ -1172,7 +1174,7 @@ export function useBoardTasks(projectId: string, boardId: string) {
             setTaskParentMutation.mutateAsync({ childId, parentId }),
         tasks,
         /** True once board tasks have been fetched (including an empty list). */
-        tasksReady: tasksQuery.data !== undefined,
+        tasksReady: load.hasData,
         updateTaskDetails: (id: string, details: TaskDetailsUpdate) => {
             // Lists carry no Description (#426): it shows in the drawer's
             // details cache, and a failed write puts it back there too.
