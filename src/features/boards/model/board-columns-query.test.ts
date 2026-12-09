@@ -17,7 +17,7 @@ function fakeProvider(columns: BoardColumn[]) {
 }
 
 describe("boardColumnsQuery", () => {
-    it("caches a Board's columns under the key the column invalidations use", () => {
+    it("keys a Board's columns with boardKeys.columns(projectId, boardId)", () => {
         const options = boardColumnsQuery(
             fakeProvider([]),
             "project-1",
