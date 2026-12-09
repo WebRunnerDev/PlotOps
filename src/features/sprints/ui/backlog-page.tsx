@@ -668,11 +668,10 @@ export function BacklogPage({ boardId, projectId }: BacklogPageProperties) {
 
             {load.kind === "loading" ? (
                 <div
-                    aria-busy
-                    aria-label={t("common:loading")}
                     className="relative flex flex-col gap-8 motion-reveal [animation-delay:120ms]"
                     role="status"
                 >
+                    <span className="sr-only">{t("common:loading")}</span>
                     <Skeleton className="h-40 w-full rounded-none" />
                     <Skeleton className="h-64 w-full rounded-none" />
                 </div>

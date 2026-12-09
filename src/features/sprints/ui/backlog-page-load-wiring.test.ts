@@ -47,6 +47,17 @@ describe("BacklogPage load wiring", () => {
         expect(source).not.toMatch(/hasData:[^,\n]*isPending/);
     });
 
+    // A status announces its text, not an `aria-label`; `aria-busy` would hold
+    // the announcement back.
+    it("announces the loading skeleton as Loading in screen-reader text", () => {
+        const skeleton =
+            /\{load\.kind === "loading" \? \(\s*<div\s([^>]*)>\s*<span className="sr-only">\s*\{t\("common:loading"\)\}\s*<\/span>/.exec(
+                source
+            );
+        expect(skeleton?.[1]).toMatch(/\brole="status"/);
+        expect(skeleton?.[1]).not.toMatch(/aria-busy|aria-label/);
+    });
+
     it("refetches each failed request with its own query", () => {
         expect(source).toMatch(
             /const refetchers = \{\s*boards: boardsQuery\.refetch,\s*columns: columnsApi\.refetch,\s*sprints: sprintsQuery\.refetch,\s*tasks: tasksApi\.refetch,?\s*\}/
