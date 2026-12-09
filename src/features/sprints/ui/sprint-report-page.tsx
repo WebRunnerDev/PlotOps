@@ -1,6 +1,6 @@
 import { Link, useNavigate } from "@tanstack/react-router";
 import { ArrowLeft } from "lucide-react";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 
@@ -24,6 +24,7 @@ import {
 } from "@/features/sprints/ui/sprints-page";
 import { useBoardTasks, withoutEpics } from "@/features/tasks";
 import { TaskDrawer } from "@/features/tasks/ui";
+import { useRetryFocus } from "@/shared/lib/use-retry-focus";
 import { cn } from "@/shared/lib/utils";
 import { Alert, AlertDescription } from "@/shared/shadcn/ui/alert";
 import { Button, buttonVariants } from "@/shared/shadcn/ui/button";
@@ -95,17 +96,7 @@ export function SprintReportPage({
         },
     });
 
-    // Retry swaps the page to the spinner, unmounting the focused button: when
-    // the request fails again, give focus back to Retry instead of <body>.
-    const retryReference = useRef<HTMLButtonElement>(null);
-    const retryPressed = useRef(false);
-    useEffect(() => {
-        if (view.kind === "loading") return;
-        if (view.kind === "error" && retryPressed.current) {
-            retryReference.current?.focus();
-        }
-        retryPressed.current = false;
-    }, [view.kind]);
+    const { markRetryPressed, retryReference } = useRetryFocus(view.kind);
 
     if (view.kind === "loading") {
         return (
@@ -135,7 +126,7 @@ export function SprintReportPage({
                 <Button
                     className="self-start"
                     onClick={() => {
-                        retryPressed.current = true;
+                        markRetryPressed();
                         for (const name of view.failed) {
                             void refetchers[name]();
                         }

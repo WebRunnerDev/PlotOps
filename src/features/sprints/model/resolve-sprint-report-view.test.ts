@@ -19,6 +19,17 @@ describe("resolveSprintReportView", () => {
         ).toEqual({ failed: ["sprints"], kind: "error" });
     });
 
+    it("names every request that failed with the Sprints one, so one Retry refetches them all", () => {
+        expect(
+            resolveSprintReportView({
+                columns: loading,
+                sprint: undefined,
+                sprints: failed,
+                tasks: failed,
+            })
+        ).toEqual({ failed: ["sprints", "tasks"], kind: "error" });
+    });
+
     it.each([
         ["Board columns", failed, loaded],
         ["Tasks", loaded, failed],

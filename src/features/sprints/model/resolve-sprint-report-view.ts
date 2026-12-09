@@ -1,12 +1,7 @@
-/**
- * One query's outcome so far. No data and no error is still loading, which
- * also covers a fetch paused while offline (TanStack's `isLoading` is false
- * then, and the page used to say Sprint not found).
- */
-export type SprintReportQuery = {
-    hasData: boolean;
-    isError: boolean;
-};
+import {
+    type QueryLoad,
+    resolveQueryLoadView,
+} from "@/shared/lib/query-load-view";
 
 export type SprintReportQueryName = "columns" | "sprints" | "tasks";
 
@@ -15,6 +10,7 @@ export type SprintReportQueryName = "columns" | "sprints" | "tasks";
  * only once the Board's Sprints loaded without it: a failed request is a load
  * error with Retry, and `failed` names the requests Retry should refetch.
  * `ready` carries the Sprint, so the page reads it from the view.
+ * Loading and errors follow the shared rule in `@/shared/lib/query-load-view`.
  */
 export type SprintReportView<TSprint> =
     | { failed: SprintReportQueryName[]; kind: "error" }
@@ -22,10 +18,7 @@ export type SprintReportView<TSprint> =
     | { kind: "notFound" }
     | { kind: "ready"; sprint: TSprint };
 
-type SprintReportQueries<TSprint> = Record<
-    SprintReportQueryName,
-    SprintReportQuery
-> & {
+type SprintReportQueries<TSprint> = Record<SprintReportQueryName, QueryLoad> & {
     /** The Sprint from the loaded list of the Board's Sprints, if it is there. */
     sprint: TSprint | undefined;
 };
@@ -33,28 +26,21 @@ type SprintReportQueries<TSprint> = Record<
 export function resolveSprintReportView<TSprint>(
     queries: SprintReportQueries<TSprint>
 ): SprintReportView<TSprint> {
-    if (hasFailed(queries.sprints)) {
-        return { failed: ["sprints"], kind: "error" };
+    const reportQueries = { columns: queries.columns, tasks: queries.tasks };
+    const sprintsLoad = resolveQueryLoadView({ sprints: queries.sprints });
+    const allLoad = resolveQueryLoadView({
+        sprints: queries.sprints,
+        ...reportQueries,
+    });
+    // Retry refetches every failed request, not just the Sprints.
+    if (sprintsLoad.kind === "error" && allLoad.kind === "error") {
+        return allLoad;
     }
-    if (isWaiting(queries.sprints)) return { kind: "loading" };
+    if (sprintsLoad.kind !== "ready") return sprintsLoad;
     const { sprint } = queries;
     if (sprint === undefined) return { kind: "notFound" };
 
-    const failed = (["columns", "tasks"] as const).filter((name) =>
-        hasFailed(queries[name])
-    );
-    if (failed.length > 0) return { failed, kind: "error" };
-    if (isWaiting(queries.columns) || isWaiting(queries.tasks)) {
-        return { kind: "loading" };
-    }
+    const reportLoad = resolveQueryLoadView(reportQueries);
+    if (reportLoad.kind !== "ready") return reportLoad;
     return { kind: "ready", sprint };
-}
-
-/** A failed refetch over earlier data keeps that data on screen. */
-function hasFailed(query: SprintReportQuery): boolean {
-    return query.isError && !query.hasData;
-}
-
-function isWaiting(query: SprintReportQuery): boolean {
-    return !query.hasData && !query.isError;
 }
