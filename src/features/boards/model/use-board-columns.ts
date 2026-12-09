@@ -13,6 +13,7 @@ import { resolveBoardsProvider } from "@/features/boards/api/resolve-boards-prov
 import { invalidateBoardColumns } from "@/features/boards/model/invalidate-boards";
 import { boardKeys } from "@/features/boards/model/query-keys";
 import { isGuest } from "@/features/guest-mode";
+import { catchUpAfterReconnect } from "@/shared/api/realtime-catch-up";
 import { supabase } from "@/shared/api/supabase";
 
 /** Ref-count Realtime channels so multiple mounts share one `board_columns` subscription. */
@@ -263,7 +264,7 @@ function subscribeBoardColumnsChannel(
             },
             onColumnsChange
         )
-        .subscribe();
+        .subscribe(catchUpAfterReconnect(onColumnsChange));
 
     columnChannels.set(projectId, { channel, subscribers: 1 });
     return () => releaseBoardColumnsChannel(projectId);

@@ -19,6 +19,7 @@ import {
 } from "@/features/custom-fields/model/invalidate-custom-fields";
 import { customFieldKeys } from "@/features/custom-fields/model/query-keys";
 import { isGuest } from "@/features/guest-mode";
+import { catchUpAfterReconnect } from "@/shared/api/realtime-catch-up";
 import { supabase } from "@/shared/api/supabase";
 
 const definitionChannels = new Map<
@@ -228,7 +229,7 @@ function subscribeDefinitionsChannel(
             },
             onChange
         )
-        .subscribe();
+        .subscribe(catchUpAfterReconnect(onChange));
 
     definitionChannels.set(projectId, { channel, subscribers: 1 });
     return () => releaseDefinitionsChannel(projectId);
