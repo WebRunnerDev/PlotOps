@@ -12,6 +12,7 @@ import { useBoardSprints } from "@/features/sprints/model/use-sprints";
 import { useSprintsUiStore } from "@/features/sprints/model/use-sprints-ui-store";
 import { StartSprintDialog } from "@/features/sprints/ui/sprint-lifecycle-dialogs";
 import { useBoardTasks } from "@/features/tasks";
+import { isBlockingQueryFailure } from "@/shared/lib/query-load-view";
 import { Button } from "@/shared/shadcn/ui/button";
 import { ButtonGroup } from "@/shared/shadcn/ui/button-group";
 
@@ -34,8 +35,10 @@ export function BoardSprintControls({
         refetch: refetchSprints,
     } = useBoardSprints(boardId);
     const sprints = sprintsData ?? [];
-    const sprintsError =
-        Boolean(sprintsQueryError) && sprintsData === undefined;
+    const sprintsError = isBlockingQueryFailure({
+        hasData: sprintsData !== undefined,
+        isError: Boolean(sprintsQueryError),
+    });
     const boardSprintScope = useSprintsUiStore(
         (state) => state.boardSprintScope
     );

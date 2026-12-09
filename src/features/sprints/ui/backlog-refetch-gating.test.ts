@@ -12,7 +12,7 @@ describe("BacklogPage refetch error seam", () => {
             "utf8"
         );
 
-        expect(source).toMatch(/sprintsData === undefined/);
+        expect(source).toMatch(/hasData: sprintsData !== undefined/);
         expect(source).toMatch(/columnsReady/);
         expect(source).toMatch(/tasksReady/);
         expect(source).not.toMatch(

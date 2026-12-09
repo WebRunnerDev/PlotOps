@@ -108,6 +108,7 @@ import {
 } from "@/features/tasks";
 import { BoardTaskToolbar, TaskDrawer } from "@/features/tasks/ui";
 import { EASE_OUT, SPRING_PRESS } from "@/shared/lib/ease";
+import { isBlockingQueryFailure } from "@/shared/lib/query-load-view";
 import { useIdlePreload } from "@/shared/lib/use-idle-preload";
 import { cn } from "@/shared/lib/utils";
 import { Alert, AlertDescription } from "@/shared/shadcn/ui/alert";
@@ -203,12 +204,23 @@ export function BacklogPage({ boardId, projectId }: BacklogPageProperties) {
     const boardsList = boards ?? [];
     const sprints = sprintsData ?? [];
     // Refetch failures keep prior cache — don't replace the page with "no access".
-    const sprintsError =
-        Boolean(sprintsQueryError) && sprintsData === undefined;
-    const boardsError = Boolean(boardsQueryError) && boards === undefined;
+    const sprintsError = isBlockingQueryFailure({
+        hasData: sprintsData !== undefined,
+        isError: Boolean(sprintsQueryError),
+    });
+    const boardsError = isBlockingQueryFailure({
+        hasData: boards !== undefined,
+        isError: Boolean(boardsQueryError),
+    });
     const error =
-        (Boolean(columnsApi.error) && !columnsApi.columnsReady) ||
-        (Boolean(tasksApi.error) && !tasksApi.tasksReady);
+        isBlockingQueryFailure({
+            hasData: columnsApi.columnsReady,
+            isError: Boolean(columnsApi.error),
+        }) ||
+        isBlockingQueryFailure({
+            hasData: tasksApi.tasksReady,
+            isError: Boolean(tasksApi.error),
+        });
     const isLoading = columnsApi.isLoading || tasksApi.isLoading;
     const { createDraft, moveTasks, moveTasksToSprint } = useSprintMutations(
         projectId,
