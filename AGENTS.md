@@ -48,3 +48,4 @@ users notice, add a bilingual (EN + RU) note file to `src/features/whats-new/upc
 - A pgTAP fixture reused for another case gets a `set_config` alias named for that case.
 - Every pgTAP assertion goes red when the code under test is broken. A refused call is proved by `throws_ok` alone: its subtransaction rolls back, so a state check after it always passes.
 - RPC exception text names Roles as `CONTEXT.md` does (`Contributor+`, `Manager+`).
+- A test title states exactly the case it asserts; a rule over several inputs gets one case per input (`it.each`).
