@@ -69,8 +69,7 @@ export function TaskEpicMembersSection({
     const columnQueries = useQueries({
         queries: boards.map((board) => ({
             enabled: Boolean(projectId && board.id),
-            queryFn: () =>
-                boardsProvider.fetchBoardColumns(projectId, board.id),
+            queryFn: () => boardsProvider.fetchBoardColumns(board.id),
             queryKey: boardKeys.columns(projectId, board.id),
         })),
     });
