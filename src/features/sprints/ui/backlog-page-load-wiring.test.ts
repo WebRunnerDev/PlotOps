@@ -6,31 +6,19 @@ import { describe, expect, it } from "vitest";
 const dirname = path.dirname(fileURLToPath(import.meta.url));
 
 // Source seam: vitest runs in node without a DOM, so pin which query feeds
-// which `{ hasData, isError }` of `resolveSprintsPageLoad`, and which refetch
-// Retry calls for each name. A paused or failed query is not `isLoading`, so
+// which `QueryLoad` of `resolveSprintsPageLoad`, and which refetch Retry calls
+// for each name. Each load comes from `toQueryLoad` or the hook's own `load`:
 // deciding the load from `isLoading` brings back empty Sprints and an empty
 // Backlog while offline.
 describe("BacklogPage load wiring", () => {
     const source = readFileSync(path.join(dirname, "backlog-page.tsx"), "utf8");
 
     it.each([
-        [
-            "boards",
-            /boards: \{\s*hasData: boardsQuery\.data !== undefined,\s*isError: boardsQuery\.isError,?\s*\}/,
-        ],
-        [
-            "columns",
-            /columns: \{\s*hasData: columnsApi\.columnsReady,\s*isError: Boolean\(columnsApi\.error\),?\s*\}/,
-        ],
-        [
-            "sprints",
-            /sprints: \{\s*hasData: sprintsQuery\.data !== undefined,\s*isError: sprintsQuery\.isError,?\s*\}/,
-        ],
-        [
-            "tasks",
-            /tasks: \{\s*hasData: tasksApi\.tasksReady,\s*isError: Boolean\(tasksApi\.error\),?\s*\}/,
-        ],
-    ])("feeds the %s query's data and error to the load view", (_, wiring) => {
+        ["boards", /\bboards: toQueryLoad\(boardsQuery\),/],
+        ["columns", /\bcolumns: columnsApi\.load,/],
+        ["sprints", /\bsprints: toQueryLoad\(sprintsQuery\),/],
+        ["tasks", /\btasks: tasksApi\.load,/],
+    ])("feeds the %s request's load to the load view", (_, wiring) => {
         expect(source).toMatch(wiring);
     });
 

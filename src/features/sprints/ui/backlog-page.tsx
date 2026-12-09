@@ -112,6 +112,7 @@ import {
 } from "@/features/tasks";
 import { BoardTaskToolbar, TaskDrawer } from "@/features/tasks/ui";
 import { EASE_OUT, SPRING_PRESS } from "@/shared/lib/ease";
+import { toQueryLoad } from "@/shared/lib/query-load-view";
 import { useIdlePreload } from "@/shared/lib/use-idle-preload";
 import { useRetryFocus } from "@/shared/lib/use-retry-focus";
 import { cn } from "@/shared/lib/utils";
@@ -210,22 +211,10 @@ export function BacklogPage({ boardId, projectId }: BacklogPageProperties) {
         boardFound: (boardsQuery.data ?? []).some(
             (board) => board.id === boardId
         ),
-        boards: {
-            hasData: boardsQuery.data !== undefined,
-            isError: boardsQuery.isError,
-        },
-        columns: {
-            hasData: columnsApi.columnsReady,
-            isError: Boolean(columnsApi.error),
-        },
-        sprints: {
-            hasData: sprintsQuery.data !== undefined,
-            isError: sprintsQuery.isError,
-        },
-        tasks: {
-            hasData: tasksApi.tasksReady,
-            isError: Boolean(tasksApi.error),
-        },
+        boards: toQueryLoad(boardsQuery),
+        columns: columnsApi.load,
+        sprints: toQueryLoad(sprintsQuery),
+        tasks: tasksApi.load,
     });
     const { headingReference, markRetryPressed, retryReference } =
         useRetryFocus(load.kind);

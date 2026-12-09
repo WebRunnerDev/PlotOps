@@ -99,6 +99,7 @@ import { activityKey } from "@/features/tasks/model/use-task-activity";
 import { editTaskDescriptionOptimistically } from "@/features/tasks/model/use-task-details";
 import { catchUpAfterReconnect } from "@/shared/api/realtime-catch-up";
 import { supabase } from "@/shared/api/supabase";
+import { toQueryLoad } from "@/shared/lib/query-load-view";
 
 /** Ref-count Realtime channels so multiple mounts share one `tasks` subscription. */
 const taskChannels = new Map<
@@ -1015,6 +1016,8 @@ export function useBoardTasks(projectId: string, boardId: string) {
         deleteTasks,
         error: tasksQuery.error ?? null,
         isLoading: tasksQuery.isLoading,
+        /** The Tasks request for `resolveQueryLoadView` (`@/shared/lib/query-load-view`). */
+        load: toQueryLoad(tasksQuery),
         moveTasksToColumn,
         moveTaskToColumn: (
             activeId: string,

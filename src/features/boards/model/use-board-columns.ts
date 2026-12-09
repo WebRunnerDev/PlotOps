@@ -15,6 +15,7 @@ import { boardKeys } from "@/features/boards/model/query-keys";
 import { isGuest } from "@/features/guest-mode";
 import { catchUpAfterReconnect } from "@/shared/api/realtime-catch-up";
 import { supabase } from "@/shared/api/supabase";
+import { toQueryLoad } from "@/shared/lib/query-load-view";
 
 /** Ref-count Realtime channels so multiple mounts share one `board_columns` subscription. */
 const columnChannels = new Map<
@@ -195,6 +196,8 @@ export function useBoardColumns(projectId: string, boardId: string) {
         },
         error: columnsQuery.error ?? null,
         isLoading: columnsQuery.isLoading,
+        /** The columns request for `resolveQueryLoadView` (`@/shared/lib/query-load-view`). */
+        load: toQueryLoad(columnsQuery),
         /** Retry after a load error. */
         refetch: () => columnsQuery.refetch(),
         renameColumn: async (columnId: string, name: string) => {

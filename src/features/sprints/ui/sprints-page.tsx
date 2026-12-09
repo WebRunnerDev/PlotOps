@@ -45,7 +45,10 @@ import { CloseSprintDialog } from "@/features/sprints/ui/sprint-lifecycle-dialog
 import { SprintStateBadge } from "@/features/sprints/ui/sprint-state-badge";
 import { useBoardTasks, withoutEpics } from "@/features/tasks";
 import { TaskDrawer } from "@/features/tasks/ui";
-import { resolveQueryLoadView } from "@/shared/lib/query-load-view";
+import {
+    resolveQueryLoadView,
+    toQueryLoad,
+} from "@/shared/lib/query-load-view";
 import { useRetryFocus } from "@/shared/lib/use-retry-focus";
 import { cn } from "@/shared/lib/utils";
 import { Alert, AlertDescription } from "@/shared/shadcn/ui/alert";
@@ -99,31 +102,18 @@ export function SprintsPage({
 
     const selectTask = useTasksUiStore((state) => state.selectTask);
 
-    const columnsLoad = {
-        hasData: columnsApi.columnsReady,
-        isError: Boolean(columnsApi.error),
-    };
     // The Flow tab reads only the Board columns; its charts load their own data.
     const load =
         view === "flow"
-            ? resolveQueryLoadView({ columns: columnsLoad })
+            ? resolveQueryLoadView({ columns: columnsApi.load })
             : resolveSprintsPageLoad({
                   boardFound: (boardsQuery.data ?? []).some(
                       (board) => board.id === boardId
                   ),
-                  boards: {
-                      hasData: boardsQuery.data !== undefined,
-                      isError: boardsQuery.isError,
-                  },
-                  columns: columnsLoad,
-                  sprints: {
-                      hasData: sprintsData !== undefined,
-                      isError: sprintsQuery.isError,
-                  },
-                  tasks: {
-                      hasData: tasksApi.tasksReady,
-                      isError: Boolean(tasksApi.error),
-                  },
+                  boards: toQueryLoad(boardsQuery),
+                  columns: columnsApi.load,
+                  sprints: toQueryLoad(sprintsQuery),
+                  tasks: tasksApi.load,
               });
     const { headingReference, markRetryPressed, retryReference } =
         useRetryFocus(load.kind);

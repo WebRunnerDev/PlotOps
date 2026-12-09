@@ -24,6 +24,7 @@ import {
 } from "@/features/sprints/ui/sprints-page";
 import { useBoardTasks, withoutEpics } from "@/features/tasks";
 import { TaskDrawer } from "@/features/tasks/ui";
+import { toQueryLoad } from "@/shared/lib/query-load-view";
 import { useRetryFocus } from "@/shared/lib/use-retry-focus";
 import { cn } from "@/shared/lib/utils";
 import { Alert, AlertDescription } from "@/shared/shadcn/ui/alert";
@@ -81,19 +82,10 @@ export function SprintReportPage({
     );
 
     const view = resolveSprintReportView({
-        columns: {
-            hasData: columnsApi.columnsReady,
-            isError: Boolean(columnsApi.error),
-        },
+        columns: columnsApi.load,
         sprint: foundSprint,
-        sprints: {
-            hasData: sprintsData !== undefined,
-            isError: sprintsQuery.isError,
-        },
-        tasks: {
-            hasData: tasksApi.tasksReady,
-            isError: Boolean(tasksApi.error),
-        },
+        sprints: toQueryLoad(sprintsQuery),
+        tasks: tasksApi.load,
     });
 
     const { headingReference, markRetryPressed, retryReference } =
