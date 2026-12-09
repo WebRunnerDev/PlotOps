@@ -26,18 +26,9 @@ import { useBoardTasks, withoutEpics } from "@/features/tasks";
 import { TaskDrawer } from "@/features/tasks/ui";
 import { cn } from "@/shared/lib/utils";
 import { Alert, AlertDescription } from "@/shared/shadcn/ui/alert";
-import {
-    AlertDialog,
-    AlertDialogAction,
-    AlertDialogCancel,
-    AlertDialogContent,
-    AlertDialogDescription,
-    AlertDialogFooter,
-    AlertDialogHeader,
-    AlertDialogTitle,
-} from "@/shared/shadcn/ui/alert-dialog";
 import { Button, buttonVariants } from "@/shared/shadcn/ui/button";
 import { Spinner } from "@/shared/shadcn/ui/spinner";
+import { ConfirmDialog } from "@/shared/ui/confirm-dialog";
 
 type SprintReportPageProperties = {
     boardId: string;
@@ -281,34 +272,18 @@ export function SprintReportPage({
                 />
             ) : null}
 
-            <AlertDialog onOpenChange={setDeleteOpen} open={deleteOpen}>
-                <AlertDialogContent size="sm">
-                    <AlertDialogHeader>
-                        <AlertDialogTitle>
-                            {t("sprints.deletePastTitle", {
-                                name: sprint.name,
-                            })}
-                        </AlertDialogTitle>
-                        <AlertDialogDescription>
-                            {t("sprints.deletePastDescription")}
-                        </AlertDialogDescription>
-                    </AlertDialogHeader>
-                    <AlertDialogFooter>
-                        <AlertDialogCancel disabled={removePast.isPending}>
-                            {t("sprints.deletePastKeep")}
-                        </AlertDialogCancel>
-                        <AlertDialogAction
-                            disabled={removePast.isPending}
-                            onClick={() => {
-                                void handleDelete();
-                            }}
-                            variant="destructive"
-                        >
-                            {t("sprints.deletePastConfirm")}
-                        </AlertDialogAction>
-                    </AlertDialogFooter>
-                </AlertDialogContent>
-            </AlertDialog>
+            <ConfirmDialog
+                cancelLabel={t("sprints.deletePastKeep")}
+                confirmLabel={t("sprints.deletePastConfirm")}
+                description={t("sprints.deletePastDescription")}
+                onCancel={() => setDeleteOpen(false)}
+                onConfirm={() => {
+                    void handleDelete();
+                }}
+                open={deleteOpen}
+                pending={removePast.isPending}
+                title={t("sprints.deletePastTitle", { name: sprint.name })}
+            />
 
             <TaskDrawer
                 boardId={boardId}
