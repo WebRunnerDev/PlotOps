@@ -69,7 +69,10 @@ import {
 import { useVisibleSprintId } from "@/features/sprints/model/use-visible-sprint-id";
 import { ActiveSprintLiveStrip } from "@/features/sprints/ui/active-sprint-live-strip";
 import { BacklogAddTask } from "@/features/sprints/ui/backlog-add-task";
-import { BacklogEpicsPanel } from "@/features/sprints/ui/backlog-epics-panel";
+import {
+    BacklogEpicFilterBar,
+    BacklogEpicsPanel,
+} from "@/features/sprints/ui/backlog-epics-panel";
 import {
     CancelSprintDialog,
     CloseSprintDialog,
@@ -389,6 +392,10 @@ export function BacklogPage({ boardId, projectId }: BacklogPageProperties) {
             ...current,
             epicIds: toggleFilterValue(current.epicIds ?? [], epicId),
         }));
+    };
+
+    const handleClearEpicFilter = () => {
+        setFilters((current) => ({ ...current, epicIds: [] }));
     };
 
     const handleAddToEpic = (taskIds: string[], epicId: string) => {
@@ -757,151 +764,176 @@ export function BacklogPage({ boardId, projectId }: BacklogPageProperties) {
                         onDragStart={handleDragStart}
                         sensors={sensors}
                     >
-                        <div className="relative flex flex-col gap-5 sm:gap-6">
-                            <div className="motion-reveal [animation-delay:100ms]">
+                        {/* From xl the Epics panel is a sidebar beside the Sprints, as in Jira (BUG-311). */}
+                        <div className="relative flex flex-col gap-5 sm:gap-6 xl:grid xl:grid-cols-[16rem_minmax(0,1fr)] xl:items-start">
+                            <div className="motion-reveal [animation-delay:100ms] xl:sticky xl:top-16">
                                 <BacklogEpicsPanel
                                     canCreate={Boolean(firstColumnId)}
                                     canManage={canManage}
                                     epics={epics}
+                                    onClearEpicFilter={handleClearEpicFilter}
                                     onCreateEpic={handleCreateEpic}
                                     onOpenEpic={selectTask}
                                     onToggleEpicFilter={handleToggleEpicFilter}
                                     selectedEpicIds={filters.epicIds ?? []}
                                 />
                             </div>
-                            {filtersActive &&
-                            visibleTasks.length === 0 ? null : (
-                                <>
-                                    {actives.length > 1 ? (
-                                        <ActiveSprintJumpNav
-                                            reduceMotion={Boolean(reduceMotion)}
-                                            sprints={actives}
-                                        />
-                                    ) : null}
-                                    {planningSprints.map((sprint, index) => (
-                                        <div
+                            <div className="flex min-w-0 flex-col gap-5 sm:gap-6">
+                                <BacklogEpicFilterBar
+                                    epicsById={epicsById}
+                                    onClear={handleClearEpicFilter}
+                                    onToggle={handleToggleEpicFilter}
+                                    selectedEpicIds={filters.epicIds ?? []}
+                                />
+                                {filtersActive &&
+                                visibleTasks.length === 0 ? null : (
+                                    <>
+                                        {actives.length > 1 ? (
+                                            <ActiveSprintJumpNav
+                                                reduceMotion={Boolean(
+                                                    reduceMotion
+                                                )}
+                                                sprints={actives}
+                                            />
+                                        ) : null}
+                                        {planningSprints.map(
+                                            (sprint, index) => (
+                                                <div
+                                                    className="motion-reveal"
+                                                    key={sprint.id}
+                                                    style={{
+                                                        animationDelay: `${120 + index * 80}ms`,
+                                                    }}
+                                                >
+                                                    <SprintSection
+                                                        actives={actives}
+                                                        allTasks={tasks}
+                                                        boardId={boardId}
+                                                        canManage={canManage}
+                                                        columns={columns}
+                                                        drafts={drafts}
+                                                        draggingTaskIds={draggingTasks.map(
+                                                            (task) => task.id
+                                                        )}
+                                                        firstColumnId={
+                                                            firstColumnId
+                                                        }
+                                                        labels={projectLabels}
+                                                        onEstimateChange={
+                                                            handleEstimateChange
+                                                        }
+                                                        onFilterUnestimated={
+                                                            canManage
+                                                                ? () => {
+                                                                      setOnlyUnestimated(
+                                                                          true
+                                                                      );
+                                                                  }
+                                                                : undefined
+                                                        }
+                                                        onOpenTask={selectTask}
+                                                        onRowSelectionChange={
+                                                            setRowSelection
+                                                        }
+                                                        projectId={projectId}
+                                                        resetKey={
+                                                            listWindowResetKey
+                                                        }
+                                                        rowSelection={
+                                                            rowSelection
+                                                        }
+                                                        sprint={sprint}
+                                                        tasks={
+                                                            tasksBySprint.get(
+                                                                sprint.id
+                                                            ) ?? []
+                                                        }
+                                                    />
+                                                </div>
+                                            )
+                                        )}
+
+                                        <BacklogSectionShell
+                                            accent="pool"
                                             className="motion-reveal"
-                                            key={sprint.id}
+                                            header={
+                                                <header className="flex min-w-0 flex-col gap-1 border-b border-border/80 px-3 py-3 sm:px-4">
+                                                    <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+                                                        <h2 className="text-h3">
+                                                            {t(
+                                                                "sprints.backlog"
+                                                            )}
+                                                        </h2>
+                                                        <p className="text-meta text-muted-foreground">
+                                                            {formatSprintSizeLabel(
+                                                                t,
+                                                                backlogTasks
+                                                            )}
+                                                        </p>
+                                                    </div>
+                                                    <p className="text-ui text-muted-foreground">
+                                                        {t(
+                                                            "sprints.backlogPoolDescription"
+                                                        )}
+                                                    </p>
+                                                </header>
+                                            }
                                             style={{
-                                                animationDelay: `${120 + index * 80}ms`,
+                                                animationDelay: `${120 + planningSprints.length * 80}ms`,
                                             }}
                                         >
-                                            <SprintSection
-                                                actives={actives}
-                                                allTasks={tasks}
-                                                boardId={boardId}
+                                            <WindowedSprintTaskTable
                                                 canManage={canManage}
                                                 columns={columns}
-                                                drafts={drafts}
+                                                containerId={BACKLOG_DROP_ID}
                                                 draggingTaskIds={draggingTasks.map(
                                                     (task) => task.id
                                                 )}
-                                                firstColumnId={firstColumnId}
+                                                epicsById={epicsById}
                                                 labels={projectLabels}
                                                 onEstimateChange={
                                                     handleEstimateChange
-                                                }
-                                                onFilterUnestimated={
-                                                    canManage
-                                                        ? () => {
-                                                              setOnlyUnestimated(
-                                                                  true
-                                                              );
-                                                          }
-                                                        : undefined
                                                 }
                                                 onOpenTask={selectTask}
                                                 onRowSelectionChange={
                                                     setRowSelection
                                                 }
-                                                projectId={projectId}
                                                 resetKey={listWindowResetKey}
                                                 rowSelection={rowSelection}
-                                                sprint={sprint}
-                                                tasks={
-                                                    tasksBySprint.get(
-                                                        sprint.id
-                                                    ) ?? []
-                                                }
+                                                tasks={backlogTasks}
                                             />
-                                        </div>
-                                    ))}
-
-                                    <BacklogSectionShell
-                                        accent="pool"
-                                        className="motion-reveal"
-                                        header={
-                                            <header className="flex min-w-0 flex-col gap-1 border-b border-border/80 px-3 py-3 sm:px-4">
-                                                <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-                                                    <h2 className="text-h3">
-                                                        {t("sprints.backlog")}
-                                                    </h2>
-                                                    <p className="text-meta text-muted-foreground">
-                                                        {formatSprintSizeLabel(
-                                                            t,
-                                                            backlogTasks
-                                                        )}
-                                                    </p>
+                                            {firstColumnId ? (
+                                                <div className="border-t border-border/80 px-1">
+                                                    <BacklogAddTask
+                                                        boardId={boardId}
+                                                        projectId={projectId}
+                                                        sprintId={null}
+                                                        status={firstColumnId}
+                                                    />
                                                 </div>
-                                                <p className="text-ui text-muted-foreground">
-                                                    {t(
-                                                        "sprints.backlogPoolDescription"
-                                                    )}
-                                                </p>
-                                            </header>
-                                        }
-                                        style={{
-                                            animationDelay: `${120 + planningSprints.length * 80}ms`,
-                                        }}
-                                    >
-                                        <WindowedSprintTaskTable
-                                            canManage={canManage}
-                                            columns={columns}
-                                            containerId={BACKLOG_DROP_ID}
-                                            draggingTaskIds={draggingTasks.map(
-                                                (task) => task.id
-                                            )}
-                                            epicsById={epicsById}
-                                            labels={projectLabels}
-                                            onEstimateChange={
-                                                handleEstimateChange
-                                            }
-                                            onOpenTask={selectTask}
-                                            onRowSelectionChange={
-                                                setRowSelection
-                                            }
-                                            resetKey={listWindowResetKey}
-                                            rowSelection={rowSelection}
-                                            tasks={backlogTasks}
-                                        />
-                                        {firstColumnId ? (
-                                            <div className="border-t border-border/80 px-1">
-                                                <BacklogAddTask
-                                                    boardId={boardId}
-                                                    projectId={projectId}
-                                                    sprintId={null}
-                                                    status={firstColumnId}
-                                                />
-                                            </div>
-                                        ) : null}
-                                    </BacklogSectionShell>
+                                            ) : null}
+                                        </BacklogSectionShell>
 
-                                    {pastSprintCount > 0 ? (
-                                        <Link
-                                            className="group flex min-w-0 items-center justify-between gap-3 border border-dashed border-border px-4 py-3 text-ui text-muted-foreground transition-colors hover:border-primary/40 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
-                                            params={{ boardId, projectId }}
-                                            to="/projects/$projectId/boards/$boardId/sprints"
-                                        >
-                                            <span>
-                                                {t("sprints.historyMovedHint", {
-                                                    count: pastSprintCount,
-                                                })}
-                                            </span>
-                                            <ArrowRight className="size-4 shrink-0 transition-transform group-hover:translate-x-0.5" />
-                                        </Link>
-                                    ) : null}
-                                </>
-                            )}
+                                        {pastSprintCount > 0 ? (
+                                            <Link
+                                                className="group flex min-w-0 items-center justify-between gap-3 border border-dashed border-border px-4 py-3 text-ui text-muted-foreground transition-colors hover:border-primary/40 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                                                params={{ boardId, projectId }}
+                                                to="/projects/$projectId/boards/$boardId/sprints"
+                                            >
+                                                <span>
+                                                    {t(
+                                                        "sprints.historyMovedHint",
+                                                        {
+                                                            count: pastSprintCount,
+                                                        }
+                                                    )}
+                                                </span>
+                                                <ArrowRight className="size-4 shrink-0 transition-transform group-hover:translate-x-0.5" />
+                                            </Link>
+                                        ) : null}
+                                    </>
+                                )}
+                            </div>
                         </div>
 
                         <DragOverlay dropAnimation={null}>
@@ -1091,7 +1123,7 @@ function ActiveSprintJumpNav({
 
 function BacklogPageFrame({ children }: { children: ReactNode }) {
     return (
-        <div className="relative mx-auto flex h-full w-full min-w-0 max-w-6xl flex-col gap-8 px-4 py-6 sm:gap-10 sm:px-6 sm:py-8">
+        <div className="relative mx-auto flex h-full w-full min-w-0 max-w-6xl flex-col xl:max-w-7xl gap-8 px-4 py-6 sm:gap-10 sm:px-6 sm:py-8">
             <div
                 aria-hidden
                 className="pointer-events-none absolute inset-x-0 -top-8 h-72 bg-auth-atmosphere opacity-85 sm:-top-10 sm:h-80"

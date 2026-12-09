@@ -1,0 +1,9 @@
+{
+    "changes": [
+        {
+            "kind": "improved",
+            "en": "On wide screens the Backlog's Epics panel sits beside the Sprints, filters by \"All tasks\" or \"No epic\", and hides done Epics until you show them.",
+            "ru": "На широком экране панель эпиков в бэклоге стоит рядом со спринтами, фильтрует по «Все задачи» и «Без эпика» и скрывает завершённые эпики, пока их не покажешь."
+        }
+    ]
+}
