@@ -14,6 +14,7 @@ import {
     stripLabelIdFromTaskCaches,
 } from "@/features/labels/model/invalidate-labels";
 import { labelKeys } from "@/features/labels/model/query-keys";
+import { catchUpAfterReconnect } from "@/shared/api/realtime-catch-up";
 import { supabase } from "@/shared/api/supabase";
 
 /** Ref-count Realtime channels so multiple mounts share one `labels` subscription. */
@@ -280,7 +281,7 @@ function subscribeLabelsChannel(
             },
             onLabelsChange
         )
-        .subscribe();
+        .subscribe(catchUpAfterReconnect(onLabelsChange));
 
     labelChannels.set(projectId, { channel, subscribers: 1 });
     return () => releaseLabelsChannel(projectId);

@@ -97,6 +97,7 @@ import {
 } from "@/features/tasks/model/tasks-realtime-invalidation";
 import { activityKey } from "@/features/tasks/model/use-task-activity";
 import { editTaskDescriptionOptimistically } from "@/features/tasks/model/use-task-details";
+import { catchUpAfterReconnect } from "@/shared/api/realtime-catch-up";
 import { supabase } from "@/shared/api/supabase";
 
 /** Ref-count Realtime channels so multiple mounts share one `tasks` subscription. */
@@ -1558,7 +1559,13 @@ function subscribeTasksChannel(
                 requestRealtimeChange(controller, "task_git_links", payload);
             }
         )
-        .subscribe();
+        // Changes missed while the channel was down have no rows to patch
+        // by: refetch the Project's Boards, as a keyless DELETE does.
+        .subscribe(
+            catchUpAfterReconnect(() => {
+                controller.requestInvalidation();
+            })
+        );
 
     taskChannels.set(projectId, { channel, subscribers: 1 });
     return () => releaseTasksChannel(projectId);

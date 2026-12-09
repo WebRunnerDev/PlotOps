@@ -21,6 +21,7 @@ import {
     markNotificationsUnread,
 } from "@/features/notifications/api/notifications-api";
 import { notificationsKeys } from "@/features/notifications/model/query-keys";
+import { catchUpAfterReconnect } from "@/shared/api/realtime-catch-up";
 import { supabase } from "@/shared/api/supabase";
 
 /** Ref-counted Realtime channels per user to avoid extra connections. */
@@ -156,41 +157,21 @@ export function useNotificationsList(input: {
 export function useNotificationsRealtime() {
     const queryClient = useQueryClient();
     const { user } = useAuth();
+    const userId = user?.id;
     const guest = isGuest();
 
+    // Keyed on the id: on tab focus auth-js emits SIGNED_IN
+    // (_recoverAndRefresh), and USER_UPDATED, each with a new `user` object
+    // for the same user; that must not tear the channel down.
     useEffect(() => {
-        if (guest || !user) return;
+        if (guest || !userId) return;
 
-        const recipientId = user.id;
-        const existing = notificationChannels.get(recipientId);
-
-        if (existing) {
-            existing.subscribers += 1;
-            return () => releaseNotificationChannel(recipientId);
-        }
-
-        const channel = supabase
-            .channel(`notifications:${recipientId}:${crypto.randomUUID()}`)
-            .on(
-                "postgres_changes",
-                {
-                    event: "*",
-                    filter: `recipient_id=eq.${recipientId}`,
-                    schema: "public",
-                    table: "notifications",
-                },
-                () => {
-                    void queryClient.invalidateQueries({
-                        queryKey: notificationsKeys.all,
-                    });
-                }
-            )
-            .subscribe();
-
-        notificationChannels.set(recipientId, { channel, subscribers: 1 });
-
-        return () => releaseNotificationChannel(recipientId);
-    }, [guest, queryClient, user]);
+        return subscribeNotificationChannel(userId, () => {
+            void queryClient.invalidateQueries({
+                queryKey: notificationsKeys.all,
+            });
+        });
+    }, [guest, queryClient, userId]);
 }
 
 export function useUnreadNotificationsCount(input?: { projectId?: string }) {
@@ -218,4 +199,32 @@ function releaseNotificationChannel(recipientId: string) {
     if (current.subscribers > 0) return;
     void supabase.removeChannel(current.channel);
     notificationChannels.delete(recipientId);
+}
+
+function subscribeNotificationChannel(
+    recipientId: string,
+    onNotificationsChange: () => void
+): () => void {
+    const existing = notificationChannels.get(recipientId);
+    if (existing) {
+        existing.subscribers += 1;
+        return () => releaseNotificationChannel(recipientId);
+    }
+
+    const channel = supabase
+        .channel(`notifications:${recipientId}:${crypto.randomUUID()}`)
+        .on(
+            "postgres_changes",
+            {
+                event: "*",
+                filter: `recipient_id=eq.${recipientId}`,
+                schema: "public",
+                table: "notifications",
+            },
+            onNotificationsChange
+        )
+        .subscribe(catchUpAfterReconnect(onNotificationsChange));
+
+    notificationChannels.set(recipientId, { channel, subscribers: 1 });
+    return () => releaseNotificationChannel(recipientId);
 }
