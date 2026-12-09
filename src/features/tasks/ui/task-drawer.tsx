@@ -793,9 +793,10 @@ export function TaskDrawer({
 
         setIsLoadingMoveColumns(true);
         try {
-            const targetColumns = await resolveBoardsProvider(
-                isGuestSessionActive
-            ).fetchBoardColumns(projectId, targetBoardId);
+            const targetColumns =
+                await resolveBoardsProvider(
+                    isGuestSessionActive
+                ).fetchBoardColumns(targetBoardId);
             if (targetColumns.length === 0) {
                 toast.error(t("boards.taskMoveFailed"));
                 return;

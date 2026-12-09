@@ -483,10 +483,7 @@ function BoardSettingsCard({
     const columnsQuery = useQuery({
         enabled: expanded && showDevelopmentFields,
         queryFn: () =>
-            resolveBoardsProvider(isGuest()).fetchBoardColumns(
-                projectId,
-                boardId
-            ),
+            resolveBoardsProvider(isGuest()).fetchBoardColumns(boardId),
         queryKey: boardKeys.columns(projectId, boardId),
     });
     const columns = columnsQuery.data ?? [];

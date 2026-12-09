@@ -32,7 +32,7 @@ export function useBoardColumns(projectId: string, boardId: string) {
 
     const columnsQuery = useQuery({
         enabled: Boolean(projectId && boardId),
-        queryFn: () => boardsProvider.fetchBoardColumns(projectId, boardId),
+        queryFn: () => boardsProvider.fetchBoardColumns(boardId),
         queryKey: boardKeys.columns(projectId, boardId),
     });
 

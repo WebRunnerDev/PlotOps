@@ -1053,10 +1053,8 @@ export function useBoardTasks(projectId: string, boardId: string) {
                 boardKeys.columns(projectId, targetBoardId)
             );
             if (!targetColumns || targetColumns.length === 0) {
-                targetColumns = await boardsProvider.fetchBoardColumns(
-                    projectId,
-                    targetBoardId
-                );
+                targetColumns =
+                    await boardsProvider.fetchBoardColumns(targetBoardId);
             }
             if (!targetColumns || targetColumns.length === 0) {
                 throw new Error("Target board has no columns");

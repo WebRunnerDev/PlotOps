@@ -235,7 +235,7 @@ export const guestBoardsProvider: BoardsProvider = {
         return sortedColumns(requireBoard(boardId)).map((column) => column.id);
     },
 
-    async fetchBoardColumns(_projectId, boardId) {
+    async fetchBoardColumns(boardId) {
         return sortedColumns(requireBoard(boardId)).map(
             (column): BoardColumn => ({
                 id: column.id,
@@ -246,7 +246,7 @@ export const guestBoardsProvider: BoardsProvider = {
     },
 
     async fetchBoardColumnSummaries(boardId) {
-        return guestBoardsProvider.fetchBoardColumns("", boardId);
+        return guestBoardsProvider.fetchBoardColumns(boardId);
     },
 
     async fetchProjectBoards(projectId) {
