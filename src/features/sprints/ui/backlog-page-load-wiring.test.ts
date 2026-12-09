@@ -37,7 +37,12 @@ describe("BacklogPage load wiring", () => {
     });
 
     it("never derives a load from isLoading or isPending", () => {
-        expect(source).not.toMatch(/isLoading/);
+        // Code only: a comment or another name may mention isLoading.
+        const code = source
+            .replaceAll(/\/\*[\s\S]*?\*\//g, "")
+            .replaceAll(/(^|[^:])\/\/.*$/gm, "$1");
+        expect(code).not.toMatch(/\.isLoading\b/);
+        expect(code).not.toMatch(/\{[^}]*\bisLoading\b[^}]*\}\s*=/);
         expect(source).not.toMatch(/isPending: boards/);
         expect(source).not.toMatch(/hasData:[^,\n]*isPending/);
     });
