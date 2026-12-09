@@ -1,3 +1,6 @@
+// Rule: one label must be true for every state it is shown in. "Unknown" /
+// "not found" only once the list loaded without the item; while the list has
+// no data (pending, paused offline, failed) the label says it is loading.
 export type BoardSwitcherCurrent =
     { kind: "board"; name: string } | { kind: "loading" } | { kind: "unknown" };
 

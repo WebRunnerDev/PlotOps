@@ -1,3 +1,7 @@
+// Rule: an action that swaps out the view holding the focused control gives
+// focus somewhere when the view settles, never to <body>: back to the control
+// if it returns, else to the page's heading. Today the hook handles only the
+// "fails again" case; a successful Retry still drops focus.
 import { useEffect, useRef } from "react";
 
 /** Lets through a union of literal kinds with `loading` and `error`, else `never`. */
