@@ -1,3 +1,7 @@
+// Rule: a section fed by a query shows its loading and error state; it never
+// renders `[]` (or an empty entry of a Map) in their place, and offers no
+// action that needs the data while it loads. `useColumnsByBoardId` still reads
+// loading as `[]` (TASK-322).
 /**
  * Whether a page's queries have loaded, failed or are still on their way: the
  * one rule for "error without data". Pages pass each query as a `QueryLoad`
