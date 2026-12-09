@@ -45,6 +45,19 @@ describe("SprintsPage load wiring", () => {
         expect(source).not.toMatch(/isError:[^,\n]*isLoading/);
     });
 
+    it("gives the page's heading the focus after a successful Retry", () => {
+        expect(source).toMatch(
+            /const \{ headingReference, markRetryPressed, retryReference \} =\s*useRetryFocus\(load\.kind\)/
+        );
+        expect(source).toMatch(/headingReference=\{headingReference\}/);
+    });
+
+    it("lets the header's h1 take focus from Retry", () => {
+        expect(source).toMatch(
+            /<h1\s[^>]*ref=\{headingReference\}[^>]*tabIndex=\{-1\}/
+        );
+    });
+
     it("refetches each failed request with its own query", () => {
         expect(source).toMatch(
             /const refetchers = \{\s*boards: boardsQuery\.refetch,\s*columns: columnsApi\.refetch,\s*sprints: sprintsQuery\.refetch,\s*tasks: tasksApi\.refetch,?\s*\}/

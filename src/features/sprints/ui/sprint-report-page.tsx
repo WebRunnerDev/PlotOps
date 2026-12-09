@@ -96,7 +96,8 @@ export function SprintReportPage({
         },
     });
 
-    const { markRetryPressed, retryReference } = useRetryFocus(view.kind);
+    const { headingReference, markRetryPressed, retryReference } =
+        useRetryFocus(view.kind);
 
     if (view.kind === "loading") {
         return (
@@ -183,6 +184,7 @@ export function SprintReportPage({
             <SprintsPageHeader
                 boardId={boardId}
                 canManage={canManage}
+                headingReference={headingReference}
                 project={project}
                 projectId={projectId}
                 title={sprint.name}

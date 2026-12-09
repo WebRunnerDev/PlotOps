@@ -39,6 +39,15 @@ describe("BacklogPage load wiring", () => {
         expect(source).toMatch(/useRetryFocus\(load\.kind\)/);
     });
 
+    it("gives the h1 the focus after a successful Retry", () => {
+        expect(source).toMatch(
+            /const \{ headingReference, markRetryPressed, retryReference \} =\s*useRetryFocus\(load\.kind\)/
+        );
+        expect(source).toMatch(
+            /<h1\s[^>]*ref=\{headingReference\}[^>]*tabIndex=\{-1\}/
+        );
+    });
+
     it("never derives a load from isLoading or isPending", () => {
         expect(source).not.toMatch(/isLoading/);
         expect(source).not.toMatch(/isPending: boards/);

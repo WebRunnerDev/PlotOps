@@ -1,6 +1,39 @@
-import { describe, expectTypeOf, it } from "vitest";
+import { describe, expect, expectTypeOf, it } from "vitest";
 
-import { useRetryFocus } from "@/shared/lib/use-retry-focus";
+import {
+    resolveRetryFocusStep,
+    useRetryFocus,
+} from "@/shared/lib/use-retry-focus";
+
+// Where focus goes as the page's load view settles: a pure rule, so vitest
+// (node, no DOM) checks it without rendering. The hook only applies it.
+describe("resolveRetryFocusStep", () => {
+    it("waits while the page reloads after Retry, keeping the press", () => {
+        expect(resolveRetryFocusStep("loading", true)).toBe("wait");
+    });
+
+    it("gives focus back to Retry when the request fails again", () => {
+        expect(resolveRetryFocusStep("error", true)).toBe("retry");
+    });
+
+    it.each(["ready", "notFound", "boardNotFound"])(
+        "moves focus to the page's heading when Retry ends in %s",
+        (kind) => {
+            expect(resolveRetryFocusStep(kind, true)).toBe("heading");
+        }
+    );
+
+    it.each(["error", "ready"])(
+        "leaves focus alone on %s when Retry was not pressed",
+        (kind) => {
+            expect(resolveRetryFocusStep(kind, false)).toBe("stay");
+        }
+    );
+
+    it("waits on loading when Retry was not pressed", () => {
+        expect(resolveRetryFocusStep("loading", false)).toBe("wait");
+    });
+});
 
 // Type-level spec, checked by `npm run typecheck` (tsconfig.app.json covers
 // src tests); the hooks are never called, `expectTypeOf` is a no-op at runtime.

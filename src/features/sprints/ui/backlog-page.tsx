@@ -227,7 +227,8 @@ export function BacklogPage({ boardId, projectId }: BacklogPageProperties) {
             isError: Boolean(tasksApi.error),
         },
     });
-    const { markRetryPressed, retryReference } = useRetryFocus(load.kind);
+    const { headingReference, markRetryPressed, retryReference } =
+        useRetryFocus(load.kind);
     const { createDraft, moveTasks, moveTasksToSprint } = useSprintMutations(
         projectId,
         boardId
@@ -555,7 +556,11 @@ export function BacklogPage({ boardId, projectId }: BacklogPageProperties) {
                     style={{ animationDelay: "60ms" }}
                 >
                     <div className="flex min-w-0 flex-col gap-1">
-                        <h1 className="min-w-0 font-heading text-[clamp(1.75rem,1rem+2vw,2.5rem)] font-bold leading-tight tracking-[-0.03em] text-balance wrap-break-word">
+                        <h1
+                            className="min-w-0 font-heading text-[clamp(1.75rem,1rem+2vw,2.5rem)] font-bold leading-tight tracking-[-0.03em] text-balance wrap-break-word outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                            ref={headingReference}
+                            tabIndex={-1}
+                        >
                             {t("sprints.backlogTitle")}
                         </h1>
                         {load.kind === "ready" ? (

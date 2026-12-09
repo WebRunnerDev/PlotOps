@@ -1,6 +1,6 @@
 import { Link, useNavigate } from "@tanstack/react-router";
 import { ArrowRight } from "lucide-react";
-import { type ReactNode, useMemo, useState } from "react";
+import { type ReactNode, type Ref, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import type { Task } from "@/entities/task";
@@ -125,12 +125,14 @@ export function SprintsPage({
                       isError: Boolean(tasksApi.error),
                   },
               });
-    const { markRetryPressed, retryReference } = useRetryFocus(load.kind);
+    const { headingReference, markRetryPressed, retryReference } =
+        useRetryFocus(load.kind);
 
     const header = (
         <SprintsPageHeader
             boardId={boardId}
             canManage={canManage}
+            headingReference={headingReference}
             project={project}
             projectId={projectId}
             subtitle={view === "flow" ? undefined : t("sprintsPage.subtitle")}
@@ -287,6 +289,7 @@ export function SprintsPageHeader({
     boardId,
     canManage,
     children,
+    headingReference,
     project,
     projectId,
     subtitle,
@@ -295,6 +298,8 @@ export function SprintsPageHeader({
     boardId: string;
     canManage: boolean;
     children?: ReactNode;
+    /** Focus target after a successful Retry (`useRetryFocus`). */
+    headingReference?: Ref<HTMLHeadingElement>;
     project: ReturnType<typeof useProject>["data"];
     projectId: string;
     subtitle?: string;
@@ -314,7 +319,11 @@ export function SprintsPageHeader({
                 }
             />
             <div className="flex min-w-0 flex-col gap-1.5">
-                <h1 className="min-w-0 font-heading text-[clamp(1.75rem,1rem+2vw,2.5rem)] font-bold leading-tight tracking-[-0.03em] text-balance wrap-break-word">
+                <h1
+                    className="min-w-0 font-heading text-[clamp(1.75rem,1rem+2vw,2.5rem)] font-bold leading-tight tracking-[-0.03em] text-balance wrap-break-word outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    ref={headingReference}
+                    tabIndex={-1}
+                >
                     {title}
                 </h1>
                 {subtitle ? (
