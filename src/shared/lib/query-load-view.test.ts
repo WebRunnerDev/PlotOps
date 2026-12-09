@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import {
     isBlockingQueryFailure,
+    isWaitingQuery,
     resolveQueryLoadView,
 } from "@/shared/lib/query-load-view";
 
@@ -21,6 +22,20 @@ describe("isBlockingQueryFailure", () => {
         ["the query has neither data nor an error", waiting],
     ])("does not block when %s", (_case, query) => {
         expect(isBlockingQueryFailure(query)).toBe(false);
+    });
+});
+
+describe("isWaitingQuery", () => {
+    it("waits while the query has neither data nor an error (as when paused offline)", () => {
+        expect(isWaitingQuery(waiting)).toBe(true);
+    });
+
+    it.each([
+        ["the query failed with no data", failed],
+        ["a refetch failed over cached data", failedRefetch],
+        ["the query has data and no error", loaded],
+    ])("does not wait when %s", (_case, query) => {
+        expect(isWaitingQuery(query)).toBe(false);
     });
 });
 

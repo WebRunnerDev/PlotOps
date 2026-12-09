@@ -24,6 +24,11 @@ export function isBlockingQueryFailure(query: QueryLoad): boolean {
     return query.isError && !query.hasData;
 }
 
+/** Neither data nor an error yet (also a fetch paused offline): still loading. */
+export function isWaitingQuery(query: QueryLoad): boolean {
+    return !query.hasData && !query.isError;
+}
+
 /**
  * Any query failed with no data → `error` with those queries (in the order
  * given), else any still waiting → `loading`, else `ready`.
@@ -36,8 +41,6 @@ export function resolveQueryLoadView<TName extends string>(
         isBlockingQueryFailure(queries[name])
     );
     if (failed.length > 0) return { failed, kind: "error" };
-    const waiting = names.some(
-        (name) => !queries[name].hasData && !queries[name].isError
-    );
+    const waiting = names.some((name) => isWaitingQuery(queries[name]));
     return waiting ? { kind: "loading" } : { kind: "ready" };
 }
