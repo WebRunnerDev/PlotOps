@@ -195,6 +195,8 @@ export function useBoardColumns(projectId: string, boardId: string) {
         },
         error: columnsQuery.error ?? null,
         isLoading: columnsQuery.isLoading,
+        /** Retry after a load error. */
+        refetch: columnsQuery.refetch,
         renameColumn: async (columnId: string, name: string) => {
             const trimmed = name.trim();
             if (!trimmed) return false;

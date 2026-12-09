@@ -10,6 +10,7 @@ import { useBoardColumns } from "@/features/boards";
 import { useProject, useProjectAccess } from "@/features/projects";
 import { todayIsoDate } from "@/features/sprints/api/sprints-api";
 import { formatSprintDateRange } from "@/features/sprints/model/format-sprint-dates";
+import { resolveSprintReportView } from "@/features/sprints/model/resolve-sprint-report-view";
 import {
     useBoardSprints,
     useSprintMutations,
@@ -59,8 +60,8 @@ export function SprintReportPage({
     const columnsApi = useBoardColumns(projectId, boardId);
     const tasksApi = useBoardTasks(projectId, boardId);
     const selectTask = useTasksUiStore((state) => state.selectTask);
-    const { data: sprintsData, isLoading: sprintsLoading } =
-        useBoardSprints(boardId);
+    const sprintsQuery = useBoardSprints(boardId);
+    const sprintsData = sprintsQuery.data;
     const { removePast } = useSprintMutations(projectId, boardId);
     const [closeOpen, setCloseOpen] = useState(false);
     const [deleteOpen, setDeleteOpen] = useState(false);
@@ -87,7 +88,23 @@ export function SprintReportPage({
         </Link>
     );
 
-    if (sprintsLoading || columnsApi.isLoading || tasksApi.isLoading) {
+    const view = resolveSprintReportView({
+        columns: {
+            hasData: columnsApi.columnsReady,
+            isError: Boolean(columnsApi.error),
+        },
+        sprintFound: sprint !== undefined,
+        sprints: {
+            hasData: sprintsData !== undefined,
+            isError: sprintsQuery.isError,
+        },
+        tasks: {
+            hasData: tasksApi.tasksReady,
+            isError: Boolean(tasksApi.error),
+        },
+    });
+
+    if (view.kind === "loading") {
         return (
             <SprintsPageFrame>
                 {backLink}
@@ -98,7 +115,37 @@ export function SprintReportPage({
         );
     }
 
-    if (!sprint) {
+    if (view.kind === "error") {
+        const refetchers = {
+            columns: columnsApi.refetch,
+            sprints: sprintsQuery.refetch,
+            tasks: tasksApi.refetch,
+        };
+        return (
+            <SprintsPageFrame>
+                {backLink}
+                <Alert variant="destructive">
+                    <AlertDescription>
+                        {t("sprintsPage.reportLoadFailed")}
+                    </AlertDescription>
+                </Alert>
+                <Button
+                    className="self-start"
+                    onClick={() => {
+                        for (const name of view.failed) {
+                            void refetchers[name]();
+                        }
+                    }}
+                    type="button"
+                    variant="outline"
+                >
+                    {t("sprints.retry")}
+                </Button>
+            </SprintsPageFrame>
+        );
+    }
+
+    if (view.kind === "notFound" || !sprint) {
         return (
             <SprintsPageFrame>
                 {backLink}

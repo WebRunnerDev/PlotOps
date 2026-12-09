@@ -1496,6 +1496,7 @@
         "columnCompleted": "Выполнено",
         "columnCompletion": "Выполнение",
         "backToSprints": "Все спринты",
+        "reportLoadFailed": "Не удалось загрузить отчёт спринта.",
         "sprintNotFound": "Спринт не найден. Возможно, его удалили.",
         "draftNoReport": "Спринт ещё не начат. Отчёт появится после старта.",
         "tabsLabel": "Разделы страницы спринтов",

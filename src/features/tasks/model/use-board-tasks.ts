@@ -1121,6 +1121,8 @@ export function useBoardTasks(projectId: string, boardId: string) {
             });
         },
         projectId,
+        /** Retry after a load error. */
+        refetch: tasksQuery.refetch,
         reorderTaskWithin: (
             activeId: string,
             overId: string,
