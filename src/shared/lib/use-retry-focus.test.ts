@@ -8,30 +8,56 @@ import {
 // Where focus goes as the page's load view settles: a pure rule, so vitest
 // (node, no DOM) checks it without rendering. The hook only applies it.
 describe("resolveRetryFocusStep", () => {
+    const lost = { focusLost: true, retryPressed: true };
+
     it("waits while the page reloads after Retry, keeping the press", () => {
-        expect(resolveRetryFocusStep("loading", true)).toBe("wait");
+        expect(resolveRetryFocusStep("loading", lost)).toBe("wait");
     });
 
     it("gives focus back to Retry when the request fails again", () => {
-        expect(resolveRetryFocusStep("error", true)).toBe("retry");
+        expect(resolveRetryFocusStep("error", lost)).toBe("retry");
     });
 
     it.each(["ready", "notFound", "boardNotFound"])(
-        "moves focus to the page's heading when Retry ends in %s",
+        "picks the heading step when Retry ends in %s",
         (kind) => {
-            expect(resolveRetryFocusStep(kind, true)).toBe("heading");
+            expect(resolveRetryFocusStep(kind, lost)).toBe("heading");
+        }
+    );
+
+    // While the page reloads its other controls stay live (the Backlog's new
+    // Draft form, toolbar, Board switcher): focus the user put there stays.
+    it.each(["error", "ready", "notFound"])(
+        "leaves focus alone on %s after Retry when focus was not lost",
+        (kind) => {
+            expect(
+                resolveRetryFocusStep(kind, {
+                    focusLost: false,
+                    retryPressed: true,
+                })
+            ).toBe("stay");
         }
     );
 
     it.each(["error", "ready"])(
         "leaves focus alone on %s when Retry was not pressed",
         (kind) => {
-            expect(resolveRetryFocusStep(kind, false)).toBe("stay");
+            expect(
+                resolveRetryFocusStep(kind, {
+                    focusLost: true,
+                    retryPressed: false,
+                })
+            ).toBe("stay");
         }
     );
 
     it("waits on loading when Retry was not pressed", () => {
-        expect(resolveRetryFocusStep("loading", false)).toBe("wait");
+        expect(
+            resolveRetryFocusStep("loading", {
+                focusLost: true,
+                retryPressed: false,
+            })
+        ).toBe("wait");
     });
 });
 
