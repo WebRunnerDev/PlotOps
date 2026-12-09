@@ -1053,30 +1053,24 @@ export function useBoardTasks(projectId: string, boardId: string) {
             }
 
             const sourceColumns = snapshot?.columns ?? [];
-            const targetColumnsQuery = boardColumnsQuery(
+            const targetColumnsKey = boardColumnsQuery(
                 boardsProvider,
                 projectId,
                 targetBoardId
-            );
-            let targetColumns = queryClient.getQueryData(
-                targetColumnsQuery.queryKey
-            );
-            // Cached columns are used even when stale; missing or empty ones
-            // are always loaded, whatever the default `staleTime`.
+            ).queryKey;
+            let targetColumns = queryClient.getQueryData(targetColumnsKey);
+            // Missing columns come from the provider itself, not
+            // `fetchQuery`: offline its retryer would hold the move until
+            // reconnect (see `loadMoveTargetColumns`).
             if (!targetColumns || targetColumns.length === 0) {
-                targetColumns = await queryClient.fetchQuery({
-                    ...targetColumnsQuery,
-                    staleTime: 0,
-                });
+                targetColumns =
+                    await boardsProvider.fetchBoardColumns(targetBoardId);
             }
-            if (targetColumns.length === 0) {
+            if (!targetColumns || targetColumns.length === 0) {
                 throw new Error("Target board has no columns");
             }
 
-            queryClient.setQueryData(
-                targetColumnsQuery.queryKey,
-                targetColumns
-            );
+            queryClient.setQueryData(targetColumnsKey, targetColumns);
 
             const parentGateTasks = collectParentGateTasks(
                 queryClient,

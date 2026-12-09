@@ -33,7 +33,6 @@ import {
 } from "@/entities/task";
 import {
     type BoardColumn,
-    boardColumnsQuery,
     useBoardColumns,
     useProjectBoards,
 } from "@/features/boards";
@@ -89,6 +88,7 @@ import {
     TASK_PRIORITIES,
     TASK_TITLE_MAX_LENGTH,
 } from "@/features/tasks/model/constants";
+import { loadMoveTargetColumns } from "@/features/tasks/model/load-move-target-columns";
 import { resolveTaskSwapAnimation } from "@/features/tasks/model/resolve-task-swap-animation";
 import { useTaskDrawerPreferencesStore } from "@/features/tasks/model/task-drawer-preferences-store";
 import { useTaskSprintsPort } from "@/features/tasks/model/task-sprints-port";
@@ -793,16 +793,12 @@ export function TaskDrawer({
 
         setIsLoadingMoveColumns(true);
         try {
-            // Always loads fresh columns (the cache may be up to `staleTime`
-            // old) and stores them under the Board's columns key.
-            const targetColumns = await queryClient.fetchQuery({
-                ...boardColumnsQuery(
-                    resolveBoardsProvider(isGuestSessionActive),
-                    projectId,
-                    targetBoardId
-                ),
-                staleTime: 0,
-            });
+            const targetColumns = await loadMoveTargetColumns(
+                queryClient,
+                resolveBoardsProvider(isGuestSessionActive),
+                projectId,
+                targetBoardId
+            );
             if (targetColumns.length === 0) {
                 toast.error(t("boards.taskMoveFailed"));
                 return;
