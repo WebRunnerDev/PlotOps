@@ -1,6 +1,7 @@
 import { expect, test } from "@playwright/test";
 
 import {
+    boardCard,
     collectPageErrors,
     enterGuestDemo,
     goToNotificationsFromBell,
@@ -16,9 +17,7 @@ test.describe("Guest Watch e2e helpers", () => {
 
         await enterGuestDemo(page);
 
-        await expect(
-            page.getByRole("button", { name: GUEST_SEEDED_TASK_KEY })
-        ).toBeVisible();
+        await expect(boardCard(page, GUEST_SEEDED_TASK_KEY)).toBeVisible();
         await expect(page.getByText("Seed demo kanban cards")).toBeVisible();
         expect(errors).toEqual([]);
     });

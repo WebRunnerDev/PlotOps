@@ -1,6 +1,6 @@
 import { expect, type Page, type Route, test } from "@playwright/test";
 
-import { enterGuestDemo } from "./helpers/guest-watch";
+import { boardCard, enterGuestDemo } from "./helpers/guest-watch";
 
 const EDITOR_CHUNK = /\/assets\/rich-text-editor-[^/]+\.js$/;
 const DIFF_CHUNK = /\/assets\/pr-diff-dialog-[^/]+\.js$/;
@@ -9,7 +9,7 @@ const CICD_CHUNK = /\/assets\/ci-cd-[^/]+\.js$/;
 const CHUNK_FAILED_TEXT = "Couldn't load this part of PlotOps";
 
 async function openTask(page: Page, taskKey: string) {
-    await page.getByRole("button", { exact: true, name: taskKey }).click();
+    await boardCard(page, taskKey).click();
     await expect(page.getByTestId("task-github-panel")).toBeVisible({
         timeout: 30_000,
     });

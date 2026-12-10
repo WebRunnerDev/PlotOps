@@ -1,10 +1,14 @@
 import { expect, type Page, test } from "@playwright/test";
 
-import { collectPageErrors, enterGuestDemo } from "./helpers/guest-watch";
+import {
+    boardCard,
+    collectPageErrors,
+    enterGuestDemo,
+} from "./helpers/guest-watch";
 
 /** Open a Task drawer from its Board card and return the GitHub block. */
 async function openGithubPanel(page: Page, taskKey: string) {
-    await page.getByRole("button", { exact: true, name: taskKey }).click();
+    await boardCard(page, taskKey).click();
     const panel = page.getByTestId("task-github-panel");
     await expect(panel).toBeVisible({ timeout: 30_000 });
     return panel;
