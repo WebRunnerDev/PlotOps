@@ -44,6 +44,8 @@ describe("app language follows the browser", () => {
     });
 
     it("a regional English browser gets English text and English dates", async () => {
+        // Runs after the case above: the module cache hands back the instance
+        // it booted, so this switches it with changeLanguage().
         const { default: i18n } = await import("./i18n");
         browserLanguages("en-US", "en");
         await i18n.changeLanguage();
