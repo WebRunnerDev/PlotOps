@@ -31,9 +31,10 @@ Single-context: root `CONTEXT.md` + `docs/adr/`. See `docs/agents/domain.md`.
 
 After a `/code-review` summary, check each finding against `docs/review-patterns.md`.
 Type already listed: count +1, add the PR and file to "Where". New type: new row, count 1.
-Type seen a second time: propose a rule in the review report: ESLint if mechanical (its
+Type seen a second time: write a rule and commit it with the fix: ESLint if mechanical (its
 message says what to do instead), else the header comment of the module it concerns; only a
-cross-cutting convention goes under "Code invariants" here. Add it only once the user approves.
+cross-cutting convention goes under "Code invariants" here. List it in the PR under
+«К сведению»; the user drops it at review if it is wrong.
 
 ### Releases
 

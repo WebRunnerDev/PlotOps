@@ -6,10 +6,10 @@ in `AGENTS.md`, "Review patterns").
 
 - **Finding matches a type**: count +1, add the PR and file to "Where".
 - **New type**: new row, count 1, status "watching".
-- **Second time**: the agent proposes a rule in the review report. Mechanical — into ESLint,
-  its message saying what to do instead; a convention for one module — that module's header
-  comment; only a cross-cutting convention — one line under "Code invariants" in `AGENTS.md`.
-  The rule goes in once a person approves it, then the status changes.
+- **Second time**: the agent writes a rule and commits it with the fix. Mechanical — into
+  ESLint, its message saying what to do instead; a convention for one module — that module's
+  header comment; only a cross-cutting convention — one line under "Code invariants" in
+  `AGENTS.md`. The status changes in the same commit; the PR lists the rule under «К сведению».
 
 Statuses: "watching", "rule in AGENTS.md", "ESLint rule", "rule in module header", "rejected: <reason>".
 
