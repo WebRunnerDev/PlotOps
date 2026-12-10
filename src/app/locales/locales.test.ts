@@ -1,3 +1,15 @@
+// Rule: RU plural forms of one key (`_one`, `_few`, `_many`, `_other`) differ
+// only in the counted words right after the number: the noun, or adjective +
+// noun («1 архивной задаче / 5 архивных задачах»). Everything else is the same
+// text in every form and reads right at 1, 21 and 5. A sentence where anything
+// else would have to agree with the number (a verb, a pronoun, «все» at 1) is
+// one RU string with the number after a label, with no RU plural keys (EN keeps
+// `_one`/`_other`): «Задач с этой меткой: {{count}}. При удалении метка будет
+// снята со всех.» The "words the RU forms of … alike" test enforces it.
+//
+// Rule: a guard that derives its expectations from another source lists the
+// shapes it parses and fails on any input it cannot classify, instead of
+// skipping it. Here: the plural shapes `cutAtNumber` lists.
 import { describe, expect, it } from "vitest";
 
 import { type Namespace, namespaces, resources } from "./resources";

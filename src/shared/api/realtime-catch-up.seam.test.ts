@@ -1,3 +1,7 @@
+// Rule: a guard that derives its expectations from another source lists the
+// shapes it parses and fails on any input it cannot classify, instead of
+// skipping it. Here: `.channel(` calls in the source, which must each be
+// matched by a `.subscribe(catchUpAfterReconnect(` call.
 import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
