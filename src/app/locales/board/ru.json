@@ -121,8 +121,7 @@
     "card": {
         "accessibleName": "{{key}}: {{title}}",
         "accessibleNamePriority": "Приоритет: {{priority}}",
-        "accessibleNameAssignee": "Исполнитель: {{name}}",
-        "accessibleNameUnassigned": "Не назначен"
+        "accessibleNameAssignee": "Исполнитель: {{name}}"
     },
     "prLink": "Pull request #{{number}} ({{state}})",
     "prTooltip": "PR #{{number}} · {{state}}",

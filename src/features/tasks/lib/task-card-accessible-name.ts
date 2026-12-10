@@ -23,7 +23,7 @@ export function taskCardAccessibleName(
     parts.push(
         task.assignee
             ? t("card.accessibleNameAssignee", { name: task.assignee.name })
-            : t("card.accessibleNameUnassigned")
+            : t("fields.memberNone")
     );
     return parts.join(", ");
 }

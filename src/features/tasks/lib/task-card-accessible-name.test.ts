@@ -32,12 +32,23 @@ describe("taskCardAccessibleName", () => {
         ).toBe("WEB-12: Fix login redirect, Assignee: Anna Petrova");
     });
 
-    it("says Unassigned when the card has no Assignee", () => {
-        expect(
-            taskCardAccessibleName({ ...task, assignee: undefined }, en)
-        ).toBe("WEB-12: Fix login redirect, Priority: High, Unassigned");
-        expect(
-            taskCardAccessibleName({ ...task, assignee: undefined }, ru)
-        ).toBe("WEB-12: Fix login redirect, Приоритет: Высокий, Не назначен");
-    });
+    it.each([
+        {
+            language: "English",
+            name: "WEB-12: Fix login redirect, Priority: High, Unassigned",
+            t: en,
+        },
+        {
+            language: "Russian",
+            name: "WEB-12: Fix login redirect, Приоритет: Высокий, Не назначен",
+            t: ru,
+        },
+    ])(
+        "says Unassigned in $language when the card has no Assignee",
+        ({ name, t }) => {
+            expect(
+                taskCardAccessibleName({ ...task, assignee: undefined }, t)
+            ).toBe(name);
+        }
+    );
 });
