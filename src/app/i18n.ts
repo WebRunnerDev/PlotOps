@@ -19,6 +19,20 @@ i18n.use(LanguageDetector)
     .init({
         debug: false,
         defaultNS: "common",
+        // The detector's default order ends with `htmlTag`, and index.html
+        // ships `<html lang="ru">`. With `supportedLngs`, i18next takes the
+        // first exact match among all the codes before it tries `en-US` as
+        // `en`, so that "ru" beat an `en-US` browser. `<html lang>` is our
+        // output (syncDocumentLanguage), never an input.
+        detection: {
+            order: [
+                "querystring",
+                "cookie",
+                "localStorage",
+                "sessionStorage",
+                "navigator",
+            ],
+        },
         fallbackLng: FALLBACK_APP_LOCALE,
         interpolation: {
             escapeValue: false,

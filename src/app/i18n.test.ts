@@ -15,9 +15,16 @@ function browserLanguages(...languages: string[]) {
  */
 describe("app language follows the browser", () => {
     beforeAll(() => {
+        // index.html ships `<html lang="ru">`, and the language detector can
+        // read that attribute: a browser language must win over it.
         vi.stubGlobal("document", {
             cookie: "",
-            documentElement: { lang: "" },
+            documentElement: {
+                getAttribute(name: string) {
+                    return name === "lang" ? this.lang : undefined;
+                },
+                lang: "ru",
+            },
         });
         browserLanguages("de-DE", "de");
     });
@@ -47,7 +54,9 @@ describe("app language follows the browser", () => {
         // Runs after the case above: the module cache hands back the instance
         // it booted, so this switches it with changeLanguage().
         const { default: i18n } = await import("./i18n");
-        browserLanguages("en-US", "en");
+        // Only the regional code, as Playwright's `locale: "en-US"` gives: no
+        // bare "en" in the list for an exact match to find.
+        browserLanguages("en-US");
         await i18n.changeLanguage();
 
         expect(i18n.t("common:back")).toBe("Back");
