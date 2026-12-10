@@ -1,3 +1,5 @@
+import type { KeyboardEventHandler } from "react";
+
 import {
     Ban,
     Calendar,
@@ -25,6 +27,7 @@ import {
     formatDeadline,
     isDeadlineOverdue,
 } from "@/features/tasks/lib/format-deadline";
+import { taskCardAccessibleName } from "@/features/tasks/lib/task-card-accessible-name";
 import {
     type TaskPrBadge,
     taskPrBadge,
@@ -66,9 +69,21 @@ const PR_STATE_ICON: Record<TaskPullRequest["state"], LucideIcon> = {
     open: GitPullRequest,
 };
 
+type TaskCardOpen = {
+    onKeyDown: KeyboardEventHandler<HTMLButtonElement>;
+};
+
 type TaskCardProperties = {
     epic?: TaskCardEpic;
     labels: ProjectLabel[];
+    /**
+     * The card's open control: its title becomes a button named with the
+     * key, title, Priority and Assignee. A click on it bubbles to the card,
+     * which opens the Task; keys open through `onKeyDown`. The checkbox and
+     * PR link stay siblings of this button, never inside it. Leave it out
+     * where the card is only a picture (the drag overlay).
+     */
+    open?: TaskCardOpen;
     selection?: TaskCardSelection;
     sprintBadge?: string;
     subtaskProgress?: SubtaskProgress;
@@ -86,6 +101,7 @@ type TaskCardSelection = {
 export function TaskCard({
     epic,
     labels,
+    open,
     selection,
     sprintBadge,
     subtaskProgress,
@@ -270,8 +286,23 @@ export function TaskCard({
                     ) : undefined}
                 </div>
 
-                <CardTitle className="line-clamp-3 text-ui font-semibold leading-snug text-foreground">
-                    {task.title}
+                <CardTitle className="text-ui font-semibold leading-snug text-foreground">
+                    {open ? (
+                        // No onClick: the click bubbles to the card, which
+                        // opens the Task or toggles selection and skips the
+                        // click that ends a drag.
+                        <button
+                            aria-label={taskCardAccessibleName(task, t)}
+                            className="block w-full cursor-[inherit] text-left outline-none"
+                            data-task-card-open=""
+                            onKeyDown={open.onKeyDown}
+                            type="button"
+                        >
+                            <span className="line-clamp-3">{task.title}</span>
+                        </button>
+                    ) : (
+                        <span className="line-clamp-3">{task.title}</span>
+                    )}
                 </CardTitle>
 
                 {task.branchName ? (

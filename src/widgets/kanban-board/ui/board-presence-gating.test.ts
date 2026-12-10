@@ -24,11 +24,17 @@ describe("Board page presence seam", () => {
 describe("Task card keyboard open seam", () => {
     it("exposes a keyboard-activatable open control", () => {
         const card = readUi("draggable-task-card.tsx");
+        const taskCard = readFileSync(
+            path.join(dirname, "../../../features/tasks/ui/task-card.tsx"),
+            "utf8"
+        );
 
         expect(card).toMatch(/shouldOpenTaskFromKeyboard/);
-        expect(card).toMatch(/role=["']button["']/);
-        expect(card).toMatch(/tabIndex=\{0\}/);
-        expect(card).toMatch(/onKeyDown/);
-        expect(card).toMatch(/focus-visible:ring-2/);
+        expect(card).toMatch(/open=\{\{ onKeyDown: onOpenKeyDown \}\}/);
+        expect(card).toMatch(/focus-visible\]:ring-2/);
+        // The card around the open button is no button: its checkbox would
+        // be a control inside a control.
+        expect(card).not.toMatch(/role=["']button["']/);
+        expect(taskCard).toMatch(/<button[^>]*onKeyDown=\{open\.onKeyDown\}/);
     });
 });
