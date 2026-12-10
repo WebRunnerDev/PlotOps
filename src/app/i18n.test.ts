@@ -38,6 +38,7 @@ describe("app language follows the browser", () => {
                 DECEMBER_10
             )
         ).toBe("декабрь");
+        expect(i18n.language).toBe("ru");
         expect(appLocale()).toBe("ru");
         expect(document.documentElement.lang).toBe("ru");
     });
@@ -51,6 +52,7 @@ describe("app language follows the browser", () => {
         expect(format(DECEMBER_10, "d MMMM", { locale: appDateLocale() })).toBe(
             "10 December"
         );
+        expect(i18n.language).toBe("en");
         expect(appLocale()).toBe("en");
         expect(document.documentElement.lang).toBe("en");
     });
