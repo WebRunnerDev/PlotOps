@@ -454,7 +454,8 @@ function SprintReportStats({
                                     unit: t(
                                         metric === "points"
                                             ? "sprints.unitPoints"
-                                            : "sprints.unitTasks"
+                                            : "sprints.unitTasks",
+                                        { count: scopeValue }
                                     ),
                                 }
                             )}

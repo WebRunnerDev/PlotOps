@@ -497,7 +497,7 @@ describe("RU plural forms at runtime", () => {
         expect(
             ru("sprints.sizeWithPoints", {
                 count: 3,
-                points: ru("estimate.points", { count: 8 }),
+                pointsText: ru("sprints.reportPointsValue", { count: 8 }),
             })
         ).toBe("8 баллов · 3 задачи");
         expect(

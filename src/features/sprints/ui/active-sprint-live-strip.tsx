@@ -166,10 +166,12 @@ function WorkProgress({
     const behind =
         timePercent !== null &&
         (timeline.phase === "overdue" || timePercent - workPercent >= 20);
+    const scope = measureValue(progress.scope, progress.metric);
     const unit = t(
         progress.metric === "points"
             ? "sprints.unitPoints"
-            : "sprints.unitTasks"
+            : "sprints.unitTasks",
+        { count: scope }
     );
 
     return (
@@ -206,7 +208,7 @@ function WorkProgress({
                     </span>{" "}
                     {t("sprints.liveProgressDone", {
                         done: measureValue(progress.done, progress.metric),
-                        scope: measureValue(progress.scope, progress.metric),
+                        scope,
                         unit,
                     })}
                 </span>

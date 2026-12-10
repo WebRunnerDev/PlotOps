@@ -376,8 +376,12 @@ function ActiveSprintHealthCard({
         timeline.progress01 === null
             ? null
             : Math.round(timeline.progress01 * 100);
+    const scope = measureValue(summary.scope, summary.metric);
     const unit = t(
-        summary.metric === "points" ? "sprints.unitPoints" : "sprints.unitTasks"
+        summary.metric === "points"
+            ? "sprints.unitPoints"
+            : "sprints.unitTasks",
+        { count: scope }
     );
     const behind =
         timePercent !== null &&
@@ -466,7 +470,7 @@ function ActiveSprintHealthCard({
                     tone={behind ? "warning" : "primary"}
                     value={t("sprintsPage.workDoneValue", {
                         done: measureValue(summary.done, summary.metric),
-                        scope: measureValue(summary.scope, summary.metric),
+                        scope,
                         unit,
                     })}
                 />
@@ -490,7 +494,17 @@ function ActiveSprintHealthCard({
                         {t("sprints.reportStatRemaining")}
                     </dt>
                     <dd className="tabular-nums">
-                        {measureValue(summary.remaining, summary.metric)} {unit}
+                        {t(
+                            summary.metric === "points"
+                                ? "sprints.reportPointsValue"
+                                : "sprints.reportTasksValue",
+                            {
+                                count: measureValue(
+                                    summary.remaining,
+                                    summary.metric
+                                ),
+                            }
+                        )}
                     </dd>
                 </div>
                 <div className="flex gap-1.5">

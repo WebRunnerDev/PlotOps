@@ -1,0 +1,9 @@
+{
+    "changes": [
+        {
+            "kind": "fixed",
+            "en": "Sprint sizes, velocity and Sprint progress now agree with the number: “1 pt · 3 tasks”, “1 task / sprint” and “0 of 1 task” instead of “1 pts” and “1 tasks”.",
+            "ru": "Размер, скорость и прогресс спринта и баллы эпика теперь пишут «балл» и согласуют слово с числом: «8 баллов · 3 задачи», «1 балл / спринт», «0 из 1 задачи», «Баллы 8/13» вместо «pts», «SP» и «1 задач»."
+        }
+    ]
+}
