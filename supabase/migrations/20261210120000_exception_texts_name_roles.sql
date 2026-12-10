@@ -11,8 +11,9 @@
 --    Apart from (2)-(4), only the texts change: every body below is the
 --    latest definition (pg_get_functiondef after all earlier migrations), so
 --    no earlier fix is rolled back. pg_get_functiondef omits SECURITY INVOKER,
---    the default, so it is written back wherever the earlier source stated
---    it. create or replace keeps grants and comments.
+--    the default, so every function here states its mode
+--    (scripts/function-security-check.test.ts). create or replace keeps
+--    grants and comments.
 --
 -- 2. create_task with parent_id creates a Subtask, so it asks for the right to
 --    create Subtasks (can_edit_tasks, Contributor+, as create_subtask) instead
@@ -1065,6 +1066,7 @@ $function$;
 CREATE OR REPLACE FUNCTION public.create_board_with_columns(p_project_id uuid, p_name text, p_base_branch text, p_is_development boolean DEFAULT true)
  RETURNS public.boards
  LANGUAGE plpgsql
+ SECURITY INVOKER
  SET search_path TO ''
 AS $function$
 declare
@@ -2261,6 +2263,7 @@ $function$;
 CREATE OR REPLACE FUNCTION public.replace_task_labels(p_task_id uuid, p_label_ids uuid[])
  RETURNS void
  LANGUAGE plpgsql
+ SECURITY INVOKER
  SET search_path TO ''
 AS $function$
 declare
@@ -2923,6 +2926,7 @@ $function$;
 CREATE OR REPLACE FUNCTION public.update_task_details(p_task_id uuid, p_patch jsonb DEFAULT '{}'::jsonb, p_label_ids uuid[] DEFAULT NULL::uuid[])
  RETURNS void
  LANGUAGE plpgsql
+ SECURITY INVOKER
  SET search_path TO ''
 AS $function$
 declare
