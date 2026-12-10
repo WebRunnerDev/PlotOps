@@ -839,8 +839,6 @@
         "loadFailed": "Could not load labels",
         "usageLoadFailed": "Could not load which tasks use these labels. Retry before deleting or moving a label.",
         "retry": "Retry",
-        "usage_one": "{{count}} task",
-        "usage_other": "{{count}} tasks",
         "changeColor": "Change color",
         "customColor": "Custom color",
         "customColorHex": "Hex color value",

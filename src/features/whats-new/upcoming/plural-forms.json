@@ -2,8 +2,8 @@
     "changes": [
         {
             "kind": "fixed",
-            "en": "Counts of Tasks, Sprints, files and checks now agree with the number: “1 task”, “2 tasks” instead of “task(s)”.",
-            "ru": "Числа задач, спринтов, файлов и проверок теперь согласованы со словом после них: «1 задача», «3 задачи», «5 задач» вместо «задач(и)», а оценки показаны в очках: «1 очко», «3 очка», «8 очков» вместо «pts»."
+            "en": "Counts of Tasks, Sprints, files and checks, and the points of a Task estimate, now agree with the number: “1 task”, “2 tasks”, “1 pt” instead of “task(s)” and “1 pts”.",
+            "ru": "Числа задач, спринтов, файлов и проверок теперь согласованы со словом после них: «1 задача», «3 задачи», «5 задач» вместо «задач(и)», а оценка задачи и итог отчёта по спринту показаны в очках: «1 очко», «3 очка», «8 очков» вместо «pts»."
         }
     ]
 }

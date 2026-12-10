@@ -13,12 +13,10 @@ import { localeTranslator } from "./test-translator";
  */
 
 type Bundle = Record<string, unknown>;
-type Language = "en" | "ru";
+type Language = Parameters<typeof localeTranslator>[0];
 type PluralGroup = { keys: string[]; values: string[] };
 
 const PLURAL_SUFFIX = /_(?:zero|one|two|few|many|other)$/;
-const RU_FORMS = ["_one", "_few", "_many", "_other"];
-const EN_FORMS = ["_one", "_other"];
 const VARIABLE = /\{\{\s*([\w.]+)\s*(?:,[^}]*)?\}\}/g;
 /** "task(s)", "задач(и)": a plural spelled out instead of picked by count. */
 const HEDGED_PLURAL = /\p{L}\((?:s|es|и|ы)\)/u;
@@ -26,6 +24,13 @@ const HEDGED_PLURAL = /\p{L}\((?:s|es|и|ы)\)/u;
 const LABELLED_COUNT = /[:—]\s*\{\{count\}\}/;
 /** "Удалить {{count}} задач": the word after a number must agree with it; «из» always does. */
 const COUNT_BEFORE_WORD = /\{\{count\}\}\s+(?!из\s)[а-яё]/iu;
+/**
+ * "Восстановить её", "снят с этой задачи": a word that points at one thing.
+ * RU picks `_one` for 21, 31, …, so such a word is wrong there; name the
+ * thing instead, or use a plural ("с этих задач").
+ */
+const SINGULAR_REFERENCE =
+    /(?<!\p{L})(?:он|она|оно|его|него|её|неё|ее|нее|ему|нему|ей|ней|ею|нею|эт(?:от|а|о|у|ой|ого|ом|ому)\s+(?:задач|подзадач|значени)\p{L}*)(?!\p{L})/iu;
 
 /** Each plural base with the strings of all its forms; a plain key is its own base. */
 function byBase(lng: Language, ns: Namespace): Map<string, PluralGroup> {
@@ -40,12 +45,29 @@ function byBase(lng: Language, ns: Namespace): Map<string, PluralGroup> {
     return out;
 }
 
+/**
+ * The EN key a RU key translates: the same key, else EN `_other` for
+ * `_few`/`_many`/`_other` (EN `_one` may drop the count: "Create Project"),
+ * else the plain key when only RU is plural.
+ */
+function enCounterpart(
+    ruKey: string,
+    en: Map<string, string[]>
+): string | undefined {
+    const base = pluralBase(ruKey);
+    const candidates = ruKey.endsWith("_one")
+        ? [ruKey, base]
+        : [ruKey, `${base}_other`, base];
+    return candidates.find((key) => en.has(key));
+}
+
 function isPlural(group: PluralGroup): boolean {
     return group.keys.some((key) => PLURAL_SUFFIX.test(key));
 }
 
 /** Plural bases missing a form the language needs, as `ns:base_form`. */
-function missingForms(lng: Language, forms: string[]): string[] {
+function missingForms(lng: Language): string[] {
+    const forms = pluralForms(lng);
     return namespaces.flatMap((ns) =>
         [...byBase(lng, ns)]
             .filter(([, group]) => isPlural(group))
@@ -69,6 +91,13 @@ function onlyIn(lng: Language, other: Language): string[] {
 
 function pluralBase(key: string): string {
     return key.replace(PLURAL_SUFFIX, "");
+}
+
+/** The plural suffixes i18next picks from for `lng`: `_one`, `_few`, … */
+function pluralForms(lng: Language): string[] {
+    return new Intl.PluralRules(lng)
+        .resolvedOptions()
+        .pluralCategories.map((category) => `_${category}`);
 }
 
 /** Every translated string, by dotted key. An array is one entry. */
@@ -108,24 +137,32 @@ describe("locales", () => {
     });
 
     it("gives every RU plural the _one, _few, _many and _other forms", () => {
-        expect(missingForms("ru", RU_FORMS)).toEqual([]);
+        expect(missingForms("ru")).toEqual([]);
     });
 
     it("gives every EN plural the _one and _other forms", () => {
-        expect(missingForms("en", EN_FORMS)).toEqual([]);
+        expect(missingForms("en")).toEqual([]);
     });
 
-    it("uses the same {{variables}} in EN and RU", () => {
+    it("uses the same {{variables}} in each RU form as in its EN form", () => {
         const mismatches = namespaces.flatMap((ns) => {
-            const ru = byBase("ru", ns);
-            return [...byBase("en", ns)].flatMap(([base, en]) => {
-                const ruGroup = ru.get(base);
-                if (!ruGroup) return [];
-                const enVariables = variables(en.values);
-                const ruVariables = variables(ruGroup.values);
+            const en = strings(resources.en[ns]);
+            return [...strings(resources.ru[ns])].flatMap(([key, ru]) => {
+                const enKey = enCounterpart(key, en);
+                if (!enKey) return [];
+                const enValues = en.get(enKey) ?? [];
+                // RU `_one` also says 21, 31, …, so it names the count even
+                // where EN `_one` ("its reply") leaves it out.
+                const ruOneCount =
+                    key.endsWith("_one") &&
+                    ru.some((value) => value.includes("{{count}}"));
+                const enVariables = variables(
+                    ruOneCount ? [...enValues, "{{count}}"] : enValues
+                );
+                const ruVariables = variables(ru);
                 return enVariables === ruVariables
                     ? []
-                    : [`${ns}:${base} EN {${enVariables}} RU {${ruVariables}}`];
+                    : [`${ns}:${key} EN {${enVariables}} RU {${ruVariables}}`];
             });
         });
         expect(mismatches).toEqual([]);
@@ -177,11 +214,32 @@ describe("locales", () => {
 describe("RU plural forms at runtime", () => {
     const ru = localeTranslator("ru", "board");
 
+    it("words every _one form so it also fits 21, which takes _one too", () => {
+        const misfits = namespaces.flatMap((ns) => {
+            const t = localeTranslator("ru", ns);
+            return [...strings(resources.ru[ns])]
+                .filter(([key]) => key.endsWith("_one"))
+                .map(([key]) => t(pluralBase(key), { count: 21 }))
+                .filter((text) => SINGULAR_REFERENCE.test(text))
+                .map((text) => `${ns}: ${text}`);
+        });
+        expect(misfits).toEqual([]);
+    });
+
     it("agrees the word for Tasks with the count", () => {
         expect(ru("selection.dragCount", { count: 1 })).toBe("1 задача");
         expect(ru("selection.dragCount", { count: 3 })).toBe("3 задачи");
         expect(ru("selection.dragCount", { count: 5 })).toBe("5 задач");
         expect(ru("selection.dragCount", { count: 21 })).toBe("21 задача");
+    });
+
+    it("selects all matching Tasks in the same words at 21 as at 22", () => {
+        expect(ru("sprints.selectAllMatching", { count: 21 })).toBe(
+            "Выбрать все 21 задачу в этой секции"
+        );
+        expect(ru("sprints.selectAllMatching", { count: 22 })).toBe(
+            "Выбрать все 22 задачи в этой секции"
+        );
     });
 
     it("agrees the word for story points with the estimate", () => {
