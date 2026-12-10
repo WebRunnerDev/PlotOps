@@ -259,7 +259,7 @@
         "refusedTasksAndMore": "{{reason}}: {{keys}} и ещё {{more}}",
         "hideToggle": "Скрыть подзадачи",
         "showToggle": "Показать подзадачи",
-        "progressBadge": "Сделано {{done}}/{{total}}"
+        "progressBadge": "Готово {{done}}/{{total}}"
     },
     "epics": {
         "title": "Эпики",

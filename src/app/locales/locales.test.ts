@@ -56,12 +56,10 @@ const NUMBER_VARIABLES = new Set([
     "done",
     "drafts",
     "page",
-    "points",
     "sample",
     "total",
     "unestimated",
     "value",
-    "window",
 ]);
 /**
  * Variables a word after them need not agree with: a name, a Task key, a
@@ -176,7 +174,7 @@ function missingForms(lng: Language): string[] {
  * when the form has no `{{count}}`; the "words the RU forms of … alike" test
  * checks those. A variable of neither list is reported, not skipped.
  */
-function numbersBeforeWords(): string[] {
+function numbersDisagreeingWithWord(): string[] {
     return namespaces.flatMap((ns) =>
         [...strings(resources.ru[ns])].flatMap(([key, values]) =>
             values.flatMap((value) =>
@@ -390,7 +388,7 @@ describe("locales", () => {
     });
 
     it("has no RU number before a word but in the plural forms it picks", () => {
-        expect(numbersBeforeWords()).toEqual([]);
+        expect(numbersDisagreeingWithWord()).toEqual([]);
     });
 
     it("names story points in RU as «балл», not pts or SP", () => {
