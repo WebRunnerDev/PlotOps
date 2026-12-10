@@ -34,6 +34,7 @@ import {
     useIsGuest,
 } from "@/features/guest-mode";
 import { useHasUnseenRelease } from "@/features/whats-new";
+import { APP_LOCALES, appLocale } from "@/shared/lib/app-locale";
 import { useTheme } from "@/shared/lib/theme";
 import { Avatar, AvatarFallback, AvatarImage } from "@/shared/shadcn/ui/avatar";
 import { Button } from "@/shared/shadcn/ui/button";
@@ -57,8 +58,6 @@ import {
     DropdownMenuTrigger,
 } from "@/shared/shadcn/ui/dropdown-menu";
 import { Spinner } from "@/shared/shadcn/ui/spinner";
-
-const locales = ["ru", "en"] as const;
 
 export function UserMenu() {
     const { i18n, t } = useTranslation("common");
@@ -90,8 +89,7 @@ export function UserMenu() {
         ? null
         : (profile?.avatar_url ?? (user ? getUserAvatarUrl(user) : null));
     const initials = displayName ? getUserInitials(displayName) : null;
-    const currentLocale =
-        locales.find((locale) => i18n.language.startsWith(locale)) ?? "ru";
+    const currentLocale = appLocale();
     const isDark = theme === "dark";
 
     async function handleLogout() {
@@ -232,7 +230,7 @@ export function UserMenu() {
                         value={currentLocale}
                     >
                         <DropdownMenuLabel>{t("switcher")}</DropdownMenuLabel>
-                        {locales.map((locale) => (
+                        {APP_LOCALES.map((locale) => (
                             <DropdownMenuRadioItem
                                 className="cursor-pointer"
                                 key={locale}

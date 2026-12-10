@@ -13,6 +13,7 @@ import {
     formatNotificationRelativeTime,
 } from "@/features/notifications/lib/format-notification-time";
 import { notificationKindIcon } from "@/features/notifications/lib/notification-kind-icon";
+import { appLocale } from "@/shared/lib/app-locale";
 import { cn } from "@/shared/lib/utils";
 import { Avatar, AvatarFallback, AvatarImage } from "@/shared/shadcn/ui/avatar";
 import { Button } from "@/shared/shadcn/ui/button";
@@ -37,7 +38,7 @@ export function NotificationItem({
     projectName,
     toggleDisabled = false,
 }: NotificationItemProperties) {
-    const { i18n, t } = useTranslation("common");
+    const { t } = useTranslation("common");
     const isUnread = notification.readAt == undefined;
     const toggleLabel = isUnread
         ? t("notifications.markRead")
@@ -45,7 +46,7 @@ export function NotificationItem({
     const actorName = notificationActorName(notification.actor, t);
     const absoluteTime = formatNotificationAbsoluteTime(
         notification.createdAt,
-        i18n.language
+        appLocale()
     );
 
     return (
@@ -136,7 +137,7 @@ export function NotificationItem({
                                 notification.createdAt,
                                 {
                                     justNowLabel: t("notifications.justNow"),
-                                    locale: i18n.language,
+                                    locale: appLocale(),
                                 }
                             )}
                         </time>

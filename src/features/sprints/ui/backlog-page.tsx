@@ -111,6 +111,7 @@ import {
     withoutEpics,
 } from "@/features/tasks";
 import { BoardTaskToolbar, TaskDrawer } from "@/features/tasks/ui";
+import { appLocale } from "@/shared/lib/app-locale";
 import { EASE_OUT, SPRING_PRESS } from "@/shared/lib/ease";
 import { toQueryLoad } from "@/shared/lib/query-load-view";
 import { useIdlePreload } from "@/shared/lib/use-idle-preload";
@@ -1261,7 +1262,7 @@ function SprintSection({
     /** Member Tasks that pass the toolbar filters (table rows). */
     tasks: Task[];
 }) {
-    const { i18n, t } = useTranslation("board");
+    const { t } = useTranslation("board");
     const navigate = useNavigate();
     const reduceMotion = useReducedMotion();
     const { removeDraft } = useSprintMutations(projectId, boardId);
@@ -1293,7 +1294,7 @@ function SprintSection({
     );
     const dateRange = formatSprintDateRange({
         endsOn: sprint.endsOn,
-        locale: i18n.resolvedLanguage,
+        locale: appLocale(),
         startsOn: sprint.startsOn,
         today: todayIsoDate(),
     });

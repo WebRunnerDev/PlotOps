@@ -1,5 +1,7 @@
 import { useTranslation } from "react-i18next";
 
+import { appLocale } from "@/shared/lib/app-locale";
+
 import {
     getLegalDocument,
     type LegalDocumentId,
@@ -14,10 +16,10 @@ type LegalDocumentPageProperties = {
 };
 
 export function LegalDocumentPage({ documentId }: LegalDocumentPageProperties) {
-    const { i18n } = useTranslation();
+    useTranslation(); // re-render on a language switch
     const document = getLegalDocument(
         documentId,
-        resolveLegalLocale(i18n.language)
+        resolveLegalLocale(appLocale())
     );
 
     return (

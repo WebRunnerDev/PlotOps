@@ -19,6 +19,7 @@ import {
     formatShortDate,
     LegendSwatch,
 } from "@/features/flow-reports/ui/flow-chart-parts";
+import { appLocale } from "@/shared/lib/app-locale";
 import { cn } from "@/shared/lib/utils";
 
 const TOP_KEY = "top";
@@ -227,7 +228,7 @@ function CumulativeFlowTable({
     colors: string[];
     flow: CumulativeFlow;
 }) {
-    const { i18n, t } = useTranslation("board");
+    const { t } = useTranslation("board");
     return (
         <FlowDataTable>
             <thead className={flowTableHeadClassName}>
@@ -261,7 +262,7 @@ function CumulativeFlowTable({
                         >
                             {formatShortDate(
                                 parseLocalDate(day.date),
-                                i18n.resolvedLanguage
+                                appLocale()
                             )}
                         </th>
                         {day.counts.map((count, index) => (
