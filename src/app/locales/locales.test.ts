@@ -243,12 +243,14 @@ describe("RU plural forms at runtime", () => {
     });
 
     it("agrees the word for story points with the estimate", () => {
-        expect(ru("estimate.points", { count: 1 })).toBe("1 очко");
-        expect(ru("estimate.points", { count: 2 })).toBe("2 очка");
-        expect(ru("estimate.points", { count: 8 })).toBe("8 очков");
-        expect(ru("sprints.reportPointsValue", { count: 13 })).toBe("13 очков");
+        expect(ru("estimate.points", { count: 1 })).toBe("1 балл");
+        expect(ru("estimate.points", { count: 2 })).toBe("2 балла");
+        expect(ru("estimate.points", { count: 8 })).toBe("8 баллов");
+        expect(ru("sprints.reportPointsValue", { count: 13 })).toBe(
+            "13 баллов"
+        );
         expect(ru("sprints.reportPointsValue", { count: 0.5 })).toBe(
-            "0.5 очка"
+            "0.5 балла"
         );
     });
 });
