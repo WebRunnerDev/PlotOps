@@ -39,7 +39,7 @@ i18n.use(LanguageDetector)
         },
         ns: [...namespaces],
         resources,
-        // `de-DE` falls back to ru, `en-US` resolves to en: language and
+        // `de-DE` falls back to en, `ru-RU` resolves to ru: language and
         // resolvedLanguage are always one of these, so dates follow the text.
         supportedLngs: [...APP_LOCALES],
     });

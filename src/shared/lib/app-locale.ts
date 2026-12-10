@@ -17,7 +17,7 @@ export const APP_LOCALES = ["ru", "en"] as const;
 export type AppLocale = (typeof APP_LOCALES)[number];
 
 /** Text for a language outside `APP_LOCALES` falls back to this one. */
-export const FALLBACK_APP_LOCALE: AppLocale = "ru";
+export const FALLBACK_APP_LOCALE: AppLocale = "en";
 
 const DATE_LOCALES: Record<AppLocale, Locale> = { en: enUS, ru };
 

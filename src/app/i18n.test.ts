@@ -16,7 +16,8 @@ function browserLanguages(...languages: string[]) {
 describe("app language follows the browser", () => {
     beforeAll(() => {
         // index.html ships `<html lang="ru">`, and the language detector can
-        // read that attribute: a browser language must win over it.
+        // read that attribute: if it did, an unsupported browser language
+        // would get Russian instead of the English fallback.
         vi.stubGlobal("document", {
             cookie: "",
             documentElement: {
@@ -33,8 +34,31 @@ describe("app language follows the browser", () => {
         vi.unstubAllGlobals();
     });
 
-    it("an unsupported browser language gets Russian text and Russian dates", async () => {
+    it("an unsupported browser language gets English text and English dates", async () => {
         const { default: i18n } = await import("./i18n");
+
+        expect(i18n.t("common:back")).toBe("Back");
+        expect(format(DECEMBER_10, "d MMMM", { locale: appDateLocale() })).toBe(
+            "10 December"
+        );
+        expect(
+            new Intl.DateTimeFormat(appLocale(), { month: "long" }).format(
+                DECEMBER_10
+            )
+        ).toBe("December");
+        expect(i18n.language).toBe("en");
+        expect(appLocale()).toBe("en");
+        expect(document.documentElement.lang).toBe("en");
+    });
+
+    it("a regional Russian browser gets Russian text and Russian dates", async () => {
+        // Runs after the case above: the module cache hands back the instance
+        // it booted, so this switches it with changeLanguage().
+        const { default: i18n } = await import("./i18n");
+        // Only the regional code: no bare "ru" in the list for an exact match
+        // to find.
+        browserLanguages("ru-RU");
+        await i18n.changeLanguage();
 
         expect(i18n.t("common:back")).toBe("Назад");
         expect(format(DECEMBER_10, "d MMMM", { locale: appDateLocale() })).toBe(
@@ -51,8 +75,7 @@ describe("app language follows the browser", () => {
     });
 
     it("a regional English browser gets English text and English dates", async () => {
-        // Runs after the case above: the module cache hands back the instance
-        // it booted, so this switches it with changeLanguage().
+        // Runs after the Russian case, so the switch back to English is seen.
         const { default: i18n } = await import("./i18n");
         // Only the regional code, as Playwright's `locale: "en-US"` gives: no
         // bare "en" in the list for an exact match to find.
