@@ -6,6 +6,9 @@
 // one RU string with the number after a label, with no RU plural keys (EN keeps
 // `_one`/`_other`): «Задач с этой меткой: {{count}}. При удалении метка будет
 // снята со всех.» The "words the RU forms of … alike" test enforces it.
+// The same holds for a number in any variable, not only `count`: a word
+// right after it is the counted word of a plural that number picks («8
+// баллов»), else the number goes after a label («Баллы 8/13»).
 //
 // Rule: a guard that derives its expectations from another source lists the
 // shapes it parses and fails on any input it cannot classify, instead of
@@ -34,8 +37,50 @@ const VARIABLE = /\{\{\s*([\w.]+)\s*(?:,[^}]*)?\}\}/g;
 const HEDGED_PLURAL = /\p{L}\((?:s|es|и|ы)\)/u;
 /** "Восстановлено задач: {{count}}": a label before the count fits any number. */
 const LABELLED_COUNT = /[:—]\s*\{\{count\}\}/;
-/** "Удалить {{count}} задач": the word after a number must agree with it; «из» always does. */
-const COUNT_BEFORE_WORD = /\{\{count\}\}\s+(?!из\s)[а-яё]/iu;
+/** A variable and the word right after it: `{{points}} pts`, `{{key}} создана`. */
+const VARIABLE_BEFORE_WORD = /\{\{\s*([\w.]+)\s*(?:,[^}]*)?\}\}\s+(\p{L}+)/gu;
+/**
+ * Words that read right after any number, compared in lower case: «2 из 5»,
+ * «1 в архиве», «3 без оценки», and an abbreviation, which does not change:
+ * «5 PR».
+ */
+const ANY_NUMBER_WORDS = new Set(["pr", "без", "в", "из"]);
+/** "8 pts", "3/8 SP": story points in English; RU says «балл». */
+const ENGLISH_POINTS = /\b(?:pts?|SP)\b/i;
+/** Variables the UI fills with a number of things, which a word after them must agree with. */
+const NUMBER_VARIABLES = new Set([
+    "actual",
+    "archived",
+    "backlog",
+    "count",
+    "done",
+    "drafts",
+    "page",
+    "points",
+    "sample",
+    "total",
+    "unestimated",
+    "value",
+    "window",
+]);
+/**
+ * Variables a word after them need not agree with: a name, a Task key, a
+ * PR number (`PR #{{number}}`), or `cap`, a limit fixed in code whose RU
+ * words are written for its value («уже {{cap}} проектов» with a cap of 10).
+ */
+const NOT_A_COUNT_VARIABLES = new Set([
+    "cap",
+    "key",
+    "keys",
+    "login",
+    "name",
+    "number",
+    "owner",
+    "provider",
+    "repo",
+    "repository",
+    "sha",
+]);
 /** `{{count}}`, also with a format: `{{count, number}}`. */
 const COUNT = /\{\{\s*count\s*(?:,[^}]*)?\}\}/;
 /** `{{value}} дня`: a formatted count passed in its own variable. */
@@ -121,6 +166,37 @@ function missingForms(lng: Language): string[] {
                     .filter((form) => !keys.includes(base + form))
                     .map((form) => `${ns}:${base}${form}`)
             )
+    );
+}
+
+/**
+ * RU strings with a number right before a word that does not agree with it,
+ * as `ns:key {{variable}} word`. A plural form may lead with its own number:
+ * `{{count}}`, or the formatted count in its own variable (`{{value}} дня`)
+ * when the form has no `{{count}}`; the "words the RU forms of … alike" test
+ * checks those. A variable of neither list is reported, not skipped.
+ */
+function numbersBeforeWords(): string[] {
+    return namespaces.flatMap((ns) =>
+        [...strings(resources.ru[ns])].flatMap(([key, values]) =>
+            values.flatMap((value) =>
+                [...value.matchAll(VARIABLE_BEFORE_WORD)].flatMap((match) => {
+                    const [, name, word] = match;
+                    if (NOT_A_COUNT_VARIABLES.has(name)) return [];
+                    if (!NUMBER_VARIABLES.has(name)) {
+                        return [`${ns}:${key} {{${name}}} is in neither list`];
+                    }
+                    if (ANY_NUMBER_WORDS.has(word.toLowerCase())) return [];
+                    const pluralNumber =
+                        PLURAL_SUFFIX.test(key) &&
+                        (name === "count" ||
+                            (match.index === 0 && !COUNT.test(value)));
+                    return pluralNumber
+                        ? []
+                        : [`${ns}:${key} {{${name}}} ${word}`];
+                })
+            )
+        )
     );
 }
 
@@ -237,6 +313,19 @@ function withoutCountedWords(forms: string[]): string[] | undefined {
     );
 }
 
+/** The Sprint's work done as the Sprints page shows it, nothing done yet. */
+function workDoneValue(
+    ru: ReturnType<typeof localeTranslator>,
+    scope: number,
+    unitKey: string
+): string {
+    return ru("sprintsPage.workDoneValue", {
+        done: 0,
+        scope,
+        unit: ru(unitKey, { count: scope }),
+    });
+}
+
 describe("locales", () => {
     it("has the same namespaces in EN and RU", () => {
         expect(Object.keys(resources.ru).toSorted()).toEqual(
@@ -300,16 +389,19 @@ describe("locales", () => {
         expect(unmatched).toEqual([]);
     });
 
-    it("has no RU count before a word outside plural forms", () => {
-        const unagreed = namespaces.flatMap((ns) =>
+    it("has no RU number before a word but in the plural forms it picks", () => {
+        expect(numbersBeforeWords()).toEqual([]);
+    });
+
+    it("names story points in RU as «балл», not pts or SP", () => {
+        const english = namespaces.flatMap((ns) =>
             [...strings(resources.ru[ns])]
-                .filter(([key]) => !PLURAL_SUFFIX.test(key))
                 .filter(([, values]) =>
-                    values.some((v) => COUNT_BEFORE_WORD.test(v))
+                    values.some((v) => ENGLISH_POINTS.test(v))
                 )
                 .map(([key]) => `${ns}:${key}`)
         );
-        expect(unagreed).toEqual([]);
+        expect(english).toEqual([]);
     });
 
     it.each(ruPlurals())(
@@ -370,5 +462,46 @@ describe("RU plural forms at runtime", () => {
         expect(ru("sprints.reportPointsValue", { count: 0.5 })).toBe(
             "0.5 балла"
         );
+    });
+
+    it("agrees the velocity with its value, also a fraction", () => {
+        expect(ru("sprints.insightsVelocityPoints", { count: 1 })).toBe(
+            "1 балл / спринт"
+        );
+        expect(ru("sprints.insightsVelocityPoints", { count: 7.5 })).toBe(
+            "7.5 балла / спринт"
+        );
+        expect(ru("sprints.insightsVelocityCount", { count: 1 })).toBe(
+            "1 задача / спринт"
+        );
+        expect(ru("sprints.insightsVelocityCount", { count: 5 })).toBe(
+            "5 задач / спринт"
+        );
+    });
+
+    it("agrees the unit after «из» with the Sprint scope", () => {
+        expect(workDoneValue(ru, 1, "sprints.unitTasks")).toBe("0 из 1 задачи");
+        expect(workDoneValue(ru, 5, "sprints.unitTasks")).toBe("0 из 5 задач");
+        expect(workDoneValue(ru, 21, "sprints.unitPoints")).toBe(
+            "0 из 21 балла"
+        );
+        expect(workDoneValue(ru, 8, "sprints.unitPoints")).toBe(
+            "0 из 8 баллов"
+        );
+        expect(workDoneValue(ru, 2.5, "sprints.unitPoints")).toBe(
+            "0 из 2.5 балла"
+        );
+    });
+
+    it("sizes a Sprint in points and Tasks, each agreed", () => {
+        expect(
+            ru("sprints.sizeWithPoints", {
+                count: 3,
+                points: ru("estimate.points", { count: 8 }),
+            })
+        ).toBe("8 баллов · 3 задачи");
+        expect(
+            ru("sprints.insightsSubtitleSampled", { count: 21, sample: 4 })
+        ).toBe("4 из последних 21 завершённого спринта");
     });
 });
