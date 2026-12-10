@@ -226,6 +226,15 @@ describe("epicRefusalFromError", () => {
         );
         expect(epicRefusalFromError(new Error("boom"))).toBeNull();
     });
+
+    it("recognises the server's Manager+ refusal of an Epic conversion", () => {
+        expect(
+            epicRefusalFromError({
+                code: "42501",
+                message: "Only Manager+ can create or convert Epics",
+            })
+        ).toBe("manager_only");
+    });
 });
 
 describe("effectiveEpicId", () => {

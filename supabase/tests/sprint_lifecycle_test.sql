@@ -166,7 +166,7 @@ select pg_temp.as_user(current_setting('test.contributor')::uuid);
 select throws_ok(
   pg_temp.assign_sql(current_setting('test.done'), current_setting('test.sprint'), 0),
   '42501',
-  'Only managers can change sprint membership',
+  'Only Manager+ can change Sprint membership',
   'A Contributor cannot add a Task to a Sprint'
 );
 
@@ -245,7 +245,7 @@ select throws_ok(
     current_setting('test.sprint')
   ),
   '42501',
-  'Only managers can start a sprint',
+  'Only Manager+ can start a Sprint',
   'The Owner of another Team cannot start this Team''s Sprint'
 );
 
@@ -294,7 +294,7 @@ select pg_temp.as_user(current_setting('test.contributor')::uuid);
 select throws_ok(
   format('select public.close_sprint(%L::uuid, %L::uuid[], %L::jsonb)', current_setting('test.sprint'), '{}', '{}'),
   '42501',
-  'Only managers can close a sprint',
+  'Only Manager+ can close a Sprint',
   'A Contributor cannot close a Sprint'
 );
 
@@ -303,7 +303,7 @@ select pg_temp.as_user(current_setting('test.other_owner')::uuid);
 select throws_ok(
   format('select public.close_sprint(%L::uuid, %L::uuid[], %L::jsonb)', current_setting('test.sprint'), '{}', '{}'),
   '42501',
-  'Only managers can close a sprint',
+  'Only Manager+ can close a Sprint',
   'The Owner of another Team cannot close this Team''s Sprint'
 );
 
@@ -436,7 +436,7 @@ select pg_temp.as_user(current_setting('test.contributor')::uuid);
 select throws_ok(
   format('select public.cancel_sprint(%L::uuid)', current_setting('test.next_active')),
   '42501',
-  'Only managers can cancel a sprint',
+  'Only Manager+ can cancel a Sprint',
   'A Contributor cannot cancel a Sprint'
 );
 
@@ -445,7 +445,7 @@ select pg_temp.as_user(current_setting('test.other_owner')::uuid);
 select throws_ok(
   format('select public.cancel_sprint(%L::uuid)', current_setting('test.next_active')),
   '42501',
-  'Only managers can cancel a sprint',
+  'Only Manager+ can cancel a Sprint',
   'The Owner of another Team cannot cancel this Team''s Sprint'
 );
 

@@ -183,7 +183,7 @@ select throws_ok(
     'in_review'
   ),
   '42501',
-  'Only managers can delete columns',
+  'Only Manager+ can delete columns',
   'viewer cannot delete a column'
 );
 

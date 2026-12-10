@@ -408,7 +408,7 @@ select pg_temp.as_user(current_setting('test.contributor')::uuid);
 select throws_ok(
   pg_temp.move_tree_sql(current_setting('test.loner'), 'backlog', '[]'::jsonb, current_setting('test.draft_sprint')),
   '42501',
-  'Only managers can change sprint membership',
+  'Only Manager+ can change Sprint membership',
   'Choosing a Sprint on the target Board stays Manager+'
 );
 

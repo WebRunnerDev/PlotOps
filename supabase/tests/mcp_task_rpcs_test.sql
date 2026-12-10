@@ -195,7 +195,7 @@ select pg_temp.as_user(current_setting('test.viewer')::uuid);
 select throws_ok(
   $$select public.change_task_status(current_setting('test.task_a')::uuid, 'done')$$,
   '42501',
-  'Only editors can move tasks',
+  'Only Contributor+ can move Tasks',
   'Viewer cannot change_task_status'
 );
 
@@ -231,7 +231,7 @@ select pg_temp.as_user(current_setting('test.viewer')::uuid);
 select throws_ok(
   $$select public.add_task_comment(current_setting('test.task_a')::uuid, 'Nope')$$,
   '42501',
-  'Only editors can comment on tasks',
+  'Only Contributor+ can comment on Tasks',
   'Viewer cannot add_task_comment'
 );
 

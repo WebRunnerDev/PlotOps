@@ -1,0 +1,14 @@
+{
+    "changes": [
+        {
+            "kind": "fixed",
+            "en": "A Contributor's AI agent connected over MCP can create a Subtask, as the Contributor can in the app.",
+            "ru": "ИИ-агент контрибьютора, подключённый по MCP, может создать подзадачу — как сам контрибьютор в приложении."
+        },
+        {
+            "kind": "improved",
+            "en": "When an action is refused for lack of rights, the message names the Role it needs, such as Contributor+ (Contributor and above) or Manager+ (Manager and above).",
+            "ru": "Когда действие запрещено из-за прав, сообщение называет нужную роль, например Contributor+ (контрибьютор и выше) или Manager+ (менеджер и выше)."
+        }
+    ]
+}
