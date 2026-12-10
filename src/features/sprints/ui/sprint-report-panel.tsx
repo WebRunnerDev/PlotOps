@@ -11,7 +11,6 @@ import { buildSprintBurndownSeries } from "@/features/sprints/model/build-sprint
 import {
     buildSprintReportSummary,
     measureValue,
-    type SprintReportMeasure,
     type SprintReportMetric,
 } from "@/features/sprints/model/build-sprint-report-summary";
 import { summarizeCarryoverByTaskId } from "@/features/sprints/model/carryover-targets";
@@ -22,6 +21,10 @@ import {
     useSprintMutations,
 } from "@/features/sprints/model/use-sprints";
 import { SprintBurndownChart } from "@/features/sprints/ui/sprint-burndown-chart";
+import {
+    formatMeasure,
+    scopeUnit,
+} from "@/features/sprints/ui/sprint-measure-text";
 import { cn } from "@/shared/lib/utils";
 import { Button } from "@/shared/shadcn/ui/button";
 import { Spinner } from "@/shared/shadcn/ui/spinner";
@@ -277,16 +280,6 @@ function CompletedTaskList({
     );
 }
 
-function formatMeasure(
-    t: (key: string, options?: Record<string, unknown>) => string,
-    value: SprintReportMeasure,
-    metric: SprintReportMetric
-): string {
-    return metric === "points"
-        ? t("sprints.reportPointsValue", { count: value.points })
-        : t("sprints.reportTasksValue", { count: value.count });
-}
-
 function ReportStat({
     label,
     secondary,
@@ -451,12 +444,7 @@ function SprintReportStats({
                                 {
                                     done: doneValue,
                                     scope: scopeValue,
-                                    unit: t(
-                                        metric === "points"
-                                            ? "sprints.unitPoints"
-                                            : "sprints.unitTasks",
-                                        { count: scopeValue }
-                                    ),
+                                    unit: scopeUnit(t, metric, scopeValue),
                                 }
                             )}
                         </span>

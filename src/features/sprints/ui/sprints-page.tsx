@@ -42,6 +42,10 @@ import {
 } from "@/features/sprints/model/use-sprints";
 import { SprintInsightsPanel } from "@/features/sprints/ui/sprint-insights-panel";
 import { CloseSprintDialog } from "@/features/sprints/ui/sprint-lifecycle-dialogs";
+import {
+    formatMeasure,
+    scopeUnit,
+} from "@/features/sprints/ui/sprint-measure-text";
 import { SprintStateBadge } from "@/features/sprints/ui/sprint-state-badge";
 import { useBoardTasks, withoutEpics } from "@/features/tasks";
 import { TaskDrawer } from "@/features/tasks/ui";
@@ -377,12 +381,7 @@ function ActiveSprintHealthCard({
             ? null
             : Math.round(timeline.progress01 * 100);
     const scope = measureValue(summary.scope, summary.metric);
-    const unit = t(
-        summary.metric === "points"
-            ? "sprints.unitPoints"
-            : "sprints.unitTasks",
-        { count: scope }
-    );
+    const unit = scopeUnit(t, summary.metric, scope);
     const behind =
         timePercent !== null &&
         (timeline.phase === "overdue" || timePercent - workPercent >= 20);
@@ -494,17 +493,7 @@ function ActiveSprintHealthCard({
                         {t("sprints.reportStatRemaining")}
                     </dt>
                     <dd className="tabular-nums">
-                        {t(
-                            summary.metric === "points"
-                                ? "sprints.reportPointsValue"
-                                : "sprints.reportTasksValue",
-                            {
-                                count: measureValue(
-                                    summary.remaining,
-                                    summary.metric
-                                ),
-                            }
-                        )}
+                        {formatMeasure(t, summary.remaining, summary.metric)}
                     </dd>
                 </div>
                 <div className="flex gap-1.5">
