@@ -1,3 +1,6 @@
+// Rule: a hook returns each field in the form its sibling hooks use, here
+// `useBoardColumns` (`columns`, `isLoading`, `error`, `load`). This one still
+// returns a bare Map (TASK-322).
 import type { QueryObserverResult } from "@tanstack/react-query";
 
 import { useQueries } from "@tanstack/react-query";
