@@ -1,3 +1,7 @@
+// Rule: a guard that derives its expectations from another source lists the
+// shapes it parses and fails on any input it cannot classify, instead of
+// skipping it. Here: route paths from `routeTree.gen.ts` (a top-level param
+// throws rather than getting a rule).
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
