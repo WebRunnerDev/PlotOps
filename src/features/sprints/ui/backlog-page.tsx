@@ -1196,15 +1196,18 @@ function formatSprintSizeLabel(
     if (summary.estimatedCount === 0) {
         return t("sprints.taskCount", { count: summary.taskCount });
     }
+    const pointsText = t("sprints.reportPointsValue", {
+        count: summary.pointsSum,
+    });
     if (summary.unestimatedCount === 0 || options.omitUnestimated) {
         return t("sprints.sizeWithPoints", {
             count: summary.taskCount,
-            points: summary.pointsSum,
+            pointsText,
         });
     }
     return t("sprints.sizeWithPointsPartial", {
         count: summary.taskCount,
-        points: summary.pointsSum,
+        pointsText,
         unestimated: summary.unestimatedCount,
     });
 }

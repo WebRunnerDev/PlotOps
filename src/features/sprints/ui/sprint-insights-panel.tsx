@@ -75,8 +75,8 @@ export function SprintInsightsPanel({
                               count: kpis.windowSize,
                           })
                         : t("sprints.insightsSubtitleSampled", {
+                              count: kpis.windowSize,
                               sample: kpis.sampleSize,
-                              window: kpis.windowSize,
                           })}
                 </p>
             </header>
@@ -105,7 +105,7 @@ export function SprintInsightsPanel({
                                               kpis.metric === "points"
                                                   ? "sprints.insightsVelocityPoints"
                                                   : "sprints.insightsVelocityCount",
-                                              { value: kpis.velocity }
+                                              { count: kpis.velocity }
                                           )}
                                 </p>
                                 <p className="text-sm text-muted-foreground">

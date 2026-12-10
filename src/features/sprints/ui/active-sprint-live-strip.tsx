@@ -15,6 +15,7 @@ import {
     computeSprintTimeline,
     type SprintTimeline,
 } from "@/features/sprints/model/compute-sprint-timeline";
+import { scopeUnit } from "@/features/sprints/ui/sprint-measure-text";
 import { EASE_OUT } from "@/shared/lib/ease";
 import { cn } from "@/shared/lib/utils";
 
@@ -166,11 +167,8 @@ function WorkProgress({
     const behind =
         timePercent !== null &&
         (timeline.phase === "overdue" || timePercent - workPercent >= 20);
-    const unit = t(
-        progress.metric === "points"
-            ? "sprints.unitPoints"
-            : "sprints.unitTasks"
-    );
+    const scope = measureValue(progress.scope, progress.metric);
+    const unit = scopeUnit(t, progress.metric, scope);
 
     return (
         <div className="relative flex flex-col gap-1.5 px-4 pb-3 sm:px-5">
@@ -206,7 +204,7 @@ function WorkProgress({
                     </span>{" "}
                     {t("sprints.liveProgressDone", {
                         done: measureValue(progress.done, progress.metric),
-                        scope: measureValue(progress.scope, progress.metric),
+                        scope,
                         unit,
                     })}
                 </span>
