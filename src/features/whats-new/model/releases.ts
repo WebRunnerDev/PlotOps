@@ -1,3 +1,5 @@
+import type { AppLocale } from "@/shared/lib/app-locale";
+
 import releasesJson from "../data/releases.json";
 
 /**
@@ -32,7 +34,7 @@ export type WhatsNewEntry = {
     version: null | string;
 };
 
-export type WhatsNewLocale = "en" | "ru";
+export type WhatsNewLocale = AppLocale;
 
 export type WhatsNewText = Readonly<Record<WhatsNewLocale, string>>;
 

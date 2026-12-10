@@ -24,6 +24,7 @@ import {
 } from "@/features/sprints/ui/sprints-page";
 import { useBoardTasks, withoutEpics } from "@/features/tasks";
 import { TaskDrawer } from "@/features/tasks/ui";
+import { appLocale } from "@/shared/lib/app-locale";
 import { toQueryLoad } from "@/shared/lib/query-load-view";
 import { useRetryFocus } from "@/shared/lib/use-retry-focus";
 import { cn } from "@/shared/lib/utils";
@@ -44,7 +45,7 @@ export function SprintReportPage({
     projectId,
     sprintId,
 }: SprintReportPageProperties) {
-    const { i18n, t } = useTranslation("board");
+    const { t } = useTranslation("board");
     const navigate = useNavigate();
     const { githubAccessToken } = useAuth();
     const { canManageBoard, isSettled } = useProjectAccess(projectId);
@@ -151,7 +152,7 @@ export function SprintReportPage({
     const isPast = sprint.state === "closed" || sprint.state === "canceled";
     const dateRange = formatSprintDateRange({
         endsOn: sprint.endsOn,
-        locale: i18n.resolvedLanguage,
+        locale: appLocale(),
         startsOn: sprint.startsOn,
         today: todayIsoDate(),
     });

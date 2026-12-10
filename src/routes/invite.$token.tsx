@@ -16,6 +16,7 @@ import {
     TEAM_MEMBERSHIPS_CAP,
     useTeams,
 } from "@/features/teams";
+import { appLocale } from "@/shared/lib/app-locale";
 import { isCapExceeded } from "@/shared/lib/is-cap-exceeded";
 import { safeRemoveItem, safeSetItem } from "@/shared/lib/safe-storage";
 import { Alert, AlertDescription } from "@/shared/shadcn/ui/alert";
@@ -237,7 +238,7 @@ function InviteAcceptPage() {
                             {t("invite.expires", {
                                 date: new Date(
                                     invite.expires_at
-                                ).toLocaleString(),
+                                ).toLocaleString(appLocale()),
                             })}
                         </p>
                     ) : (

@@ -114,6 +114,7 @@ import { TaskLinksSection } from "@/features/tasks/ui/task-links-section";
 import { TaskMemberField } from "@/features/tasks/ui/task-member-field";
 import { TaskSubtasksSection } from "@/features/tasks/ui/task-subtasks-section";
 import { Separator } from "@/shared";
+import { appLocale } from "@/shared/lib/app-locale";
 import { cn } from "@/shared/lib/utils";
 import {
     AlertDialog,
@@ -206,7 +207,7 @@ export function TaskDrawer({
         if (peek) return;
         return registerPageDrawer();
     }, [peek, registerPageDrawer]);
-    const { i18n, t } = useTranslation("board");
+    const { t } = useTranslation("board");
     const isGuestSessionActive = isGuest();
     const queryClient = useQueryClient();
     const selectedTaskId = useTasksUiStore((state) => state.selectedTaskId);
@@ -601,7 +602,7 @@ export function TaskDrawer({
             metadataSections.push({
                 name: t("fields.deadline"),
                 value: task.deadline
-                    ? formatDeadlineLong(task.deadline, i18n.language)
+                    ? formatDeadlineLong(task.deadline, appLocale())
                     : "",
             });
         }
@@ -2221,10 +2222,10 @@ function TaskDeadlineField({
     onChange,
     value,
 }: TaskDeadlineFieldProperties) {
-    const { i18n, t } = useTranslation("board");
+    const { t } = useTranslation("board");
     const [open, setOpen] = useState(false);
     const selected = value ? parseIsoDate(value) : undefined;
-    const locale = i18n.language.startsWith("ru") ? ru : enUS;
+    const locale = appLocale() === "ru" ? ru : enUS;
 
     return (
         <div className="flex gap-1.5">
@@ -2252,7 +2253,7 @@ function TaskDeadlineField({
                     <CalendarIcon data-icon="inline-start" />
                     <span className="truncate">
                         {selected && value
-                            ? formatDeadlineLong(value, i18n.language)
+                            ? formatDeadlineLong(value, appLocale())
                             : t("fields.deadlinePlaceholder")}
                     </span>
                 </PopoverTrigger>

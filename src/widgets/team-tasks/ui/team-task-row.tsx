@@ -10,6 +10,7 @@ import {
     PRIORITY_DOT_CLASS,
 } from "@/features/tasks";
 import { TaskTypeIcon } from "@/features/tasks/ui";
+import { appLocale } from "@/shared/lib/app-locale";
 import { cn } from "@/shared/lib/utils";
 import { Avatar, AvatarFallback, AvatarImage } from "@/shared/shadcn/ui/avatar";
 import { preloadRichTextEditor } from "@/shared/ui/rich-text-editor";
@@ -27,7 +28,7 @@ type TeamTaskRowProperties = {
 
 /** One Team Tasks row — a link into the Task on its own Project's Board. */
 export function TeamTaskRow({ task }: TeamTaskRowProperties) {
-    const { i18n, t } = useTranslation("board");
+    const { t } = useTranslation("board");
     const overdue =
         Boolean(task.deadline) &&
         !task.isDone &&
@@ -148,7 +149,7 @@ export function TeamTaskRow({ task }: TeamTaskRowProperties) {
                                 className="size-3.5 shrink-0"
                             />
                             <span className="truncate">
-                                {formatDeadline(task.deadline, i18n.language)}
+                                {formatDeadline(task.deadline, appLocale())}
                             </span>
                             {overdue ? (
                                 <span className="sr-only">

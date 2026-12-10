@@ -41,6 +41,7 @@ import { EpicBadge } from "@/features/tasks/ui/epic-badge";
 import { TASK_CARD_OPEN_ATTRIBUTE } from "@/features/tasks/ui/task-card-open-focus";
 import { useTaskRepositoryNames } from "@/features/tasks/ui/task-repository-names";
 import { TASK_TYPE_ICON } from "@/features/tasks/ui/task-type-icon";
+import { appLocale } from "@/shared/lib/app-locale";
 import { cn } from "@/shared/lib/utils";
 import { Avatar, AvatarFallback, AvatarImage } from "@/shared/shadcn/ui/avatar";
 import { Badge } from "@/shared/shadcn/ui/badge";
@@ -107,7 +108,7 @@ export function TaskCard({
     subtaskProgress,
     task,
 }: TaskCardProperties) {
-    const { i18n, t } = useTranslation("board");
+    const { t } = useTranslation("board");
     const assigneeName = task.assignee?.name;
     const overdue =
         task.deadline !== undefined && isDeadlineOverdue(task.deadline);
@@ -387,7 +388,7 @@ export function TaskCard({
                         >
                             <Calendar aria-hidden className="size-3 shrink-0" />
                             <span className="truncate">
-                                {formatDeadline(task.deadline, i18n.language)}
+                                {formatDeadline(task.deadline, appLocale())}
                             </span>
                         </span>
                     ) : undefined}

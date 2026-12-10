@@ -1,9 +1,9 @@
 import { formatDistanceToNowStrict } from "date-fns";
-import { enUS, ru } from "date-fns/locale";
 import { ChevronRight, RefreshCw, X } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
 import { useTaskCommits } from "@/features/git-integration";
+import { appDateLocale, appLocale } from "@/shared/lib/app-locale";
 import { cn } from "@/shared/lib/utils";
 import { Button } from "@/shared/shadcn/ui/button";
 import {
@@ -47,7 +47,7 @@ export function TaskGithubCommits({
     showRepository,
     taskKey,
 }: TaskGithubCommitsProperties) {
-    const { i18n, t } = useTranslation("board");
+    const { t } = useTranslation("board");
     const { commits, isError, isLoading, refetch } = useTaskCommits({
         linkedCommitSha,
         repositories,
@@ -118,7 +118,7 @@ export function TaskGithubCommits({
         );
     }
 
-    const dateLocale = i18n.language.toLowerCase().startsWith("ru") ? ru : enUS;
+    const dateLocale = appDateLocale();
 
     return (
         <Collapsible
@@ -197,7 +197,7 @@ export function TaskGithubCommits({
                                     className="shrink-0 text-meta text-muted-foreground"
                                     dateTime={row.date}
                                     title={new Date(row.date).toLocaleString(
-                                        i18n.language
+                                        appLocale()
                                     )}
                                 >
                                     {formatDistanceToNowStrict(

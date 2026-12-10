@@ -25,6 +25,7 @@ import {
     formatMeasure,
     scopeUnit,
 } from "@/features/sprints/ui/sprint-measure-text";
+import { appLocale } from "@/shared/lib/app-locale";
 import { cn } from "@/shared/lib/utils";
 import { Button } from "@/shared/shadcn/ui/button";
 import { Spinner } from "@/shared/shadcn/ui/spinner";
@@ -317,7 +318,7 @@ function SprintEventLog({
     projectId: string;
     tasks: Task[];
 }) {
-    const { i18n, t } = useTranslation("board");
+    const { t } = useTranslation("board");
     const people = useProjectPeople(projectId);
     const tasksById = useMemo(
         () => new Map(tasks.map((task) => [task.id, task])),
@@ -399,7 +400,7 @@ function SprintEventLog({
                                     {actor ? `${actor} · ` : ""}
                                     {formatSprintTimestamp(
                                         event.createdAt,
-                                        i18n.resolvedLanguage
+                                        appLocale()
                                     )}
                                 </span>
                             </li>

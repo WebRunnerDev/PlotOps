@@ -1,14 +1,12 @@
-import type { Locale } from "date-fns";
-
 import { useRouter } from "@tanstack/react-router";
 import { format, parseISO } from "date-fns";
-import { enUS, ru } from "date-fns/locale";
 import { ArrowLeft, ExternalLink } from "lucide-react";
 import { useEffect } from "react";
 import { useTranslation } from "react-i18next";
 
 import { PLOTOPS_VERSION } from "@/shared/config/app-version";
 import { PLOTOPS_GITHUB_URL } from "@/shared/config/open-source";
+import { appLocale, dateLocaleFor } from "@/shared/lib/app-locale";
 import { buildWhatsNewPageSeo } from "@/shared/lib/page-seo-config";
 import { usePageSeo } from "@/shared/lib/use-page-seo";
 import { cn } from "@/shared/lib/utils";
@@ -17,7 +15,6 @@ import { Button } from "@/shared/shadcn/ui/button";
 
 import {
     latestPublishedVersion,
-    resolveWhatsNewLocale,
     selectPublishedEntries,
 } from "../model/published-entries";
 import {
@@ -28,8 +25,6 @@ import {
 } from "../model/releases";
 import { useSeenReleaseStore } from "../model/seen-release-store";
 
-const DATE_LOCALES: Record<WhatsNewLocale, Locale> = { en: enUS, ru };
-
 const KIND_CLASS_NAMES: Record<WhatsNewChangeKind, string> = {
     fixed: "border-border text-muted-foreground",
     improved: "border-border text-foreground/80",
@@ -37,9 +32,9 @@ const KIND_CLASS_NAMES: Record<WhatsNewChangeKind, string> = {
 };
 
 export function WhatsNewPage() {
-    const { i18n, t } = useTranslation(["whatsNew", "common"]);
+    const { t } = useTranslation(["whatsNew", "common"]);
     const router = useRouter();
-    const locale = resolveWhatsNewLocale(i18n.language);
+    const locale = appLocale();
     const entries = selectPublishedEntries(WHATS_NEW_ENTRIES, PLOTOPS_VERSION);
     const markSeen = useSeenReleaseStore((state) => state.markSeen);
 
@@ -120,7 +115,7 @@ export function WhatsNewPage() {
 }
 
 function formatEntryDate(entry: WhatsNewEntry, locale: WhatsNewLocale) {
-    const dateLocale = DATE_LOCALES[locale];
+    const dateLocale = dateLocaleFor(locale);
     const to = format(parseISO(entry.date), "d MMM yyyy", {
         locale: dateLocale,
     });

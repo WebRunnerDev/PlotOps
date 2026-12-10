@@ -19,6 +19,7 @@ import {
 } from "@/features/custom-fields/model/constants";
 import { useProjectCustomFields } from "@/features/custom-fields/model/use-project-custom-fields";
 import { useTaskCustomFieldValues } from "@/features/custom-fields/model/use-task-custom-field-values";
+import { appLocale } from "@/shared/lib/app-locale";
 import { useDeferredMount } from "@/shared/lib/use-deferred-mount";
 import { cn } from "@/shared/lib/utils";
 import { Button } from "@/shared/shadcn/ui/button";
@@ -233,8 +234,11 @@ function CustomFieldValueInput({
                             )}
                         >
                             {t("richText.length", {
-                                current: draft.length.toLocaleString(),
-                                max: CUSTOM_FIELD_VALUE_MAX_LENGTH.toLocaleString(),
+                                current:
+                                    draft.length.toLocaleString(appLocale()),
+                                max: CUSTOM_FIELD_VALUE_MAX_LENGTH.toLocaleString(
+                                    appLocale()
+                                ),
                             })}
                         </p>
                     </div>

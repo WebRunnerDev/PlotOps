@@ -1,5 +1,4 @@
 import { formatDistanceToNow } from "date-fns";
-import { enUS, ru } from "date-fns/locale";
 import { type ReactNode, useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
@@ -29,6 +28,11 @@ import {
     useTaskComments,
     useUpdateTaskComment,
 } from "@/features/tasks/model/use-task-comments";
+import {
+    appLocale,
+    type AppLocale,
+    dateLocaleFor,
+} from "@/shared/lib/app-locale";
 import { cn } from "@/shared/lib/utils";
 import { Avatar, AvatarFallback, AvatarImage } from "@/shared/shadcn/ui/avatar";
 import { Button } from "@/shared/shadcn/ui/button";
@@ -63,7 +67,7 @@ type TaskCommentItemProperties = {
     highlighted: boolean;
     /** Reply rows use a smaller avatar; indent lives on CommentReplies only. */
     isReply?: boolean;
-    locale: string;
+    locale: AppLocale;
     mentionCandidates: readonly MentionCandidate[];
     onDelete: () => void;
     onReply?: () => void;
@@ -106,7 +110,7 @@ export function TaskCommentsSection({
     readOnly = false,
     taskId,
 }: TaskCommentsSectionProperties) {
-    const { i18n, t } = useTranslation("board");
+    const { t } = useTranslation("board");
     const { profile, user } = useAuth();
     const guest = isGuest();
     const currentUserId = guest ? GUEST_SEED_ACTOR_ID : user?.id;
@@ -387,7 +391,7 @@ export function TaskCommentsSection({
                                     highlighted={
                                         highlightedCommentId === thread.root.id
                                     }
-                                    locale={i18n.language}
+                                    locale={appLocale()}
                                     mentionCandidates={mentionCandidates}
                                     onDelete={() => {
                                         askDelete({
@@ -437,9 +441,7 @@ export function TaskCommentsSection({
                                                                     reply.id
                                                                 }
                                                                 isReply
-                                                                locale={
-                                                                    i18n.language
-                                                                }
+                                                                locale={appLocale()}
                                                                 mentionCandidates={
                                                                     mentionCandidates
                                                                 }
@@ -662,18 +664,17 @@ function CommentComposer({
     );
 }
 
-function formatAbsoluteTimestamp(value: string, locale: string) {
+function formatAbsoluteTimestamp(value: string, locale: AppLocale) {
     return new Intl.DateTimeFormat(locale, {
         dateStyle: "medium",
         timeStyle: "short",
     }).format(new Date(value));
 }
 
-function formatRelativeTimestamp(value: string, locale: string) {
-    const dateFnsLocale = locale.toLowerCase().startsWith("ru") ? ru : enUS;
+function formatRelativeTimestamp(value: string, locale: AppLocale) {
     return formatDistanceToNow(new Date(value), {
         addSuffix: true,
-        locale: dateFnsLocale,
+        locale: dateLocaleFor(locale),
     });
 }
 

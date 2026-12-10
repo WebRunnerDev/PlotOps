@@ -49,6 +49,7 @@ import {
 import { SprintStateBadge } from "@/features/sprints/ui/sprint-state-badge";
 import { useBoardTasks, withoutEpics } from "@/features/tasks";
 import { TaskDrawer } from "@/features/tasks/ui";
+import { appLocale } from "@/shared/lib/app-locale";
 import {
     resolveQueryLoadView,
     toQueryLoad,
@@ -350,7 +351,7 @@ function ActiveSprintHealthCard({
     sprint: Sprint;
     tasks: Task[];
 }) {
-    const { i18n, t } = useTranslation("board");
+    const { t } = useTranslation("board");
     const navigate = useNavigate();
     const [closeOpen, setCloseOpen] = useState(false);
     const { data: events = [] } = useSprintEvents(sprint.id);
@@ -366,7 +367,7 @@ function ActiveSprintHealthCard({
     });
     const dateRange = formatSprintDateRange({
         endsOn: sprint.endsOn,
-        locale: i18n.resolvedLanguage,
+        locale: appLocale(),
         startsOn: sprint.startsOn,
         today,
     });
@@ -646,7 +647,7 @@ function SprintHistoryTable({
     projectId: string;
     rows: ReturnType<typeof buildSprintHistoryRows>["rows"];
 }) {
-    const { i18n, t } = useTranslation("board");
+    const { t } = useTranslation("board");
     const today = todayIsoDate();
 
     if (rows.length === 0) {
@@ -724,7 +725,7 @@ function SprintHistoryTable({
                                 <td className="px-3 py-2 whitespace-nowrap text-muted-foreground">
                                     {formatSprintDateRange({
                                         endsOn: row.sprint.endsOn,
-                                        locale: i18n.resolvedLanguage,
+                                        locale: appLocale(),
                                         startsOn: row.sprint.startsOn,
                                         today,
                                     }) ?? "—"}
