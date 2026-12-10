@@ -117,7 +117,7 @@ select throws_ok(
     current_setting('test.outsider')
   ),
   'P0001',
-  'Not allowed to confirm invites',
+  'Only Admin+ can confirm invites',
   'The claimer cannot confirm their own claim'
 );
 

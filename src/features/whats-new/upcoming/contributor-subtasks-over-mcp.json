@@ -7,8 +7,8 @@
         },
         {
             "kind": "improved",
-            "en": "When an action is refused for lack of rights, the message names the Role it needs, such as Contributor+ (Contributor and above) or Manager+ (Manager and above).",
-            "ru": "Когда действие запрещено из-за прав, сообщение называет нужную роль, например Contributor+ (контрибьютор и выше) или Manager+ (менеджер и выше)."
+            "en": "When a Task, Board, Sprint or Team action is refused for lack of rights, the message names the Role it needs, such as Contributor+ (Contributor and above) or Manager+ (Manager and above); a few refusals still give a generic access error.",
+            "ru": "Когда действие с задачей, доской, спринтом или командой запрещено из-за прав, сообщение называет нужную роль, например Contributor+ (контрибьютор и выше) или Manager+ (менеджер и выше); несколько запретов пока дают общую ошибку доступа."
         }
     ]
 }

@@ -6,16 +6,18 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 
-select plan(8);
+select plan(14);
 
 select set_config('test.owner', 'd6111111-1111-1111-1111-111111111111', true);
 select set_config('test.contributor', 'd6222222-2222-2222-2222-222222222222', true);
+select set_config('test.viewer', 'd6333333-3333-3333-3333-333333333333', true);
 select set_config('test.team', 'd6444444-4444-4444-4444-444444444444', true);
 select set_config('test.project', 'd6555555-5555-5555-5555-555555555555', true);
 select set_config('test.parent', 'd6666666-6666-6666-6666-666666666661', true);
 select set_config('test.parent_in_sprint', 'd6666666-6666-6666-6666-666666666662', true);
 select set_config('test.foreign_parent', 'd6666666-6666-6666-6666-666666666663', true);
 select set_config('test.sprint', 'd6777777-7777-7777-7777-777777777771', true);
+select set_config('test.other_board_sprint', 'd6777777-7777-7777-7777-777777777772', true);
 select set_config('test.other_board', 'd6888888-8888-8888-8888-888888888881', true);
 select set_config('test.other_project', 'd6555555-5555-5555-5555-555555555556', true);
 
@@ -33,14 +35,16 @@ select
 from (
   values
     (current_setting('test.owner')::uuid, 'subtask-rpc-owner@test.com'),
-    (current_setting('test.contributor')::uuid, 'subtask-rpc-contributor@test.com')
+    (current_setting('test.contributor')::uuid, 'subtask-rpc-contributor@test.com'),
+    (current_setting('test.viewer')::uuid, 'subtask-rpc-viewer@test.com')
 ) as u (id, email)
 on conflict (id) do nothing;
 
 insert into public.profiles (id, username)
 values
   (current_setting('test.owner')::uuid, 'subtask-rpc-owner'),
-  (current_setting('test.contributor')::uuid, 'subtask-rpc-contributor')
+  (current_setting('test.contributor')::uuid, 'subtask-rpc-contributor'),
+  (current_setting('test.viewer')::uuid, 'subtask-rpc-viewer')
 on conflict (id) do nothing;
 
 insert into public.teams (id, owner_id, name)
@@ -51,11 +55,9 @@ values (
 );
 
 insert into public.team_members (team_id, user_id, role)
-values (
-  current_setting('test.team')::uuid,
-  current_setting('test.contributor')::uuid,
-  'contributor'
-);
+values
+  (current_setting('test.team')::uuid, current_setting('test.contributor')::uuid, 'contributor'),
+  (current_setting('test.team')::uuid, current_setting('test.viewer')::uuid, 'viewer');
 
 insert into public.projects (id, team_id, name, slug)
 values (
@@ -93,12 +95,19 @@ values
   ('doing', current_setting('test.other_board')::uuid, current_setting('test.project')::uuid, 'In Progress', 1);
 
 insert into public.sprints (id, board_id, project_id, name, state)
-values (
-  current_setting('test.sprint')::uuid,
-  current_setting('test.board')::uuid,
-  current_setting('test.project')::uuid,
-  'Draft Sprint', 'draft'
-);
+values
+  (
+    current_setting('test.sprint')::uuid,
+    current_setting('test.board')::uuid,
+    current_setting('test.project')::uuid,
+    'Draft Sprint', 'draft'
+  ),
+  (
+    current_setting('test.other_board_sprint')::uuid,
+    current_setting('test.other_board')::uuid,
+    current_setting('test.project')::uuid,
+    'Draft Sprint on the Second Board', 'draft'
+  );
 
 -- Another Project of the same Team, so the Contributor may edit there too.
 insert into public.projects (id, team_id, name, slug)
@@ -195,6 +204,23 @@ select throws_ok(
   'A Contributor still cannot create a root Task with create_task'
 );
 
+select set_config('test.parent_for_viewer', current_setting('test.parent'), true);
+
+select pg_temp.as_user(current_setting('test.viewer')::uuid);
+
+select throws_ok(
+  format(
+    $$select public.create_task(%L::uuid, 'Subtask by a Viewer', %L::jsonb)$$,
+    current_setting('test.board'),
+    jsonb_build_object('parent_id', current_setting('test.parent_for_viewer'))
+  ),
+  '42501',
+  'Only Contributor+ can create Subtasks',
+  'A Viewer cannot create a Subtask with create_task'
+);
+
+select pg_temp.as_user(current_setting('test.contributor')::uuid);
+
 -- ---------------------------------------------------------------------------
 -- Placement, as set_task_parent places a linked Task
 -- ---------------------------------------------------------------------------
@@ -245,6 +271,31 @@ select is(
   'It takes the Parent''s Board column with the same name'
 );
 
+select set_config('test.parent_for_foreign_sprint', current_setting('test.parent'), true);
+
+select set_config(
+  'test.with_foreign_sprint',
+  public.create_task(
+    current_setting('test.other_board')::uuid,
+    'Subtask asked for in a Sprint of another Board',
+    jsonb_build_object(
+      'parent_id', current_setting('test.parent_for_foreign_sprint'),
+      'sprint_id', current_setting('test.other_board_sprint')
+    )
+  )::text,
+  true
+);
+
+select is(
+  (
+    select t.sprint_id
+    from public.tasks as t
+    where t.id = current_setting('test.with_foreign_sprint')::uuid
+  ),
+  null,
+  'A Sprint of another Board is dropped when the Subtask lands on its Parent''s Board'
+);
+
 select is(
   (
     select count(*)::integer
@@ -261,6 +312,22 @@ select is(
   'The Parent''s activity records the new Subtask'
 );
 
+select is(
+  (
+    select count(*)::integer
+    from public.activity_log as a
+    where a.task_id = current_setting('test.created')::uuid
+      and a.metadata -> 'changes' -> 0 ->> 'field' = 'parent'
+      and a.metadata -> 'changes' -> 0 -> 'to' ->> 'key' = (
+        select t.task_key
+        from public.tasks as t
+        where t.id = current_setting('test.parent')::uuid
+      )
+  ),
+  1,
+  'The Subtask''s activity records its Parent Task'
+);
+
 select throws_ok(
   format(
     $$select public.create_task(%L::uuid, 'Subtask across Projects', %L::jsonb)$$,
@@ -271,6 +338,65 @@ select throws_ok(
   'Parent Task and Subtask must be in the same Project',
   'A Parent in another Project is refused'
 );
+
+-- ---------------------------------------------------------------------------
+-- The Estimate stays Manager+ on a new Subtask
+-- ---------------------------------------------------------------------------
+
+select set_config('test.parent_for_estimate', current_setting('test.parent'), true);
+
+select throws_ok(
+  format(
+    $$select public.create_task(%L::uuid, 'Subtask with an Estimate', %L::jsonb)$$,
+    current_setting('test.board'),
+    jsonb_build_object('parent_id', current_setting('test.parent_for_estimate'), 'estimate', 5)
+  ),
+  '42501',
+  'Only Manager+ can edit an Estimate',
+  'A Contributor cannot give a new Subtask an Estimate through create_task'
+);
+
+select throws_ok(
+  format(
+    $$insert into public.tasks (
+        project_id, board_id, parent_id, title, status, position, author_id,
+        task_type, estimate
+      )
+      values (%L::uuid, %L::uuid, %L::uuid, 'Inserted Subtask with an Estimate',
+        'todo', 99, %L::uuid, 'task', 5)$$,
+    current_setting('test.project'),
+    current_setting('test.board'),
+    current_setting('test.parent_for_estimate'),
+    current_setting('test.contributor')
+  ),
+  '42501',
+  'Only Manager+ can edit an Estimate',
+  'A Contributor cannot insert a Subtask with an Estimate straight into tasks'
+);
+
+select pg_temp.as_user(current_setting('test.owner')::uuid);
+
+select set_config(
+  'test.estimated_by_owner',
+  public.create_task(
+    current_setting('test.board')::uuid,
+    'Subtask estimated by the Owner',
+    jsonb_build_object('parent_id', current_setting('test.parent_for_estimate'), 'estimate', 5)
+  )::text,
+  true
+);
+
+select is(
+  (
+    select t.estimate
+    from public.tasks as t
+    where t.id = current_setting('test.estimated_by_owner')::uuid
+  ),
+  5,
+  'Manager+ still gives a new Subtask an Estimate through create_task'
+);
+
+select pg_temp.as_user(current_setting('test.contributor')::uuid);
 
 select * from finish();
 rollback;

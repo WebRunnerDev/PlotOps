@@ -6,20 +6,64 @@
 --      can_edit_tasks                                → Contributor+
 --      can_create_tasks, can_delete_tasks,
 --      can_manage_board                              → Manager+
+--      can_manage_team_members                       → Admin+
 --      teams.owner_id, is_team_owner, is_project_owner → the Owner
---    Apart from create_task (2), only the texts change: every body below is
---    the latest definition (pg_get_functiondef after all earlier migrations),
---    so no earlier fix is rolled back. create or replace keeps grants and
---    comments.
+--    Apart from (2)-(4), only the texts change: every body below is the
+--    latest definition (pg_get_functiondef after all earlier migrations), so
+--    no earlier fix is rolled back. pg_get_functiondef omits SECURITY INVOKER,
+--    the default, so it is written back wherever the earlier source stated
+--    it. create or replace keeps grants and comments.
 --
 -- 2. create_task with parent_id creates a Subtask, so it asks for the right to
 --    create Subtasks (can_edit_tasks, Contributor+, as create_subtask) instead
 --    of the right to create root Tasks (Manager+). It inserts the row already
 --    linked (tasks_insert_subtasks lets a Contributor insert a Subtask, never
 --    a root Task) and places it the way set_task_parent places a linked Task.
+--
+-- 3. The Estimate stays Manager+ on a new Task too: tasks_estimate_manager_guard
+--    now fires on insert, so a Contributor's Subtask (through create_task or
+--    straight into tasks) cannot carry one. System calls stay exempt.
+--
+-- 4. parent_board_column picks the Parent's Board column for both create_task
+--    and set_task_parent, so the two place a Subtask the same way.
+
+-- Where a Task from another Board lands on its Parent's Board (create_task
+-- with parent_id, set_task_parent): the Parent's Board column with the same id
+-- and name, else the same name, else the same id, else the first column; null
+-- when that Board has no columns. Internal: no execute for anon.
+create or replace function public.parent_board_column(
+  p_source_board_id uuid,
+  p_source_column_id text,
+  p_parent_board_id uuid
+)
+returns text
+language sql
+stable
+security invoker
+set search_path = ''
+as $$
+  select target.id
+  from public.board_columns as target
+  left join public.board_columns as source
+    on source.board_id = p_source_board_id
+   and source.id = p_source_column_id
+  where target.board_id = p_parent_board_id
+  order by
+    (
+      target.id = p_source_column_id
+      and lower(btrim(target.name)) = lower(btrim(source.name))
+    ) desc nulls last,
+    (lower(btrim(target.name)) = lower(btrim(source.name))) desc nulls last,
+    (target.id = p_source_column_id) desc,
+    target.position
+  limit 1;
+$$;
+
+revoke all on function public.parent_board_column(uuid, text, uuid) from public, anon;
+grant execute on function public.parent_board_column(uuid, text, uuid) to authenticated;
 
 CREATE OR REPLACE FUNCTION public.accept_team_invite(p_token text)
- RETURNS team_members
+ RETURNS public.team_members
  LANGUAGE plpgsql
  SECURITY DEFINER
  SET search_path TO ''
@@ -126,6 +170,7 @@ $function$;
 CREATE OR REPLACE FUNCTION public.add_task_comment(p_task_id uuid, p_body text, p_parent_id uuid DEFAULT NULL::uuid)
  RETURNS uuid
  LANGUAGE plpgsql
+ SECURITY INVOKER
  SET search_path TO ''
 AS $function$
 declare
@@ -186,6 +231,7 @@ $function$;
 CREATE OR REPLACE FUNCTION public.archive_tasks(p_task_ids uuid[])
  RETURNS integer
  LANGUAGE plpgsql
+ SECURITY INVOKER
  SET search_path TO ''
 AS $function$
 declare
@@ -312,6 +358,7 @@ $function$;
 CREATE OR REPLACE FUNCTION public.assert_task_epic_rules()
  RETURNS trigger
  LANGUAGE plpgsql
+ SECURITY INVOKER
  SET search_path TO ''
 AS $function$
 declare
@@ -452,6 +499,7 @@ $function$;
 CREATE OR REPLACE FUNCTION public.assert_task_parent_legal()
  RETURNS trigger
  LANGUAGE plpgsql
+ SECURITY INVOKER
  SET search_path TO ''
 AS $function$
 declare
@@ -515,6 +563,7 @@ $function$;
 CREATE OR REPLACE FUNCTION public.assign_tasks_to_sprint(p_updates jsonb)
  RETURNS void
  LANGUAGE plpgsql
+ SECURITY INVOKER
  SET search_path TO ''
 AS $function$
 declare
@@ -572,7 +621,7 @@ end;
 $function$;
 
 CREATE OR REPLACE FUNCTION public.cancel_sprint(p_sprint_id uuid)
- RETURNS sprints
+ RETURNS public.sprints
  LANGUAGE plpgsql
  SECURITY DEFINER
  SET search_path TO ''
@@ -635,6 +684,7 @@ $function$;
 CREATE OR REPLACE FUNCTION public.clear_task_parent(p_task_id uuid)
  RETURNS void
  LANGUAGE plpgsql
+ SECURITY INVOKER
  SET search_path TO ''
 AS $function$
 declare
@@ -725,7 +775,7 @@ end;
 $function$;
 
 CREATE OR REPLACE FUNCTION public.close_sprint(p_sprint_id uuid, p_completed_task_ids uuid[], p_carryover_by_task_id jsonb DEFAULT '{}'::jsonb)
- RETURNS sprints
+ RETURNS public.sprints
  LANGUAGE plpgsql
  SECURITY DEFINER
  SET search_path TO ''
@@ -911,7 +961,7 @@ end;
 $function$;
 
 CREATE OR REPLACE FUNCTION public.confirm_team_invite(p_invite_id uuid, p_user_id uuid)
- RETURNS team_members
+ RETURNS public.team_members
  LANGUAGE plpgsql
  SECURITY DEFINER
  SET search_path TO ''
@@ -939,7 +989,7 @@ begin
 
   -- NULL, not false, for a user outside the Team.
   if public.can_manage_team_members(invite.team_id) is not true then
-    raise exception 'Not allowed to confirm invites';
+    raise exception 'Only Admin+ can confirm invites';
   end if;
 
   if invite.role = 'admin'::public.project_member_role
@@ -1013,7 +1063,7 @@ end;
 $function$;
 
 CREATE OR REPLACE FUNCTION public.create_board_with_columns(p_project_id uuid, p_name text, p_base_branch text, p_is_development boolean DEFAULT true)
- RETURNS boards
+ RETURNS public.boards
  LANGUAGE plpgsql
  SET search_path TO ''
 AS $function$
@@ -1084,9 +1134,10 @@ begin
 end;
 $function$;
 
-CREATE OR REPLACE FUNCTION public.create_subtask(p_parent_id uuid, p_title text, p_task_type task_type DEFAULT NULL::task_type, p_sprint_id uuid DEFAULT NULL::uuid)
+CREATE OR REPLACE FUNCTION public.create_subtask(p_parent_id uuid, p_title text, p_task_type public.task_type DEFAULT NULL::public.task_type, p_sprint_id uuid DEFAULT NULL::uuid)
  RETURNS uuid
  LANGUAGE plpgsql
+ SECURITY INVOKER
  SET search_path TO ''
 AS $function$
 declare
@@ -1261,6 +1312,7 @@ $function$;
 CREATE OR REPLACE FUNCTION public.create_task(p_board_id uuid, p_title text, p_options jsonb DEFAULT '{}'::jsonb)
  RETURNS uuid
  LANGUAGE plpgsql
+ SECURITY INVOKER
  SET search_path TO ''
 AS $function$
 declare
@@ -1476,25 +1528,8 @@ begin
         using errcode = 'P0002';
     end if;
 
-    -- The Parent's Board column with the same id and name, else the same
-    -- name, else the same id, else the first column.
     if v_parent.board_id <> p_board_id then
-      select target.id
-        into v_status
-      from public.board_columns as target
-      left join public.board_columns as source
-        on source.board_id = p_board_id
-       and source.id = v_status
-      where target.board_id = v_parent.board_id
-      order by
-        (
-          target.id = v_status
-          and lower(btrim(target.name)) = lower(btrim(source.name))
-        ) desc nulls last,
-        (lower(btrim(target.name)) = lower(btrim(source.name))) desc nulls last,
-        (target.id = v_status) desc,
-        target.position
-      limit 1;
+      v_status := public.parent_board_column(p_board_id, v_status, v_parent.board_id);
 
       if v_status is null then
         raise exception 'Board has no columns'
@@ -1632,6 +1667,7 @@ $function$;
 CREATE OR REPLACE FUNCTION public.create_task_link(p_source_task_id uuid, p_target_task_id uuid, p_kind text)
  RETURNS uuid
  LANGUAGE plpgsql
+ SECURITY INVOKER
  SET search_path TO ''
 AS $function$
 declare
@@ -1778,6 +1814,7 @@ $function$;
 CREATE OR REPLACE FUNCTION public.delete_board_column(p_board_id uuid, p_column_id text, p_move_tasks_to text DEFAULT NULL::text)
  RETURNS integer
  LANGUAGE plpgsql
+ SECURITY INVOKER
  SET search_path TO ''
 AS $function$
 declare
@@ -1866,6 +1903,7 @@ $function$;
 CREATE OR REPLACE FUNCTION public.delete_task_link(p_link_id uuid)
  RETURNS void
  LANGUAGE plpgsql
+ SECURITY INVOKER
  SET search_path TO ''
 AS $function$
 declare
@@ -1961,10 +1999,16 @@ $function$;
 CREATE OR REPLACE FUNCTION public.enforce_task_estimate_manager()
  RETURNS trigger
  LANGUAGE plpgsql
+ SECURITY INVOKER
  SET search_path TO ''
 AS $function$
 begin
-  if new.estimate is not distinct from old.estimate then
+  -- A new Task without an Estimate, or an update that keeps it, is anyone's.
+  if tg_op = 'INSERT' then
+    if new.estimate is null then
+      return new;
+    end if;
+  elsif new.estimate is not distinct from old.estimate then
     return new;
   end if;
 
@@ -1978,9 +2022,18 @@ begin
 end;
 $function$;
 
+-- A Contributor inserts Subtasks (create_task with parent_id, or straight
+-- into tasks under tasks_insert_subtasks): the Estimate guard covers inserts.
+drop trigger if exists tasks_estimate_manager_guard on public.tasks;
+create trigger tasks_estimate_manager_guard
+  before insert or update of estimate on public.tasks
+  for each row
+  execute function public.enforce_task_estimate_manager();
+
 CREATE OR REPLACE FUNCTION public.guard_team_owner_id()
  RETURNS trigger
  LANGUAGE plpgsql
+ SECURITY INVOKER
  SET search_path TO ''
 AS $function$
 begin
@@ -2046,6 +2099,7 @@ $function$;
 CREATE OR REPLACE FUNCTION public.persist_task_moves(p_board_id uuid, p_updates jsonb)
  RETURNS void
  LANGUAGE plpgsql
+ SECURITY INVOKER
  SET search_path TO ''
 AS $function$
 declare
@@ -2141,6 +2195,7 @@ $function$;
 CREATE OR REPLACE FUNCTION public.reorder_board_columns(p_board_id uuid, p_column_ids text[])
  RETURNS void
  LANGUAGE plpgsql
+ SECURITY INVOKER
  SET search_path TO ''
 AS $function$
 declare
@@ -2277,6 +2332,7 @@ $function$;
 CREATE OR REPLACE FUNCTION public.set_board_done_column(p_board_id uuid, p_column_id text)
  RETURNS void
  LANGUAGE plpgsql
+ SECURITY INVOKER
  SET search_path TO ''
 AS $function$
 declare
@@ -2323,6 +2379,7 @@ $function$;
 CREATE OR REPLACE FUNCTION public.set_task_parent(p_child_id uuid, p_parent_id uuid)
  RETURNS void
  LANGUAGE plpgsql
+ SECURITY INVOKER
  SET search_path TO ''
 AS $function$
 declare
@@ -2365,24 +2422,7 @@ begin
       using errcode = '42501';
   end if;
 
-  -- The Parent's Board column with the same id and name, else the same name,
-  -- else the same id, else the first column.
-  select target.id
-    into v_status
-  from public.board_columns as target
-  left join public.board_columns as source
-    on source.board_id = v_child.board_id
-   and source.id = v_child.status
-  where target.board_id = v_parent.board_id
-  order by
-    (
-      target.id = v_child.status
-      and lower(btrim(target.name)) = lower(btrim(source.name))
-    ) desc nulls last,
-    (lower(btrim(target.name)) = lower(btrim(source.name))) desc nulls last,
-    (target.id = v_child.status) desc,
-    target.position
-  limit 1;
+  v_status := public.parent_board_column(v_child.board_id, v_child.status, v_parent.board_id);
 
   if v_status is null then
     raise exception 'Board has no columns'
@@ -2480,7 +2520,7 @@ end;
 $function$;
 
 CREATE OR REPLACE FUNCTION public.start_sprint(p_sprint_id uuid, p_starts_on date, p_ends_on date)
- RETURNS sprints
+ RETURNS public.sprints
  LANGUAGE plpgsql
  SECURITY DEFINER
  SET search_path TO ''
@@ -2559,6 +2599,7 @@ $function$;
 CREATE OR REPLACE FUNCTION public.tasks_archive_guard()
  RETURNS trigger
  LANGUAGE plpgsql
+ SECURITY INVOKER
  SET search_path TO ''
 AS $function$
 declare
@@ -2686,6 +2727,7 @@ $function$;
 CREATE OR REPLACE FUNCTION public.tasks_sprint_guard()
  RETURNS trigger
  LANGUAGE plpgsql
+ SECURITY INVOKER
  SET search_path TO ''
 AS $function$
 declare
@@ -2759,6 +2801,7 @@ $function$;
 CREATE OR REPLACE FUNCTION public.tasks_sprint_insert_guard()
  RETURNS trigger
  LANGUAGE plpgsql
+ SECURITY INVOKER
  SET search_path TO ''
 AS $function$
 declare
@@ -2808,7 +2851,7 @@ end;
 $function$;
 
 CREATE OR REPLACE FUNCTION public.transfer_team_ownership(p_team_id uuid, p_new_owner_id uuid)
- RETURNS teams
+ RETURNS public.teams
  LANGUAGE plpgsql
  SECURITY DEFINER
  SET search_path TO ''
