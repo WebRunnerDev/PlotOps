@@ -113,6 +113,11 @@
         "dragCount_one": "{{count}} task",
         "dragCount_other": "{{count}} tasks"
     },
+    "card": {
+        "accessibleName": "{{key}}: {{title}}",
+        "accessibleNamePriority": "Priority: {{priority}}",
+        "accessibleNameAssignee": "Assignee: {{name}}"
+    },
     "prLink": "Pull request #{{number}} ({{state}})",
     "prTooltip": "PR #{{number}} · {{state}}",
     "prState": {

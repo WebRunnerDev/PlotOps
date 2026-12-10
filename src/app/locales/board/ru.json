@@ -118,6 +118,11 @@
         "dragCount_many": "{{count}} задач",
         "dragCount_other": "{{count}} задачи"
     },
+    "card": {
+        "accessibleName": "{{key}}: {{title}}",
+        "accessibleNamePriority": "Приоритет: {{priority}}",
+        "accessibleNameAssignee": "Исполнитель: {{name}}"
+    },
     "prLink": "Pull request #{{number}} ({{state}})",
     "prTooltip": "PR #{{number}} · {{state}}",
     "prState": {

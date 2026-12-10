@@ -16,11 +16,14 @@ import {
     type TaskCardEpic,
     useBoardTaskSelectionStore,
 } from "@/features/tasks";
-import { TaskCard } from "@/features/tasks/ui";
+import { TASK_CARD_OPEN_FOCUS_RING_CLASS, TaskCard } from "@/features/tasks/ui";
 import { cn } from "@/shared/lib/utils";
 import { preloadRichTextEditor } from "@/shared/ui/rich-text-editor";
 import { gateDragListeners } from "@/widgets/kanban-board/model/gate-drag-pointer-down";
-import { shouldOpenTaskFromKeyboard } from "@/widgets/kanban-board/model/should-open-task-from-keyboard";
+import {
+    shouldCancelOpenKeyUpClick,
+    shouldOpenTaskFromKeyboard,
+} from "@/widgets/kanban-board/model/should-open-task-from-keyboard";
 import { shouldOpenTaskFromPointer } from "@/widgets/kanban-board/model/should-open-task-from-pointer";
 
 type DraggableTaskCardProperties = {
@@ -59,18 +62,12 @@ export function DraggableTaskCard({
     const { active } = useDndContext();
     const suppressOpenAfterDrag = useRef(false);
     const singleClickTimer = useRef<null | ReturnType<typeof setTimeout>>(null);
-    const {
-        attributes,
-        isDragging,
-        listeners,
-        setNodeRef,
-        transform,
-        transition,
-    } = useSortable({
-        data: { status: task.status, type: "task" },
-        disabled: !canDrag,
-        id: task.id,
-    });
+    const { isDragging, listeners, setNodeRef, transform, transition } =
+        useSortable({
+            data: { status: task.status, type: "task" },
+            disabled: !canDrag,
+            id: task.id,
+        });
 
     const isSelected =
         selectionEnabled &&
@@ -165,7 +162,7 @@ export function DraggableTaskCard({
         openTaskDrawer();
     };
 
-    const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
+    const onOpenKeyDown = (event: KeyboardEvent<HTMLButtonElement>) => {
         if (!shouldOpenTaskFromKeyboard(event, isDragging)) {
             return;
         }
@@ -190,11 +187,14 @@ export function DraggableTaskCard({
     };
 
     return (
+        // Not a button itself: the title inside TaskCard is the card's open
+        // button, so the checkbox and PR link are its siblings, not its
+        // children. dnd-kit's keyboard attributes stay off until the board
+        // has a keyboard drag sensor.
         <div
-            aria-label={task.key}
             className={cn(
                 "group/task relative min-w-0 cursor-pointer select-none rounded-none outline-none transition-opacity duration-150",
-                "focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
+                TASK_CARD_OPEN_FOCUS_RING_CLASS,
                 (isDragging || multiDragGhost) &&
                     "opacity-40 ring-2 ring-inset ring-primary/50",
                 // Inset ring: no ring-offset, so selection never grows card width.
@@ -213,15 +213,13 @@ export function DraggableTaskCard({
                 transform: CSS.Translate.toString(transform),
                 transition,
             }}
-            {...(canDrag ? attributes : undefined)}
             {...(dragListeners ?? undefined)}
-            onKeyDown={onKeyDown}
-            role="button"
-            tabIndex={0}
         >
             <TaskCard
                 epic={epic}
                 labels={labels}
+                onOpenKeyDown={onOpenKeyDown}
+                onOpenKeyUp={cancelOpenKeyUpClick}
                 selection={
                     selectionEnabled
                         ? {
@@ -242,4 +240,10 @@ export function DraggableTaskCard({
             />
         </div>
     );
+}
+
+function cancelOpenKeyUpClick(event: KeyboardEvent<HTMLButtonElement>) {
+    if (shouldCancelOpenKeyUpClick(event)) {
+        event.preventDefault();
+    }
 }
