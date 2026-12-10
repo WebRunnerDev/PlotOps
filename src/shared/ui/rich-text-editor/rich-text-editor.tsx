@@ -52,6 +52,7 @@ import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 
+import { appLocale } from "@/shared/lib/app-locale";
 import { cn } from "@/shared/lib/utils";
 import { Button, buttonVariants } from "@/shared/shadcn/ui/button";
 import {
@@ -1340,8 +1341,9 @@ export const RichTextEditor = forwardRef<
                             )}
                         >
                             {t("richText.length", {
-                                current: contentLength.toLocaleString(),
-                                max: maxLength.toLocaleString(),
+                                current:
+                                    contentLength.toLocaleString(appLocale()),
+                                max: maxLength.toLocaleString(appLocale()),
                             })}
                         </p>
                     )}
