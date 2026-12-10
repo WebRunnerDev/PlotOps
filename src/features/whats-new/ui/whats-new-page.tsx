@@ -15,7 +15,6 @@ import { Button } from "@/shared/shadcn/ui/button";
 
 import {
     latestPublishedVersion,
-    resolveWhatsNewLocale,
     selectPublishedEntries,
 } from "../model/published-entries";
 import {
@@ -35,7 +34,7 @@ const KIND_CLASS_NAMES: Record<WhatsNewChangeKind, string> = {
 export function WhatsNewPage() {
     const { t } = useTranslation(["whatsNew", "common"]);
     const router = useRouter();
-    const locale = resolveWhatsNewLocale(appLocale());
+    const locale = appLocale();
     const entries = selectPublishedEntries(WHATS_NEW_ENTRIES, PLOTOPS_VERSION);
     const markSeen = useSeenReleaseStore((state) => state.markSeen);
 
