@@ -2,11 +2,16 @@ import i18n from "i18next";
 import LanguageDetector from "i18next-browser-languagedetector";
 import { initReactI18next } from "react-i18next";
 
+import {
+    APP_LOCALES,
+    appLocale,
+    FALLBACK_APP_LOCALE,
+} from "@/shared/lib/app-locale";
+
 import { namespaces, resources } from "./locales/resources";
 
-function syncDocumentLanguage(language: string) {
-    const locale = language.startsWith("en") ? "en" : "ru";
-    document.documentElement.lang = locale;
+function syncDocumentLanguage() {
+    document.documentElement.lang = appLocale();
 }
 
 i18n.use(LanguageDetector)
@@ -14,15 +19,18 @@ i18n.use(LanguageDetector)
     .init({
         debug: false,
         defaultNS: "common",
-        fallbackLng: "ru",
+        fallbackLng: FALLBACK_APP_LOCALE,
         interpolation: {
             escapeValue: false,
         },
         ns: [...namespaces],
         resources,
+        // `de-DE` falls back to ru, `en-US` resolves to en: language and
+        // resolvedLanguage are always one of these, so dates follow the text.
+        supportedLngs: [...APP_LOCALES],
     });
 
 i18n.on("languageChanged", syncDocumentLanguage);
-syncDocumentLanguage(i18n.language);
+syncDocumentLanguage();
 
 export { default } from "i18next";
