@@ -38,6 +38,7 @@ import {
     TASK_TYPE_ICON_CLASS,
 } from "@/features/tasks/model/constants";
 import { EpicBadge } from "@/features/tasks/ui/epic-badge";
+import { TASK_CARD_OPEN_ATTRIBUTE } from "@/features/tasks/ui/task-card-open-focus";
 import { useTaskRepositoryNames } from "@/features/tasks/ui/task-repository-names";
 import { TASK_TYPE_ICON } from "@/features/tasks/ui/task-type-icon";
 import { cn } from "@/shared/lib/utils";
@@ -69,21 +70,19 @@ const PR_STATE_ICON: Record<TaskPullRequest["state"], LucideIcon> = {
     open: GitPullRequest,
 };
 
-type TaskCardOpen = {
-    onKeyDown: KeyboardEventHandler<HTMLButtonElement>;
-};
-
 type TaskCardProperties = {
     epic?: TaskCardEpic;
     labels: ProjectLabel[];
     /**
-     * The card's open control: its title becomes a button named with the
-     * key, title, Priority and Assignee. A click on it bubbles to the card,
-     * which opens the Task; keys open through `onKeyDown`. The checkbox and
-     * PR link stay siblings of this button, never inside it. Leave it out
-     * where the card is only a picture (the drag overlay).
+     * Makes the title the card's open button, named with the key, title,
+     * Priority and Assignee. A click on it bubbles to the card, which opens
+     * the Task; keys open through this handler. The checkbox and PR link
+     * stay siblings of this button, never inside it. Leave it out where the
+     * card is only a picture (the drag overlay).
      */
-    open?: TaskCardOpen;
+    onOpenKeyDown?: KeyboardEventHandler<HTMLButtonElement>;
+    /** Key up on the open button; set it with `onOpenKeyDown`. */
+    onOpenKeyUp?: KeyboardEventHandler<HTMLButtonElement>;
     selection?: TaskCardSelection;
     sprintBadge?: string;
     subtaskProgress?: SubtaskProgress;
@@ -101,7 +100,8 @@ type TaskCardSelection = {
 export function TaskCard({
     epic,
     labels,
-    open,
+    onOpenKeyDown,
+    onOpenKeyUp,
     selection,
     sprintBadge,
     subtaskProgress,
@@ -287,15 +287,16 @@ export function TaskCard({
                 </div>
 
                 <CardTitle className="text-ui font-semibold leading-snug text-foreground">
-                    {open ? (
+                    {onOpenKeyDown ? (
                         // No onClick: the click bubbles to the card, which
                         // opens the Task or toggles selection and skips the
                         // click that ends a drag.
                         <button
                             aria-label={taskCardAccessibleName(task, t)}
                             className="block w-full cursor-[inherit] text-left outline-none"
-                            data-task-card-open=""
-                            onKeyDown={open.onKeyDown}
+                            {...{ [TASK_CARD_OPEN_ATTRIBUTE]: "" }}
+                            onKeyDown={onOpenKeyDown}
+                            onKeyUp={onOpenKeyUp}
                             type="button"
                         >
                             <span className="line-clamp-3">{task.title}</span>

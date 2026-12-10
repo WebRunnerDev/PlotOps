@@ -16,11 +16,14 @@ import {
     type TaskCardEpic,
     useBoardTaskSelectionStore,
 } from "@/features/tasks";
-import { TaskCard } from "@/features/tasks/ui";
+import { TASK_CARD_OPEN_FOCUS_RING_CLASS, TaskCard } from "@/features/tasks/ui";
 import { cn } from "@/shared/lib/utils";
 import { preloadRichTextEditor } from "@/shared/ui/rich-text-editor";
 import { gateDragListeners } from "@/widgets/kanban-board/model/gate-drag-pointer-down";
-import { shouldOpenTaskFromKeyboard } from "@/widgets/kanban-board/model/should-open-task-from-keyboard";
+import {
+    shouldCancelOpenKeyUpClick,
+    shouldOpenTaskFromKeyboard,
+} from "@/widgets/kanban-board/model/should-open-task-from-keyboard";
 import { shouldOpenTaskFromPointer } from "@/widgets/kanban-board/model/should-open-task-from-pointer";
 
 type DraggableTaskCardProperties = {
@@ -191,7 +194,7 @@ export function DraggableTaskCard({
         <div
             className={cn(
                 "group/task relative min-w-0 cursor-pointer select-none rounded-none outline-none transition-opacity duration-150",
-                "has-[[data-task-card-open]:focus-visible]:ring-2 has-[[data-task-card-open]:focus-visible]:ring-inset has-[[data-task-card-open]:focus-visible]:ring-ring",
+                TASK_CARD_OPEN_FOCUS_RING_CLASS,
                 (isDragging || multiDragGhost) &&
                     "opacity-40 ring-2 ring-inset ring-primary/50",
                 // Inset ring: no ring-offset, so selection never grows card width.
@@ -215,7 +218,8 @@ export function DraggableTaskCard({
             <TaskCard
                 epic={epic}
                 labels={labels}
-                open={{ onKeyDown: onOpenKeyDown }}
+                onOpenKeyDown={onOpenKeyDown}
+                onOpenKeyUp={cancelOpenKeyUpClick}
                 selection={
                     selectionEnabled
                         ? {
@@ -236,4 +240,10 @@ export function DraggableTaskCard({
             />
         </div>
     );
+}
+
+function cancelOpenKeyUpClick(event: KeyboardEvent<HTMLButtonElement>) {
+    if (shouldCancelOpenKeyUpClick(event)) {
+        event.preventDefault();
+    }
 }
