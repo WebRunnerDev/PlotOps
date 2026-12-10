@@ -316,7 +316,7 @@
             "epicIsSubtask": "A subtask cannot become an epic.",
             "epicMissing": "Epic not found.",
             "epicSubtasks": "Epics cannot have subtasks — add tasks to the epic instead.",
-            "managerOnly": "Only managers can create or convert epics.",
+            "managerOnly": "Only a Manager, Admin or Owner can create or convert epics.",
             "notAnEpic": "The selected task is not an epic.",
             "parentBecomesEpic": "A task with subtasks cannot become an epic.",
             "subtaskEpic": "Subtasks follow their parent task's epic."

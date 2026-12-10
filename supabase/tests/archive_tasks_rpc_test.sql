@@ -123,7 +123,7 @@ select throws_ok(
     current_setting('test.task_b')
   ),
   '42501',
-  'Only managers can archive tasks',
+  'Only Manager+ can archive Tasks',
   'viewer cannot bulk-archive'
 );
 

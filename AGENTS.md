@@ -31,9 +31,10 @@ Single-context: root `CONTEXT.md` + `docs/adr/`. See `docs/agents/domain.md`.
 
 After a `/code-review` summary, check each finding against `docs/review-patterns.md`.
 Type already listed: count +1, add the PR and file to "Where". New type: new row, count 1.
-Type seen a second time: propose a rule in the review report: ESLint if mechanical (its
+Type seen a second time: write a rule and commit it with the fix: ESLint if mechanical (its
 message says what to do instead), else the header comment of the module it concerns; only a
-cross-cutting convention goes under "Code invariants" here. Add it only once the user approves.
+cross-cutting convention goes under "Code invariants" here. List it in the PR under
+«К сведению»; the user drops it at review if it is wrong.
 
 ### Releases
 
@@ -48,5 +49,6 @@ users notice, add a bilingual (EN + RU) note file to `src/features/whats-new/upc
 - A pgTAP fixture reused for another case gets a `set_config` alias named for that case.
 - Every pgTAP assertion goes red when the code under test is broken. A refused call is proved by `throws_ok` alone: its subtransaction rolls back, so a state check after it always passes.
 - RPC exception text names Roles as `CONTEXT.md` does (`Contributor+`, `Manager+`).
+- A Role check on a column fires `before insert or update of` it: an RLS INSERT policy and the table-wide INSERT grant never check the column.
 - A test title states exactly the case it asserts; a rule over several inputs gets one case per input (`it.each`).
 - A pure function (no React, query client or store) goes in its feature's `lib/`; `model/` holds hooks, stores and query wiring.

@@ -270,7 +270,7 @@ select throws_ok(
     current_setting('test.project')
   ),
   '42501',
-  'Only managers can create boards',
+  'Only Manager+ can create Boards',
   'A user outside the Team is refused at the Role check of a security invoker RPC'
 );
 
@@ -288,7 +288,7 @@ select pg_temp.as_user(current_setting('test.contributor')::uuid);
 select throws_ok(
   format('update public.tasks set archived_at = now() where id = %L::uuid', current_setting('test.by_contributor')),
   '42501',
-  'Only managers can archive tasks',
+  'Only Manager+ can archive Tasks',
   'A Contributor cannot archive a Task'
 );
 
@@ -446,7 +446,7 @@ select set_config('request.jwt.claims', json_build_object('role', 'anon')::text,
 select throws_ok(
   format('update public.tasks set archived_at = now() where id = %L::uuid', current_setting('test.no_user_jwt')),
   '42501',
-  'Only managers can archive tasks',
+  'Only Manager+ can archive Tasks',
   'A call with the anon JWT and no user cannot archive a Task, even as postgres'
 );
 
@@ -456,7 +456,7 @@ select set_config('request.jwt.claims', json_build_object('role', 'authenticated
 select throws_ok(
   format('update public.tasks set archived_at = now() where id = %L::uuid', current_setting('test.no_user_jwt')),
   '42501',
-  'Only managers can archive tasks',
+  'Only Manager+ can archive Tasks',
   'A call with the authenticated JWT and no user cannot archive a Task'
 );
 
