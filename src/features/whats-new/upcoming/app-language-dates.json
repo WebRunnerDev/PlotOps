@@ -1,0 +1,9 @@
+{
+    "changes": [
+        {
+            "kind": "fixed",
+            "en": "Dates, times and numbers now show in the same language as the interface, even when your browser is set to a language PlotOps doesn't offer.",
+            "ru": "Даты, время и числа теперь на том же языке, что и интерфейс, даже если в браузере выбран язык, которого в PlotOps нет."
+        }
+    ]
+}
