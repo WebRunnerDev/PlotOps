@@ -24,13 +24,15 @@ const HEDGED_PLURAL = /\p{L}\((?:s|es|и|ы)\)/u;
 const LABELLED_COUNT = /[:—]\s*\{\{count\}\}/;
 /** "Удалить {{count}} задач": the word after a number must agree with it; «из» always does. */
 const COUNT_BEFORE_WORD = /\{\{count\}\}\s+(?!из\s)[а-яё]/iu;
-/**
- * "Восстановить её", "снят с этой задачи": a word that points at one thing.
- * RU picks `_one` for 21, 31, …, so such a word is wrong there; name the
- * thing instead, or use a plural ("с этих задач").
- */
-const SINGULAR_REFERENCE =
-    /(?<!\p{L})(?:он|она|оно|его|него|её|неё|ее|нее|ему|нему|ей|ней|ею|нею|эт(?:от|а|о|у|ой|ого|ом|ому)\s+(?:задач|подзадач|значени)\p{L}*)(?!\p{L})/iu;
+/** `{{count}}`, also with a format: `{{count, number}}`. */
+const COUNT = /\{\{\s*count\s*(?:,[^}]*)?\}\}/;
+/** `{{value}} дня`: a formatted count passed in its own variable. */
+const LEADING_PLACEHOLDER = /^\{\{[^}]+\}\}/;
+const ANY_PLACEHOLDER = /\{\{[^}]+\}\}/;
+/** The run of words a text starts with, up to the first punctuation mark. */
+const LEADING_WORDS = /^\s*([\p{L}-]+(?:\s+[\p{L}-]+)*)/u;
+const ADJECTIVE_ENDING =
+    /(?:ый|ий|ой|ая|яя|ое|ее|ые|ие|ых|их|ым|им|ыми|ими|ую|юю|ого|его|ому|ему)$/u;
 
 /** Each plural base with the strings of all its forms; a plain key is its own base. */
 function byBase(lng: Language, ns: Namespace): Map<string, PluralGroup> {
@@ -43,6 +45,33 @@ function byBase(lng: Language, ns: Namespace): Map<string, PluralGroup> {
         out.set(base, group);
     }
     return out;
+}
+
+/**
+ * A RU plural form cut at its number: the text before the first number, then
+ * the text after each. Shapes, the same in every form of a base:
+ * - `same`: every form is the same text («Удалено задач: {{done}} из
+ *   {{total}}»), so nothing is cut;
+ * - `count`: every form says `{{count}}`;
+ * - `leading`: no `{{count}}`, each form starts with the formatted count in
+ *   its own variable (`{{value}} дня`);
+ * - `outside`: no variables, the UI shows the number before the string
+ *   (`дня просрочки`), so the counted word leads it.
+ * Undefined for anything else, which the test reports instead of skipping.
+ */
+function cutAtNumber(forms: string[]): string[][] | undefined {
+    if (new Set(forms).size === 1) return forms.map((form) => [form]);
+    if (forms.every((form) => COUNT.test(form))) {
+        return forms.map((form) => form.split(COUNT));
+    }
+    if (forms.some((form) => COUNT.test(form))) return undefined;
+    if (forms.every((form) => LEADING_PLACEHOLDER.test(form))) {
+        return forms.map((form) => ["", form.replace(LEADING_PLACEHOLDER, "")]);
+    }
+    if (forms.every((form) => !ANY_PLACEHOLDER.test(form))) {
+        return forms.map((form) => ["", form]);
+    }
+    return undefined;
 }
 
 /**
@@ -63,6 +92,10 @@ function enCounterpart(
 
 function isPlural(group: PluralGroup): boolean {
     return group.keys.some((key) => PLURAL_SUFFIX.test(key));
+}
+
+function leadingWords(text: string): string[] {
+    return LEADING_WORDS.exec(text)?.[1].split(/\s+/) ?? [];
 }
 
 /** Plural bases missing a form the language needs, as `ns:base_form`. */
@@ -100,6 +133,26 @@ function pluralForms(lng: Language): string[] {
         .pluralCategories.map((category) => `_${category}`);
 }
 
+/**
+ * Each RU plural base with its forms, as `ns:base`. `_zero` is left out:
+ * i18next picks it for 0 before the plural rules, so it is a sentence of its
+ * own («Ни у одной задачи нет…») rather than a form of the counted word.
+ */
+function ruPlurals(): [string, string[]][] {
+    return namespaces.flatMap((ns) => {
+        const groups = new Map<string, string[]>();
+        for (const [key, values] of strings(resources.ru[ns])) {
+            if (!PLURAL_SUFFIX.test(key) || key.endsWith("_zero")) continue;
+            const base = pluralBase(key);
+            groups.set(base, [...(groups.get(base) ?? []), ...values]);
+        }
+        return [...groups].map(([base, forms]): [string, string[]] => [
+            `${ns}:${base}`,
+            forms,
+        ]);
+    });
+}
+
 /** Every translated string, by dotted key. An array is one entry. */
 function strings(bundle: Bundle, prefix = ""): Map<string, string[]> {
     const out = new Map<string, string[]>();
@@ -120,6 +173,56 @@ function variables(values: string[]): string {
         for (const match of value.matchAll(VARIABLE)) names.add(match[1]);
     }
     return [...names].toSorted().join(", ");
+}
+
+/**
+ * Each RU form of a plural base with the counted words after its number
+ * replaced by `#`, so that the rest can be compared; undefined when the
+ * forms fit no shape of `cutAtNumber`, or say the number a different number
+ * of times.
+ *
+ * The counted words are the noun right after the number, with any
+ * adjectives before it: «{{count}} задачи», «{{count}} архивной задаче»,
+ * «{{count}} последних завершённых спринтов». A word counts as an adjective
+ * only if it has an adjective ending in every form; a noun has one in some
+ * forms at most (комментарий / комментария, значение / значения). So the
+ * word after a noun, such as the verb in «задача будет / задачи будут», is
+ * never taken for a counted word, and a differing verb or pronoun fails.
+ */
+function withoutCountedWords(forms: string[]): string[] | undefined {
+    const cut = cutAtNumber(forms);
+    if (!cut || new Set(cut.map((parts) => parts.length)).size > 1) {
+        return undefined;
+    }
+    const countedAt = cut[0].map((_, index) => {
+        const adjectives = Math.min(
+            ...cut.map((parts) => {
+                const words = leadingWords(parts[index]);
+                const noun = words.findIndex(
+                    (word) => !ADJECTIVE_ENDING.test(word)
+                );
+                return noun === -1 ? words.length : noun;
+            })
+        );
+        return adjectives + 1;
+    });
+    return cut.map((parts) =>
+        parts
+            .map((part, index) => {
+                if (index === 0) return part;
+                const words = Math.min(
+                    countedAt[index],
+                    leadingWords(part).length
+                );
+                if (words === 0) return part;
+                const counted = new RegExp(
+                    String.raw`^(\s*)[\p{L}-]+(?:\s+[\p{L}-]+){${words - 1}}`,
+                    "u"
+                );
+                return part.replace(counted, "$1#");
+            })
+            .join("{{n}}")
+    );
 }
 
 describe("locales", () => {
@@ -197,6 +300,15 @@ describe("locales", () => {
         expect(unagreed).toEqual([]);
     });
 
+    it.each(ruPlurals())(
+        "words the RU forms of %s alike but for the counted words",
+        (_base, forms) => {
+            const texts = withoutCountedWords(forms);
+            expect(texts, "forms of no known shape").toBeDefined();
+            expect(new Set(texts)).toEqual(new Set([texts?.[0]]));
+        }
+    );
+
     it("never spells a plural as (s) or (и)", () => {
         const hedged = (["en", "ru"] as const).flatMap((lng) =>
             namespaces.flatMap((ns) =>
@@ -214,18 +326,6 @@ describe("locales", () => {
 describe("RU plural forms at runtime", () => {
     const ru = localeTranslator("ru", "board");
 
-    it("words every _one form so it also fits 21, which takes _one too", () => {
-        const misfits = namespaces.flatMap((ns) => {
-            const t = localeTranslator("ru", ns);
-            return [...strings(resources.ru[ns])]
-                .filter(([key]) => key.endsWith("_one"))
-                .map(([key]) => t(pluralBase(key), { count: 21 }))
-                .filter((text) => SINGULAR_REFERENCE.test(text))
-                .map((text) => `${ns}: ${text}`);
-        });
-        expect(misfits).toEqual([]);
-    });
-
     it("agrees the word for Tasks with the count", () => {
         expect(ru("selection.dragCount", { count: 1 })).toBe("1 задача");
         expect(ru("selection.dragCount", { count: 3 })).toBe("3 задачи");
@@ -239,6 +339,12 @@ describe("RU plural forms at runtime", () => {
         );
         expect(ru("sprints.selectAllMatching", { count: 22 })).toBe(
             "Выбрать все 22 задачи в этой секции"
+        );
+    });
+
+    it("renders the one RU string of a labelled count at 21", () => {
+        expect(ru("sprintsPage.daysLeft", { count: 21 })).toBe(
+            "Осталось дней: 21"
         );
     });
 
