@@ -326,6 +326,7 @@ export const RichTextEditor = forwardRef<
 
     const contentLength = richTextLength(value);
     const isOverLimit = maxLength !== undefined && contentLength > maxLength;
+    const locale = appLocale();
 
     const closeMenu = useCallback(() => {
         setMenu(EMPTY_MENU);
@@ -1341,9 +1342,8 @@ export const RichTextEditor = forwardRef<
                             )}
                         >
                             {t("richText.length", {
-                                current:
-                                    contentLength.toLocaleString(appLocale()),
-                                max: maxLength.toLocaleString(appLocale()),
+                                current: contentLength.toLocaleString(locale),
+                                max: maxLength.toLocaleString(locale),
                             })}
                         </p>
                     )}

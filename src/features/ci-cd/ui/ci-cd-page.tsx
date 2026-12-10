@@ -88,6 +88,7 @@ const STATUS_WORD: Record<BuildStatus, string> = {
 
 export function CiCdPage({ projectId }: CiCdPageProperties) {
     const { t } = useTranslation("board");
+    const locale = appLocale();
     const { githubAccessToken } = useAuth();
     const guest = isGuest();
     const {
@@ -381,7 +382,7 @@ export function CiCdPage({ projectId }: CiCdPageProperties) {
                     {signalBuild ? (
                         <LiveSignal
                             build={signalBuild}
-                            locale={appLocale()}
+                            locale={locale}
                             onDefault={isOnDefaultBranch(
                                 signalBuild,
                                 repositoriesById
@@ -546,7 +547,7 @@ export function CiCdPage({ projectId }: CiCdPageProperties) {
                                     {liveBuilds.length > 0 ? (
                                         <RunSection
                                             builds={liveBuilds}
-                                            locale={appLocale()}
+                                            locale={locale}
                                             onSelect={setSelectedBuild}
                                             openLogsLabel={(branch) =>
                                                 t("cicd.openLogs", { branch })
@@ -568,7 +569,7 @@ export function CiCdPage({ projectId }: CiCdPageProperties) {
                                     {historyBuilds.length > 0 ? (
                                         <RunSection
                                             builds={historyBuilds}
-                                            locale={appLocale()}
+                                            locale={locale}
                                             onSelect={setSelectedBuild}
                                             openLogsLabel={(branch) =>
                                                 t("cicd.openLogs", { branch })

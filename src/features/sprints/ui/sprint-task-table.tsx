@@ -214,6 +214,7 @@ export function SprintTaskTable({
         [onRowSelectionChange, tasks]
     );
 
+    const locale = appLocale();
     const columns = useMemo<ColumnDef<Task>[]>(
         () => [
             {
@@ -430,7 +431,7 @@ export function SprintTaskTable({
                             )}
                         >
                             <Calendar aria-hidden className="size-3 shrink-0" />
-                            {formatDeadline(deadline, appLocale())}
+                            {formatDeadline(deadline, locale)}
                         </span>
                     );
                 },
@@ -444,8 +445,8 @@ export function SprintTaskTable({
             canOpenTask,
             epicsById,
             handleSelectClick,
-            appLocale(),
             labelsById,
+            locale,
             onEstimateChange,
             statusNameById,
             t,
