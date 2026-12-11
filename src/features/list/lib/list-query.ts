@@ -87,6 +87,21 @@ export type ListQuery = {
     text: string;
 };
 
+/**
+ * One condition as `list_query_tasks` reads it from `p_conditions`: the
+ * Guest twin (`run-list-query.ts`) reads the same type, so a new field or
+ * operator fails to compile there instead of throwing in Guest Mode.
+ */
+export type ListRpcCondition = {
+    field: ListField;
+    field_id?: string;
+    from?: string;
+    op: ListOperator;
+    text?: string;
+    to?: string;
+    values?: string[];
+};
+
 /** The URL search params of the List page; absent = the default. */
 export type ListSearch = {
     /** Conditions, `;`-separated; `-` = none. */
@@ -209,7 +224,7 @@ export function isCompleteListCondition(condition: ListCondition): boolean {
 
     if (field === "custom") {
         if (!condition.fieldId) return false;
-        return op !== "contains" || Boolean(condition.text?.trim());
+        return op !== "contains" || Boolean(trimSpaces(condition.text ?? ""));
     }
     if (op === "between") {
         const bound = field === "estimate" ? WHOLE_NUMBER : ISO_DAY;
@@ -258,7 +273,7 @@ export function toListRpcArguments(query: ListQuery, today: string) {
         ),
         p_descending: query.sort.direction === "desc",
         p_sort: query.sort.field,
-        p_text: query.text.trim() || undefined,
+        p_text: trimSpaces(query.text) || undefined,
         p_today: today,
     };
 }
@@ -289,6 +304,14 @@ export function toListSearch(query: ListQuery): ListSearch {
     if (columns !== DEFAULT_LIST_QUERY.columns.join(",")) search.cols = columns;
 
     return search;
+}
+
+/**
+ * Leading and trailing spaces cut, and only spaces, as SQL `btrim` cuts them:
+ * the RPC and its Guest twin must trim a text alike.
+ */
+export function trimSpaces(text: string): string {
+    return text.replaceAll(/^ +| +$/g, "");
 }
 
 /** `YYYY-MM-DD` of a local day, shifted by `days`, as the instant it starts. */
@@ -417,25 +440,29 @@ function parseSort(raw: string | undefined): ListSort {
     return { direction, field: field as ListColumn };
 }
 
-function toRpcCondition(condition: ListCondition): Record<string, unknown> {
-    if (condition.field === "custom") {
+function toRpcCondition(condition: ListCondition): ListRpcCondition {
+    const { field, from, op, to, values } = condition;
+    if (field === "custom") {
         return {
-            field: condition.field,
+            field,
             field_id: condition.fieldId,
-            op: condition.op,
-            ...(condition.op === "contains" ? { text: condition.text } : {}),
+            op,
+            ...(op === "contains" ? { text: condition.text } : {}),
         };
     }
-    if (
-        condition.op === "between" &&
-        (condition.field === "created" || condition.field === "updated")
-    ) {
+    if (op === "between" && (field === "created" || field === "updated")) {
         return {
-            field: condition.field,
-            op: condition.op,
-            ...(condition.from ? { from: dayStart(condition.from, 0) } : {}),
-            ...(condition.to ? { to: dayStart(condition.to, 1) } : {}),
+            field,
+            op,
+            ...(from ? { from: dayStart(from, 0) } : {}),
+            ...(to ? { to: dayStart(to, 1) } : {}),
         };
     }
-    return { ...condition };
+    return {
+        field,
+        op,
+        ...(from === undefined ? {} : { from }),
+        ...(to === undefined ? {} : { to }),
+        ...(values === undefined ? {} : { values }),
+    };
 }

@@ -57,7 +57,7 @@ function mapListRow(row: ListRow): ListTask {
             : undefined,
         boardId: row.board_id ?? "",
         boardName: row.board_name ?? "",
-        columnName: row.column_name ?? row.status ?? "",
+        columnName: row.column_name ?? undefined,
         createdAt: row.created_at ?? "",
         deadline: row.deadline ?? undefined,
         epic:

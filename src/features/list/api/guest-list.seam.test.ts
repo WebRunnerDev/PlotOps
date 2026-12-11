@@ -16,8 +16,9 @@ const MAIN = "b-main";
 const SECOND = "b-second";
 const SPRINT = "s-1";
 const LABEL = "l-frontend";
-const FIELD = "f-steps";
+const FIELD = "f-test-plan";
 const OWNER = { id: "u-owner", name: "Olga Owner" };
+const AUTHOR = { id: "u-author", name: "Anna Author" };
 const VIEWER = { id: "u-viewer", name: "Viktor Viewer" };
 const TODAY = "2026-12-10";
 
@@ -177,6 +178,7 @@ function writeFixture(sandbox: GuestSandbox) {
             type: "bug",
         }),
         task({
+            author: AUTHOR,
             createdAt: "2026-11-10T10:00:00.000Z",
             deadline: "2026-11-01",
             id: "gamma",
@@ -223,6 +225,7 @@ function writeFixture(sandbox: GuestSandbox) {
         }),
         task({
             createdAt: "2026-11-20T10:00:00.000Z",
+            description: "<p>Follows TASK-7</p>",
             id: "epsilon",
             key: "TASK-8",
             parentId: "alpha",
@@ -235,11 +238,26 @@ function writeFixture(sandbox: GuestSandbox) {
         sourceTaskId: "alpha",
         targetTaskId: "delta",
     });
-    sandbox.customFieldValues.push({
-        fieldId: FIELD,
-        taskId: "eta",
-        value: "Click the red button",
+    sandbox.customFieldDefinitions.push({
+        appliesTo: ["task"],
+        id: FIELD,
+        name: "Test plan",
+        position: 5,
+        projectId: PROJECT,
     });
+    sandbox.customFieldValues.push(
+        {
+            fieldId: FIELD,
+            taskId: "eta",
+            value: "Click the red button",
+        },
+        // Gamma is a Story: the field does not apply, its value stays hidden.
+        {
+            fieldId: FIELD,
+            taskId: "gamma",
+            value: "Red herring",
+        }
+    );
     sandbox.activity.push({
         action: "task_updated",
         createdAt: "2026-12-05T09:00:00.000Z",
@@ -290,6 +308,16 @@ describe("Guest List, by the RPC's rules", () => {
             "Priority high, urgent",
             [{ field: "priority", op: "is", values: ["high", "urgent"] }],
             ["Alpha checkout", "Beta payments"],
+        ],
+        [
+            "Author is a person",
+            [{ field: "author", op: "is", values: [AUTHOR.id] }],
+            ["Gamma release notes"],
+        ],
+        [
+            "Author is not the Owner",
+            [{ field: "author", op: "isNot", values: [OWNER.id] }],
+            ["Gamma release notes"],
         ],
         [
             "Assignee is empty",
@@ -354,8 +382,30 @@ describe("Guest List, by the RPC's rules", () => {
             ["Delta second board"],
         ],
         [
-            "Custom field contains",
+            "Custom field contains, only on Tasks of the types it applies to",
             [{ field: "custom", fieldId: FIELD, op: "contains", text: "RED" }],
+            ["Eta open review"],
+        ],
+        [
+            "Custom field contains keeps a tab around the text, as btrim does",
+            [
+                {
+                    field: "custom",
+                    fieldId: FIELD,
+                    op: "contains",
+                    text: "\tred",
+                },
+            ],
+            [],
+        ],
+        [
+            "Custom field is empty, only on Tasks of the types it applies to",
+            [{ field: "custom", fieldId: FIELD, op: "isEmpty" }],
+            ["Alpha checkout", "Delta second board", "Epsilon subtask"],
+        ],
+        [
+            "Custom field is not empty, only on Tasks of the types it applies to",
+            [{ field: "custom", fieldId: FIELD, op: "isNotEmpty" }],
             ["Eta open review"],
         ],
     ])("%s", async (_case, conditions, expected) => {
@@ -369,8 +419,33 @@ describe("Guest List, by the RPC's rules", () => {
         expect(await titlesFound([], text)).toEqual(["Beta payments"]);
     });
 
-    it("text finds a Task by its key and nothing else", async () => {
-        expect(await titlesFound([], "TASK-7")).toEqual(["Eta open review"]);
+    it("text shaped like a key finds that Task and Tasks whose title or Description contain it, nothing fuzzy", async () => {
+        expect(await titlesFound([], "TASK-7")).toEqual([
+            "Epsilon subtask",
+            "Eta open review",
+        ]);
+    });
+
+    it("gives a Task whose column is gone no column name, as the RPC's join does", async () => {
+        const guestMode = await import("@/features/guest-mode");
+        const provider = await startFixture();
+        guestMode.updateGuestSandbox((sandbox) => {
+            const eta = sandbox.tasks.find((item) => item.id === "eta");
+            if (eta) eta.status = "gone";
+        });
+
+        const page = await provider.fetchListPage({
+            limit: 200,
+            offset: 0,
+            projectId: PROJECT,
+            query: {
+                ...DEFAULT_LIST_QUERY,
+                conditions: [{ field: "column", op: "is", values: ["gone"] }],
+            },
+            today: TODAY,
+        });
+
+        expect(page.tasks).toEqual([]);
     });
 
     it("pages newest first and counts every match", async () => {

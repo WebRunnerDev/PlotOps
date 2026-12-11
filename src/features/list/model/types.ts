@@ -18,8 +18,8 @@ export type ListTask = {
     author?: TaskAssignee;
     boardId: string;
     boardName: string;
-    /** Name of the Task's column on its own Board. */
-    columnName: string;
+    /** Name of the Task's column on its own Board; absent when none matches. */
+    columnName?: string;
     createdAt: string;
     /** ISO calendar date `YYYY-MM-DD`. */
     deadline?: string;

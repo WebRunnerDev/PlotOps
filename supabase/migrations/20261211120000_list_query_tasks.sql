@@ -5,7 +5,7 @@
 --                  p_today, p_limit, p_offset)
 --
 -- - Security invoker: the caller's RLS on tasks, boards, columns, Labels,
---   Sprints, Git links and Custom field values decides what it reads, so any
+--   Sprints, Git links and Custom field definitions and values decides what it reads, so any
 --   Team Role (Viewer included) gets the Project's Tasks and a non-member gets
 --   no rows.
 -- - p_conditions is the List query's condition set, joined by AND. Each
@@ -20,11 +20,18 @@
 --   Board — as Cumulative flow matches columns across Boards.
 -- - A Subtask's Epic is its Parent Task's Epic (CONTEXT.md, Subtask).
 -- - Updated = the Task's last Activity row, else its creation.
+-- - Custom field conditions (contains, empty, not empty) see only Tasks whose
+--   type the field's applies_to lists: a value of another type is hidden
+--   (CONTEXT.md, Custom field), so it neither matches nor counts as filled,
+--   and such a Task is not "empty" either.
 -- - p_text searches key, title and Description (tags stripped) the way
 --   Notifications search does: substring, russian + english + simple
 --   full-text stems, and trigram similarity on the title. A key-shaped
---   query (TASK-12) finds only the Task with that key: keys share their
---   prefix, so fuzzy matching on them brings back almost every Task.
+--   query (TASK-12) finds the Task with that key and Tasks whose title or
+--   Description contain that text, with no stems or similarity: keys share
+--   their prefix, so fuzzy matching on them brings back almost every Task.
+-- - Texts are trimmed with btrim (spaces only); the Guest twin
+--   (src/features/list/lib/run-list-query.ts) trims the same way.
 -- - p_today is the caller's calendar day, for "overdue" (Deadline before
 --   today, not Done).
 -- - total_count on every row is the number of matches before paging.
@@ -444,7 +451,13 @@ begin
               (c.cond->>'from' is null or r.updated_at >= (c.cond->>'from')::timestamptz)
               and (c.cond->>'to' is null or r.updated_at < (c.cond->>'to')::timestamptz)
             when 'custom' then
-              case v.op
+              exists (
+                select 1
+                from public.custom_field_definitions as d
+                where d.id = (c.cond->>'field_id')::uuid
+                  and r.task_type = any (d.applies_to::text[])
+              )
+              and case v.op
                 when 'contains' then exists (
                   select 1
                   from public.task_custom_field_values as cv
@@ -470,8 +483,9 @@ begin
       )
       and (
         $5::text is null
-        -- A key-shaped query (TASK-12) names one Task: fuzzy matches on
-        -- "task" would bring back the whole Project.
+        -- A key-shaped query (TASK-12) finds that key exactly, plus titles
+        -- and Descriptions holding it: fuzzy matches on "task" would bring
+        -- back the whole Project.
         or ($11 and upper(r.task_key) = upper($5))
         or (not $11 and r.task_key ilike $6 escape '\')
         or r.title ilike $6 escape '\'

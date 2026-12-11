@@ -57,6 +57,16 @@ function toGuestListTasks(
         }
     }
 
+    const fieldsByType = new Map<string, Set<string>>();
+    for (const field of sandbox.customFieldDefinitions) {
+        if (field.projectId !== projectId) continue;
+        for (const type of field.appliesTo) {
+            const ids = fieldsByType.get(type) ?? new Set<string>();
+            ids.add(field.id);
+            fieldsByType.set(type, ids);
+        }
+    }
+
     const customValues = new Map<string, Map<string, string>>();
     for (const value of sandbox.customFieldValues) {
         const values = customValues.get(value.taskId) ?? new Map();
@@ -91,6 +101,7 @@ function toGuestListTasks(
             const labelIds = task.labelIds ?? [];
 
             return {
+                applicableFieldIds: fieldsByType.get(task.type) ?? new Set(),
                 customValues: customValues.get(task.id) ?? new Map(),
                 description: stripTags(task.description ?? ""),
                 labelNames: labelIds.flatMap((id) => {
@@ -103,7 +114,7 @@ function toGuestListTasks(
                     author: task.author,
                     boardId: task.boardId,
                     boardName: board?.name ?? "",
-                    columnName: column?.name ?? task.status,
+                    columnName: column?.name,
                     createdAt: task.createdAt,
                     deadline: task.deadline,
                     epic: epic

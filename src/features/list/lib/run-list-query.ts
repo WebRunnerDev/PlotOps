@@ -3,15 +3,29 @@
 // same compiled conditions (`toListRpcArguments`) and must answer the same
 // way; a change to either side changes the other in the same commit. Only
 // text search differs: Postgres stems words, this matches word prefixes.
+// - A case added to the pgTAP test (supabase/tests/list_query_tasks_test.sql)
+//   is added to `guest-list.seam.test.ts` in the same commit, on the same
+//   fixture with the same expected titles, and the other way round.
+// - Conditions arrive typed (`ListRpcCondition`); a switch over a field or a
+//   column has no `default`, so a new one fails to compile here.
+// - Texts are trimmed with `trimSpaces`, as SQL `btrim` trims them.
 import type { ListPage, ListTask } from "@/features/list/model/types";
 
 import {
     LIST_BACKLOG_SPRINT,
+    type ListColumn,
+    type ListRpcCondition,
     type toListRpcArguments,
+    trimSpaces,
 } from "@/features/list/lib/list-query";
 
 /** A List row plus what only filtering reads: Description, Custom field values, Label names. */
 export type ListSearchableTask = {
+    /**
+     * Custom fields whose `applies_to` holds the Task's type. A value of any
+     * other field is hidden (CONTEXT.md, Custom field), so no condition sees it.
+     */
+    applicableFieldIds: ReadonlySet<string>;
     /** Custom field id → value. */
     customValues: ReadonlyMap<string, string>;
     /** Description as plain text. */
@@ -22,8 +36,6 @@ export type ListSearchableTask = {
 };
 
 type RpcArguments = ReturnType<typeof toListRpcArguments>;
-
-type RpcCondition = Record<string, unknown> & { field?: unknown; op?: unknown };
 
 const PRIORITY_RANK: Record<string, number> = {
     high: 3,
@@ -40,7 +52,7 @@ export function runListQuery(
     arguments_: RpcArguments,
     page: { limit: number; offset: number }
 ): ListPage {
-    const conditions = arguments_.p_conditions as RpcCondition[];
+    const conditions = arguments_.p_conditions;
     const includeArchived = conditions.some(
         (condition) => condition.field === "archived"
     );
@@ -48,9 +60,9 @@ export function runListQuery(
         (condition) =>
             condition.field === "type" &&
             condition.op === "is" &&
-            valuesOf(condition).includes("epic")
+            (condition.values ?? []).includes("epic")
     );
-    const text = arguments_.p_text?.trim() ?? "";
+    const text = trimSpaces(arguments_.p_text ?? "");
 
     const matched = tasks.filter(
         (task) =>
@@ -89,7 +101,7 @@ export function runListQuery(
 function compareBySort(
     left: ListSearchableTask,
     right: ListSearchableTask,
-    sort: string,
+    sort: ListColumn,
     descending: boolean
 ): number {
     const leftValue = sortValue(left, sort);
@@ -125,15 +137,12 @@ function keyNumber(key: string | undefined): number | undefined {
 
 function matchesCondition(
     task: ListSearchableTask,
-    condition: RpcCondition,
+    condition: ListRpcCondition,
     today: string
 ): boolean {
-    const op = condition.op;
+    const { from, op, to } = condition;
     const isOp = op === "is";
-    const values = valuesOf(condition);
-    const from =
-        typeof condition.from === "string" ? condition.from : undefined;
-    const to = typeof condition.to === "string" ? condition.to : undefined;
+    const values = condition.values ?? [];
 
     const person = (id: string | undefined) => {
         if (op === "isEmpty") return id === undefined;
@@ -159,24 +168,24 @@ function matchesCondition(
         }
         case "column": {
             const names = values.map((value) => normalizeName(value));
-            return names.includes(normalizeName(task.row.columnName)) === isOp;
+            const name = task.row.columnName;
+            return (
+                (name !== undefined && names.includes(normalizeName(name))) ===
+                isOp
+            );
         }
         case "created": {
             return isWithinInstants(task.row.createdAt, from, to);
         }
         case "custom": {
-            const value =
-                typeof condition.field_id === "string"
-                    ? task.customValues.get(condition.field_id)
-                    : undefined;
+            const fieldId = condition.field_id ?? "";
+            if (!task.applicableFieldIds.has(fieldId)) return false;
+            const value = task.customValues.get(fieldId);
             if (op === "contains") {
-                const needle =
-                    typeof condition.text === "string"
-                        ? condition.text.trim().toLowerCase()
-                        : "";
+                const needle = trimSpaces(condition.text ?? "").toLowerCase();
                 return Boolean(value?.toLowerCase().includes(needle));
             }
-            const filled = Boolean(value?.trim());
+            const filled = Boolean(trimSpaces(value ?? ""));
             return filled === (op === "isNotEmpty");
         }
         case "deadline": {
@@ -235,23 +244,24 @@ function matchesCondition(
         case "updated": {
             return isWithinInstants(task.row.updatedAt, from, to);
         }
-        default: {
-            throw new Error(
-                `Unknown List condition: ${String(condition.field)}`
-            );
-        }
     }
 }
 
 /**
  * Key, title and Description. Postgres matches Russian word forms by stem;
  * here each query word must start a word of the Task, after its last letters
- * are cut the way a stem drops endings («платежами» → «платеж»).
+ * are cut the way a stem drops endings («платежами» → «платеж»). A key-shaped
+ * query (TASK-12) finds the Task with that key and Tasks whose title or
+ * Description contain it — no other key, no word forms.
  */
 function matchesText(task: ListSearchableTask, text: string): boolean {
     const query = text.toLowerCase();
     if (KEY_SHAPED.test(query)) {
-        return task.row.key.toLowerCase() === query;
+        return (
+            task.row.key.toLowerCase() === query ||
+            task.row.title.toLowerCase().includes(query) ||
+            task.description.toLowerCase().includes(query)
+        );
     }
     const document =
         `${task.row.key} ${task.row.title} ${task.description}`.toLowerCase();
@@ -267,12 +277,12 @@ function matchesText(task: ListSearchableTask, text: string): boolean {
 }
 
 function normalizeName(name: string): string {
-    return name.trim().toLowerCase();
+    return trimSpaces(name).toLowerCase();
 }
 
 function sortValue(
     task: ListSearchableTask,
-    sort: string
+    sort: ListColumn
 ): number | string | undefined {
     switch (sort) {
         case "assignee": {
@@ -318,7 +328,7 @@ function sortValue(
             return task.row.sprintName?.toLowerCase();
         }
         case "status": {
-            return task.row.columnName.toLowerCase();
+            return task.row.columnName?.toLowerCase();
         }
         case "title": {
             return task.row.title.toLowerCase();
@@ -329,9 +339,6 @@ function sortValue(
         case "updated": {
             return Date.parse(task.row.updatedAt);
         }
-        default: {
-            throw new Error(`Unknown List sort: ${sort}`);
-        }
     }
 }
 
@@ -340,12 +347,4 @@ function stemOf(word: string): string {
     if (word.length >= 7) return word.slice(0, -3);
     if (word.length >= 5) return word.slice(0, -1);
     return word;
-}
-
-function valuesOf(condition: RpcCondition): string[] {
-    return Array.isArray(condition.values)
-        ? condition.values.filter(
-              (value): value is string => typeof value === "string"
-          )
-        : [];
 }

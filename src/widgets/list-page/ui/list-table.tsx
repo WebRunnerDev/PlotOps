@@ -336,7 +336,10 @@ function ListCell({
             return (
                 <span className="inline-block max-w-full truncate border border-border bg-muted px-1.5 py-0.5 align-middle">
                     {columnDisplayName(
-                        { id: task.status, name: task.columnName },
+                        {
+                            id: task.status,
+                            name: task.columnName ?? task.status,
+                        },
                         t
                     )}
                 </span>

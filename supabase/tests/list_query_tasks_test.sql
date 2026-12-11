@@ -5,11 +5,12 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 
-select plan(47);
+select plan(50);
 
 select set_config('test.owner', 'f3270000-0000-0000-0000-000000000001', true);
 select set_config('test.viewer', 'f3270000-0000-0000-0000-000000000002', true);
 select set_config('test.outsider', 'f3270000-0000-0000-0000-000000000003', true);
+select set_config('test.author', 'f3270000-0000-0000-0000-000000000004', true);
 select set_config('test.team', 'f3270000-0000-0000-0000-000000000010', true);
 select set_config('test.project', 'f3270000-0000-0000-0000-000000000020', true);
 select set_config('test.second_board', 'f3270000-0000-0000-0000-000000000030', true);
@@ -25,6 +26,8 @@ select set_config('test.delta', 'f3270000-0000-0000-0000-000000000105', true);
 select set_config('test.epsilon', 'f3270000-0000-0000-0000-000000000106', true);
 select set_config('test.zeta', 'f3270000-0000-0000-0000-000000000107', true);
 select set_config('test.eta', 'f3270000-0000-0000-0000-000000000108', true);
+-- The Viewer, the caller throughout, is also Alpha's Assignee.
+select set_config('test.alpha_assignee', current_setting('test.viewer'), true);
 
 set local role postgres;
 
@@ -41,7 +44,8 @@ from (
   values
     (current_setting('test.owner')::uuid, 'list-owner@test.com'),
     (current_setting('test.viewer')::uuid, 'list-viewer@test.com'),
-    (current_setting('test.outsider')::uuid, 'list-outsider@test.com')
+    (current_setting('test.outsider')::uuid, 'list-outsider@test.com'),
+    (current_setting('test.author')::uuid, 'list-author@test.com')
 ) as u(id, email)
 on conflict (id) do nothing;
 
@@ -49,7 +53,8 @@ insert into public.profiles (id, username, first_name, last_name)
 values
   (current_setting('test.owner')::uuid, 'list-owner', 'Olga', 'Owner'),
   (current_setting('test.viewer')::uuid, 'list-viewer', 'Viktor', 'Viewer'),
-  (current_setting('test.outsider')::uuid, 'list-outsider', null, null)
+  (current_setting('test.outsider')::uuid, 'list-outsider', null, null),
+  (current_setting('test.author')::uuid, 'list-author', 'Anna', 'Author')
 on conflict (id) do nothing;
 
 insert into public.teams (id, owner_id, name)
@@ -60,11 +65,9 @@ values (
 );
 
 insert into public.team_members (team_id, user_id, role)
-values (
-  current_setting('test.team')::uuid,
-  current_setting('test.viewer')::uuid,
-  'viewer'
-);
+values
+  (current_setting('test.team')::uuid, current_setting('test.viewer')::uuid, 'viewer'),
+  (current_setting('test.team')::uuid, current_setting('test.author')::uuid, 'contributor');
 
 -- The Project trigger gives it a "Main" Board with To Do / In Progress /
 -- In Review / Done.
@@ -115,13 +118,14 @@ values (
   'blue'
 );
 
+-- Applies to Tasks only: a Bug or Story value is hidden, as after a type change.
 insert into public.custom_field_definitions (id, project_id, name, position, applies_to)
 values (
   current_setting('test.field')::uuid,
   current_setting('test.project')::uuid,
-  'Steps to reproduce',
+  'Test plan',
   5,
-  array['task', 'bug']::public.task_type[]
+  array['task']::public.task_type[]
 );
 
 insert into public.project_repositories (
@@ -150,9 +154,10 @@ values (
 
 -- Alpha: Main / To Do, high, assigned to the Viewer, Label, overdue, 3 points, in the Epic.
 -- Beta: Main / In Progress, urgent bug, unassigned, Deadline later, 8 points, Russian Description.
--- Gamma: Main / Done, low story, Deadline passed but Done.
+-- Gamma: Main / Done, low story, Deadline passed but Done, written by another Author,
+--   a hidden Custom field value.
 -- Delta: Second / " in progress ", in the Sprint, blocked by Alpha, merged PR.
--- Epsilon: Subtask of Alpha (its Epic is Alpha's).
+-- Epsilon: Subtask of Alpha (its Epic is Alpha's), its Description names Eta's key.
 -- Zeta: archived.
 -- Eta: Second / To Do, open PR, Custom field value.
 insert into public.tasks (
@@ -164,7 +169,7 @@ values
   (
     current_setting('test.alpha')::uuid, current_setting('test.project')::uuid,
     current_setting('test.main_board')::uuid, 'Alpha checkout', null, 'todo', 1,
-    current_setting('test.owner')::uuid, current_setting('test.viewer')::uuid,
+    current_setting('test.owner')::uuid, current_setting('test.alpha_assignee')::uuid,
     'task', 'high', '2026-12-01', 3, current_setting('test.epic')::uuid, null,
     '2026-11-01T10:00:00Z', null
   ),
@@ -179,7 +184,7 @@ values
   (
     current_setting('test.gamma')::uuid, current_setting('test.project')::uuid,
     current_setting('test.main_board')::uuid, 'Gamma release notes', null, 'done', 3,
-    current_setting('test.owner')::uuid, null,
+    current_setting('test.author')::uuid, null,
     'story', 'low', '2026-11-01', null, null, null,
     '2026-11-10T10:00:00Z', null
   ),
@@ -206,12 +211,14 @@ values
   );
 
 insert into public.tasks (
-  id, project_id, board_id, title, status, position, author_id, task_type,
-  priority, parent_id, created_at
+  id, project_id, board_id, title, description, status, position, author_id,
+  task_type, priority, parent_id, created_at
 )
 values (
   current_setting('test.epsilon')::uuid, current_setting('test.project')::uuid,
-  current_setting('test.main_board')::uuid, 'Epsilon subtask', 'todo', 4,
+  current_setting('test.main_board')::uuid, 'Epsilon subtask',
+  (select '<p>Follows ' || t.task_key || '</p>' from public.tasks as t where t.id = current_setting('test.eta')::uuid),
+  'todo', 4,
   current_setting('test.owner')::uuid, 'task', 'medium',
   current_setting('test.alpha')::uuid, '2026-11-20T10:00:00Z'
 );
@@ -241,11 +248,9 @@ values
   );
 
 insert into public.task_custom_field_values (task_id, field_id, value)
-values (
-  current_setting('test.eta')::uuid,
-  current_setting('test.field')::uuid,
-  'Click the red button'
-);
+values
+  (current_setting('test.eta')::uuid, current_setting('test.field')::uuid, 'Click the red button'),
+  (current_setting('test.gamma')::uuid, current_setting('test.field')::uuid, 'Red herring');
 
 -- Alpha was edited on 5 December: its Activity, not its creation, is "updated".
 insert into public.activity_log (project_id, task_id, action, metadata, created_at)
@@ -398,7 +403,7 @@ select is(
 );
 
 select is(
-  pg_temp.titles_found(format('[{"field": "assignee", "op": "is", "values": ["%s"]}]', current_setting('test.viewer'))::jsonb),
+  pg_temp.titles_found(format('[{"field": "assignee", "op": "is", "values": ["%s"]}]', current_setting('test.alpha_assignee'))::jsonb),
   array['Alpha checkout'],
   'Assignee is a person finds that person''s Tasks'
 );
@@ -410,8 +415,14 @@ select is(
 );
 
 select is(
+  pg_temp.titles_found(format('[{"field": "author", "op": "is", "values": ["%s"]}]', current_setting('test.author'))::jsonb),
+  array['Gamma release notes'],
+  'Author is a person finds the Tasks that person wrote'
+);
+
+select is(
   pg_temp.titles_found(format('[{"field": "author", "op": "isNot", "values": ["%s"]}]', current_setting('test.owner'))::jsonb),
-  '{}'::text[],
+  array['Gamma release notes'],
   'Author is not the Owner leaves out the Owner''s Tasks'
 );
 
@@ -532,13 +543,27 @@ select is(
 select is(
   pg_temp.titles_found(format('[{"field": "custom", "op": "contains", "field_id": "%s", "text": "RED"}]', current_setting('test.field'))::jsonb),
   array['Eta open review'],
-  'a Custom field containing a word finds it in any case'
+  'a Custom field containing a word finds it in any case, not in a value hidden by the Task''s type'
+);
+
+select is(
+  pg_temp.titles_found(jsonb_build_array(jsonb_build_object(
+    'field', 'custom', 'op', 'contains', 'field_id', current_setting('test.field'), 'text', E'\tred'
+  ))),
+  '{}'::text[],
+  'a Custom field "contains" keeps a tab around its text: btrim cuts only spaces'
 );
 
 select is(
   pg_temp.titles_found(format('[{"field": "custom", "op": "isEmpty", "field_id": "%s"}]', current_setting('test.field'))::jsonb),
-  array['Alpha checkout', 'Beta payments', 'Delta second board', 'Epsilon subtask', 'Gamma release notes'],
-  'a Custom field is empty finds Tasks without a value'
+  array['Alpha checkout', 'Delta second board', 'Epsilon subtask'],
+  'a Custom field is empty finds Tasks of its types without a value'
+);
+
+select is(
+  pg_temp.titles_found(format('[{"field": "custom", "op": "isNotEmpty", "field_id": "%s"}]', current_setting('test.field'))::jsonb),
+  array['Eta open review'],
+  'a Custom field is not empty finds Tasks of its types with a value, not a hidden one'
 );
 
 -- ---------------------------------------------------------------------------
@@ -559,8 +584,8 @@ select is(
 
 select is(
   pg_temp.titles_found('[]', (select t.task_key from public.tasks as t where t.id = current_setting('test.eta')::uuid)),
-  array['Eta open review'],
-  'text finds a Task by its key'
+  array['Epsilon subtask', 'Eta open review'],
+  'text shaped like a key finds that Task and Tasks whose title or Description contain it, nothing fuzzy'
 );
 
 select is(
