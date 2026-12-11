@@ -19,6 +19,7 @@ import {
 import { useRetryFocus } from "@/shared/lib/use-retry-focus";
 import { cn } from "@/shared/lib/utils";
 import { Alert, AlertDescription } from "@/shared/shadcn/ui/alert";
+import { Badge } from "@/shared/shadcn/ui/badge";
 import { Button } from "@/shared/shadcn/ui/button";
 import { Checkbox } from "@/shared/shadcn/ui/checkbox";
 import { Input } from "@/shared/shadcn/ui/input";
@@ -97,14 +98,11 @@ export function ListConditionChip({
                 {summary}
             </span>
             {gone ? (
-                <span
-                    aria-hidden
-                    className="shrink-0 rounded-sm bg-destructive/10 px-1 text-[0.7rem] font-medium text-destructive"
-                >
+                <Badge aria-hidden className="h-auto" variant="destructive">
                     {gone.whole
                         ? t("list.removed.mark")
                         : t("list.removed.partialMark")}
-                </span>
+                </Badge>
             ) : undefined}
         </>
     );
