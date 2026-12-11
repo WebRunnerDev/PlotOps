@@ -1,0 +1,9 @@
+{
+    "changes": [
+        {
+            "kind": "improved",
+            "en": "The List can search Comments too: tick “Search comments too”, and a Task found by a Comment shows that Comment with the found words marked.",
+            "ru": "Список ищет и в комментариях: отметьте «Искать и в комментариях», и у задачи, найденной по комментарию, будет виден этот комментарий с отмеченными словами."
+        }
+    ]
+}

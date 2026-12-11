@@ -109,7 +109,7 @@ A read-first, Team-scoped list of the Tasks of every Project in one Team (`/team
 _Avoid_: Team board, cross-Project Board, multi-Project Board (a Board lives in one Project), dashboard, work queue, My Tasks (the Assignee filter is a preference, not the view)
 
 **List**:
-The search page over every Task of one Project across its Boards (`/projects/$projectId/list`). Not a Board: no columns, Sprints, Manual order or drag-and-drop. The query is a set of conditions joined by AND, held in the URL. Opening a row opens the Task in place. A column condition matches by column name on every Board, as Cumulative flow does; archived Tasks and Epics are left out until a condition asks for them. Visible to every Role, Viewer included; available in Guest Mode over the sandbox.
+The search page over every Task of one Project across its Boards (`/projects/$projectId/list`). Not a Board: no columns, Sprints, Manual order or drag-and-drop. The query is a set of conditions joined by AND, held in the URL. Opening a row opens the Task in place. A column condition matches by column name on every Board, as Cumulative flow does; archived Tasks and Epics are left out until a condition asks for them. The text searches key, title and Description; when the viewer ticks Comments, it searches the Task's Comments too (only those the viewer can read), and a row found by a Comment shows part of the newest matching one. Visible to every Role, Viewer included; available in Guest Mode over the sandbox.
 _Avoid_: Project Tasks (confused with Team Tasks), search (the command palette), backlog
 
 **Label**:
