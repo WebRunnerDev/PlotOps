@@ -1,0 +1,9 @@
+{
+    "changes": [
+        {
+            "kind": "improved",
+            "en": "Changing a Task's type now warns which filled Custom fields the new type hides, and that their values come back if you change the type back.",
+            "ru": "При смене типа задачи приложение предупреждает, какие заполненные пользовательские поля скроются у нового типа, и что их значения вернутся вместе с прежним типом."
+        }
+    ]
+}
