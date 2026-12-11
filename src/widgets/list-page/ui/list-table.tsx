@@ -1,4 +1,10 @@
-import { ArrowDown, ArrowUp, ArrowUpDown, Calendar } from "lucide-react";
+import {
+    ArrowDown,
+    ArrowUp,
+    ArrowUpDown,
+    Calendar,
+    MessageSquare,
+} from "lucide-react";
 import {
     type ReactNode,
     type RefObject,
@@ -12,6 +18,7 @@ import type { ProjectLabel } from "@/features/labels";
 import type { ListColumn, ListSort, ListTask } from "@/features/list";
 
 import { columnDisplayName } from "@/entities/board-column";
+import { splitSnippetHits } from "@/features/list";
 import {
     formatDeadline,
     isDeadlineOverdue,
@@ -34,6 +41,8 @@ type ListTableProperties = {
     onSort: (column: ListColumn) => void;
     /** The Task open in the panel, highlighted in place. */
     openTaskId?: string;
+    /** The search text, marked in Comment snippets. */
+    searchText: string;
     sort: ListSort;
     tasks: ListTask[];
 };
@@ -59,6 +68,7 @@ export function ListTable({
     onOpenTask,
     onSort,
     openTaskId,
+    searchText,
     sort,
     tasks,
 }: ListTableProperties) {
@@ -178,6 +188,7 @@ export function ListTable({
                                                 column={column}
                                                 labelsById={labelsById}
                                                 onOpenTask={onOpenTask}
+                                                searchText={searchText}
                                                 task={task}
                                             />
                                         </td>
@@ -199,6 +210,39 @@ export function ListTable({
     );
 }
 
+/** Why a Comment matched: a label and the Comment's text around the hit. */
+function CommentMatch({
+    searchText,
+    snippet,
+}: {
+    searchText: string;
+    snippet: string;
+}) {
+    const { t } = useTranslation("board");
+    return (
+        <span className="flex min-w-0 basis-full flex-col gap-1 text-muted-foreground">
+            <span className="inline-flex items-center gap-1 text-meta">
+                <MessageSquare aria-hidden className="size-3.5 shrink-0" />
+                {t("list.commentMatch")}
+            </span>
+            <span className="line-clamp-2 text-ui wrap-break-word">
+                {splitSnippetHits(snippet, searchText).map((part, index) =>
+                    part.hit ? (
+                        <mark
+                            className="bg-primary/20 text-foreground"
+                            key={index}
+                        >
+                            {part.text}
+                        </mark>
+                    ) : (
+                        <span key={index}>{part.text}</span>
+                    )
+                )}
+            </span>
+        </span>
+    );
+}
+
 function Empty() {
     return (
         <span aria-hidden className="text-muted-foreground">
@@ -211,11 +255,13 @@ function ListCell({
     column,
     labelsById,
     onOpenTask,
+    searchText,
     task,
 }: {
     column: ListColumn;
     labelsById: ReadonlyMap<string, ProjectLabel>;
     onOpenTask: (task: ListTask) => void;
+    searchText: string;
     task: ListTask;
 }): ReactNode {
     const { t } = useTranslation("board");
@@ -392,6 +438,12 @@ function ListCell({
                         <span className="border border-border px-1.5 text-meta text-muted-foreground">
                             {t("list.archived")}
                         </span>
+                    ) : undefined}
+                    {task.commentSnippet ? (
+                        <CommentMatch
+                            searchText={searchText}
+                            snippet={task.commentSnippet}
+                        />
                     ) : undefined}
                 </span>
             );

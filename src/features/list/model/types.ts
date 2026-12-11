@@ -20,6 +20,11 @@ export type ListTask = {
     boardName: string;
     /** Name of the Task's column on its own Board; absent when none matches. */
     columnName?: string;
+    /**
+     * Why a Comment matched the text: part of the newest matching Comment
+     * around the hit; absent when Comments were not searched or none matched.
+     */
+    commentSnippet?: string;
     createdAt: string;
     /** ISO calendar date `YYYY-MM-DD`. */
     deadline?: string;

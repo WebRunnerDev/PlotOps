@@ -105,6 +105,14 @@ describe("parseListSearch", () => {
         expect(query.columns).toEqual(["key", "title", "epic"]);
     });
 
+    it.each([
+        ["1", true],
+        ["0", false],
+        ["yes", false],
+    ])("reads comments=%s as searching Comments: %s", (raw, expected) => {
+        expect(parseListSearch({ comments: raw }).comments).toBe(expected);
+    });
+
     it("falls back to the default sort and columns when the URL holds unknown ones", () => {
         const query = parseListSearch({ cols: "mood", sort: "mood.up" });
 
@@ -126,6 +134,12 @@ describe("toListSearch", () => {
         expect(toListSearch(DEFAULT_LIST_QUERY)).toEqual({});
     });
 
+    it("writes comments=1 when Comments are searched", () => {
+        expect(toListSearch({ ...DEFAULT_LIST_QUERY, comments: true })).toEqual(
+            { comments: "1" }
+        );
+    });
+
     it("writes `-` for a query with no conditions", () => {
         expect(toListSearch({ ...DEFAULT_LIST_QUERY, conditions: [] })).toEqual(
             { c: "-" }
@@ -135,6 +149,7 @@ describe("toListSearch", () => {
     it("round-trips a full query through the URL", () => {
         const query = {
             columns: ["key", "title", "sprint"] as const,
+            comments: true,
             conditions: [
                 { field: "sprint", op: "is", values: ["backlog", "s1"] },
                 { field: "created", from: "2026-11-01", op: "between" },
@@ -170,6 +185,20 @@ describe("listResultsKey", () => {
         expect(
             listResultsKey({ ...DEFAULT_LIST_QUERY, ...change })
         ).not.toEqual(listResultsKey(DEFAULT_LIST_QUERY));
+    });
+
+    it("changes when Comments are searched for a text", () => {
+        const query = { ...DEFAULT_LIST_QUERY, text: "шлюз" };
+
+        expect(listResultsKey({ ...query, comments: true })).not.toEqual(
+            listResultsKey(query)
+        );
+    });
+
+    it("stays the same when Comments are searched with no text: nothing to search", () => {
+        expect(
+            listResultsKey({ ...DEFAULT_LIST_QUERY, comments: true, text: " " })
+        ).toEqual(listResultsKey({ ...DEFAULT_LIST_QUERY, text: " " }));
     });
 });
 
@@ -238,4 +267,16 @@ describe("toListRpcArguments", () => {
             p_today: "2026-01-05",
         });
     });
+
+    it.each([true, false])(
+        "sends whether Comments are searched: %s",
+        (comments) => {
+            expect(
+                toListRpcArguments(
+                    { ...DEFAULT_LIST_QUERY, comments, text: "шлюз" },
+                    "2026-01-05"
+                ).p_search_comments
+            ).toBe(comments);
+        }
+    );
 });

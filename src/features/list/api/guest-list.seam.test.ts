@@ -10,6 +10,7 @@ import {
     type ListCondition,
     type ListQuery,
 } from "@/features/list/lib/list-query";
+import { commentPlainText } from "@/features/list/lib/run-list-query";
 
 const PROJECT = "p-list";
 const MAIN = "b-main";
@@ -30,6 +31,37 @@ const ALL_OPEN = [
     "Eta open review",
     "Gamma release notes",
 ];
+
+async function rowsFound(
+    conditions: ListCondition[],
+    text: string,
+    comments: boolean
+) {
+    const provider = await startFixture();
+    const page = await provider.fetchListPage({
+        limit: 200,
+        offset: 0,
+        projectId: PROJECT,
+        query: {
+            ...DEFAULT_LIST_QUERY,
+            comments,
+            conditions,
+            sort: { direction: "asc", field: "title" },
+            text,
+        },
+        today: TODAY,
+    });
+    return page.tasks;
+}
+
+/** "Title: snippet" of each Task a text search finds; "Title: -" without one. */
+async function snippetsFound(
+    text: string,
+    comments: boolean
+): Promise<string[]> {
+    const rows = await rowsFound([], text, comments);
+    return rows.map((row) => `${row.title}: ${row.commentSnippet ?? "-"}`);
+}
 
 async function startFixture() {
     const guestMode = await import("@/features/guest-mode");
@@ -69,22 +101,11 @@ function task(
 
 async function titlesFound(
     conditions: ListCondition[],
-    text = ""
+    text = "",
+    comments = false
 ): Promise<string[]> {
-    const provider = await startFixture();
-    const page = await provider.fetchListPage({
-        limit: 200,
-        offset: 0,
-        projectId: PROJECT,
-        query: {
-            ...DEFAULT_LIST_QUERY,
-            conditions,
-            sort: { direction: "asc", field: "title" },
-            text,
-        },
-        today: TODAY,
-    });
-    return page.tasks.map((row) => row.title);
+    const rows = await rowsFound(conditions, text, comments);
+    return rows.map((row) => row.title);
 }
 
 function writeFixture(sandbox: GuestSandbox) {
@@ -258,6 +279,58 @@ function writeFixture(sandbox: GuestSandbox) {
             value: "Red herring",
         }
     );
+    // Gamma: a root Comment with entities. Delta: an older root and a newer
+    // reply, both naming the invoice. Alpha: a Comment naming Eta's key.
+    // Beta: a long Comment, cut around its hit.
+    const comment = (
+        id: string,
+        taskId: string,
+        body: string,
+        createdAt: string,
+        parentId?: string
+    ) => ({
+        author: OWNER,
+        body,
+        createdAt,
+        id,
+        parentId,
+        projectId: PROJECT,
+        taskId,
+        updatedAt: createdAt,
+    });
+    sandbox.comments.push(
+        comment(
+            "c-gamma",
+            "gamma",
+            "<p>Релиз ждёт &amp; подписи <strong>юриста</strong></p>",
+            "2026-11-11T10:00:00.000Z"
+        ),
+        comment(
+            "c-delta-root",
+            "delta",
+            "<p>First invoice draft</p>",
+            "2026-11-16T10:00:00.000Z"
+        ),
+        comment(
+            "c-delta-reply",
+            "delta",
+            "<p>The invoice is paid</p>",
+            "2026-11-17T10:00:00.000Z",
+            "c-delta-root"
+        ),
+        comment(
+            "c-beta",
+            "beta",
+            `<p>${"lorem ".repeat(20)}ledger ${"ipsum ".repeat(40)}</p>`,
+            "2026-11-06T10:00:00.000Z"
+        ),
+        comment(
+            "c-alpha",
+            "alpha",
+            "<p>Blocked on TASK-7</p>",
+            "2026-11-02T10:00:00.000Z"
+        )
+    );
     sandbox.activity.push({
         action: "task_updated",
         createdAt: "2026-12-05T09:00:00.000Z",
@@ -424,6 +497,69 @@ describe("Guest List, by the RPC's rules", () => {
             "Epsilon subtask",
             "Eta open review",
         ]);
+    });
+
+    it("text alone does not look in Comments", async () => {
+        expect(await titlesFound([], "юриста")).toEqual([]);
+    });
+
+    it("text in Comments shows the matching Comment as plain text", async () => {
+        expect(await snippetsFound("юриста", true)).toEqual([
+            "Gamma release notes: Релиз ждёт & подписи юриста",
+        ]);
+    });
+
+    it.each([
+        ["&amp;", "&", "<p>Tom &amp; Jerry</p>", "Tom & Jerry"],
+        ["&lt;", "<", "<p>a &lt; b</p>", "a < b"],
+        ["&gt;", ">", "<p>a &gt; b</p>", "a > b"],
+        ["&quot;", "a double quote", "<p>say &quot;hi&quot;</p>", 'say "hi"'],
+        ["&#39;", "an apostrophe", "<p>it&#39;s</p>", "it's"],
+        ["&nbsp;", "a space", "<p>a&nbsp;b</p>", "a b"],
+    ])("a Comment's %s reads as %s", (_entity, _meaning, body, expected) => {
+        expect(commentPlainText(body)).toBe(expected);
+    });
+
+    it("text in Comments finds another Russian word form", async () => {
+        expect(await titlesFound([], "юристу", true)).toEqual([
+            "Gamma release notes",
+        ]);
+    });
+
+    it("text in Comments searches replies and shows the newest matching Comment", async () => {
+        expect(await snippetsFound("invoice", true)).toEqual([
+            "Delta second board: The invoice is paid",
+        ]);
+    });
+
+    it("a long Comment shows a window around the hit, cut at words, with … where text was cut", async () => {
+        expect(await snippetsFound("ledger", true)).toEqual([
+            "Beta payments: …lorem lorem lorem lorem lorem lorem ledger ipsum ipsum ipsum ipsum ipsum ipsum ipsum ipsum ipsum ipsum ipsum ipsum ipsum ipsum ipsum ipsum ipsum ipsum ipsum…",
+        ]);
+    });
+
+    it("text shaped like a key, in Comments too, adds the Task whose Comment contains it", async () => {
+        expect(await titlesFound([], "TASK-7", true)).toEqual([
+            "Alpha checkout",
+            "Epsilon subtask",
+            "Eta open review",
+        ]);
+    });
+
+    it("a Task found by its title alone has no snippet", async () => {
+        expect(await snippetsFound("gamma", true)).toEqual([
+            "Gamma release notes: -",
+        ]);
+    });
+
+    it("text in Comments and conditions are joined by AND", async () => {
+        expect(
+            await titlesFound([{ field: "done", op: "isNot" }], "юриста", true)
+        ).toEqual([]);
+    });
+
+    it("searching Comments with no text filters nothing", async () => {
+        expect(await titlesFound([], "", true)).toEqual(ALL_OPEN);
     });
 
     it("gives a Task whose column is gone no column name, as the RPC's join does", async () => {

@@ -2,13 +2,18 @@
 // (supabase/migrations/20261211120000_list_query_tasks.sql). It reads the
 // same compiled conditions (`toListRpcArguments`) and must answer the same
 // way; a change to either side changes the other in the same commit. Only
-// text search differs: Postgres stems words, this matches word prefixes.
+// text search differs: Postgres stems words, this matches word prefixes
+// (`word-forms.ts`).
 // - A case added to the pgTAP test (supabase/tests/list_query_tasks_test.sql)
 //   is added to `guest-list.seam.test.ts` in the same commit, on the same
 //   fixture with the same expected titles, and the other way round.
 // - Conditions arrive typed (`ListRpcCondition`); a switch over a field or a
 //   column has no `default`, so a new one fails to compile here.
 // - Texts are trimmed with `trimSpaces`, as SQL `btrim` trims them.
+// - Comments (20261212120000_list_comment_search.sql): `commentPlainText`
+//   reads a body as the RPC's `comment_hits` does, and `commentSnippet` is
+//   the twin of `list_comment_snippet`; both count characters, not UTF-16
+//   units, as Postgres does.
 import type { ListPage, ListTask } from "@/features/list/model/types";
 
 import {
@@ -18,14 +23,17 @@ import {
     type toListRpcArguments,
     trimSpaces,
 } from "@/features/list/lib/list-query";
+import { isKeyShaped, wordFormHits } from "@/features/list/lib/word-forms";
 
-/** A List row plus what only filtering reads: Description, Custom field values, Label names. */
+/** A List row plus what only filtering reads: Description, Comments, Custom field values, Label names. */
 export type ListSearchableTask = {
     /**
      * Custom fields whose `applies_to` holds the Task's type. A value of any
      * other field is hidden (CONTEXT.md, Custom field), so no condition sees it.
      */
     applicableFieldIds: ReadonlySet<string>;
+    /** Comments, replies included, newest first; `text` from {@link commentPlainText}. */
+    comments: readonly { text: string }[];
     /** Custom field id → value. */
     customValues: ReadonlyMap<string, string>;
     /** Description as plain text. */
@@ -44,7 +52,56 @@ const PRIORITY_RANK: Record<string, number> = {
     urgent: 4,
 };
 
-const KEY_SHAPED = /^[a-z]+-\d+$/i;
+/** Characters of a Comment shown before its hit, and in the whole snippet. */
+const SNIPPET_LEAD = 40;
+const SNIPPET_LENGTH = 160;
+
+/**
+ * A Comment body as plain text: tags cut, the entities TipTap writes and
+ * `&amp;` decoded, white space runs made one space — as the RPC reads it.
+ */
+export function commentPlainText(html: string): string {
+    const decoded = html
+        .replaceAll(/<[^>]*>/g, " ")
+        .replaceAll("&nbsp;", " ")
+        .replaceAll("&lt;", "<")
+        .replaceAll("&gt;", ">")
+        .replaceAll("&quot;", '"')
+        .replaceAll("&#39;", "'")
+        .replaceAll("&amp;", "&");
+    return trimSpaces(decoded.replaceAll(/\s+/g, " "));
+}
+
+/**
+ * About {@link SNIPPET_LENGTH} characters of `text` around the character at
+ * `hit`, cut at words, with "…" where text was cut. Twin of the SQL
+ * `list_comment_snippet` (which counts `hit` from 1).
+ */
+export function commentSnippet(text: string, hit: number): string | undefined {
+    const chars = [...text];
+    if (chars.length === 0) return undefined;
+    const hitAt = Math.min(Math.max(hit, 0), chars.length - 1);
+    let start = Math.max(0, hitAt - SNIPPET_LEAD);
+
+    // Start at a word: drop the word the window cut into.
+    if (start > 0 && chars[start - 1] !== " ") {
+        const space = chars.slice(start, hitAt).indexOf(" ");
+        if (space !== -1) start += space + 1;
+    }
+
+    let snippet = chars.slice(start, start + SNIPPET_LENGTH).join("");
+    const cutEnd = start + SNIPPET_LENGTH < chars.length;
+
+    // End at a word, unless that word reaches back into the hit.
+    if (cutEnd) {
+        const trimmed = snippet.replace(/ [^ ]*$/u, "");
+        if (characterCount(trimmed) > hitAt - start + SNIPPET_LEAD) {
+            snippet = trimmed;
+        }
+    }
+
+    return `${start > 0 ? "…" : ""}${snippet}${cutEnd ? "…" : ""}`;
+}
 
 /** Filters, sorts and pages Tasks the way `list_query_tasks` does. */
 export function runListQuery(
@@ -63,6 +120,7 @@ export function runListQuery(
             (condition.values ?? []).includes("epic")
     );
     const text = trimSpaces(arguments_.p_text ?? "");
+    const searchComments = arguments_.p_search_comments && text !== "";
 
     const matched = tasks.filter(
         (task) =>
@@ -71,7 +129,9 @@ export function runListQuery(
             conditions.every((condition) =>
                 matchesCondition(task, condition, arguments_.p_today)
             ) &&
-            (!text || matchesText(task, text))
+            (!text ||
+                matchesText(task, text) ||
+                (searchComments && newestCommentHit(task, text) !== undefined))
     );
 
     const sorted = matched.toSorted((left, right) => {
@@ -92,9 +152,22 @@ export function runListQuery(
     const limit = Math.min(200, Math.max(1, page.limit));
     const offset = Math.max(0, page.offset);
     return {
-        tasks: sorted.slice(offset, offset + limit).map((task) => task.row),
+        tasks: sorted.slice(offset, offset + limit).map((task) => {
+            const hit = searchComments
+                ? newestCommentHit(task, text)
+                : undefined;
+            const snippet = hit ? commentSnippet(hit.text, hit.at) : undefined;
+            return snippet
+                ? { ...task.row, commentSnippet: snippet }
+                : task.row;
+        }),
         total: matched.length,
     };
+}
+
+/** Characters (code points) in `text`, as Postgres counts them; not UTF-16 units. */
+function characterCount(text: string): number {
+    return [...text].length;
 }
 
 /** Same order as SQL: a value sorts by direction, an absent one always last. */
@@ -248,15 +321,14 @@ function matchesCondition(
 }
 
 /**
- * Key, title and Description. Postgres matches Russian word forms by stem;
- * here each query word must start a word of the Task, after its last letters
- * are cut the way a stem drops endings («платежами» → «платеж»). A key-shaped
- * query (TASK-12) finds the Task with that key and Tasks whose title or
- * Description contain it — no other key, no word forms.
+ * Key, title and Description: the text, else a word form
+ * ({@link wordFormHits}) of every query word. A key-shaped query (TASK-12)
+ * finds the Task with that key and Tasks whose title or Description contain
+ * it — no other key, no word forms.
  */
 function matchesText(task: ListSearchableTask, text: string): boolean {
     const query = text.toLowerCase();
-    if (KEY_SHAPED.test(query)) {
+    if (isKeyShaped(query)) {
         return (
             task.row.key.toLowerCase() === query ||
             task.row.title.toLowerCase().includes(query) ||
@@ -266,14 +338,19 @@ function matchesText(task: ListSearchableTask, text: string): boolean {
     const document =
         `${task.row.key} ${task.row.title} ${task.description}`.toLowerCase();
     if (document.includes(query)) return true;
+    return wordFormHits(document, query).allFound;
+}
 
-    const words = new Set(document.split(/[^\p{L}\p{N}]+/u).filter(Boolean));
-    const queryWords = query.split(/[^\p{L}\p{N}]+/u).filter(Boolean);
-    if (queryWords.length === 0) return false;
-    return queryWords.every((word) => {
-        const stem = stemOf(word);
-        return [...words].some((candidate) => candidate.startsWith(stem));
-    });
+/** The newest Comment holding the text, and where (in characters) it hits. */
+function newestCommentHit(
+    task: ListSearchableTask,
+    text: string
+): undefined | { at: number; text: string } {
+    for (const comment of task.comments) {
+        const at = textHit(comment.text, text);
+        if (at !== undefined) return { at, text: comment.text };
+    }
+    return undefined;
 }
 
 function normalizeName(name: string): string {
@@ -342,9 +419,18 @@ function sortValue(
     }
 }
 
-/** A word without the ending a stemmer would drop. */
-function stemOf(word: string): string {
-    if (word.length >= 7) return word.slice(0, -3);
-    if (word.length >= 5) return word.slice(0, -1);
-    return word;
+/**
+ * Where `query` hits `document`, in characters: the substring, else the
+ * first word form found when every query word has one ({@link wordFormHits}).
+ */
+function textHit(document: string, query: string): number | undefined {
+    const lowerDocument = document.toLowerCase();
+    const at = lowerDocument.indexOf(query.toLowerCase());
+    if (at !== -1) return characterCount(lowerDocument.slice(0, at));
+
+    const hits = wordFormHits(document, query);
+    const first = hits.words[0];
+    return hits.allFound && first
+        ? characterCount(lowerDocument.slice(0, first.from))
+        : undefined;
 }

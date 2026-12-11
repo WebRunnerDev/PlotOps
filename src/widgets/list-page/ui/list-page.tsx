@@ -151,6 +151,9 @@ export function ListPage({ projectId, search }: ListPageProperties) {
     const clearText = () => {
         setQuery({ ...query, text: "" });
     };
+    const setComments = (comments: boolean) => {
+        setQuery({ ...query, comments });
+    };
 
     if (access.isSettled && (access.isError || !access.canView)) {
         return (
@@ -181,6 +184,7 @@ export function ListPage({ projectId, search }: ListPageProperties) {
 
             <ListQueryBar
                 canReset={canReset}
+                onCommentsChange={setComments}
                 onConditionsChange={(conditions: ListCondition[], history) => {
                     setQuery({ ...query, conditions }, history);
                 }}
@@ -281,6 +285,15 @@ export function ListPage({ projectId, search }: ListPageProperties) {
                         </EmptyHeader>
                         {searchText || canReset ? (
                             <EmptyContent className="flex-row flex-wrap justify-center">
+                                {searchText && !query.comments ? (
+                                    <Button
+                                        onClick={() => setComments(true)}
+                                        type="button"
+                                        variant="outline"
+                                    >
+                                        {t("list.searchComments")}
+                                    </Button>
+                                ) : undefined}
                                 {searchText ? (
                                     <Button
                                         onClick={clearText}
@@ -316,6 +329,7 @@ export function ListPage({ projectId, search }: ListPageProperties) {
                             onOpenTask={openTask}
                             onSort={sortBy}
                             openTaskId={selectedTaskId}
+                            searchText={searchText}
                             sort={query.sort}
                             tasks={tasks}
                         />
