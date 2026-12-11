@@ -1101,6 +1101,11 @@ isOneToOne: false
               "actor_avatar_url": string,"actor_first_name": string,"actor_id": string,"actor_last_name": string,"actor_username": string,"created_at": string,"id": string,"kind": string,"metadata": Json,"project_id": string,"read_at": string,"recipient_id": string,"task_id": string,"task_key": string,"task_title": string
             }[]
                            },
+"list_query_tasks":
+{ Args: { "p_conditions"?: Json,"p_descending"?: boolean,"p_limit"?: number,"p_offset"?: number,"p_project_id": string,"p_sort"?: string,"p_text"?: string,"p_today"?: string }; Returns: {
+              "archived_at": string,"assignee_avatar_url": string,"assignee_id": string,"assignee_name": string,"author_id": string,"author_name": string,"board_id": string,"board_name": string,"column_name": string,"created_at": string,"deadline": string,"epic_color": string,"epic_id": string,"epic_key": string,"epic_title": string,"estimate": number,"has_open_blocker": boolean,"has_pr": boolean,"id": string,"is_done": boolean,"label_ids": (string)[],"parent_id": string,"parent_key": string,"pr_merged": boolean,"priority": string,"sprint_id": string,"sprint_name": string,"status": string,"task_key": string,"task_type": string,"title": string,"total_count": number,"updated_at": string
+            }[]
+                           },
 "lock_sprint_for_task_membership":
 { Args: { "p_sprint_id": string }; Returns: undefined
                            },
@@ -1130,6 +1135,9 @@ isOneToOne: false
                            },
 "notification_watcher_kinds":
 { Args: Record<PropertyKey, never>; Returns: (string)[]
+                           },
+"parent_board_column":
+{ Args: { "p_parent_board_id": string,"p_source_board_id": string,"p_source_column_id": string }; Returns: string
                            },
 "persist_task_moves":
 { Args: { "p_board_id": string,"p_updates": Json }; Returns: undefined

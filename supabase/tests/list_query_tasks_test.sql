@@ -1,0 +1,649 @@
+-- TASK-327: list_query_tasks, the List page's one RPC. Every condition field,
+-- the archive and Epic defaults, column match by name across Boards, text
+-- search with Russian word forms, sort, paging and total count, and who may
+-- read. The caller is a Viewer throughout: the List is visible to every Role.
+begin;
+create extension if not exists pgtap with schema extensions;
+
+select plan(46);
+
+select set_config('test.owner', 'f3270000-0000-0000-0000-000000000001', true);
+select set_config('test.viewer', 'f3270000-0000-0000-0000-000000000002', true);
+select set_config('test.outsider', 'f3270000-0000-0000-0000-000000000003', true);
+select set_config('test.team', 'f3270000-0000-0000-0000-000000000010', true);
+select set_config('test.project', 'f3270000-0000-0000-0000-000000000020', true);
+select set_config('test.second_board', 'f3270000-0000-0000-0000-000000000030', true);
+select set_config('test.sprint', 'f3270000-0000-0000-0000-000000000040', true);
+select set_config('test.label', 'f3270000-0000-0000-0000-000000000050', true);
+select set_config('test.repository', 'f3270000-0000-0000-0000-000000000060', true);
+select set_config('test.field', 'f3270000-0000-0000-0000-000000000070', true);
+select set_config('test.epic', 'f3270000-0000-0000-0000-000000000101', true);
+select set_config('test.alpha', 'f3270000-0000-0000-0000-000000000102', true);
+select set_config('test.beta', 'f3270000-0000-0000-0000-000000000103', true);
+select set_config('test.gamma', 'f3270000-0000-0000-0000-000000000104', true);
+select set_config('test.delta', 'f3270000-0000-0000-0000-000000000105', true);
+select set_config('test.epsilon', 'f3270000-0000-0000-0000-000000000106', true);
+select set_config('test.zeta', 'f3270000-0000-0000-0000-000000000107', true);
+select set_config('test.eta', 'f3270000-0000-0000-0000-000000000108', true);
+
+set local role postgres;
+
+insert into auth.users (
+  id, aud, role, email, encrypted_password, email_confirmed_at,
+  raw_app_meta_data, raw_user_meta_data, created_at, updated_at
+)
+select
+  u.id, 'authenticated', 'authenticated', u.email,
+  crypt('x', gen_salt('bf')), now(),
+  '{"provider":"email","providers":["email"]}'::jsonb,
+  '{}'::jsonb, now(), now()
+from (
+  values
+    (current_setting('test.owner')::uuid, 'list-owner@test.com'),
+    (current_setting('test.viewer')::uuid, 'list-viewer@test.com'),
+    (current_setting('test.outsider')::uuid, 'list-outsider@test.com')
+) as u(id, email)
+on conflict (id) do nothing;
+
+insert into public.profiles (id, username, first_name, last_name)
+values
+  (current_setting('test.owner')::uuid, 'list-owner', 'Olga', 'Owner'),
+  (current_setting('test.viewer')::uuid, 'list-viewer', 'Viktor', 'Viewer'),
+  (current_setting('test.outsider')::uuid, 'list-outsider', null, null)
+on conflict (id) do nothing;
+
+insert into public.teams (id, owner_id, name)
+values (
+  current_setting('test.team')::uuid,
+  current_setting('test.owner')::uuid,
+  'List Fixture Team'
+);
+
+insert into public.team_members (team_id, user_id, role)
+values (
+  current_setting('test.team')::uuid,
+  current_setting('test.viewer')::uuid,
+  'viewer'
+);
+
+-- The Project trigger gives it a "Main" Board with To Do / In Progress /
+-- In Review / Done.
+insert into public.projects (id, team_id, name, slug)
+values (
+  current_setting('test.project')::uuid,
+  current_setting('test.team')::uuid,
+  'List Fixture',
+  'list-fixture'
+);
+
+select set_config(
+  'test.main_board',
+  (select b.id::text from public.boards as b where b.project_id = current_setting('test.project')::uuid),
+  true
+);
+
+-- A second Board whose "in progress" column has another id and another
+-- spelling: the column condition must still find its Tasks by name.
+insert into public.boards (id, project_id, name, position)
+values (
+  current_setting('test.second_board')::uuid,
+  current_setting('test.project')::uuid,
+  'Second',
+  1
+);
+
+insert into public.board_columns (id, board_id, project_id, name, position, is_done)
+values
+  ('todo', current_setting('test.second_board')::uuid, current_setting('test.project')::uuid, 'To Do', 0, false),
+  ('wip', current_setting('test.second_board')::uuid, current_setting('test.project')::uuid, ' in progress ', 1, false),
+  ('shipped', current_setting('test.second_board')::uuid, current_setting('test.project')::uuid, 'Shipped', 2, true);
+
+insert into public.sprints (id, board_id, project_id, name, state)
+values (
+  current_setting('test.sprint')::uuid,
+  current_setting('test.second_board')::uuid,
+  current_setting('test.project')::uuid,
+  'Sprint 1',
+  'draft'
+);
+
+insert into public.labels (id, project_id, name, color)
+values (
+  current_setting('test.label')::uuid,
+  current_setting('test.project')::uuid,
+  'frontend',
+  'blue'
+);
+
+insert into public.custom_field_definitions (id, project_id, name, position, applies_to)
+values (
+  current_setting('test.field')::uuid,
+  current_setting('test.project')::uuid,
+  'Steps to reproduce',
+  5,
+  array['task', 'bug']::public.task_type[]
+);
+
+insert into public.project_repositories (
+  id, project_id, team_id, github_repo_id, github_full_name, github_html_url
+)
+values (
+  current_setting('test.repository')::uuid,
+  current_setting('test.project')::uuid,
+  current_setting('test.team')::uuid,
+  932701,
+  'o/list-fixture',
+  'https://github.com/o/list-fixture'
+);
+
+insert into public.tasks (
+  id, project_id, board_id, title, status, position, author_id, task_type,
+  priority, created_at
+)
+values (
+  current_setting('test.epic')::uuid,
+  current_setting('test.project')::uuid,
+  current_setting('test.main_board')::uuid,
+  'Epic checkout', 'todo', 0, current_setting('test.owner')::uuid, 'epic',
+  'medium', '2026-10-01T10:00:00Z'
+);
+
+-- Alpha: Main / To Do, high, assigned to the Viewer, Label, overdue, 3 points, in the Epic.
+-- Beta: Main / In Progress, urgent bug, unassigned, Deadline later, 8 points, Russian Description.
+-- Gamma: Main / Done, low story, Deadline passed but Done.
+-- Delta: Second / " in progress ", in the Sprint, blocked by Alpha, merged PR.
+-- Epsilon: Subtask of Alpha (its Epic is Alpha's).
+-- Zeta: archived.
+-- Eta: Second / To Do, open PR, Custom field value.
+insert into public.tasks (
+  id, project_id, board_id, title, description, status, position, author_id,
+  assignee_id, task_type, priority, deadline, estimate, epic_id, sprint_id,
+  created_at, archived_at
+)
+values
+  (
+    current_setting('test.alpha')::uuid, current_setting('test.project')::uuid,
+    current_setting('test.main_board')::uuid, 'Alpha checkout', null, 'todo', 1,
+    current_setting('test.owner')::uuid, current_setting('test.viewer')::uuid,
+    'task', 'high', '2026-12-01', 3, current_setting('test.epic')::uuid, null,
+    '2026-11-01T10:00:00Z', null
+  ),
+  (
+    current_setting('test.beta')::uuid, current_setting('test.project')::uuid,
+    current_setting('test.main_board')::uuid, 'Beta payments',
+    '<p>Платежи проходят через <strong>шлюз</strong> банка</p>', 'in_progress', 2,
+    current_setting('test.owner')::uuid, null,
+    'bug', 'urgent', '2026-12-20', 8, null, null,
+    '2026-11-05T10:00:00Z', null
+  ),
+  (
+    current_setting('test.gamma')::uuid, current_setting('test.project')::uuid,
+    current_setting('test.main_board')::uuid, 'Gamma release notes', null, 'done', 3,
+    current_setting('test.owner')::uuid, null,
+    'story', 'low', '2026-11-01', null, null, null,
+    '2026-11-10T10:00:00Z', null
+  ),
+  (
+    current_setting('test.delta')::uuid, current_setting('test.project')::uuid,
+    current_setting('test.second_board')::uuid, 'Delta second board', null, 'wip', 0,
+    current_setting('test.owner')::uuid, null,
+    'task', 'medium', null, null, null, current_setting('test.sprint')::uuid,
+    '2026-11-15T10:00:00Z', null
+  ),
+  (
+    current_setting('test.zeta')::uuid, current_setting('test.project')::uuid,
+    current_setting('test.main_board')::uuid, 'Zeta archived', null, 'todo', 5,
+    current_setting('test.owner')::uuid, null,
+    'task', 'medium', null, null, null, null,
+    '2026-11-22T10:00:00Z', '2026-11-23T10:00:00Z'
+  ),
+  (
+    current_setting('test.eta')::uuid, current_setting('test.project')::uuid,
+    current_setting('test.second_board')::uuid, 'Eta open review', null, 'todo', 1,
+    current_setting('test.owner')::uuid, null,
+    'task', 'medium', null, null, null, null,
+    '2026-11-25T10:00:00Z', null
+  );
+
+insert into public.tasks (
+  id, project_id, board_id, title, status, position, author_id, task_type,
+  priority, parent_id, created_at
+)
+values (
+  current_setting('test.epsilon')::uuid, current_setting('test.project')::uuid,
+  current_setting('test.main_board')::uuid, 'Epsilon subtask', 'todo', 4,
+  current_setting('test.owner')::uuid, 'task', 'medium',
+  current_setting('test.alpha')::uuid, '2026-11-20T10:00:00Z'
+);
+
+insert into public.task_labels (task_id, label_id)
+values (current_setting('test.alpha')::uuid, current_setting('test.label')::uuid);
+
+insert into public.task_links (project_id, source_task_id, target_task_id, kind)
+values (
+  current_setting('test.project')::uuid,
+  current_setting('test.alpha')::uuid,
+  current_setting('test.delta')::uuid,
+  'blocks'
+);
+
+insert into public.task_git_links (project_id, repository_id, task_id, branch_name, pr_number, pr_state, pr_url)
+values
+  (
+    current_setting('test.project')::uuid, current_setting('test.repository')::uuid,
+    current_setting('test.delta')::uuid, 'feat/delta', 11, 'merged',
+    'https://github.com/o/list-fixture/pull/11'
+  ),
+  (
+    current_setting('test.project')::uuid, current_setting('test.repository')::uuid,
+    current_setting('test.eta')::uuid, 'feat/eta', 12, 'open',
+    'https://github.com/o/list-fixture/pull/12'
+  );
+
+insert into public.task_custom_field_values (task_id, field_id, value)
+values (
+  current_setting('test.eta')::uuid,
+  current_setting('test.field')::uuid,
+  'Click the red button'
+);
+
+-- Alpha was edited on 5 December: its Activity, not its creation, is "updated".
+insert into public.activity_log (project_id, task_id, action, metadata, created_at)
+values (
+  current_setting('test.project')::uuid,
+  current_setting('test.alpha')::uuid,
+  'task_updated',
+  '{"changes": []}'::jsonb,
+  '2026-12-05T09:00:00Z'
+);
+
+create or replace function pg_temp.as_user(uid uuid)
+returns void
+language plpgsql
+as $$
+begin
+  perform set_config('request.jwt.claim.sub', uid::text, true);
+  perform set_config(
+    'request.jwt.claims',
+    json_build_object('sub', uid::text, 'role', 'authenticated')::text,
+    true
+  );
+  execute 'set local role authenticated';
+end;
+$$;
+
+-- Titles of the Tasks the List finds for these conditions (and text), A→Z.
+create or replace function pg_temp.titles_found(
+  p_conditions jsonb,
+  p_text text default null
+)
+returns text[]
+language sql
+as $$
+  select coalesce(array_agg(r.title order by r.title), '{}'::text[])
+  from public.list_query_tasks(
+    current_setting('test.project')::uuid,
+    p_conditions,
+    p_text,
+    'title',
+    false,
+    '2026-12-10'::date,
+    200,
+    0
+  ) as r;
+$$;
+
+-- Titles in the order the List returns them for this sort.
+create or replace function pg_temp.titles_sorted(
+  p_sort text,
+  p_descending boolean
+)
+returns text[]
+language sql
+as $$
+  select coalesce(array_agg(r.title), '{}'::text[])
+  from public.list_query_tasks(
+    current_setting('test.project')::uuid,
+    '[]'::jsonb,
+    null,
+    p_sort,
+    p_descending,
+    '2026-12-10'::date,
+    200,
+    0
+  ) as r;
+$$;
+
+select pg_temp.as_user(current_setting('test.viewer')::uuid);
+
+-- ---------------------------------------------------------------------------
+-- Defaults: archived Tasks and Epics stay out
+-- ---------------------------------------------------------------------------
+
+select is(
+  pg_temp.titles_found('[]'),
+  array['Alpha checkout', 'Beta payments', 'Delta second board', 'Epsilon subtask', 'Eta open review', 'Gamma release notes'],
+  'a Viewer with no conditions gets every Task but the archived one and the Epic'
+);
+
+select is(
+  pg_temp.titles_found('[{"field": "archived", "op": "include"}]'),
+  array['Alpha checkout', 'Beta payments', 'Delta second board', 'Epsilon subtask', 'Eta open review', 'Gamma release notes', 'Zeta archived'],
+  'the include-archive condition adds archived Tasks'
+);
+
+select is(
+  pg_temp.titles_found('[{"field": "type", "op": "is", "values": ["epic"]}]'),
+  array['Epic checkout'],
+  'Task type = Epic finds the Epic'
+);
+
+select is(
+  pg_temp.titles_found('[{"field": "type", "op": "isNot", "values": ["bug"]}]'),
+  array['Alpha checkout', 'Delta second board', 'Epsilon subtask', 'Eta open review', 'Gamma release notes'],
+  'Task type is not Bug leaves out Bugs and still no Epic'
+);
+
+-- ---------------------------------------------------------------------------
+-- Board, column, Done
+-- ---------------------------------------------------------------------------
+
+select is(
+  pg_temp.titles_found(format('[{"field": "board", "op": "is", "values": ["%s"]}]', current_setting('test.second_board'))::jsonb),
+  array['Delta second board', 'Eta open review'],
+  'Board is Second finds only that Board''s Tasks'
+);
+
+select is(
+  pg_temp.titles_found('[{"field": "column", "op": "is", "values": ["In Progress"]}]'),
+  array['Beta payments', 'Delta second board'],
+  'column In Progress finds the column of that name on every Board, whatever its id and spelling'
+);
+
+select is(
+  pg_temp.titles_found(format(
+    '[{"field": "board", "op": "is", "values": ["%s"]}, {"field": "column", "op": "is", "values": ["in progress"]}]',
+    current_setting('test.second_board')
+  )::jsonb),
+  array['Delta second board'],
+  'Board and column together find one Board''s column'
+);
+
+select is(
+  pg_temp.titles_found('[{"field": "column", "op": "isNot", "values": ["To Do"]}]'),
+  array['Beta payments', 'Delta second board', 'Gamma release notes'],
+  'column is not To Do leaves out every To Do column'
+);
+
+select is(
+  pg_temp.titles_found('[{"field": "done", "op": "isNot"}]'),
+  array['Alpha checkout', 'Beta payments', 'Delta second board', 'Epsilon subtask', 'Eta open review'],
+  'not Done leaves out the Task in its Board''s Done column'
+);
+
+select is(
+  pg_temp.titles_found('[{"field": "done", "op": "is"}]'),
+  array['Gamma release notes'],
+  'Done finds the Task in its Board''s Done column'
+);
+
+-- ---------------------------------------------------------------------------
+-- Priority, people, Labels
+-- ---------------------------------------------------------------------------
+
+select is(
+  pg_temp.titles_found('[{"field": "priority", "op": "is", "values": ["high", "urgent"]}]'),
+  array['Alpha checkout', 'Beta payments'],
+  'Priority high, urgent finds Tasks with either'
+);
+
+select is(
+  pg_temp.titles_found(format('[{"field": "assignee", "op": "is", "values": ["%s"]}]', current_setting('test.viewer'))::jsonb),
+  array['Alpha checkout'],
+  'Assignee is a person finds that person''s Tasks'
+);
+
+select is(
+  pg_temp.titles_found('[{"field": "assignee", "op": "isEmpty"}]'),
+  array['Beta payments', 'Delta second board', 'Epsilon subtask', 'Eta open review', 'Gamma release notes'],
+  'Assignee is empty finds unassigned Tasks'
+);
+
+select is(
+  pg_temp.titles_found(format('[{"field": "author", "op": "isNot", "values": ["%s"]}]', current_setting('test.owner'))::jsonb),
+  '{}'::text[],
+  'Author is not the Owner leaves out the Owner''s Tasks'
+);
+
+select is(
+  pg_temp.titles_found(format('[{"field": "label", "op": "is", "values": ["%s"]}]', current_setting('test.label'))::jsonb),
+  array['Alpha checkout'],
+  'Label is frontend finds the labelled Task'
+);
+
+select is(
+  pg_temp.titles_found('[{"field": "label", "op": "isEmpty"}]'),
+  array['Beta payments', 'Delta second board', 'Epsilon subtask', 'Eta open review', 'Gamma release notes'],
+  'Label is empty finds Tasks without Labels'
+);
+
+-- ---------------------------------------------------------------------------
+-- Epic, Sprint, Parent Task
+-- ---------------------------------------------------------------------------
+
+select is(
+  pg_temp.titles_found(format('[{"field": "epic", "op": "is", "values": ["%s"]}]', current_setting('test.epic'))::jsonb),
+  array['Alpha checkout', 'Epsilon subtask'],
+  'Epic is Checkout finds its Task and that Task''s Subtask'
+);
+
+select is(
+  pg_temp.titles_found(format('[{"field": "sprint", "op": "is", "values": ["%s"]}]', current_setting('test.sprint'))::jsonb),
+  array['Delta second board'],
+  'Sprint is Sprint 1 finds its member'
+);
+
+select is(
+  pg_temp.titles_found('[{"field": "sprint", "op": "is", "values": ["backlog"]}]'),
+  array['Alpha checkout', 'Beta payments', 'Epsilon subtask', 'Eta open review', 'Gamma release notes'],
+  'Sprint is Backlog finds Tasks in no Sprint'
+);
+
+select is(
+  pg_temp.titles_found('[{"field": "parent", "op": "isEmpty"}]'),
+  array['Alpha checkout', 'Beta payments', 'Delta second board', 'Eta open review', 'Gamma release notes'],
+  'only root Tasks leaves out Subtasks'
+);
+
+select is(
+  pg_temp.titles_found(format('[{"field": "parent", "op": "is", "values": ["%s"]}]', current_setting('test.alpha'))::jsonb),
+  array['Epsilon subtask'],
+  'Parent Task is Alpha finds its Subtask'
+);
+
+-- ---------------------------------------------------------------------------
+-- Dates and Estimate
+-- ---------------------------------------------------------------------------
+
+select is(
+  pg_temp.titles_found('[{"field": "deadline", "op": "overdue"}]'),
+  array['Alpha checkout'],
+  'overdue finds a Deadline before today, not a Done Task with one'
+);
+
+select is(
+  pg_temp.titles_found('[{"field": "deadline", "op": "between", "from": "2026-12-15", "to": "2026-12-31"}]'),
+  array['Beta payments'],
+  'Deadline between two days finds the Task due inside them'
+);
+
+select is(
+  pg_temp.titles_found('[{"field": "deadline", "op": "isEmpty"}]'),
+  array['Delta second board', 'Epsilon subtask', 'Eta open review'],
+  'Deadline is empty finds Tasks without one'
+);
+
+select is(
+  pg_temp.titles_found('[{"field": "created", "op": "between", "from": "2026-11-04T00:00:00Z", "to": "2026-11-11T00:00:00Z"}]'),
+  array['Beta payments', 'Gamma release notes'],
+  'created between two instants finds Tasks created inside them'
+);
+
+select is(
+  pg_temp.titles_found('[{"field": "updated", "op": "between", "from": "2026-12-01T00:00:00Z"}]'),
+  array['Alpha checkout'],
+  'updated since a day counts the last Activity, not only creation'
+);
+
+select is(
+  pg_temp.titles_found('[{"field": "estimate", "op": "between", "from": "5", "to": "13"}]'),
+  array['Beta payments'],
+  'Estimate between 5 and 13 finds the 8-point Task'
+);
+
+select is(
+  pg_temp.titles_found('[{"field": "estimate", "op": "isNotEmpty"}]'),
+  array['Alpha checkout', 'Beta payments'],
+  'Estimate is not empty finds estimated Tasks'
+);
+
+-- ---------------------------------------------------------------------------
+-- Blockers, PRs, Custom fields
+-- ---------------------------------------------------------------------------
+
+select is(
+  pg_temp.titles_found('[{"field": "blocked", "op": "is"}]'),
+  array['Delta second board'],
+  'blocked by an open Task finds the blocked Task'
+);
+
+select is(
+  pg_temp.titles_found('[{"field": "hasPr", "op": "is"}]'),
+  array['Delta second board', 'Eta open review'],
+  'has a PR finds Tasks with any PR'
+);
+
+select is(
+  pg_temp.titles_found('[{"field": "prMerged", "op": "is"}]'),
+  array['Delta second board'],
+  'PR merged finds the Task whose PR is merged, not the open one'
+);
+
+select is(
+  pg_temp.titles_found(format('[{"field": "custom", "op": "contains", "field_id": "%s", "text": "RED"}]', current_setting('test.field'))::jsonb),
+  array['Eta open review'],
+  'a Custom field containing a word finds it in any case'
+);
+
+select is(
+  pg_temp.titles_found(format('[{"field": "custom", "op": "isEmpty", "field_id": "%s"}]', current_setting('test.field'))::jsonb),
+  array['Alpha checkout', 'Beta payments', 'Delta second board', 'Epsilon subtask', 'Gamma release notes'],
+  'a Custom field is empty finds Tasks without a value'
+);
+
+-- ---------------------------------------------------------------------------
+-- Text
+-- ---------------------------------------------------------------------------
+
+select is(
+  pg_temp.titles_found('[]', 'шлюзы'),
+  array['Beta payments'],
+  'text finds another Russian word form in the Description'
+);
+
+select is(
+  pg_temp.titles_found('[]', 'платежами'),
+  array['Beta payments'],
+  'text finds a Russian word form that is no substring of the Description'
+);
+
+select is(
+  pg_temp.titles_found('[]', (select t.task_key from public.tasks as t where t.id = current_setting('test.eta')::uuid)),
+  array['Eta open review'],
+  'text finds a Task by its key'
+);
+
+select is(
+  pg_temp.titles_found('[{"field": "done", "op": "isNot"}]', 'gamma'),
+  '{}'::text[],
+  'text and conditions are joined by AND'
+);
+
+-- ---------------------------------------------------------------------------
+-- Sort, paging, total
+-- ---------------------------------------------------------------------------
+
+select is(
+  pg_temp.titles_sorted('created', true),
+  array['Eta open review', 'Epsilon subtask', 'Delta second board', 'Gamma release notes', 'Beta payments', 'Alpha checkout'],
+  'created, newest first'
+);
+
+select is(
+  (pg_temp.titles_sorted('priority', true))[1:2],
+  array['Beta payments', 'Alpha checkout'],
+  'Priority descending puts urgent, then high, first'
+);
+
+select is(
+  (pg_temp.titles_sorted('updated', true))[1],
+  'Alpha checkout',
+  'updated, newest first, puts the Task edited last first'
+);
+
+select results_eq(
+  $$select r.title, r.total_count
+    from public.list_query_tasks(
+      current_setting('test.project')::uuid, '[]'::jsonb, null, 'created', true,
+      '2026-12-10'::date, 2, 2
+    ) as r$$,
+  $$values ('Delta second board'::text, 6::bigint), ('Gamma release notes'::text, 6::bigint)$$,
+  'a page returns its rows with the total of every match'
+);
+
+-- ---------------------------------------------------------------------------
+-- Refusals and access
+-- ---------------------------------------------------------------------------
+
+select throws_ok(
+  $$select pg_temp.titles_found('[{"field": "mood", "op": "is", "values": ["happy"]}]')$$,
+  '22023',
+  null,
+  'an unknown condition is refused'
+);
+
+select throws_ok(
+  $$select pg_temp.titles_found('[{"field": "deadline", "op": "between", "from": "tomorrow"}]')$$,
+  '22023',
+  null,
+  'a date bound that is not YYYY-MM-DD is refused'
+);
+
+select throws_ok(
+  $$select pg_temp.titles_sorted('mood', true)$$,
+  '22023',
+  null,
+  'an unknown sort is refused'
+);
+
+select pg_temp.as_user(current_setting('test.outsider')::uuid);
+
+select is(
+  pg_temp.titles_found('[{"field": "archived", "op": "include"}]'),
+  '{}'::text[],
+  'a user outside the Team gets no Tasks'
+);
+
+reset role;
+
+select ok(
+  not has_function_privilege(
+    'anon',
+    'public.list_query_tasks(uuid, jsonb, text, text, boolean, date, integer, integer)',
+    'execute'
+  ),
+  'anon cannot call list_query_tasks'
+);
+
+select * from finish();
+rollback;
