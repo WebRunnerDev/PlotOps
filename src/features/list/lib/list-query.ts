@@ -1,6 +1,7 @@
 /**
  * The List query (CONTEXT.md, List): a set of conditions joined by AND, a
- * text, a sort and the table's columns — all held in the URL.
+ * text (searched in Comments too when asked), a sort and the table's
+ * columns — all held in the URL.
  *
  * This module is the one structure behind them: the condition builder edits
  * it, the URL codec reads and writes it, and `toListRpcArguments` hands it to
@@ -82,6 +83,8 @@ export type ListOperator =
 
 export type ListQuery = {
     columns: ListColumn[];
+    /** The text is searched in Comments too, not only key, title and Description. */
+    comments: boolean;
     conditions: ListCondition[];
     sort: ListSort;
     text: string;
@@ -108,6 +111,8 @@ export type ListSearch = {
     c?: string;
     /** Visible columns, `,`-separated. */
     cols?: string;
+    /** `1` = the text is searched in Comments too. */
+    comments?: string;
     /** `field.asc` / `field.desc`. */
     sort?: string;
     text?: string;
@@ -203,6 +208,7 @@ export const DEFAULT_LIST_QUERY: ListQuery = {
         "parent",
         "board",
     ],
+    comments: false,
     conditions: [{ field: "done", op: "isNot" }],
     sort: { direction: "desc", field: "created" },
     text: "",
@@ -214,6 +220,7 @@ export const LIST_PAGE_SIZE = 50;
 const ISO_DAY = /^\d{4}-\d{2}-\d{2}$/;
 const WHOLE_NUMBER = /^\d{1,4}$/;
 const NO_CONDITIONS = "-";
+const COMMENTS_ON = "1";
 const CONDITION_SEPARATOR = ";";
 
 /** Whether a condition carries what its field and operator need. */
@@ -243,16 +250,22 @@ export function isCompleteListCondition(condition: ListCondition): boolean {
 
 /**
  * What decides the List's results: the query as the URL writes it, without
- * the columns — showing or hiding one is no reason to fetch again.
+ * the columns — showing or hiding one is no reason to fetch again — and
+ * without the Comments flag while there is no text for it to search.
  */
 export function listResultsKey(query: ListQuery): ListSearch {
-    return toListSearch({ ...query, columns: DEFAULT_LIST_QUERY.columns });
+    return toListSearch({
+        ...query,
+        columns: DEFAULT_LIST_QUERY.columns,
+        comments: query.comments && trimSpaces(query.text) !== "",
+    });
 }
 
 /** Reads the List query from the URL; anything it cannot read falls back. */
 export function parseListSearch(search: ListSearch): ListQuery {
     return {
         columns: parseColumns(search.cols),
+        comments: search.comments === COMMENTS_ON,
         conditions:
             search.c === undefined
                 ? DEFAULT_LIST_QUERY.conditions
@@ -273,6 +286,7 @@ export function toListRpcArguments(query: ListQuery, today: string) {
             toRpcCondition(condition)
         ),
         p_descending: query.sort.direction === "desc",
+        p_search_comments: query.comments,
         p_sort: query.sort.field,
         p_text: trimSpaces(query.text) || undefined,
         p_today: today,
@@ -296,6 +310,7 @@ export function toListSearch(query: ListQuery): ListSearch {
 
     const text = query.text;
     if (text) search.text = text;
+    if (query.comments) search.comments = COMMENTS_ON;
 
     const sort = `${query.sort.field}.${query.sort.direction}`;
     const defaultSort = `${DEFAULT_LIST_QUERY.sort.field}.${DEFAULT_LIST_QUERY.sort.direction}`;

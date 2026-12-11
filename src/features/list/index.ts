@@ -18,5 +18,6 @@ export type {
     ListSearch,
     ListSort,
 } from "./lib/list-query";
+export { splitSnippetHits } from "./lib/list-snippet";
 export type { ListTask } from "./model/types";
 export { useListTasks, useRefreshList } from "./model/use-list-tasks";

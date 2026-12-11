@@ -10,6 +10,7 @@ import {
     type ListQuery,
 } from "@/features/list";
 import { Button } from "@/shared/shadcn/ui/button";
+import { Checkbox } from "@/shared/shadcn/ui/checkbox";
 import {
     DropdownMenu,
     DropdownMenuContent,
@@ -24,6 +25,7 @@ import {
     InputGroupAddon,
     InputGroupInput,
 } from "@/shared/shadcn/ui/input-group";
+import { Label } from "@/shared/shadcn/ui/label";
 import {
     LIST_FIELD_GROUPS,
     LIST_FIELD_MENU,
@@ -34,6 +36,8 @@ import { ListConditionChip } from "./list-condition-chip";
 type ListQueryBarProperties = {
     /** True while the query differs from the default. */
     canReset: boolean;
+    /** Search the text in Comments too, or stop. */
+    onCommentsChange: (comments: boolean) => void;
     /** Replace the conditions; `push` adds a history entry (add / remove). */
     onConditionsChange: (
         conditions: ListCondition[],
@@ -56,9 +60,13 @@ type Draft = {
     index?: number;
 };
 
-/** The List query: text search, condition chips, "Add condition", Reset. */
+/**
+ * The List query: text search with its "in Comments too" box, condition
+ * chips, "Add condition", Reset.
+ */
 export function ListQueryBar({
     canReset,
+    onCommentsChange,
     onConditionsChange,
     onReset,
     onTextChange,
@@ -67,6 +75,7 @@ export function ListQueryBar({
 }: ListQueryBarProperties) {
     const { t } = useTranslation("board");
     const searchId = useId();
+    const commentsId = useId();
     const [text, setText] = useState(query.text);
     const [draft, setDraft] = useState<Draft | undefined>();
     const draftCount = useRef(0);
@@ -138,19 +147,37 @@ export function ListQueryBar({
 
     return (
         <div className="flex flex-col gap-3">
-            <InputGroup className="max-w-xl">
-                <InputGroupAddon>
-                    <Search aria-hidden />
-                </InputGroupAddon>
-                <InputGroupInput
-                    aria-label={t("list.searchLabel")}
-                    id={searchId}
-                    onChange={(event) => setText(event.target.value)}
-                    placeholder={t("list.searchPlaceholder")}
-                    type="search"
-                    value={text}
-                />
-            </InputGroup>
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+                <InputGroup className="max-w-xl grow basis-64">
+                    <InputGroupAddon>
+                        <Search aria-hidden />
+                    </InputGroupAddon>
+                    <InputGroupInput
+                        aria-label={t("list.searchLabel")}
+                        id={searchId}
+                        onChange={(event) => setText(event.target.value)}
+                        placeholder={
+                            query.comments
+                                ? t("list.searchPlaceholderComments")
+                                : t("list.searchPlaceholder")
+                        }
+                        type="search"
+                        value={text}
+                    />
+                </InputGroup>
+                <div className="flex items-center gap-2">
+                    <Checkbox
+                        checked={query.comments}
+                        id={commentsId}
+                        onCheckedChange={(checked) => {
+                            onCommentsChange(checked === true);
+                        }}
+                    />
+                    <Label className="cursor-pointer" htmlFor={commentsId}>
+                        {t("list.searchComments")}
+                    </Label>
+                </div>
+            </div>
 
             <div
                 aria-label={t("list.conditionsLabel")}

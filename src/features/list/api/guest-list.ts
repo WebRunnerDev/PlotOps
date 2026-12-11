@@ -4,6 +4,7 @@ import type { ListProvider } from "@/features/list/api/list-provider";
 import { getGuestSandbox, type GuestSandbox } from "@/features/guest-mode";
 import { toListRpcArguments } from "@/features/list/lib/list-query";
 import {
+    commentPlainText,
     type ListSearchableTask,
     runListQuery,
 } from "@/features/list/lib/run-list-query";
@@ -67,6 +68,21 @@ function toGuestListTasks(
         }
     }
 
+    // Newest first, as the RPC picks the snippet's Comment.
+    const commentsByTask = new Map<string, { text: string }[]>();
+    const comments = sandbox.comments
+        .filter((comment) => comment.projectId === projectId)
+        .toSorted(
+            (left, right) =>
+                Date.parse(right.createdAt) - Date.parse(left.createdAt) ||
+                left.id.localeCompare(right.id)
+        );
+    for (const comment of comments) {
+        const list = commentsByTask.get(comment.taskId) ?? [];
+        list.push({ text: commentPlainText(comment.body) });
+        commentsByTask.set(comment.taskId, list);
+    }
+
     const customValues = new Map<string, Map<string, string>>();
     for (const value of sandbox.customFieldValues) {
         const values = customValues.get(value.taskId) ?? new Map();
@@ -102,6 +118,7 @@ function toGuestListTasks(
 
             return {
                 applicableFieldIds: fieldsByType.get(task.type) ?? new Set(),
+                comments: commentsByTask.get(task.id) ?? [],
                 customValues: customValues.get(task.id) ?? new Map(),
                 description: stripTags(task.description ?? ""),
                 labelNames: labelIds.flatMap((id) => {
