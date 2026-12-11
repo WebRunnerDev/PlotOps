@@ -2,7 +2,8 @@
 // (supabase/migrations/20261211120000_list_query_tasks.sql). It reads the
 // same compiled conditions (`toListRpcArguments`) and must answer the same
 // way; a change to either side changes the other in the same commit. Only
-// text search differs: Postgres stems words, this matches word prefixes.
+// text search differs: Postgres stems words, this matches word prefixes
+// (`word-forms.ts`).
 // - A case added to the pgTAP test (supabase/tests/list_query_tasks_test.sql)
 //   is added to `guest-list.seam.test.ts` in the same commit, on the same
 //   fixture with the same expected titles, and the other way round.
@@ -22,6 +23,7 @@ import {
     type toListRpcArguments,
     trimSpaces,
 } from "@/features/list/lib/list-query";
+import { isKeyShaped, wordFormHits } from "@/features/list/lib/word-forms";
 
 /** A List row plus what only filtering reads: Description, Comments, Custom field values, Label names. */
 export type ListSearchableTask = {
@@ -49,8 +51,6 @@ const PRIORITY_RANK: Record<string, number> = {
     medium: 2,
     urgent: 4,
 };
-
-const KEY_SHAPED = /^[a-z]+-\d+$/i;
 
 /** Characters of a Comment shown before its hit, and in the whole snippet. */
 const SNIPPET_LEAD = 40;
@@ -101,11 +101,6 @@ export function commentSnippet(text: string, hit: number): string | undefined {
     }
 
     return `${start > 0 ? "…" : ""}${snippet}${cutEnd ? "…" : ""}`;
-}
-
-/** A text like TASK-12: matched as written, never by word forms. */
-export function isKeyShaped(text: string): boolean {
-    return KEY_SHAPED.test(text);
 }
 
 /** Filters, sorts and pages Tasks the way `list_query_tasks` does. */
@@ -168,13 +163,6 @@ export function runListQuery(
         }),
         total: matched.length,
     };
-}
-
-/** A word without the ending a stemmer would drop. */
-export function stemOf(word: string): string {
-    if (word.length >= 7) return word.slice(0, -3);
-    if (word.length >= 5) return word.slice(0, -1);
-    return word;
 }
 
 /** Characters (code points) in `text`, as Postgres counts them; not UTF-16 units. */
@@ -333,15 +321,14 @@ function matchesCondition(
 }
 
 /**
- * Key, title and Description. Postgres matches Russian word forms by stem;
- * here each query word must start a word of the Task, after its last letters
- * are cut the way a stem drops endings («платежами» → «платеж»). A key-shaped
- * query (TASK-12) finds the Task with that key and Tasks whose title or
- * Description contain it — no other key, no word forms.
+ * Key, title and Description: the text, else a word form
+ * ({@link wordFormHits}) of every query word. A key-shaped query (TASK-12)
+ * finds the Task with that key and Tasks whose title or Description contain
+ * it — no other key, no word forms.
  */
 function matchesText(task: ListSearchableTask, text: string): boolean {
     const query = text.toLowerCase();
-    if (KEY_SHAPED.test(query)) {
+    if (isKeyShaped(query)) {
         return (
             task.row.key.toLowerCase() === query ||
             task.row.title.toLowerCase().includes(query) ||
@@ -351,14 +338,7 @@ function matchesText(task: ListSearchableTask, text: string): boolean {
     const document =
         `${task.row.key} ${task.row.title} ${task.description}`.toLowerCase();
     if (document.includes(query)) return true;
-
-    const words = new Set(document.split(/[^\p{L}\p{N}]+/u).filter(Boolean));
-    const queryWords = query.split(/[^\p{L}\p{N}]+/u).filter(Boolean);
-    if (queryWords.length === 0) return false;
-    return queryWords.every((word) => {
-        const stem = stemOf(word);
-        return [...words].some((candidate) => candidate.startsWith(stem));
-    });
+    return wordFormHits(document, query).allFound;
 }
 
 /** The newest Comment holding the text, and where (in characters) it hits. */
@@ -440,30 +420,17 @@ function sortValue(
 }
 
 /**
- * Where `query` hits `document`, in characters: the substring, else (not for
- * a key-shaped query) the first word a query word's stem starts, when every
- * query word starts one — the rule {@link matchesText} applies.
+ * Where `query` hits `document`, in characters: the substring, else the
+ * first word form found when every query word has one ({@link wordFormHits}).
  */
 function textHit(document: string, query: string): number | undefined {
     const lowerDocument = document.toLowerCase();
-    const lowerQuery = query.toLowerCase();
-    const at = lowerDocument.indexOf(lowerQuery);
+    const at = lowerDocument.indexOf(query.toLowerCase());
     if (at !== -1) return characterCount(lowerDocument.slice(0, at));
-    if (KEY_SHAPED.test(lowerQuery)) return undefined;
 
-    const stems = lowerQuery
-        .split(/[^\p{L}\p{N}]+/u)
-        .filter(Boolean)
-        .map((word) => stemOf(word));
-    if (stems.length === 0) return undefined;
-    const words = [...lowerDocument.matchAll(/[\p{L}\p{N}]+/gu)];
-    if (!stems.every((stem) => words.some(([word]) => word.startsWith(stem)))) {
-        return undefined;
-    }
-    const first = words.find(([word]) =>
-        stems.some((stem) => word.startsWith(stem))
-    );
-    return first
-        ? characterCount(lowerDocument.slice(0, first.index))
+    const hits = wordFormHits(document, query);
+    const first = hits.words[0];
+    return hits.allFound && first
+        ? characterCount(lowerDocument.slice(0, first.from))
         : undefined;
 }

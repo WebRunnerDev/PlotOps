@@ -1,5 +1,5 @@
 import { trimSpaces } from "@/features/list/lib/list-query";
-import { isKeyShaped, stemOf } from "@/features/list/lib/run-list-query";
+import { wordFormHits } from "@/features/list/lib/word-forms";
 
 /** A run of a snippet; `hit` = the text matched it. */
 export type SnippetPart = { hit: boolean; text: string };
@@ -7,8 +7,9 @@ export type SnippetPart = { hit: boolean; text: string };
 /**
  * A Comment snippet split into runs to mark where the text hits it: every
  * place the text stands, in any case; when it stands nowhere (Postgres
- * matched a word form), the words a query word's stem starts. A key-shaped
- * text marks only itself, as the search matches it.
+ * matched a word form), each word form of any query word
+ * ({@link wordFormHits}). A key-shaped text marks only itself, as the search
+ * matches it.
  */
 export function splitSnippetHits(snippet: string, text: string): SnippetPart[] {
     const query = trimSpaces(text).toLowerCase();
@@ -27,15 +28,9 @@ export function splitSnippetHits(snippet: string, text: string): SnippetPart[] {
         ranges.push([at, at + query.length]);
     }
 
-    if (ranges.length === 0 && !isKeyShaped(query)) {
-        const stems = query
-            .split(/[^\p{L}\p{N}]+/u)
-            .filter(Boolean)
-            .map((word) => stemOf(word));
-        for (const match of lower.matchAll(/[\p{L}\p{N}]+/gu)) {
-            if (stems.some((stem) => match[0].startsWith(stem))) {
-                ranges.push([match.index, match.index + match[0].length]);
-            }
+    if (ranges.length === 0) {
+        for (const { from, to } of wordFormHits(lower, query).words) {
+            ranges.push([from, to]);
         }
     }
 
