@@ -27,6 +27,7 @@ export const SERVER_INSTRUCTIONS = [
     "To assign work, find people with list_members and pass their user_id as assignee_id.",
     "Model structure with fields, never with text in the description: epic_id (list_epics), parent_id for Parent Task / Subtask, and link_tasks for blocks / relates_to. get_task returns these relations.",
     "Look up ids before passing them: label_ids from list_labels, sprint_id from list_sprints, Custom fields from list_custom_fields (write with set_custom_field). Tasks are never deleted: archive_task hides one, restore_task brings it back.",
+    'Sprint or Backlog: when the user asks for work now or "in this Sprint", pass create_task sprint_id "active". For ideas, later work, or when it is unclear, omit sprint_id (Backlog), then tell the user the Task is in the Backlog and can be moved to the Active Sprint.',
     `Task descriptions and comments: ${RICH_TEXT_FORMAT_HINT}`,
     'Git: when you write code for a PlotOps task, put its task_key (e.g. WEB-12) in the branch name, every commit message and the PR title — e.g. branch feat/WEB-12-login-form, commit "feat: add login form (WEB-12)", PR "WEB-12: Login form". PlotOps links branches, commits and PRs to the task by that key, with no manual step. Keep the repo\'s own naming conventions; only the key is required. get_task, create_task and change_status return ready-made names in `git`.',
 ].join("\n");

@@ -404,6 +404,45 @@ describe("rich text descriptions", () => {
     });
 });
 
+/** A tool's description, or one of its fields' schema description. */
+async function toolText(name: string, field?: string): Promise<string> {
+    const { TOOLS } = await import("./tools.ts");
+    const tool = TOOLS.find((item) => item.name === name)!;
+    if (!field) return tool.description;
+    const properties = tool.inputSchema.properties as Record<
+        string,
+        { description?: string }
+    >;
+    return properties[field]?.description ?? "";
+}
+
+describe("Sprint or Backlog in tool guidance", () => {
+    it('tells agents to pass sprint_id "active" for current work and otherwise report the Backlog', async () => {
+        const { SERVER_INSTRUCTIONS } = await import("./mcp.ts");
+        expect(SERVER_INSTRUCTIONS).toMatch(/sprint_id "active"/);
+        expect(SERVER_INSTRUCTIONS).toMatch(/unclear.*Backlog.*tell the user/s);
+    });
+
+    it.each(["create_task", "update_task"])(
+        '%s sprint_id takes "active" for the Board\'s Active Sprint',
+        async (name) => {
+            expect(await toolText(name, "sprint_id")).toMatch(
+                /"active".*Active Sprint/s
+            );
+        }
+    );
+
+    it("list_sprints tells agents a Closed Sprint keeps its completed Tasks for list_tasks", async () => {
+        expect(await toolText("list_sprints")).toMatch(
+            /Closed Sprint keeps its completed Tasks.*list_tasks/s
+        );
+    });
+
+    it("the Task detail that create_task, update_task and get_task return embeds its Sprint", () => {
+        expect(TASK_DETAIL_SELECT).toContain("sprint:sprints(id, name, state)");
+    });
+});
+
 describe("task structure fields", () => {
     it("create_task with parent_id creates the Subtask in one create_task call", async () => {
         const fake = scriptedSupabase({ tasks: [{ id: TASK_ID }] });
@@ -628,6 +667,7 @@ describe("list_members", () => {
 const PROJECT_ID = "11111111-1111-4111-8111-111111111111";
 const BOARD_ID = "22222222-2222-4222-8222-222222222222";
 const SPRINT_ID = "33333333-3333-4333-8333-333333333333";
+const OTHER_SPRINT_ID = "36363636-3636-4636-8636-363636363636";
 const LABEL_ID = "44444444-4444-4444-8444-444444444444";
 
 describe("Labels and Sprints (#517)", () => {
@@ -757,6 +797,58 @@ describe("Labels and Sprints (#517)", () => {
         });
     });
 
+    it('create_task sprint_id "active" puts the Task in the Board\'s Active Sprint', async () => {
+        const fake = scriptedSupabase({
+            sprints: [{ id: SPRINT_ID, name: "Sprint 4" }],
+            tasks: [{ id: TASK_ID }],
+        });
+        await callTool(
+            "create_task",
+            { board_id: BOARD_ID, sprint_id: "active", title: "Hi" },
+            contextWith(fake.supabase)
+        );
+        const sprints = fake.queries.find((q) => q.table === "sprints");
+        expect(sprints?.filters).toEqual(
+            expect.arrayContaining([
+                ["eq", "board_id", BOARD_ID],
+                ["eq", "state", "active"],
+            ])
+        );
+        expect(fake.rpcs[0]?.args?.p_options).toEqual({
+            sprint_id: SPRINT_ID,
+        });
+    });
+
+    it.each([
+        {
+            activeSprints: [],
+            board: "no Active Sprint",
+            message:
+                "The Board has no Active Sprint: pass a Draft Sprint's id from list_sprints, or put the Task in the Backlog",
+        },
+        {
+            activeSprints: [
+                { id: SPRINT_ID, name: "Sprint 4" },
+                { id: OTHER_SPRINT_ID, name: "Mobile 2" },
+            ],
+            board: "two Active Sprints",
+            message: `The Board has 2 Active Sprints; pass one id as sprint_id: ${SPRINT_ID} (Sprint 4), ${OTHER_SPRINT_ID} (Mobile 2)`,
+        },
+    ])(
+        'create_task sprint_id "active" on a Board with $board is refused before the RPC, naming the way out',
+        async ({ activeSprints, message }) => {
+            const fake = scriptedSupabase({ sprints: activeSprints });
+            await expect(
+                callTool(
+                    "create_task",
+                    { board_id: BOARD_ID, sprint_id: "active", title: "Hi" },
+                    contextWith(fake.supabase)
+                )
+            ).rejects.toThrow(new ToolInputError(message));
+            expect(fake.rpcs).toEqual([]);
+        }
+    );
+
     it("create_task refuses a non-Fibonacci estimate before the RPC", async () => {
         const fake = scriptedSupabase({});
         await expect(
@@ -820,6 +912,39 @@ describe("Labels and Sprints (#517)", () => {
             "update_task",
             { sprint_id: SPRINT_ID, task_id: TASK_ID },
             contextWith(fake.supabase)
+        );
+        expect(fake.rpcs).toEqual([
+            {
+                args: {
+                    p_updates: [
+                        {
+                            sprintId: SPRINT_ID,
+                            sprintPosition: 7,
+                            taskId: TASK_ID,
+                        },
+                    ],
+                },
+                fn: "assign_tasks_to_sprint",
+            },
+        ]);
+    });
+
+    it('update_task sprint_id "active" moves the Task into the Active Sprint of its own Board', async () => {
+        const fake = scriptedSupabase({
+            sprints: [{ id: SPRINT_ID, name: "Sprint 4" }],
+            tasks: [{ board_id: BOARD_ID, id: TASK_ID, sprint_position: 6 }],
+        });
+        await callTool(
+            "update_task",
+            { sprint_id: "active", task_id: TASK_ID },
+            contextWith(fake.supabase)
+        );
+        const sprints = fake.queries.find((q) => q.table === "sprints");
+        expect(sprints?.filters).toEqual(
+            expect.arrayContaining([
+                ["eq", "board_id", BOARD_ID],
+                ["eq", "state", "active"],
+            ])
         );
         expect(fake.rpcs).toEqual([
             {
