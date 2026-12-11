@@ -156,4 +156,77 @@ describe("guest Saved filters", () => {
             })
         ).rejects.toMatchObject({ code: "P0001", hint: "saved_filters_cap" });
     });
+
+    it("refuses a 51st team filter in a Project", async () => {
+        const { projectId, provider } = await start();
+        await fillTeamCap(provider, projectId);
+
+        await expect(
+            provider.createSavedFilter(projectId, {
+                ...BLOCKERS,
+                name: "Team 51",
+            })
+        ).rejects.toMatchObject({ code: "P0001", hint: "saved_filters_cap" });
+    });
+
+    it("refuses to share a personal filter with the Team while the Project holds 50 team filters", async () => {
+        const { projectId, provider } = await start();
+        const personal = await provider.createSavedFilter(projectId, {
+            ...BLOCKERS,
+            name: "Mine",
+            visibility: "personal",
+        });
+        await fillTeamCap(provider, projectId);
+
+        await expect(
+            provider.updateSavedFilter(personal.id, { visibility: "team" })
+        ).rejects.toMatchObject({ code: "P0001", hint: "saved_filters_cap" });
+    });
+
+    // As stored: `{"text": "` + n characters + `"}` is n + 12 bytes.
+    it("accepts a query of exactly 8 KiB as the table stores it", async () => {
+        const { projectId, provider } = await start();
+
+        await expect(
+            provider.createSavedFilter(projectId, {
+                ...BLOCKERS,
+                search: { text: "x".repeat(8180) },
+            })
+        ).resolves.toMatchObject({ name: BLOCKERS.name });
+    });
+
+    it("refuses a query of 8 KiB and one byte as the table stores it", async () => {
+        const { projectId, provider } = await start();
+
+        await expect(
+            provider.createSavedFilter(projectId, {
+                ...BLOCKERS,
+                search: { text: "x".repeat(8181) },
+            })
+        ).rejects.toMatchObject({ code: "23514" });
+    });
+
+    it("counts the query in UTF-8 bytes, not characters, as the table does", async () => {
+        const { projectId, provider } = await start();
+
+        // 4091 Cyrillic letters: 4103 characters stored, 8194 bytes.
+        await expect(
+            provider.createSavedFilter(projectId, {
+                ...BLOCKERS,
+                search: { text: "ж".repeat(4091) },
+            })
+        ).rejects.toMatchObject({ code: "23514" });
+    });
 });
+
+async function fillTeamCap(
+    provider: Awaited<ReturnType<typeof start>>["provider"],
+    projectId: string
+) {
+    for (let index = 1; index <= 50; index += 1) {
+        await provider.createSavedFilter(projectId, {
+            ...BLOCKERS,
+            name: `Team ${index}`,
+        });
+    }
+}

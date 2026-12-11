@@ -2,7 +2,8 @@
 // (supabase/migrations/20261213120000_saved_filters.sql): names trimmed,
 // 1–80 characters, unique per Project among team filters and per author among
 // personal ones (case-insensitive, 23505); a query with only the List's string
-// keys (23514); the cap (P0001, hint `saved_filters_cap`). A rule changed on
+// keys, at most 8 KiB as the table stores it (23514); the cap (P0001, hint
+// `saved_filters_cap`). A rule changed on
 // one side changes on the other in the same commit, with its case added to
 // both `saved_filters_test.sql` and `guest-saved-filters.seam.test.ts`.
 // The visitor is the demo Team's Owner, so no Role check applies here.
@@ -23,6 +24,8 @@ import {
 } from "@/features/list/lib/saved-filter";
 
 const QUERY_KEYS = new Set(["c", "cols", "comments", "sort", "text"]);
+/** The table's `octet_length(query::text) <= 8192`. */
+const SAVED_FILTER_QUERY_MAX_BYTES = 8192;
 
 /** Guest Mode: Saved filters in the sandbox, by the table's rules. */
 export const guestSavedFiltersProvider: SavedFiltersProvider = {
@@ -152,7 +155,11 @@ function checkedSearch(search: ListSearch): Record<string, string> {
             throw withCode("Saved filter query has an unknown key", "23514");
         }
     }
-    return Object.fromEntries(entries) as Record<string, string>;
+    const stored = Object.fromEntries(entries) as Record<string, string>;
+    if (storedQueryBytes(stored) > SAVED_FILTER_QUERY_MAX_BYTES) {
+        throw withCode("Saved filter query is too long", "23514");
+    }
+    return stored;
 }
 
 /** Same counter and name space: team filters of a Project, or one author's personal ones. */
@@ -176,6 +183,18 @@ function requireFilter(
     const filter = filters.find((item) => item.id === filterId);
     if (!filter) throw notFound();
     return filter;
+}
+
+/**
+ * UTF-8 bytes of the query as the table's `octet_length(query::text)` counts
+ * them: jsonb writes `{"key": "value", …}`, escaping strings as JSON does.
+ * Its key order differs, but the length does not.
+ */
+function storedQueryBytes(query: Record<string, string>): number {
+    const pairs = Object.entries(query).map(
+        ([key, value]) => `${JSON.stringify(key)}: ${JSON.stringify(value)}`
+    );
+    return new TextEncoder().encode(`{${pairs.join(", ")}}`).length;
 }
 
 function toSavedFilter(filter: GuestSavedFilter): SavedFilter {
