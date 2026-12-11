@@ -14,14 +14,16 @@
 --   someone's team filter personal would hand it back out of everyone's sight.
 -- - A Role check on `visibility` fires `before insert or update of` it (an
 --   RLS INSERT policy and the INSERT grant never check the column).
--- - project_id and author_id are not writable by the app (column grants):
---   author_id is the inserting user, and a Saved filter never moves.
+-- - author_id is never written by the app: it is the inserting user. project_id
+--   is set on insert only and never updated: a Saved filter never moves
+--   (column grants).
 --
 -- `query` is the List query as the List URL writes it: an object with only
 -- the string keys `c`, `cols`, `comments`, `sort`, `text`
 -- (src/features/list/lib/list-query.ts, ListSearch). The client writes `c`,
 -- `cols` and `sort` even when they equal the List's default, so a later change
--- of that default does not change a saved query.
+-- of that default does not change a saved query. It holds at most 8 KiB as
+-- stored text (`octet_length(query::text)`, 23514).
 --
 -- Names are trimmed, 1–80 characters, unique per Project among team filters
 -- and per author per Project among personal ones (case-insensitive).

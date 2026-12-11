@@ -4,7 +4,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 
-select plan(29);
+select plan(33);
 
 select set_config('test.owner', 'e3111111-1111-1111-1111-111111111111', true);
 select set_config('test.manager', 'e3222222-2222-2222-2222-222222222222', true);
@@ -325,10 +325,13 @@ select is(
 
 select pg_temp.as_user(current_setting('test.contributor')::uuid);
 
+-- The team filter is personal now: the next cases share it back.
+select set_config('test.personal_made_team', current_setting('test.team_filter'), true);
+
 select lives_ok(
   format(
     $$update public.saved_filters set visibility = 'team' where id = %L::uuid$$,
-    current_setting('test.team_filter')
+    current_setting('test.personal_made_team')
   ),
   'A Contributor shares their personal filter with the Team'
 );
@@ -336,7 +339,7 @@ select lives_ok(
 select pg_temp.as_user(current_setting('test.manager')::uuid);
 
 select is(
-  pg_temp.delete_count(current_setting('test.team_filter')::uuid),
+  pg_temp.delete_count(current_setting('test.personal_made_team')::uuid),
   1,
   'A Manager deletes another person''s team filter'
 );
@@ -382,14 +385,36 @@ select throws_ok(
   'A query with a key the List does not write is refused'
 );
 
+-- The stored query as text: `{"text": "` + n characters + `"}` is n + 12 bytes.
+select lives_ok(
+  format(
+    $$insert into public.saved_filters (project_id, name, query)
+      values (%L::uuid, 'Query of 8 KiB', jsonb_build_object('text', repeat('x', 8180)))$$,
+    current_setting('test.project')
+  ),
+  'A query of exactly 8 KiB as stored is accepted'
+);
+
+select throws_ok(
+  format(
+    $$insert into public.saved_filters (project_id, name, query)
+      values (%L::uuid, 'Query over 8 KiB', jsonb_build_object('text', repeat('x', 8181)))$$,
+    current_setting('test.project')
+  ),
+  '23514',
+  null,
+  'A query over 8 KiB as stored is refused'
+);
+
 -- ---------------------------------------------------------------------------
 -- Cap: 50 personal filters per author per Project
 -- ---------------------------------------------------------------------------
 
--- The Contributor holds 2 personal filters ("Mine", "Sprint review").
+-- The Contributor holds 3 personal filters ("Mine", "Sprint review",
+-- "Query of 8 KiB").
 insert into public.saved_filters (project_id, name, query)
 select current_setting('test.project')::uuid, 'Personal ' || n, '{}'::jsonb
-from generate_series(1, 48) as n;
+from generate_series(1, 47) as n;
 
 select throws_ok(
   pg_temp.insert_filter_sql('Personal 49', 'personal'),
@@ -403,6 +428,36 @@ select pg_temp.as_user(current_setting('test.other_contributor')::uuid);
 select lives_ok(
   pg_temp.insert_filter_sql('Personal 49', 'personal'),
   'Another author still saves a personal filter in that Project'
+);
+
+-- ---------------------------------------------------------------------------
+-- Cap: 50 team filters per Project
+-- ---------------------------------------------------------------------------
+
+select pg_temp.as_user(current_setting('test.manager')::uuid);
+
+-- The Project holds 1 team filter ("Sprint review").
+insert into public.saved_filters (project_id, name, visibility, query)
+select current_setting('test.project')::uuid, 'Team ' || n, 'team', '{}'::jsonb
+from generate_series(1, 49) as n;
+
+select throws_ok(
+  pg_temp.insert_filter_sql('Team 50', 'team'),
+  'P0001',
+  'A Project holds at most 50 team Saved filters',
+  'A 51st team filter in a Project is refused'
+);
+
+select pg_temp.as_user(current_setting('test.contributor')::uuid);
+
+select throws_ok(
+  format(
+    $$update public.saved_filters set visibility = 'team' where id = %L::uuid$$,
+    current_setting('test.contributor_personal')
+  ),
+  'P0001',
+  'A Project holds at most 50 team Saved filters',
+  'A personal filter cannot be shared with the Team while the Project holds 50 team filters'
 );
 
 select * from finish();
