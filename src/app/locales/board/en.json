@@ -410,6 +410,7 @@
         "hiddenOne": "{{type}} has no field {{fields}}. Its value is kept and shows again if you change the type back to {{previous}}.",
         "hiddenSeveral": "{{type}} has no fields {{fields}}. Their values are kept and show again if you change the type back to {{previous}}.",
         "fieldName": "“{{name}}”",
+        "fieldsLabel": "Hidden fields",
         "confirm": "Change to {{type}}",
         "cancel": "Cancel"
     },

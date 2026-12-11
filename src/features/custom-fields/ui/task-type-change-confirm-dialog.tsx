@@ -48,9 +48,16 @@ export function TaskTypeChangeConfirmDialog({
             confirmLabel={t("typeChange.confirm", { type })}
             confirmVariant="default"
             description={
-                // Field names have no length cap: long ones wrap, and up to
-                // ten of them scroll instead of pushing the buttons off a phone.
-                <span className="block max-h-[40dvh] overflow-y-auto wrap-anywhere">
+                // Field names have no length cap: long ones wrap, and up to 11
+                // of them (ten Custom fields and Description) scroll instead
+                // of pushing the buttons off a phone. Focusable, as Safari
+                // gives a scroll region no keyboard focus of its own.
+                <span
+                    aria-label={t("typeChange.fieldsLabel")}
+                    className="block max-h-[40dvh] overflow-y-auto rounded-sm wrap-anywhere outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+                    role="group"
+                    tabIndex={0}
+                >
                     {t(
                         request.fieldNames.length === 1
                             ? "typeChange.hiddenOne"
