@@ -11,6 +11,8 @@ import { describeListCondition } from "./describe-list-condition";
 
 const OPTIONS: ListOptions = {
     customFields: [],
+    live: undefined,
+    liveLoad: "ready",
     load: "ready",
     retry: () => {},
     values: {

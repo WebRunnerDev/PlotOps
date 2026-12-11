@@ -1710,6 +1710,67 @@
             "loading": "Loading values…",
             "loadFailed": "Could not load every value."
         },
-        "archived": "Archived"
+        "archived": "Archived",
+        "removed": {
+            "mark": "deleted",
+            "conditionLabel": "{{name}}: deleted, not applied",
+            "valuesLabel": "{{name}}: some values are deleted and not applied",
+            "warningTitle": "Some conditions are not applied",
+            "warning": "They name things that are gone: deleted Labels, Boards, Sprints and Custom fields, deleted or archived Epics, people no longer in the Team.",
+            "saveWithout": "Save the filter without them"
+        },
+        "savedFilters": {
+            "picker": "Filters",
+            "pickerOpen": "Filter: {{name}}. Pick another",
+            "loading": "Loading filters…",
+            "loadFailed": "Couldn't load filters.",
+            "retry": "Retry",
+            "empty": "No saved filters yet. Set up the List and press “Save as filter”.",
+            "none": "No filter",
+            "teamGroup": "For the Team",
+            "personalGroup": "Personal",
+            "teamBadge": "For the Team",
+            "personalBadge": "Personal",
+            "modified": "modified",
+            "save": "Save",
+            "saveAs": "Save as filter",
+            "saveAsNew": "Save as new",
+            "actions": "Actions for filter “{{name}}”",
+            "edit": "Name and access",
+            "delete": "Delete filter",
+            "saved": "Filter “{{name}}” saved",
+            "saveFailed": "Couldn't save the filter.",
+            "deleted": "Filter “{{name}}” deleted",
+            "deleteFailed": "Couldn't delete the filter.",
+            "notFound": "Filter not found: it was deleted, or it is someone else's personal filter.",
+            "openWithout": "Open the List without it",
+            "deleteTitle": "Delete filter “{{name}}”?",
+            "deleteTeamDescription": "The filter disappears for the whole Team, and links to it stop opening it. This cannot be undone.",
+            "deletePersonalDescription": "Links to the filter stop opening it. This cannot be undone.",
+            "deleteConfirm": "Delete",
+            "dialog": {
+                "createTitle": "Save as filter",
+                "createDescription": "The filter keeps the conditions, search text, sort and columns.",
+                "editTitle": "Name and access",
+                "editDescription": "The filter's conditions stay as they are.",
+                "name": "Name",
+                "visibility": "Who sees it",
+                "personal": "Only me",
+                "personalHint": "The filter goes to your Personal list.",
+                "team": "The whole Team",
+                "teamHint": "Every Team member sees the filter; its author and Manager+ can change it.",
+                "teamRole": "Contributor and above can share filters with the Team.",
+                "authorOnly": "Only the filter's author changes who sees it.",
+                "cancel": "Cancel",
+                "submit": "Save"
+            },
+            "errors": {
+                "blank": "Enter a name.",
+                "nameTaken": "A filter with this name already exists.",
+                "cap": "Limit reached: 50 filters of this kind in the Project. Delete one you no longer need.",
+                "forbidden": "You can't do this: the filter may no longer be available to you.",
+                "other": "Couldn't save the filter. Try again."
+            }
+        }
     }
 }
