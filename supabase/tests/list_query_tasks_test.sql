@@ -7,7 +7,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 
-select plan(61);
+select plan(67);
 
 select set_config('test.owner', 'f3270000-0000-0000-0000-000000000001', true);
 select set_config('test.viewer', 'f3270000-0000-0000-0000-000000000002', true);
@@ -673,7 +673,43 @@ select is(
 select is(
   pg_temp.snippets_found('юриста', true),
   array['Gamma release notes: Релиз ждёт & подписи юриста'],
-  'text in Comments finds the Task and shows the Comment as text, tags cut and entities decoded'
+  'text in Comments shows the matching Comment as plain text'
+);
+
+select is(
+  public.list_comment_plain_text('<p>Tom &amp; Jerry</p>'),
+  'Tom & Jerry',
+  'a Comment''s &amp; reads as &'
+);
+
+select is(
+  public.list_comment_plain_text('<p>a &lt; b</p>'),
+  'a < b',
+  'a Comment''s &lt; reads as <'
+);
+
+select is(
+  public.list_comment_plain_text('<p>a &gt; b</p>'),
+  'a > b',
+  'a Comment''s &gt; reads as >'
+);
+
+select is(
+  public.list_comment_plain_text('<p>say &quot;hi&quot;</p>'),
+  'say "hi"',
+  'a Comment''s &quot; reads as a double quote'
+);
+
+select is(
+  public.list_comment_plain_text('<p>it&#39;s</p>'),
+  'it''s',
+  'a Comment''s &#39; reads as an apostrophe'
+);
+
+select is(
+  public.list_comment_plain_text('<p>a&nbsp;b</p>'),
+  'a b',
+  'a Comment''s &nbsp; reads as a space'
 );
 
 select is(

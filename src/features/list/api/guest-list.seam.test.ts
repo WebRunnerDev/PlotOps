@@ -10,6 +10,7 @@ import {
     type ListCondition,
     type ListQuery,
 } from "@/features/list/lib/list-query";
+import { commentPlainText } from "@/features/list/lib/run-list-query";
 
 const PROJECT = "p-list";
 const MAIN = "b-main";
@@ -502,10 +503,21 @@ describe("Guest List, by the RPC's rules", () => {
         expect(await titlesFound([], "юриста")).toEqual([]);
     });
 
-    it("text in Comments finds the Task and shows the Comment as text, tags cut and entities decoded", async () => {
+    it("text in Comments shows the matching Comment as plain text", async () => {
         expect(await snippetsFound("юриста", true)).toEqual([
             "Gamma release notes: Релиз ждёт & подписи юриста",
         ]);
+    });
+
+    it.each([
+        ["&amp;", "&", "<p>Tom &amp; Jerry</p>", "Tom & Jerry"],
+        ["&lt;", "<", "<p>a &lt; b</p>", "a < b"],
+        ["&gt;", ">", "<p>a &gt; b</p>", "a > b"],
+        ["&quot;", "a double quote", "<p>say &quot;hi&quot;</p>", 'say "hi"'],
+        ["&#39;", "an apostrophe", "<p>it&#39;s</p>", "it's"],
+        ["&nbsp;", "a space", "<p>a&nbsp;b</p>", "a b"],
+    ])("a Comment's %s reads as %s", (_entity, _meaning, body, expected) => {
+        expect(commentPlainText(body)).toBe(expected);
     });
 
     it("text in Comments finds another Russian word form", async () => {
