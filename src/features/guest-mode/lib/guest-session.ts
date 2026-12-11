@@ -71,6 +71,9 @@ export function getGuestSandbox(): GuestSandbox | null {
     if (!Array.isArray(sandbox.taskWatchers)) {
         sandbox.taskWatchers = [];
     }
+    if (!Array.isArray(sandbox.savedFilters)) {
+        sandbox.savedFilters = [];
+    }
     if (!Array.isArray(sandbox.statusChanges)) {
         // Sessions stored before flow reports: demo history, kept on write.
         withGuestDemoStatusHistory(sandbox);

@@ -14,10 +14,12 @@ import {
     LIST_OPERATORS,
     type ListCondition,
     type ListOperator,
+    type RemovedReference,
 } from "@/features/list";
 import { useRetryFocus } from "@/shared/lib/use-retry-focus";
 import { cn } from "@/shared/lib/utils";
 import { Alert, AlertDescription } from "@/shared/shadcn/ui/alert";
+import { Badge } from "@/shared/shadcn/ui/badge";
 import { Button } from "@/shared/shadcn/ui/button";
 import { Checkbox } from "@/shared/shadcn/ui/checkbox";
 import { Input } from "@/shared/shadcn/ui/input";
@@ -42,6 +44,8 @@ type ListConditionChipProperties = {
     onClose?: (complete: boolean) => void;
     onRemove: () => void;
     options: ListOptions;
+    /** What the condition names that is gone: struck, marked, not applied. */
+    removed?: RemovedReference;
 };
 
 /** Above this many values the editor offers a filter box. */
@@ -58,13 +62,50 @@ export function ListConditionChip({
     onClose,
     onRemove,
     options,
+    removed,
 }: ListConditionChipProperties) {
     const { t } = useTranslation("board");
     const [open, setOpen] = useState(defaultOpen);
     // The open editor works on its own copy; a closed chip shows the URL's.
     const [edited, setEdited] = useState(condition);
     const draft = open ? edited : condition;
-    const summary = describeListCondition(draft, options, t);
+    const gone = open ? undefined : removed;
+    const summary = gone?.whole
+        ? listConditionFieldName(condition, options, t)
+        : describeListCondition(
+              gone
+                  ? {
+                        ...draft,
+                        values: draft.values?.filter(
+                            (value) => !gone.values.includes(value)
+                        ),
+                    }
+                  : draft,
+              options,
+              t
+          );
+    const label = gone
+        ? t(
+              gone.whole
+                  ? "list.removed.conditionLabel"
+                  : "list.removed.valuesLabel",
+              { count: gone.values.length, name: summary }
+          )
+        : summary;
+    const text = (
+        <>
+            <span className={cn("truncate", gone?.whole && "line-through")}>
+                {summary}
+            </span>
+            {gone ? (
+                <Badge aria-hidden className="h-auto" variant="destructive">
+                    {gone.whole
+                        ? t("list.removed.mark")
+                        : t("list.removed.partialMark")}
+                </Badge>
+            ) : undefined}
+        </>
+    );
     const editable = !(
         condition.field === "archived" ||
         (condition.field === "deadline" && condition.op === "overdue") ||
@@ -91,15 +132,16 @@ export function ListConditionChip({
                     open={open}
                 >
                     <PopoverTrigger
-                        aria-label={t("list.editCondition", { name: summary })}
+                        aria-label={t("list.editCondition", { name: label })}
                         className={cn(
                             chipClass,
                             "cursor-pointer rounded-r-none border-r-0 outline-none hover:bg-primary/10 focus-visible:ring-3 focus-visible:ring-ring/50",
                             !isCompleteListCondition(draft) &&
-                                "border-dashed text-muted-foreground"
+                                "border-dashed text-muted-foreground",
+                            gone?.whole && "text-muted-foreground"
                         )}
                     >
-                        <span className="truncate">{summary}</span>
+                        {text}
                     </PopoverTrigger>
                     <PopoverContent
                         align="start"
@@ -117,12 +159,13 @@ export function ListConditionChip({
                     </PopoverContent>
                 </Popover>
             ) : (
+                // Archived, overdue, root: no reference that can be gone.
                 <span className={cn(chipClass, "rounded-r-none border-r-0")}>
-                    <span className="truncate">{summary}</span>
+                    {text}
                 </span>
             )}
             <button
-                aria-label={t("list.removeCondition", { name: summary })}
+                aria-label={t("list.removeCondition", { name: label })}
                 className="inline-flex h-7 w-7 shrink-0 cursor-pointer items-center justify-center rounded-r-full border border-l-0 border-primary/40 bg-primary/5 text-muted-foreground outline-none hover:bg-primary/10 hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50"
                 onClick={onRemove}
                 type="button"

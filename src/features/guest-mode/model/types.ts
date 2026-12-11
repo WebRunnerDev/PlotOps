@@ -178,6 +178,8 @@ export type GuestSandbox = {
     labels: GuestLabel[];
     notifications: GuestNotification[];
     projects: GuestProject[];
+    /** Saved filters of the List (`saved_filters`); optional on older stored sessions. */
+    savedFilters?: GuestSavedFilter[];
     sprints: GuestSprint[];
     /**
      * Column history for flow reports (`task_status_changes`); recorded on
@@ -189,6 +191,19 @@ export type GuestSandbox = {
     /** Sticky Watch rows (ADR 0028); optional on older stored sessions. */
     taskWatchers?: GuestTaskWatch[];
     teams: GuestTeam[];
+};
+
+/** A Saved filter of a Guest Project (`saved_filters`). */
+export type GuestSavedFilter = {
+    authorId: string;
+    createdAt: string;
+    id: string;
+    name: string;
+    projectId: string;
+    /** The List query as the List URL writes it (`ListSearch`). */
+    search: Record<string, string>;
+    updatedAt: string;
+    visibility: "personal" | "team";
 };
 
 export type GuestSprint = {

@@ -123,6 +123,18 @@ export type ListSort = {
     field: ListColumn;
 };
 
+/**
+ * Every key of {@link ListSearch}: what the List URL and a Saved filter's
+ * stored query may hold (`saved_filter_query_is_valid` lists them in SQL).
+ */
+export const LIST_SEARCH_KEYS = [
+    "c",
+    "cols",
+    "comments",
+    "sort",
+    "text",
+] as const satisfies ReadonlyArray<keyof ListSearch>;
+
 /** Sprint value that stands for the Backlog (no Sprint). */
 export const LIST_BACKLOG_SPRINT = "backlog";
 
@@ -223,6 +235,15 @@ const NO_CONDITIONS = "-";
 const COMMENTS_ON = "1";
 const CONDITION_SEPARATOR = ";";
 
+/** The conditions as the URL's `c` writes them; `-` for none. */
+export function encodeListConditions(conditions: ListCondition[]): string {
+    return conditions.length === 0
+        ? NO_CONDITIONS
+        : conditions
+              .map((condition) => encodeCondition(condition))
+              .join(CONDITION_SEPARATOR);
+}
+
 /** Whether a condition carries what its field and operator need. */
 export function isCompleteListCondition(condition: ListCondition): boolean {
     const { field, op } = condition;
@@ -297,16 +318,10 @@ export function toListRpcArguments(query: ListQuery, today: string) {
 export function toListSearch(query: ListQuery): ListSearch {
     const search: ListSearch = {};
 
-    const conditions =
-        query.conditions.length === 0
-            ? NO_CONDITIONS
-            : query.conditions
-                  .map((condition) => encodeCondition(condition))
-                  .join(CONDITION_SEPARATOR);
-    const defaultConditions = DEFAULT_LIST_QUERY.conditions
-        .map((condition) => encodeCondition(condition))
-        .join(CONDITION_SEPARATOR);
-    if (conditions !== defaultConditions) search.c = conditions;
+    const conditions = encodeListConditions(query.conditions);
+    if (conditions !== encodeListConditions(DEFAULT_LIST_QUERY.conditions)) {
+        search.c = conditions;
+    }
 
     const text = query.text;
     if (text) search.text = text;

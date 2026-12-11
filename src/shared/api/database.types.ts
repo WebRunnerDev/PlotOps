@@ -339,6 +339,26 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"saved_filters": {
+                  Row: {
+                    "author_id": string | null,"created_at": string,"id": string,"name": string,"project_id": string,"query": NonNullable<Json>,"updated_at": string,"visibility": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "author_id"?: string | null,"created_at"?: string,"id"?: string,"name": string,"project_id": string,"query"?: NonNullable<Json>,"updated_at"?: string,"visibility"?: string
+                  }
+                  Update: {
+                    "author_id"?: string | null,"created_at"?: string,"id"?: string,"name"?: string,"project_id"?: string,"query"?: NonNullable<Json>,"updated_at"?: string,"visibility"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "saved_filters_project_id_fkey"
+      columns: ["project_id"]
+isOneToOne: false
+      referencedRelation: "projects"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"sprint_events": {
                   Row: {
                     "actor_id": string | null,"created_at": string,"event_type": string,"id": string,"payload": NonNullable<Json>,"project_id": string,"sprint_id": string,"task_id": string | null
@@ -1170,6 +1190,12 @@ isOneToOne: false
                            },
 "replace_task_labels":
 { Args: { "p_label_ids": (string)[],"p_task_id": string }; Returns: undefined
+                           },
+"saved_filter_query_is_valid":
+{ Args: { "p_query": Json }; Returns: boolean
+                           },
+"saved_filters_cap":
+{ Args: Record<PropertyKey, never>; Returns: number
                            },
 "set_board_done_column":
 { Args: { "p_board_id": string,"p_column_id": string }; Returns: undefined

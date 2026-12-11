@@ -2,7 +2,7 @@ import { useQueries, type UseQueryResult } from "@tanstack/react-query";
 import { useCallback, useMemo } from "react";
 import { useTranslation } from "react-i18next";
 
-import type { ListField } from "@/features/list";
+import type { ListField, ListLiveReferences } from "@/features/list";
 
 import { columnDisplayName } from "@/entities/board-column";
 import { useColumnsByBoardId, useProjectBoards } from "@/features/boards";
@@ -13,7 +13,12 @@ import {
 import { isGuest } from "@/features/guest-mode";
 import { useProjectLabels } from "@/features/labels";
 import { LIST_BACKLOG_SPRINT } from "@/features/list";
-import { useProjectPeople } from "@/features/projects";
+import {
+    useProject,
+    useProjectMembers,
+    useProjectOwnerProfile,
+    useProjectPeople,
+} from "@/features/projects";
 import {
     resolveSprintsProvider,
     type Sprint,
@@ -35,6 +40,14 @@ import {
 /** What the condition builder offers for each value field. */
 export type ListOptions = {
     customFields: ProjectCustomField[];
+    /**
+     * What still exists, for conditions that name a deleted or archived thing
+     * or a person who left (`findRemovedReferences`); `undefined` until every
+     * source has loaded, so nothing reads as removed while it loads.
+     */
+    live: ListLiveReferences | undefined;
+    /** Load of the sources behind `live`: on `error` the List runs without it. */
+    liveLoad: QueryLoadView<string>["kind"];
     /**
      * Whether the values are all here, still on their way or failed: until
      * `ready`, no "Unknown" and no "nothing to choose". People and columns are
@@ -118,6 +131,27 @@ export function useListOptions(projectId: string): ListOptions {
         })),
     });
     const sprints = sprintResults.sprints;
+    const guest = isGuest();
+    const { data: project } = useProject(projectId);
+    const membersQuery = useProjectMembers(projectId);
+    const ownerQuery = useProjectOwnerProfile(
+        guest ? undefined : project?.owner_id
+    );
+    // Guest people come from the sandbox at once; real ones from two queries.
+    const peopleLoads: Record<string, QueryLoad> = guest
+        ? {}
+        : {
+              members: toQueryLoad(membersQuery),
+              owner: toQueryLoad(ownerQuery),
+          };
+    const referencesLoad = resolveQueryLoadView({
+        boards: toQueryLoad(boardsQuery),
+        epics: toQueryLoad(epicsQuery),
+        fields: fieldsApi.load,
+        labels: labelsApi.load,
+        ...peopleLoads,
+        ...sprintResults.loads,
+    }).kind;
 
     const load = resolveQueryLoadView({
         boards: toQueryLoad(boardsQuery),
@@ -188,8 +222,24 @@ export function useListOptions(projectId: string): ListOptions {
             value: person.id,
         }));
 
+        const liveEpics = epics.filter((epic) => epic.archivedAt === undefined);
+        const peopleIds = new Set(people.map((person) => person.id));
+
         return {
             customFields: fields.filter((field) => !field.systemKey),
+            live:
+                referencesLoad === "ready"
+                    ? {
+                          assignee: peopleIds,
+                          author: peopleIds,
+                          board: new Set(boards.map((board) => board.id)),
+                          custom: new Set(fields.map((field) => field.id)),
+                          epic: new Set(liveEpics.map((epic) => epic.id)),
+                          label: new Set(labels.map((label) => label.id)),
+                          sprint: new Set(sprints.map((sprint) => sprint.id)),
+                      }
+                    : undefined,
+            liveLoad: referencesLoad,
             load,
             retry,
             values: {
@@ -200,7 +250,8 @@ export function useListOptions(projectId: string): ListOptions {
                     value: board.id,
                 })),
                 column: [...columnOptions.values()],
-                epic: epics.map((epic) => ({
+                // An archived Epic is not applied (CONTEXT.md, Saved filter).
+                epic: liveEpics.map((epic) => ({
                     label: `${epic.key} ${epic.title}`,
                     value: epic.id,
                 })),
@@ -250,6 +301,7 @@ export function useListOptions(projectId: string): ListOptions {
         load,
         people,
         projectTasks,
+        referencesLoad,
         retry,
         sprints,
         t,

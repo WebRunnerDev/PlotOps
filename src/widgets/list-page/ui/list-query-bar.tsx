@@ -8,6 +8,7 @@ import {
     isCompleteListCondition,
     type ListCondition,
     type ListQuery,
+    type RemovedReference,
 } from "@/features/list";
 import { Button } from "@/shared/shadcn/ui/button";
 import { Checkbox } from "@/shared/shadcn/ui/checkbox";
@@ -34,7 +35,7 @@ import {
 import { ListConditionChip } from "./list-condition-chip";
 
 type ListQueryBarProperties = {
-    /** True while the query differs from the default. */
+    /** True while the query differs from the default, or from the open Saved filter's. */
     canReset: boolean;
     /** Search the text in Comments too, or stop. */
     onCommentsChange: (comments: boolean) => void;
@@ -47,6 +48,8 @@ type ListQueryBarProperties = {
     onTextChange: (text: string) => void;
     options: ListOptions;
     query: ListQuery;
+    /** Per condition (same index), what it names that is gone. */
+    removed: ReadonlyArray<RemovedReference | undefined>;
 };
 
 /** Text applies after the person stops typing for this long. */
@@ -72,6 +75,7 @@ export function ListQueryBar({
     onTextChange,
     options,
     query,
+    removed,
 }: ListQueryBarProperties) {
     const { t } = useTranslation("board");
     const searchId = useId();
@@ -138,9 +142,9 @@ export function ListQueryBar({
         setDraft({ ...draft, condition: next });
     };
 
-    const removeAt = (removed: number) => {
+    const removeAt = (at: number) => {
         onConditionsChange(
-            query.conditions.filter((_, index) => index !== removed),
+            query.conditions.filter((_, index) => index !== at),
             "push"
         );
     };
@@ -205,6 +209,7 @@ export function ListQueryBar({
                             }}
                             onRemove={() => removeAt(index)}
                             options={options}
+                            removed={removed[index]}
                         />
                     )
                 )}
