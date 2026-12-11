@@ -562,7 +562,8 @@ const ACTIVE_SPRINT = "active";
 
 /**
  * The id of the Board's Active Sprint. A Board may run several at once
- * (ADR 0030), so none or several is refused with the ids to choose from.
+ * (ADR 0030), so none or several is refused with the ids to choose from:
+ * with none, the Board's Draft Sprints, else the Backlog.
  */
 async function activeSprintIdOf(
     boardId: string,
@@ -570,23 +571,26 @@ async function activeSprintIdOf(
 ): Promise<string> {
     const { data, error } = await context.supabase
         .from("sprints")
-        .select("id, name")
+        .select("id, name, state")
         .eq("board_id", boardId)
-        .eq("state", "active")
+        .in("state", ["active", "draft"])
         .order("created_at");
     if (error) throw new Error(error.message);
-    const [only, ...others] = data;
+    const active = data.filter((sprint) => sprint.state === "active");
+    const [only, ...others] = active;
     if (!only) {
+        if (data.length === 0) {
+            throw new ToolInputError(
+                "The Board has no open Sprint: put the Task in the Backlog"
+            );
+        }
         throw new ToolInputError(
-            "The Board has no Active Sprint: pass a Draft Sprint's id from list_sprints, or put the Task in the Backlog"
+            `The Board has no Active Sprint; pass a Draft Sprint's id as sprint_id, or put the Task in the Backlog: ${sprintChoicesOf(data)}`
         );
     }
     if (others.length > 0) {
-        const choices = data
-            .map((sprint) => `${sprint.id} (${sprint.name})`)
-            .join(", ");
         throw new ToolInputError(
-            `The Board has ${data.length} Active Sprints; pass one id as sprint_id: ${choices}`
+            `The Board has ${active.length} Active Sprints; pass one id as sprint_id: ${sprintChoicesOf(active)}`
         );
     }
     return only.id;
@@ -895,6 +899,11 @@ async function rpcResult<T>(
     if (error) throw new Error(error.message);
     // supabase-js returns `data: null` only alongside an error.
     return data as T;
+}
+
+/** Sprints as `id (name)` for a refusal that lists the ids to choose from. */
+function sprintChoicesOf(sprints: { id: string; name: string }[]): string {
+    return sprints.map((sprint) => `${sprint.id} (${sprint.name})`).join(", ");
 }
 
 /** The value, trimmed, when it reads as a Task key such as BUG-12 (any case). */
@@ -1989,7 +1998,7 @@ export const TOOLS: ToolDefinition[] = [
                 project_id: { type: "string" },
                 sprint_id: {
                     description:
-                        'Draft or Active Sprint on this board (list_sprints), or "active" for the board\'s Active Sprint (refused with the choices when it has none or several). Omit for the Backlog.',
+                        "Draft or Active Sprint on this board (list_sprints), or \"active\" for the board's Active Sprint (refused with the choices when it has none or several). Omitted: the Backlog, or for a Subtask its parent's open Sprint. When it is unclear the work is for now, omit it, then tell the user where the Task landed (the result's task.sprint; null = Backlog) and that it can be moved to the Active Sprint.",
                     type: "string",
                 },
                 status: { description: "Board column id", type: "string" },

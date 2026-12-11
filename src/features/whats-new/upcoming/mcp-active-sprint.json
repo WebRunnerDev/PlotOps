@@ -2,13 +2,8 @@
     "changes": [
         {
             "kind": "improved",
-            "en": "An AI agent connected over MCP puts a new Task in the Board's Active Sprint when you ask for work now, and otherwise leaves it in the Backlog and tells you so.",
-            "ru": "ИИ-агент, подключённый по MCP, кладёт новую задачу в активный спринт доски, когда вы просите сделать её сейчас, а иначе оставляет её в бэклоге и сообщает об этом."
-        },
-        {
-            "kind": "improved",
-            "en": "An AI agent connected over MCP knows it can list the Tasks completed in a Closed Sprint.",
-            "ru": "ИИ-агент, подключённый по MCP, знает, что может показать задачи, выполненные в закрытом спринте."
+            "en": "An AI agent connected over MCP puts a new Task in an Active Sprint of the Board when you ask for work now, and otherwise tells you where the Task landed and that it can be moved to an Active Sprint.",
+            "ru": "ИИ-агент, подключённый по MCP, кладёт новую задачу в активный спринт доски, когда вы просите сделать её сейчас, а иначе сообщает, куда попала задача и что её можно перенести в активный спринт."
         }
     ]
 }
