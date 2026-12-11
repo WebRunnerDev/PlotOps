@@ -39,6 +39,7 @@ export type {
     GuestPullRequest,
     GuestRepository,
     GuestSandbox,
+    GuestSavedFilter,
     GuestSprint,
     GuestStatusChange,
     GuestTask,
