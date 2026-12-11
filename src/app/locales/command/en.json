@@ -77,6 +77,17 @@
         "board": {
             "keywords": ["board", "kanban", "columns", "tasks"]
         },
+        "list": {
+            "keywords": [
+                "list",
+                "search",
+                "find tasks",
+                "filter",
+                "query",
+                "jql",
+                "all tasks"
+            ]
+        },
         "backlog": {
             "keywords": ["backlog", "sprints", "planning", "epics"]
         },

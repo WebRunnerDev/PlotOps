@@ -9,6 +9,7 @@ export type AppShellPageKind =
     | "dashboard"
     | "home"
     | "invite"
+    | "list"
     | "not-found"
     | "notifications"
     | "project"
@@ -38,6 +39,7 @@ export type AppShellSeoLabels = {
     dashboard: string;
     home: string;
     invite: string;
+    list: string;
     notFound: string;
     notifications: string;
     settings: string;
@@ -66,6 +68,7 @@ export type ParsedAppShellPage =
     | { kind: "dashboard" }
     | { kind: "home" }
     | { kind: "invite" }
+    | { kind: "list"; projectId: string }
     | { kind: "not-found" }
     | { kind: "notifications" }
     | { kind: "project"; projectId: string }
@@ -88,6 +91,7 @@ export function appShellPageNeedsBoard(page: ParsedAppShellPage): boolean {
 export function appShellPageNeedsProject(page: ParsedAppShellPage): boolean {
     return (
         page.kind === "ci-cd" ||
+        page.kind === "list" ||
         page.kind === "project" ||
         page.kind === "project-settings"
     );
@@ -190,6 +194,11 @@ export function parseAppShellPath(pathname: string): ParsedAppShellPage {
         return { kind: "ci-cd", projectId: match[1] };
     }
 
+    match = /^\/projects\/([^/]+)\/list$/.exec(path);
+    if (match?.[1]) {
+        return { kind: "list", projectId: match[1] };
+    }
+
     match = /^\/projects\/([^/]+)\/settings$/.exec(path);
     if (match?.[1]) {
         return { kind: "project-settings", projectId: match[1] };
@@ -250,6 +259,9 @@ export function resolveAppShellTitleParts(
         }
         case "invite": {
             return [labels.invite];
+        }
+        case "list": {
+            return [entities.projectName ?? "", labels.list];
         }
         case "not-found": {
             return [labels.notFound];

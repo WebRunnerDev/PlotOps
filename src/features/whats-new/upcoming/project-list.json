@@ -1,0 +1,9 @@
+{
+    "changes": [
+        {
+            "kind": "new",
+            "en": "The List page finds any Task of a Project across its Boards by conditions and text, shows them in a table you can sort and pick columns for, and keeps the whole query in a link you can share.",
+            "ru": "Страница «Список» находит любые задачи проекта со всех досок по условиям и тексту, показывает их в таблице с сортировкой и выбором колонок и хранит весь запрос в ссылке, которой можно поделиться."
+        }
+    ]
+}

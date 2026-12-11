@@ -32,6 +32,8 @@
         "sprintsShort": "Sprints",
         "board": "Board",
         "boardShort": "Board",
+        "list": "List",
+        "listShort": "List",
         "breadcrumb": "Breadcrumb",
         "cicd": "CI/CD",
         "cicdShort": "CI",

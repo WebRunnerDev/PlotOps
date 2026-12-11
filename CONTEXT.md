@@ -108,6 +108,10 @@ _Avoid_: filter (filters hide Tasks; Board sort only reorders), Manual order, co
 A read-first, Team-scoped list of the Tasks of every Project in one Team (`/teams/$teamId/tasks`) — the single queue for people who work across several Projects. Not a Board: it has no columns, Sprints, Backlog, Manual order, or drag-and-drop, and it changes nothing about Project or Board scoping. Each row shows the Task's Project, Board, and status (the name of its column on its own Board). Archived Tasks and Epics are excluded; Subtasks are listed like any Task. Grouping (Project, Assignee, Deadline bucket, or none), sort (Deadline, Priority, created date), and filters (Project, Assignee, hide Done via `board_columns.is_done`) are per-viewer preferences stored per Team; the default is "assigned to me, not Done, soonest Deadline first, grouped by Project". Opening a row opens the Task on its own Project's Board — edits happen there, not in the list. New Task asks for a Project and Board first, then uses that Board's create path (Manager+). Visible to any Team Owner or Member, Viewer included; available in Guest Mode over the sandbox.
 _Avoid_: Team board, cross-Project Board, multi-Project Board (a Board lives in one Project), dashboard, work queue, My Tasks (the Assignee filter is a preference, not the view)
 
+**List**:
+The search page over every Task of one Project across its Boards (`/projects/$projectId/list`). Not a Board: no columns, Sprints, Manual order or drag-and-drop. The query is a set of conditions joined by AND, held in the URL. Opening a row opens the Task in place. A column condition matches by column name on every Board, as Cumulative flow does; archived Tasks and Epics are left out until a condition asks for them. Visible to every Role, Viewer included; available in Guest Mode over the sandbox.
+_Avoid_: Project Tasks (confused with Team Tasks), search (the command palette), backlog
+
 **Label**:
 A Project-scoped tag attachable to any Task in the Project, regardless of Board. Not owned by a Board.
 _Avoid_: Board label, tag (prefer Label)

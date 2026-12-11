@@ -11,7 +11,8 @@ import { cn } from "@/shared/lib/utils";
 import { buttonVariants } from "@/shared/shadcn/ui/button";
 import { resolveSectionNavBoardId } from "@/widgets/top-bar/model/resolve-section-nav-board-id";
 
-type ProjectSection = "backlog" | "board" | "cicd" | "settings" | "sprints";
+type ProjectSection =
+    "backlog" | "board" | "cicd" | "list" | "settings" | "sprints";
 
 type ProjectSectionNavProperties = {
     boardId?: string;
@@ -28,6 +29,7 @@ type SectionNavItem = {
         | "/projects/$projectId/boards/$boardId/backlog"
         | "/projects/$projectId/boards/$boardId/sprints"
         | "/projects/$projectId/ci-cd"
+        | "/projects/$projectId/list"
         | "/projects/$projectId/settings";
 };
 
@@ -60,6 +62,13 @@ export function ProjectSectionNav({
     });
     const active = resolveSection(pathname);
 
+    const listItem: SectionNavItem = {
+        id: "list",
+        label: t("nav.list"),
+        labelShort: t("nav.listShort"),
+        params: { projectId },
+        to: "/projects/$projectId/list",
+    };
     const items: SectionNavItem[] = [
         ...(boardId
             ? [
@@ -70,6 +79,7 @@ export function ProjectSectionNav({
                       params: { boardId, projectId },
                       to: "/projects/$projectId/boards/$boardId" as const,
                   },
+                  listItem,
                   {
                       id: "backlog" as const,
                       label: t("nav.backlog"),
@@ -85,7 +95,7 @@ export function ProjectSectionNav({
                       to: "/projects/$projectId/boards/$boardId/sprints" as const,
                   },
               ]
-            : []),
+            : [listItem]),
         {
             id: "cicd",
             label: t("nav.cicd"),
@@ -141,6 +151,7 @@ export function ProjectSectionNav({
 
 function resolveSection(pathname: string): null | ProjectSection {
     if (pathname.includes("/ci-cd")) return "cicd";
+    if (/^\/projects\/[^/]+\/list\/?$/.test(pathname)) return "list";
     if (pathname.includes("/settings")) return "settings";
     if (pathname.includes("/backlog")) return "backlog";
     if (/\/boards\/[^/]+\/sprints(\/|$)/.test(pathname)) return "sprints";
