@@ -244,6 +244,10 @@ function payloadOf<T>(result: { text: string }): T {
 /**
  * Table rows are returned for every select; filters are recorded, not
  * applied. A write returns `tables["table:op"]`, else the table's rows.
+ *
+ * Rule: since rows come back for any filter, a test that relies on a read
+ * asserts that read's filters (`queries[…].filters`), e.g. the Task id it
+ * looks up; else a read of the wrong row passes.
  */
 function scriptedSupabase(
     tables: Record<string, unknown[]>,
