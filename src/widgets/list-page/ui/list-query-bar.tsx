@@ -161,9 +161,10 @@ export function ListQueryBar({
                     draft?.index === index ? undefined : (
                         <ListConditionChip
                             condition={condition}
-                            // A condition's place and text name it; a changed
-                            // URL starts a fresh chip.
-                            key={`${index}:${condition.field}:${condition.op}`}
+                            // Place and field name a chip, not its operator or
+                            // values: editing those keeps the editor mounted
+                            // and open. A closed chip shows the URL's condition.
+                            key={`${index}:${condition.field}:${condition.fieldId ?? ""}`}
                             onApply={(next) =>
                                 onConditionsChange(
                                     query.conditions.map((item, at) =>
