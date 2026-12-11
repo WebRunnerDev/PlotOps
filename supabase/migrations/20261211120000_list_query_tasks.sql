@@ -218,6 +218,10 @@ begin
     )
     when 'epic' then format('lower(m.epic_title) %s nulls last', v_direction)
     when 'sprint' then format('lower(m.sprint_name) %s nulls last', v_direction)
+    when 'labels' then format(
+      '(select min(lower(l.name)) from public.labels as l where l.id = any (m.label_ids)) %s nulls last',
+      v_direction
+    )
     else null
   end;
 

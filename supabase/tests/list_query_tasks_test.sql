@@ -5,7 +5,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 
-select plan(46);
+select plan(47);
 
 select set_config('test.owner', 'f3270000-0000-0000-0000-000000000001', true);
 select set_config('test.viewer', 'f3270000-0000-0000-0000-000000000002', true);
@@ -589,6 +589,12 @@ select is(
   (pg_temp.titles_sorted('updated', true))[1],
   'Alpha checkout',
   'updated, newest first, puts the Task edited last first'
+);
+
+select is(
+  (pg_temp.titles_sorted('labels', false))[1],
+  'Alpha checkout',
+  'Labels, A to Z, puts the labelled Task before the unlabelled ones'
 );
 
 select results_eq(

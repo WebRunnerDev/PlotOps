@@ -32,6 +32,8 @@
         "sprintsShort": "Спринты",
         "board": "Доска",
         "boardShort": "Доска",
+        "list": "Список",
+        "listShort": "Список",
         "breadcrumb": "Навигация",
         "cicd": "CI/CD",
         "cicdShort": "CI",

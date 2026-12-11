@@ -17,6 +17,7 @@ const labels = {
     dashboard: "Dashboard",
     home: "Home",
     invite: "Team invite",
+    list: "List",
     notFound: "Page not found",
     notifications: "Notifications",
     settings: "Settings",
@@ -68,6 +69,10 @@ describe("parseAppShellPath", () => {
         expect(parseAppShellPath("/home")).toEqual({ kind: "home" });
         expect(parseAppShellPath("/projects/proj-1/ci-cd")).toEqual({
             kind: "ci-cd",
+            projectId: "proj-1",
+        });
+        expect(parseAppShellPath("/projects/proj-1/list")).toEqual({
+            kind: "list",
             projectId: "proj-1",
         });
         expect(parseAppShellPath("/teams/team-1/settings")).toEqual({
@@ -124,6 +129,12 @@ describe("resolveAppShellDocumentTitle", () => {
                 labels,
             })
         ).toBe(`PlotOps App · CI/CD — ${PLOTOPS_SITE_NAME}`);
+        expect(
+            resolveAppShellDocumentTitle("/projects/p/list", {
+                entities: { projectName: "PlotOps App" },
+                labels,
+            })
+        ).toBe(`PlotOps App · List — ${PLOTOPS_SITE_NAME}`);
         expect(
             resolveAppShellDocumentTitle("/teams/t/settings", {
                 entities: { teamName: "Acme" },

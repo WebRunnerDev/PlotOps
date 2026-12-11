@@ -57,17 +57,20 @@ const NUMBER_VARIABLES = new Set([
     "drafts",
     "page",
     "sample",
+    "shown",
     "total",
     "unestimated",
     "value",
 ]);
 /**
- * Variables a word after them need not agree with: a name, a Task key, a
- * PR number (`PR #{{number}}`), or `cap`, a limit fixed in code whose RU
- * words are written for its value («уже {{cap}} проектов» with a cap of 10).
+ * Variables a word after them need not agree with: a name (of a person, or
+ * the field of a List condition), a Task key, a PR number (`PR #{{number}}`),
+ * or `cap`, a limit fixed in code whose RU words are written for its value
+ * («уже {{cap}} проектов» with a cap of 10).
  */
 const NOT_A_COUNT_VARIABLES = new Set([
     "cap",
+    "field",
     "key",
     "keys",
     "login",
