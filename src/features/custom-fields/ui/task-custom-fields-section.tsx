@@ -55,6 +55,11 @@ type DescriptionFieldProperties = {
 type TaskCustomFieldsSectionProperties = {
     canEdit: boolean;
     description: DescriptionFieldProperties;
+    /**
+     * A field's unsaved draft (typed, or still saving), cleared once it
+     * saves, fails or unmounts: the Task type change check reads it.
+     */
+    onDraftChange: (fieldId: string, draft?: string) => void;
     projectId: string;
     taskId: string;
     taskType: CustomFieldTaskType;
@@ -67,6 +72,7 @@ type TaskCustomFieldsSectionProperties = {
 export function TaskCustomFieldsSection({
     canEdit,
     description,
+    onDraftChange,
     projectId,
     taskId,
     taskType,
@@ -143,6 +149,7 @@ export function TaskCustomFieldsSection({
                         key={field.id}
                         label={field.name}
                         onCommit={setCustomFieldValue}
+                        onDraftChange={onDraftChange}
                         savedValue={valueByFieldId.get(field.id) ?? ""}
                     />
                 )
@@ -156,12 +163,14 @@ function CustomFieldValueInput({
     fieldId,
     label,
     onCommit,
+    onDraftChange,
     savedValue,
 }: {
     canEdit: boolean;
     fieldId: string;
     label: string;
     onCommit: (fieldId: string, value: string) => Promise<void>;
+    onDraftChange: (fieldId: string, draft?: string) => void;
     savedValue: string;
 }) {
     const { t } = useTranslation("board");
@@ -173,6 +182,15 @@ function CustomFieldValueInput({
         if (dirty) return;
         setDraft(savedValue);
     }, [dirty, savedValue]);
+
+    // Dirty until its save resolves: the cache holds the value only then.
+    useEffect(() => {
+        if (!dirty) return;
+        onDraftChange(fieldId, draft);
+        return () => {
+            onDraftChange(fieldId);
+        };
+    }, [dirty, draft, fieldId, onDraftChange]);
 
     const commit = async () => {
         if (!canEdit || !dirty) return;

@@ -16,7 +16,6 @@ export {
 export type { CustomFieldsProvider } from "./api/custom-fields-provider";
 export { resolveCustomFieldsProvider } from "./api/resolve-custom-fields-provider";
 export { isCustomFieldCapExceeded, isUniqueViolation } from "./lib/errors";
-export { filledFieldsHiddenByTypeChange } from "./lib/hidden-by-type-change";
 export {
     countCapCustomFields,
     CUSTOM_FIELD_DEFINITIONS_CAP,
@@ -45,3 +44,4 @@ export type {
 export { useCustomFieldValueUsage } from "./model/use-custom-field-value-usage";
 export { useProjectCustomFields } from "./model/use-project-custom-fields";
 export { useTaskCustomFieldValues } from "./model/use-task-custom-field-values";
+export { useTaskTypeChangeCheck } from "./model/use-task-type-change-check";

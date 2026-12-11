@@ -14,18 +14,23 @@ import { richTextToPlainText } from "@/shared/ui/rich-text-editor/content";
  * for `to`, in Project Settings order. Values stay on the Task (CONTEXT.md,
  * Custom field), so the drawer warns before the change instead of clearing.
  *
- * Filled: a value with any non-space text. Description (system field, value
- * on the Task) is filled when its rich text has text or an image.
+ * Filled: the text the field shows has any non-space text. That is its draft
+ * (typed and not saved yet, or still saving) when it has one, else the saved
+ * value: the saved one lags the field by a save. Description (system field,
+ * value on the Task) is filled when its rich text has text or an image.
  */
 export function filledFieldsHiddenByTypeChange({
     description,
+    draftByFieldId,
     fields,
     from,
     to,
     valueByFieldId,
 }: {
-    /** The Task's Description, the value of the Description system field. */
+    /** The Task's Description as the editor shows it (the Description system field). */
     description: string;
+    /** Text typed into a field and not saved yet; wins over its saved value. */
+    draftByFieldId: ReadonlyMap<string, string>;
     fields: readonly ProjectCustomField[];
     from: CustomFieldTaskType;
     to: CustomFieldTaskType;
@@ -34,7 +39,11 @@ export function filledFieldsHiddenByTypeChange({
     const isFilled = (field: ProjectCustomField) =>
         isDescriptionCustomField(field)
             ? richTextToPlainText(description) !== ""
-            : (valueByFieldId.get(field.id) ?? "").trim() !== "";
+            : (
+                  draftByFieldId.get(field.id) ??
+                  valueByFieldId.get(field.id) ??
+                  ""
+              ).trim() !== "";
 
     return sortCustomFieldsByPosition(
         fields.filter(

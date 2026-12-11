@@ -39,9 +39,9 @@ import {
 import { resolveBoardsProvider } from "@/features/boards";
 import {
     customFieldDisplayName,
-    filledFieldsHiddenByTypeChange,
     useProjectCustomFields,
     useTaskCustomFieldValues,
+    useTaskTypeChangeCheck,
 } from "@/features/custom-fields";
 import {
     TaskCustomFieldsSection,
@@ -332,6 +332,10 @@ export function TaskDrawer({
     );
     const { fields: customFields } = useProjectCustomFields(projectId);
     const { valueByFieldId } = useTaskCustomFieldValues(task?.id ?? "");
+    const typeChangeCheck = useTaskTypeChangeCheck({
+        projectId,
+        taskId: task?.id ?? "",
+    });
     const taskMentionCandidates = useMemo<TaskMentionCandidate[]>(
         () =>
             mentionProjectTasks
@@ -361,6 +365,9 @@ export function TaskDrawer({
     };
     const isArchived = Boolean(task?.archivedAt);
     const canEdit = isSettled && canEditTasks && !isArchived;
+    // The type change check needs the Description and every Custom field
+    // value: until they load, a change would skip it.
+    const canChangeType = canEdit && detailsLoaded && typeChangeCheck.ready;
     const canSetEstimate = isSettled && canEditEstimate && !isArchived;
     const canDelete = isSettled && canDeleteTasks;
     const allowCreateLabels = isSettled && canManageBoard;
@@ -696,12 +703,10 @@ export function TaskDrawer({
     // not look lost (they stay on the Task and come back with the old type).
     const requestTypeChange = (to: TaskType) => {
         if (!task) return;
-        const hidden = filledFieldsHiddenByTypeChange({
+        const hidden = typeChangeCheck.hiddenFields({
             description,
-            fields: customFields,
             from: task.type,
             to,
-            valueByFieldId,
         });
         if (hidden.length === 0) {
             updateTaskDetails(task.id, { type: to });
@@ -1217,6 +1222,9 @@ export function TaskDrawer({
                                                             : undefined,
                                                     value: description,
                                                 }}
+                                                onDraftChange={
+                                                    typeChangeCheck.onDraftChange
+                                                }
                                                 projectId={projectId}
                                                 taskId={task.id}
                                                 taskType={task.type}
@@ -1286,7 +1294,7 @@ export function TaskDrawer({
                                                         {t("fields.type")}
                                                     </Label>
                                                     <TaskTypeField
-                                                        canEdit={canEdit}
+                                                        canEdit={canChangeType}
                                                         canManageEpics={
                                                             isSettled &&
                                                             canCreateTasks

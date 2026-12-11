@@ -16,6 +16,7 @@ describe("filledFieldsHiddenByTypeChange", () => {
     it("lists a filled bug-only field when a Bug becomes a Story", () => {
         const hidden = filledFieldsHiddenByTypeChange({
             description: "",
+            draftByFieldId: new Map(),
             fields: [repro],
             from: "bug",
             to: "story",
@@ -37,6 +38,7 @@ describe("filledFieldsHiddenByTypeChange", () => {
     ])("does not list a bug-only field with %s", (_case, valueByFieldId) => {
         const hidden = filledFieldsHiddenByTypeChange({
             description: "",
+            draftByFieldId: new Map(),
             fields: [repro],
             from: "bug",
             to: "story",
@@ -52,6 +54,7 @@ describe("filledFieldsHiddenByTypeChange", () => {
     ] as const)("does not list a filled field %s", (_case, appliesTo) => {
         const hidden = filledFieldsHiddenByTypeChange({
             description: "",
+            draftByFieldId: new Map(),
             fields: [{ ...repro, appliesTo: [...appliesTo] }],
             from: "bug",
             to: "story",
@@ -60,6 +63,41 @@ describe("filledFieldsHiddenByTypeChange", () => {
 
         expect(hidden).toEqual([]);
     });
+
+    it.each([
+        [
+            "typed into an empty field and not saved yet",
+            new Map([["repro", "1. Open the board"]]),
+            new Map<string, string>(),
+            ["Steps to reproduce"],
+        ],
+        [
+            "cleared in a filled field and not saved yet",
+            new Map([["repro", ""]]),
+            new Map([["repro", "1. Open the board"]]),
+            [],
+        ],
+        [
+            "left untouched in a filled field",
+            new Map<string, string>(),
+            new Map([["repro", "1. Open the board"]]),
+            ["Steps to reproduce"],
+        ],
+    ])(
+        "reads the text the field shows: a value %s",
+        (_case, draftByFieldId, valueByFieldId, expected) => {
+            const hidden = filledFieldsHiddenByTypeChange({
+                description: "",
+                draftByFieldId,
+                fields: [repro],
+                from: "bug",
+                to: "story",
+                valueByFieldId,
+            });
+
+            expect(hidden.map((field) => field.name)).toEqual(expected);
+        }
+    );
 
     const bugOnlyDescription: ProjectCustomField = {
         appliesTo: ["bug"],
@@ -76,6 +114,7 @@ describe("filledFieldsHiddenByTypeChange", () => {
     ])("lists a bug-only Description holding %s", (_case, description) => {
         const hidden = filledFieldsHiddenByTypeChange({
             description,
+            draftByFieldId: new Map(),
             fields: [bugOnlyDescription],
             from: "bug",
             to: "story",
@@ -93,6 +132,7 @@ describe("filledFieldsHiddenByTypeChange", () => {
         (_case, description) => {
             const hidden = filledFieldsHiddenByTypeChange({
                 description,
+                draftByFieldId: new Map(),
                 fields: [bugOnlyDescription],
                 from: "bug",
                 to: "story",
@@ -106,6 +146,7 @@ describe("filledFieldsHiddenByTypeChange", () => {
     it("lists hidden fields in their Project Settings order", () => {
         const hidden = filledFieldsHiddenByTypeChange({
             description: "",
+            draftByFieldId: new Map(),
             fields: [
                 { ...repro, id: "env", name: "Environment", position: 2 },
                 { ...repro, id: "repro", position: 1 },
