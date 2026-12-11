@@ -67,6 +67,8 @@ export function useSavedFilters(projectId: string, enabled: boolean) {
     return {
         create,
         filters: query.data,
+        /** A fetch is under way: Retry shows it. */
+        isFetching: query.isFetching,
         load: toQueryLoad(query),
         refetch: query.refetch,
         remove,

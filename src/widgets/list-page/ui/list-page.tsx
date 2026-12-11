@@ -34,6 +34,7 @@ import {
     withoutRemovedReferences,
 } from "@/features/list";
 import { useProject, useProjectAccess } from "@/features/projects";
+import { resolveQueryLoadView } from "@/shared/lib/query-load-view";
 import { Alert, AlertDescription, AlertTitle } from "@/shared/shadcn/ui/alert";
 import { Button } from "@/shared/shadcn/ui/button";
 import {
@@ -51,6 +52,7 @@ import {
     EmptyTitle,
 } from "@/shared/shadcn/ui/empty";
 import { ConfirmDialog } from "@/shared/ui/confirm-dialog";
+import { resolveOpenSavedFilter } from "@/widgets/list-page/lib/open-saved-filter";
 import { useListOptions } from "@/widgets/list-page/model/use-list-options";
 
 import { ListQueryBar } from "./list-query-bar";
@@ -94,19 +96,21 @@ export function ListPage({ projectId, search }: ListPageProperties) {
     const access = useProjectAccess(projectId);
     const canRead = access.isSettled && !access.isError && access.canView;
     const saved = useSavedFilters(projectId, canRead);
-    const filterId = search.filter;
-    const filter = filterId
-        ? saved.filters?.find((item) => item.id === filterId)
-        : undefined;
-    const filterWaiting = filterId !== undefined && saved.filters === undefined;
+    const filtersView = resolveQueryLoadView({ filters: saved.load });
     // The filter this page is deleting: gone from the cache before the URL
     // drops it, it is not "not found".
     const [deletingId, setDeletingId] = useState<string>();
-    const filterMissing =
-        filterId !== undefined &&
-        filterId !== deletingId &&
-        saved.filters !== undefined &&
-        !filter;
+    const openFilter = resolveOpenSavedFilter({
+        deletingId,
+        filterId: search.filter,
+        filters: saved.filters,
+        view: filtersView,
+    });
+    const filter = openFilter.kind === "open" ? openFilter.filter : undefined;
+    // The URL names a filter that is not here yet: the List waits for it, and
+    // nothing edits the query meanwhile (an edit would drop the filter).
+    const filterHeld =
+        openFilter.kind === "loading" || openFilter.kind === "failed";
     const view = useMemo(
         () => resolveListView(search, filter),
         [filter, search]
@@ -144,7 +148,7 @@ export function ListPage({ projectId, search }: ListPageProperties) {
     const results = useListTasks(
         projectId,
         appliedQuery,
-        canRead && !filterWaiting && !waitingForLive
+        canRead && !filterHeld && !waitingForLive
     );
     const refreshList = useRefreshList(projectId);
     const permissions = savedFilterPermissions(filter, {
@@ -184,7 +188,7 @@ export function ListPage({ projectId, search }: ListPageProperties) {
         [filter, navigate]
     );
 
-    const openFilter = (next?: SavedFilter) => {
+    const showFilter = (next?: SavedFilter) => {
         void navigate({
             resetScroll: false,
             // Leaving a filter keeps the columns, as Reset does.
@@ -229,7 +233,7 @@ export function ListPage({ projectId, search }: ListPageProperties) {
             search: storedQuery(),
         });
         setDialog(undefined);
-        openFilter(created);
+        showFilter(created);
         toast.success(t("list.savedFilters.saved", { name: created.name }));
     };
 
@@ -316,7 +320,7 @@ export function ListPage({ projectId, search }: ListPageProperties) {
           ).length > 0;
     const reset = () => {
         if (filter) {
-            openFilter(filter);
+            showFilter(filter);
             return;
         }
         setQuery({ ...DEFAULT_LIST_QUERY, columns: query.columns });
@@ -343,7 +347,7 @@ export function ListPage({ projectId, search }: ListPageProperties) {
 
     const tasks = results.data?.pages.flatMap((page) => page.tasks) ?? NO_TASKS;
     const total = results.data?.pages[0]?.total ?? 0;
-    const filterFailed = filterWaiting && saved.load.isError;
+    const filterFailed = openFilter.kind === "failed";
     const firstLoad =
         results.data === undefined && !results.isError && !filterFailed;
     const updating = results.isPlaceholderData && results.isFetching;
@@ -362,17 +366,12 @@ export function ListPage({ projectId, search }: ListPageProperties) {
                 <SavedFilterBar
                     current={filter}
                     filters={saved.filters}
-                    load={
-                        saved.filters
-                            ? "ready"
-                            : saved.load.isError
-                              ? "error"
-                              : "loading"
-                    }
+                    held={filterHeld}
+                    load={filtersView.kind}
                     modified={view.modified}
                     onDelete={() => setDialog("delete")}
                     onEdit={() => setDialog("edit")}
-                    onOpen={openFilter}
+                    onOpen={showFilter}
                     onRetry={() => {
                         void saved.refetch();
                     }}
@@ -383,13 +382,13 @@ export function ListPage({ projectId, search }: ListPageProperties) {
                     permissions={permissions}
                     saving={saved.update.isPending}
                 />
-                {filterMissing ? (
+                {openFilter.kind === "missing" ? (
                     <Alert>
                         <AlertDescription className="flex flex-wrap items-center justify-between gap-2">
                             {t("list.savedFilters.notFound")}
                             <Button
                                 className="text-foreground"
-                                onClick={() => openFilter()}
+                                onClick={() => showFilter()}
                                 size="sm"
                                 type="button"
                                 variant="outline"
@@ -425,18 +424,25 @@ export function ListPage({ projectId, search }: ListPageProperties) {
                 ) : undefined}
             </div>
 
-            <ListQueryBar
-                canReset={canReset}
-                onCommentsChange={setComments}
-                onConditionsChange={(conditions: ListCondition[], history) => {
-                    setQuery({ ...query, conditions }, history);
-                }}
-                onReset={reset}
-                onTextChange={onTextChange}
-                options={options}
-                query={query}
-                removed={removed}
-            />
+            {filterHeld ? (
+                <ListQueryBarSkeleton />
+            ) : (
+                <ListQueryBar
+                    canReset={canReset}
+                    onCommentsChange={setComments}
+                    onConditionsChange={(
+                        conditions: ListCondition[],
+                        history
+                    ) => {
+                        setQuery({ ...query, conditions }, history);
+                    }}
+                    onReset={reset}
+                    onTextChange={onTextChange}
+                    options={options}
+                    query={query}
+                    removed={removed}
+                />
+            )}
 
             <div className="flex flex-col gap-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
@@ -468,6 +474,7 @@ export function ListPage({ projectId, search }: ListPageProperties) {
                     </div>
                     <DropdownMenu>
                         <DropdownMenuTrigger
+                            disabled={filterHeld}
                             render={
                                 <Button
                                     size="sm"
@@ -504,7 +511,7 @@ export function ListPage({ projectId, search }: ListPageProperties) {
                         onRetry={() => {
                             void saved.refetch();
                         }}
-                        retrying={false}
+                        retrying={saved.isFetching}
                     />
                 ) : results.isError && !results.data ? (
                     <ListLoadFailed
@@ -677,6 +684,19 @@ function ListLoadFailed({
                 </Button>
             </AlertDescription>
         </Alert>
+    );
+}
+
+/** The query bar's place while the filter the URL names loads. */
+function ListQueryBarSkeleton() {
+    return (
+        <div aria-hidden className="flex flex-col gap-3">
+            <Skeleton height={32} />
+            <div className="flex flex-wrap gap-2">
+                <Skeleton height={28} width={160} />
+                <Skeleton height={28} width={120} />
+            </div>
+        </div>
     );
 }
 

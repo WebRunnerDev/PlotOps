@@ -28,6 +28,11 @@ type SavedFilterBarProperties = {
     current: SavedFilter | undefined;
     /** The Project's Saved filters the viewer sees; `undefined` until loaded. */
     filters: SavedFilter[] | undefined;
+    /**
+     * The URL names a filter that is still loading or failed to load: the
+     * query on screen is not its, so nothing is offered to save.
+     */
+    held: boolean;
     load: "error" | "loading" | "ready";
     /** The query differs from the open filter's. */
     modified: boolean;
@@ -50,6 +55,7 @@ type SavedFilterBarProperties = {
 export function SavedFilterBar({
     current,
     filters,
+    held,
     load,
     modified,
     onDelete,
@@ -190,7 +196,8 @@ export function SavedFilterBar({
                     {t("list.savedFilters.save")}
                 </Button>
             ) : undefined}
-            {!current || (modified && !permissions.canEdit) ? (
+            {(!current && !held) ||
+            (current && modified && !permissions.canEdit) ? (
                 <Button
                     onClick={onSaveAs}
                     size="sm"
