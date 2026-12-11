@@ -1,5 +1,5 @@
 import { X } from "lucide-react";
-import { useId, useState } from "react";
+import { type Ref, useId, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import type {
@@ -15,7 +15,9 @@ import {
     type ListCondition,
     type ListOperator,
 } from "@/features/list";
+import { useRetryFocus } from "@/shared/lib/use-retry-focus";
 import { cn } from "@/shared/lib/utils";
+import { Alert, AlertDescription } from "@/shared/shadcn/ui/alert";
 import { Button } from "@/shared/shadcn/ui/button";
 import { Checkbox } from "@/shared/shadcn/ui/checkbox";
 import { Input } from "@/shared/shadcn/ui/input";
@@ -150,6 +152,8 @@ function ConditionEditor({
             !(condition.field === "archived")
     );
     const isFlag = LIST_FLAG_FIELDS.has(condition.field);
+    const { headingReference, markRetryPressed, retryReference } =
+        useRetryFocus(options.load);
 
     const setOperator = (op: ListOperator) => {
         const base: ListCondition = {
@@ -184,9 +188,13 @@ function ConditionEditor({
 
     return (
         <div className="flex flex-col gap-3">
-            <p className="font-medium">
+            <h3
+                className="text-ui font-medium outline-none"
+                ref={headingReference}
+                tabIndex={-1}
+            >
                 {listConditionFieldName(condition, options, t)}
-            </p>
+            </h3>
             {operators.length > 1 ? (
                 <div
                     aria-label={t("list.editor.operator")}
@@ -218,9 +226,14 @@ function ConditionEditor({
 
             {(condition.op === "is" || condition.op === "isNot") && !isFlag ? (
                 <ValuePicker
-                    loading={options.loading}
+                    load={options.load}
                     onChange={(values) => onChange({ ...condition, values })}
+                    onRetry={() => {
+                        markRetryPressed();
+                        options.retry();
+                    }}
                     options={options.values[condition.field] ?? []}
+                    retryReference={retryReference}
                     selected={condition.values ?? []}
                 />
             ) : undefined}
@@ -329,14 +342,18 @@ function TextEditor({
 }
 
 function ValuePicker({
-    loading,
+    load,
     onChange,
+    onRetry,
     options,
+    retryReference,
     selected,
 }: {
-    loading: boolean;
+    load: ListOptions["load"];
     onChange: (values: string[]) => void;
+    onRetry: () => void;
     options: ListValueOption[];
+    retryReference: Ref<HTMLButtonElement>;
     selected: string[];
 }) {
     const { t } = useTranslation("board");
@@ -349,16 +366,43 @@ function ValuePicker({
           )
         : options;
 
+    // Some values may already be here (Backlog, Priorities): the rest are
+    // still on their way or failed, and the editor says so above them.
+    const status =
+        load === "error" ? (
+            <Alert variant="destructive">
+                <AlertDescription className="flex flex-wrap items-center justify-between gap-2">
+                    {t("list.editor.loadFailed")}
+                    <Button
+                        onClick={onRetry}
+                        ref={retryReference}
+                        size="sm"
+                        type="button"
+                        variant="outline"
+                    >
+                        {t("list.retry")}
+                    </Button>
+                </AlertDescription>
+            </Alert>
+        ) : load === "loading" ? (
+            <p className="text-meta text-muted-foreground" role="status">
+                {t("list.editor.loading")}
+            </p>
+        ) : undefined;
+
     if (options.length === 0) {
         return (
-            <p className="text-meta text-muted-foreground" role="status">
-                {loading ? t("list.editor.loading") : t("list.editor.noValues")}
-            </p>
+            status ?? (
+                <p className="text-meta text-muted-foreground" role="status">
+                    {t("list.editor.noValues")}
+                </p>
+            )
         );
     }
 
     return (
         <div className="flex flex-col gap-2">
+            {status}
             {options.length > FILTER_THRESHOLD ? (
                 <Input
                     aria-label={t("list.editor.filterValues")}

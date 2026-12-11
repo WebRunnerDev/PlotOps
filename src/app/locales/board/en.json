@@ -1587,6 +1587,7 @@
         "editCondition": "Edit condition: {{name}}",
         "removeCondition": "Remove condition: {{name}}",
         "reset": "Reset",
+        "clearText": "Clear search",
         "count_one": "{{count}} Task found",
         "count_other": "{{count}} Tasks found",
         "shown": "Showing {{shown}} of {{total}}",
@@ -1595,13 +1596,19 @@
         "loadFailed": "Could not load the List.",
         "retry": "Retry",
         "updating": "Updating results…",
+        "sortedBy": {
+            "asc": "Sorted by {{column}}, ascending",
+            "desc": "Sorted by {{column}}, descending"
+        },
         "tableLabel": "Tasks found",
         "openTask": "Open {{key}}: {{title}}",
         "columnsMenu": "Columns",
         "unknown": "Unknown",
         "empty": {
             "title": "No Tasks match",
-            "description": "Change or remove a condition, or reset the List."
+            "description": "Change or remove a condition, or reset the List.",
+            "textTitle": "Nothing found for “{{text}}”",
+            "textDescription": "Change the search text or the conditions, or clear the search."
         },
         "columns": {
             "key": "Key",
@@ -1655,8 +1662,8 @@
             "overdue": "Overdue"
         },
         "ops": {
-            "is": "is",
-            "isNot": "is not",
+            "is": "is any of",
+            "isNot": "is none of",
             "isEmpty": "is empty",
             "isNotEmpty": "is not empty",
             "between": "between",
@@ -1697,7 +1704,8 @@
             "flagIs": "Yes",
             "flagIsNot": "No",
             "done": "Done",
-            "loading": "Loading values…"
+            "loading": "Loading values…",
+            "loadFailed": "Could not load every value."
         },
         "archived": "Archived"
     }

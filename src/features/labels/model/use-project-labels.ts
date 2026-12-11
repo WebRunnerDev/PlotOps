@@ -16,6 +16,7 @@ import {
 import { labelKeys } from "@/features/labels/model/query-keys";
 import { catchUpAfterReconnect } from "@/shared/api/realtime-catch-up";
 import { supabase } from "@/shared/api/supabase";
+import { toQueryLoad } from "@/shared/lib/query-load-view";
 
 /** Ref-count Realtime channels so multiple mounts share one `labels` subscription. */
 const labelChannels = new Map<
@@ -209,6 +210,8 @@ export function useProjectLabels(projectId: string) {
         error: labelsQuery.error ?? null,
         isLoading: labelsQuery.isLoading,
         labels,
+        /** The Labels request for `resolveQueryLoadView` (`@/shared/lib/query-load-view`). */
+        load: toQueryLoad(labelsQuery),
         moveLabelToProject: async (
             labelId: string,
             targetProjectId: string

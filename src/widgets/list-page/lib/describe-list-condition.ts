@@ -67,9 +67,9 @@ export function describeListCondition(
             known.find((option) => option.value === value)?.label ??
             (condition.field === "column"
                 ? value
-                : options.loading
-                  ? "…"
-                  : t("list.unknown"))
+                : options.load === "ready"
+                  ? t("list.unknown")
+                  : "…")
     );
     return t(op === "is" ? "list.chips.values" : "list.chips.notValues", {
         field,

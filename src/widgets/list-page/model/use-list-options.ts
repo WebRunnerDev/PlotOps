@@ -1,5 +1,5 @@
-import { useQueries } from "@tanstack/react-query";
-import { useMemo } from "react";
+import { useQueries, type UseQueryResult } from "@tanstack/react-query";
+import { useCallback, useMemo } from "react";
 import { useTranslation } from "react-i18next";
 
 import type { ListField } from "@/features/list";
@@ -25,12 +25,24 @@ import {
     useProjectEpics,
     useProjectTasks,
 } from "@/features/tasks";
+import {
+    type QueryLoad,
+    type QueryLoadView,
+    resolveQueryLoadView,
+    toQueryLoad,
+} from "@/shared/lib/query-load-view";
 
 /** What the condition builder offers for each value field. */
 export type ListOptions = {
     customFields: ProjectCustomField[];
-    /** Some values are still on their way: no "Unknown", no "nothing to choose". */
-    loading: boolean;
+    /**
+     * Whether the values are all here, still on their way or failed: until
+     * `ready`, no "Unknown" and no "nothing to choose". People and columns are
+     * not counted: their hooks report no load yet (TASK-322).
+     */
+    load: QueryLoadView<string>["kind"];
+    /** Asks again for the values that failed. */
+    retry: () => void;
     values: Partial<Record<ListField, ListValueOption[]>>;
 };
 
@@ -49,12 +61,34 @@ const SPRINT_STATE_ORDER: Record<Sprint["state"], number> = {
     draft: 1,
 };
 
+type SprintResults = {
+    /** One load per Board, named `sprints:<boardId>`. */
+    loads: Record<string, QueryLoad>;
+    refetchFailed: () => void;
+    sprints: Sprint[];
+};
+
 /**
- * Every Board's Sprints in one array. Module-level, so TanStack keeps the
- * combined array while the results do not change.
+ * Every Board's Sprints in one array, with each Board's request for the load
+ * view. Module-level, so TanStack keeps the combined result while the results
+ * do not change.
  */
-const allSprints = (results: Array<{ data?: Sprint[] }>): Sprint[] =>
-    results.flatMap((result) => result.data ?? []);
+const allSprints = (
+    results: Array<UseQueryResult<Sprint[]>>
+): SprintResults => ({
+    loads: Object.fromEntries(
+        results.map((result, index) => [
+            `sprints:${index}`,
+            toQueryLoad(result),
+        ])
+    ),
+    refetchFailed: () => {
+        for (const result of results) {
+            if (result.isError) void result.refetch();
+        }
+    },
+    sprints: results.flatMap((result) => result.data ?? []),
+});
 
 /**
  * Values for the condition builder: Boards, columns by name, people, Labels,
@@ -63,30 +97,68 @@ const allSprints = (results: Array<{ data?: Sprint[] }>): Sprint[] =>
  */
 export function useListOptions(projectId: string): ListOptions {
     const { t } = useTranslation("board");
-    const { data: boardsData } = useProjectBoards(projectId);
-    const boards = boardsData ?? NO_BOARDS;
+    const boardsQuery = useProjectBoards(projectId);
+    const boards = boardsQuery.data ?? NO_BOARDS;
     const columnsByBoardId = useColumnsByBoardId(projectId, boards);
     const people = useProjectPeople(projectId);
-    const { isLoading: labelsLoading, labels } = useProjectLabels(projectId);
-    const { epics, isLoading: epicsLoading } = useProjectEpics(projectId);
-    const { data: projectTasks, isLoading: tasksLoading } =
-        useProjectTasks(projectId);
-    const { fields, isLoading: fieldsLoading } =
-        useProjectCustomFields(projectId);
-    const loading =
-        boardsData === undefined ||
-        labelsLoading ||
-        epicsLoading ||
-        tasksLoading ||
-        fieldsLoading;
+    const labelsApi = useProjectLabels(projectId);
+    const labels = labelsApi.labels;
+    const epicsQuery = useProjectEpics(projectId);
+    const epics = epicsQuery.epics;
+    const tasksQuery = useProjectTasks(projectId);
+    const projectTasks = tasksQuery.data;
+    const fieldsApi = useProjectCustomFields(projectId);
+    const fields = fieldsApi.fields;
     const sprintsProvider = resolveSprintsProvider(isGuest());
-    const sprints = useQueries({
+    const sprintResults = useQueries({
         combine: allSprints,
         queries: boards.map((board) => ({
             queryFn: () => sprintsProvider.fetchBoardSprints(board.id),
             queryKey: sprintKeys.board(board.id),
         })),
     });
+    const sprints = sprintResults.sprints;
+
+    const load = resolveQueryLoadView({
+        boards: toQueryLoad(boardsQuery),
+        epics: toQueryLoad(epicsQuery),
+        fields: fieldsApi.load,
+        labels: labelsApi.load,
+        tasks: toQueryLoad(tasksQuery),
+        ...sprintResults.loads,
+    }).kind;
+    // Every query's own refetch: the hooks' objects change on each render.
+    const refetchBoards = boardsQuery.refetch;
+    const refetchEpics = epicsQuery.refetch;
+    const refetchTasks = tasksQuery.refetch;
+    const refetchFields = fieldsApi.refetch;
+    const refetchLabels = labelsApi.refetch;
+    const refetchSprints = sprintResults.refetchFailed;
+    const boardsFailed = boardsQuery.isError;
+    const epicsFailed = epicsQuery.isError;
+    const tasksFailed = tasksQuery.isError;
+    const fieldsFailed = fieldsApi.load.isError;
+    const labelsFailed = labelsApi.load.isError;
+    const retry = useCallback(() => {
+        if (boardsFailed) void refetchBoards();
+        if (epicsFailed) void refetchEpics();
+        if (tasksFailed) void refetchTasks();
+        if (fieldsFailed) void refetchFields();
+        if (labelsFailed) void refetchLabels();
+        refetchSprints();
+    }, [
+        boardsFailed,
+        epicsFailed,
+        fieldsFailed,
+        labelsFailed,
+        refetchBoards,
+        refetchEpics,
+        refetchFields,
+        refetchLabels,
+        refetchSprints,
+        refetchTasks,
+        tasksFailed,
+    ]);
 
     return useMemo(() => {
         const boardName = new Map(
@@ -118,7 +190,8 @@ export function useListOptions(projectId: string): ListOptions {
 
         return {
             customFields: fields.filter((field) => !field.systemKey),
-            loading,
+            load,
+            retry,
             values: {
                 assignee: personOptions,
                 author: personOptions,
@@ -174,9 +247,10 @@ export function useListOptions(projectId: string): ListOptions {
         epics,
         fields,
         labels,
-        loading,
+        load,
         people,
         projectTasks,
+        retry,
         sprints,
         t,
     ]);

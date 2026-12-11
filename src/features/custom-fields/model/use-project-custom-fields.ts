@@ -21,6 +21,7 @@ import { customFieldKeys } from "@/features/custom-fields/model/query-keys";
 import { isGuest } from "@/features/guest-mode";
 import { catchUpAfterReconnect } from "@/shared/api/realtime-catch-up";
 import { supabase } from "@/shared/api/supabase";
+import { toQueryLoad } from "@/shared/lib/query-load-view";
 
 const definitionChannels = new Map<
     string,
@@ -164,6 +165,8 @@ export function useProjectCustomFields(projectId: string) {
         error: fieldsQuery.error ?? null,
         fields,
         isLoading: fieldsQuery.isLoading,
+        /** The Custom fields request for `resolveQueryLoadView` (`@/shared/lib/query-load-view`). */
+        load: toQueryLoad(fieldsQuery),
         refetch: () => fieldsQuery.refetch(),
         renameCustomField: async (fieldId: string, name: string) => {
             const trimmed = name.trim();

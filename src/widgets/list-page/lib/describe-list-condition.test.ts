@@ -11,7 +11,8 @@ import { describeListCondition } from "./describe-list-condition";
 
 const OPTIONS: ListOptions = {
     customFields: [],
-    loading: false,
+    load: "ready",
+    retry: () => {},
     values: {
         assignee: [{ label: "Viktor Viewer", value: "u-viewer" }],
         priority: [
@@ -62,14 +63,17 @@ describe("describeListCondition", () => {
         ).toBe("Assignee: Unknown");
     });
 
-    it("shows an ellipsis for a value whose options are still loading", () => {
-        expect(
-            describeInEnglish(
-                { field: "assignee", op: "is", values: ["u-gone"] },
-                { ...OPTIONS, loading: true }
-            )
-        ).toBe("Assignee: …");
-    });
+    it.each(["loading", "error"] as const)(
+        "shows an ellipsis, not Unknown, for a value while the options are %s",
+        (load) => {
+            expect(
+                describeInEnglish(
+                    { field: "assignee", op: "is", values: ["u-gone"] },
+                    { ...OPTIONS, load }
+                )
+            ).toBe("Assignee: …");
+        }
+    );
 
     it("names a column condition by the column name it holds", () => {
         expect(
