@@ -98,7 +98,7 @@ export const guestSavedFiltersProvider: SavedFiltersProvider = {
             );
             updated = next;
         });
-        if (!updated) throw new Error("Saved filter not found");
+        if (!updated) throw notFound();
         return toSavedFilter(updated);
     },
 };
@@ -164,12 +164,17 @@ function inScope(filter: GuestSavedFilter, other: GuestSavedFilter): boolean {
     );
 }
 
+/** As the table answers a write RLS filters out (`supabase-saved-filters.ts`). */
+function notFound(): Error {
+    return withCode("Saved filter not found", "42501");
+}
+
 function requireFilter(
     filters: GuestSavedFilter[],
     filterId: string
 ): GuestSavedFilter {
     const filter = filters.find((item) => item.id === filterId);
-    if (!filter) throw new Error("Saved filter not found");
+    if (!filter) throw notFound();
     return filter;
 }
 

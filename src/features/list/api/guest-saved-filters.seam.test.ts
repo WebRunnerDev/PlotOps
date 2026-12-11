@@ -128,6 +128,16 @@ describe("guest Saved filters", () => {
         ).rejects.toMatchObject({ code: "23514" });
     });
 
+    it("refuses to change a deleted filter as the table refuses a hidden one", async () => {
+        const { projectId, provider } = await start();
+        const created = await provider.createSavedFilter(projectId, BLOCKERS);
+        await provider.deleteSavedFilter(created.id);
+
+        await expect(
+            provider.updateSavedFilter(created.id, { name: "Back" })
+        ).rejects.toMatchObject({ code: "42501" });
+    });
+
     it("refuses a 51st personal filter in a Project", async () => {
         const { projectId, provider } = await start();
         for (let index = 1; index <= 50; index += 1) {

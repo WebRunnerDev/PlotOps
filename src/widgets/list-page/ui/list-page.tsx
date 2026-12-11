@@ -99,8 +99,14 @@ export function ListPage({ projectId, search }: ListPageProperties) {
         ? saved.filters?.find((item) => item.id === filterId)
         : undefined;
     const filterWaiting = filterId !== undefined && saved.filters === undefined;
+    // The filter this page is deleting: gone from the cache before the URL
+    // drops it, it is not "not found".
+    const [deletingId, setDeletingId] = useState<string>();
     const filterMissing =
-        filterId !== undefined && saved.filters !== undefined && !filter;
+        filterId !== undefined &&
+        filterId !== deletingId &&
+        saved.filters !== undefined &&
+        !filter;
     const view = useMemo(
         () => resolveListView(search, filter),
         [filter, search]
@@ -146,7 +152,6 @@ export function ListPage({ projectId, search }: ListPageProperties) {
         userId: isGuest() ? GUEST_SEED_ACTOR_ID : user?.id,
     });
     const [dialog, setDialog] = useState<FilterDialog>();
-    const [deleting, setDeleting] = useState(false);
     const { labels } = useProjectLabels(projectId);
     const labelsById = useMemo(
         () => new Map(labels.map((label) => [label.id, label])),
@@ -247,12 +252,12 @@ export function ListPage({ projectId, search }: ListPageProperties) {
 
     const deleteFilter = async () => {
         if (!filter) return;
-        setDeleting(true);
+        setDeletingId(filter.id);
         try {
             await saved.remove.mutateAsync(filter.id);
             setDialog(undefined);
             // The query stays on screen, now without the filter.
-            void navigate({
+            await navigate({
                 replace: true,
                 resetScroll: false,
                 search: toListSearch(query),
@@ -264,7 +269,7 @@ export function ListPage({ projectId, search }: ListPageProperties) {
         } catch {
             toast.error(t("list.savedFilters.deleteFailed"));
         } finally {
-            setDeleting(false);
+            setDeletingId(undefined);
         }
     };
 
@@ -639,7 +644,7 @@ export function ListPage({ projectId, search }: ListPageProperties) {
                         void deleteFilter();
                     }}
                     open={dialog === "delete"}
-                    pending={deleting}
+                    pending={deletingId !== undefined}
                     title={t("list.savedFilters.deleteTitle", {
                         name: filter.name,
                     })}
