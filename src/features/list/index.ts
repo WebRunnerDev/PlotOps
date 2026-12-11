@@ -4,6 +4,7 @@ export {
     LIST_BACKLOG_SPRINT,
     LIST_COLUMNS,
     LIST_FIXED_COLUMNS,
+    LIST_FLAG_FIELDS,
     LIST_OPERATORS,
     parseListSearch,
     toListSearch,

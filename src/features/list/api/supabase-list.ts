@@ -4,6 +4,7 @@ import type { ListTask } from "@/features/list/model/types";
 import type { Database } from "@/shared/api/database.types";
 
 import { toListRpcArguments } from "@/features/list/lib/list-query";
+import { TASK_PRIORITIES, TASK_TYPES } from "@/features/tasks";
 import { asJson } from "@/shared/api/database";
 import { supabase } from "@/shared/api/supabase";
 
@@ -18,8 +19,8 @@ type ListRow = {
 type RpcRow =
     Database["public"]["Functions"]["list_query_tasks"]["Returns"][number];
 
-const PRIORITIES = new Set<string>(["high", "low", "medium", "urgent"]);
-const TYPES = new Set<string>(["bug", "epic", "story", "task"]);
+const PRIORITIES = new Set<string>(TASK_PRIORITIES);
+const TYPES = new Set<string>(TASK_TYPES);
 
 /** Real accounts: one `list_query_tasks` call per page. */
 export const supabaseListProvider: ListProvider = {

@@ -157,7 +157,8 @@ const VALUE_FIELDS = new Set<ListField>([
     "type",
 ]);
 
-const FLAG_FIELDS = new Set<ListField>([
+/** Fields that are a yes / no: `is` and `isNot` carry no values. */
+export const LIST_FLAG_FIELDS: ReadonlySet<ListField> = new Set<ListField>([
     "blocked",
     "done",
     "hasPr",
@@ -416,7 +417,7 @@ function parseConditionParts(
         if (values.includes(undefined)) return undefined;
         return { field, op, values: values as string[] };
     }
-    if (rest.length > 0 && !FLAG_FIELDS.has(field)) return undefined;
+    if (rest.length > 0 && !LIST_FLAG_FIELDS.has(field)) return undefined;
     return { field, op };
 }
 

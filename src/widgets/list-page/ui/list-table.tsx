@@ -11,12 +11,15 @@ import {
     formatDeadline,
     isDeadlineOverdue,
     PRIORITY_DOT_CLASS,
-    toIsoDate,
 } from "@/features/tasks";
 import { EpicColorDot, TaskTypeIcon } from "@/features/tasks/ui";
 import { appLocale } from "@/shared/lib/app-locale";
 import { cn } from "@/shared/lib/utils";
 import { Avatar, AvatarFallback, AvatarImage } from "@/shared/shadcn/ui/avatar";
+import {
+    formatListDay,
+    listInitials,
+} from "@/widgets/list-page/lib/list-cell-format";
 
 type ListTableProperties = {
     columns: ListColumn[];
@@ -155,19 +158,6 @@ function Empty() {
     );
 }
 
-function formatDay(iso: string): string {
-    return formatDeadline(toIsoDate(new Date(iso)), appLocale());
-}
-
-function initials(name: string): string {
-    return name
-        .split(/\s+/)
-        .filter(Boolean)
-        .slice(0, 2)
-        .map((part) => part[0]?.toUpperCase() ?? "")
-        .join("");
-}
-
 function ListCell({
     column,
     labelsById,
@@ -191,7 +181,7 @@ function ListCell({
                             <AvatarImage alt="" src={task.assignee.avatarUrl} />
                         ) : undefined}
                         <AvatarFallback className="text-meta">
-                            {initials(task.assignee.name)}
+                            {listInitials(task.assignee.name)}
                         </AvatarFallback>
                     </Avatar>
                     <span className="truncate">
@@ -217,7 +207,7 @@ function ListCell({
         case "created": {
             return (
                 <span className="whitespace-nowrap tabular-nums">
-                    {formatDay(task.createdAt)}
+                    {formatListDay(task.createdAt)}
                 </span>
             );
         }
@@ -368,7 +358,7 @@ function ListCell({
         case "updated": {
             return (
                 <span className="whitespace-nowrap tabular-nums">
-                    {formatDay(task.updatedAt)}
+                    {formatListDay(task.updatedAt)}
                 </span>
             );
         }

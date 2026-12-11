@@ -1,5 +1,3 @@
-import type { TFunction } from "i18next";
-
 import { X } from "lucide-react";
 import { useId, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -12,12 +10,11 @@ import type {
 import { TASK_ESTIMATE_VALUES } from "@/entities/task";
 import {
     isCompleteListCondition,
+    LIST_FLAG_FIELDS,
     LIST_OPERATORS,
     type ListCondition,
     type ListOperator,
 } from "@/features/list";
-import { formatDeadline } from "@/features/tasks";
-import { appLocale } from "@/shared/lib/app-locale";
 import { cn } from "@/shared/lib/utils";
 import { Button } from "@/shared/shadcn/ui/button";
 import { Checkbox } from "@/shared/shadcn/ui/checkbox";
@@ -28,6 +25,10 @@ import {
     PopoverContent,
     PopoverTrigger,
 } from "@/shared/shadcn/ui/popover";
+import {
+    describeListCondition,
+    listConditionFieldName,
+} from "@/widgets/list-page/lib/describe-list-condition";
 
 type ListConditionChipProperties = {
     condition: ListCondition;
@@ -41,79 +42,8 @@ type ListConditionChipProperties = {
     options: ListOptions;
 };
 
-const FLAG_FIELDS = new Set(["blocked", "done", "hasPr", "prMerged"]);
 /** Above this many values the editor offers a filter box. */
 const FILTER_THRESHOLD = 8;
-
-/** The chip's text, e.g. «Priority: High, Urgent» or «Deadline: from 1 Dec». */
-export function describeListCondition(
-    condition: ListCondition,
-    options: ListOptions,
-    t: TFunction<"board">
-): string {
-    const field = fieldName(condition, options, t);
-    const { op } = condition;
-
-    if (condition.field === "archived") return t("list.chips.archived");
-    if (condition.field === "parent" && op === "isEmpty") {
-        return t("list.chips.root");
-    }
-    if (condition.field === "deadline" && op === "overdue") {
-        return t("list.chips.overdue");
-    }
-    if (FLAG_FIELDS.has(condition.field)) {
-        const keys: Record<string, [string, string]> = {
-            blocked: ["list.chips.blocked", "list.chips.notBlocked"],
-            done: ["list.chips.done", "list.chips.notDone"],
-            hasPr: ["list.chips.hasPr", "list.chips.noPr"],
-            prMerged: ["list.chips.prMerged", "list.chips.prNotMerged"],
-        };
-        const [is, isNot] = keys[condition.field] ?? ["", ""];
-        return t(op === "is" ? is : isNot);
-    }
-    if (op === "isEmpty") return t("list.chips.empty", { field });
-    if (op === "isNotEmpty") return t("list.chips.notEmpty", { field });
-    if (op === "contains") {
-        if (!condition.text?.trim()) {
-            return t("list.chips.incomplete", { field });
-        }
-        return t("list.chips.contains", { field, text: condition.text });
-    }
-    if (op === "between") {
-        const format = (value: string) =>
-            condition.field === "estimate"
-                ? value
-                : formatDeadline(value, appLocale());
-        const { from, to } = condition;
-        if (from && to) {
-            return t("list.chips.between", {
-                field,
-                from: format(from),
-                to: format(to),
-            });
-        }
-        if (from) return t("list.chips.from", { field, from: format(from) });
-        if (to) return t("list.chips.to", { field, to: format(to) });
-        return t("list.chips.incomplete", { field });
-    }
-
-    const values = condition.values ?? [];
-    if (values.length === 0) return t("list.chips.incomplete", { field });
-    const known = options.values[condition.field] ?? [];
-    const labels = values.map(
-        (value) =>
-            known.find((option) => option.value === value)?.label ??
-            (condition.field === "column"
-                ? value
-                : options.loading
-                  ? "…"
-                  : t("list.unknown"))
-    );
-    return t(op === "is" ? "list.chips.values" : "list.chips.notValues", {
-        field,
-        values: labels.join(", "),
-    });
-}
 
 /**
  * One condition of the List query as a chip: its text opens an editor, the
@@ -219,7 +149,7 @@ function ConditionEditor({
             !(condition.field === "deadline" && op === "overdue") &&
             !(condition.field === "archived")
     );
-    const isFlag = FLAG_FIELDS.has(condition.field);
+    const isFlag = LIST_FLAG_FIELDS.has(condition.field);
 
     const setOperator = (op: ListOperator) => {
         const base: ListCondition = {
@@ -254,7 +184,9 @@ function ConditionEditor({
 
     return (
         <div className="flex flex-col gap-3">
-            <p className="font-medium">{fieldName(condition, options, t)}</p>
+            <p className="font-medium">
+                {listConditionFieldName(condition, options, t)}
+            </p>
             {operators.length > 1 ? (
                 <div
                     aria-label={t("list.editor.operator")}
@@ -312,20 +244,6 @@ function ConditionEditor({
             </Button>
         </div>
     );
-}
-
-function fieldName(
-    condition: ListCondition,
-    options: ListOptions,
-    t: TFunction<"board">
-): string {
-    if (condition.field === "custom") {
-        return (
-            options.customFields.find((field) => field.id === condition.fieldId)
-                ?.name ?? t("list.fields.custom")
-        );
-    }
-    return t(`list.fields.${condition.field}`);
 }
 
 function RangeEditor({
