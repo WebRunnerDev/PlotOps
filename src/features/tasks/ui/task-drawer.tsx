@@ -16,7 +16,7 @@ import { enUS, ru } from "react-day-picker/locale";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 
-import type { TaskPriority, TaskStatus } from "@/entities/task";
+import type { TaskPriority, TaskStatus, TaskType } from "@/entities/task";
 import type { ProjectRepository } from "@/features/projects";
 import type { GitLinkRepository } from "@/features/tasks/lib/task-git-links";
 import type {
@@ -38,10 +38,16 @@ import {
 } from "@/features/boards";
 import { resolveBoardsProvider } from "@/features/boards";
 import {
+    customFieldDisplayName,
+    filledFieldsHiddenByTypeChange,
     useProjectCustomFields,
     useTaskCustomFieldValues,
 } from "@/features/custom-fields";
-import { TaskCustomFieldsSection } from "@/features/custom-fields/ui";
+import {
+    TaskCustomFieldsSection,
+    TaskTypeChangeConfirmDialog,
+    type TaskTypeChangeRequest,
+} from "@/features/custom-fields/ui";
 import { canFetchTaskGitTab } from "@/features/git-integration";
 import { TaskGitTab } from "@/features/git-integration/ui";
 import { isGuest } from "@/features/guest-mode";
@@ -392,6 +398,11 @@ export function TaskDrawer({
     const [isArchiving, setIsArchiving] = useState(false);
     const [isRestoring, setIsRestoring] = useState(false);
     const [moveTarget, setMoveTarget] = useState<MoveBoardTarget | null>(null);
+    // The request outlives `open` so the dialog keeps its text while closing.
+    const [typeChange, setTypeChange] = useState<{
+        open: boolean;
+        request?: TaskTypeChangeRequest;
+    }>({ open: false });
     const [isMoving, setIsMoving] = useState(false);
     const [isLoadingMoveColumns, setIsLoadingMoveColumns] = useState(false);
     const { data: moveTargetSprints = [] } = sprintsPort.useBoardSprints(
@@ -679,6 +690,34 @@ export function TaskDrawer({
         setCopiedTaskText(true);
         toast.success(t("fields.copiedTaskContent"));
         globalThis.setTimeout(() => setCopiedTaskText(false), 1500);
+    };
+
+    // Filled Custom fields the new type hides: ask first, so the values do
+    // not look lost (they stay on the Task and come back with the old type).
+    const requestTypeChange = (to: TaskType) => {
+        if (!task) return;
+        const hidden = filledFieldsHiddenByTypeChange({
+            description,
+            fields: customFields,
+            from: task.type,
+            to,
+            valueByFieldId,
+        });
+        if (hidden.length === 0) {
+            updateTaskDetails(task.id, { type: to });
+            return;
+        }
+        setTypeChange({
+            open: true,
+            request: {
+                fieldNames: hidden.map((field) =>
+                    customFieldDisplayName(field, t("fields.description"))
+                ),
+                from: task.type,
+                taskId: task.id,
+                to,
+            },
+        });
     };
 
     const commitTitle = () => {
@@ -1261,12 +1300,9 @@ export function TaskDrawer({
                                                             )?.taskCount ?? 0
                                                         }
                                                         id="task-type"
-                                                        onChange={(type) => {
-                                                            updateTaskDetails(
-                                                                task.id,
-                                                                { type }
-                                                            );
-                                                        }}
+                                                        onChange={
+                                                            requestTypeChange
+                                                        }
                                                         task={task}
                                                         tasks={structureTasks}
                                                     />
@@ -2025,6 +2061,18 @@ export function TaskDrawer({
                     ) : undefined}
                 </DrawerContent>
             </Drawer>
+
+            <TaskTypeChangeConfirmDialog
+                onCancel={() => {
+                    setTypeChange((current) => ({ ...current, open: false }));
+                }}
+                onConfirm={(request) => {
+                    setTypeChange((current) => ({ ...current, open: false }));
+                    updateTaskDetails(request.taskId, { type: request.to });
+                }}
+                open={typeChange.open}
+                request={typeChange.request}
+            />
 
             <AlertDialog
                 onOpenChange={(open) => {

@@ -15,6 +15,8 @@ import { Spinner } from "@/shared/shadcn/ui/spinner";
 type ConfirmDialogProperties = {
     cancelLabel: string;
     confirmLabel: string;
+    /** `default` when confirming loses nothing (a warning, not a deletion). */
+    confirmVariant?: "default" | "destructive";
     description: ReactNode;
     /** Closes the dialog; ignored while `pending`, so a running action can't be dismissed. */
     onCancel: () => void;
@@ -27,11 +29,14 @@ type ConfirmDialogProperties = {
 
 /**
  * Asks before an irreversible action (remove, delete, hand over). Reversible
- * actions run at once and offer Undo in their toast instead.
+ * actions run at once and offer Undo in their toast instead, unless their
+ * effect is easy to misread as a loss (a Task type change hiding filled
+ * Custom fields): then they ask with `confirmVariant="default"`.
  */
 export function ConfirmDialog({
     cancelLabel,
     confirmLabel,
+    confirmVariant = "destructive",
     description,
     onCancel,
     onConfirm,
@@ -66,7 +71,7 @@ export function ConfirmDialog({
                             // animation; a click then must not run the action again.
                             if (open) onConfirm();
                         }}
-                        variant="destructive"
+                        variant={confirmVariant}
                     >
                         {pending ? (
                             <Spinner data-icon="inline-start" />
