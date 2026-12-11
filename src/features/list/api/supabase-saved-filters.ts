@@ -1,7 +1,10 @@
 import type { SavedFiltersProvider } from "@/features/list/api/saved-filters-provider";
-import type { ListSearch } from "@/features/list/lib/list-query";
 import type { Database } from "@/shared/api/database.types";
 
+import {
+    LIST_SEARCH_KEYS,
+    type ListSearch,
+} from "@/features/list/lib/list-query";
 import {
     type SavedFilter,
     sortSavedFilters,
@@ -12,7 +15,6 @@ type SavedFilterRow = Database["public"]["Tables"]["saved_filters"]["Row"];
 
 const COLUMNS =
     "id, project_id, author_id, name, visibility, query, updated_at";
-const QUERY_KEYS = ["c", "cols", "comments", "sort", "text"] as const;
 
 /**
  * Real accounts: `saved_filters` under RLS. An update or delete that RLS
@@ -106,7 +108,7 @@ function notChanged(): Error {
 function toListSearch(query: unknown): ListSearch {
     if (!query || typeof query !== "object") return {};
     const search: ListSearch = {};
-    for (const key of QUERY_KEYS) {
+    for (const key of LIST_SEARCH_KEYS) {
         const value = (query as Record<string, unknown>)[key];
         if (typeof value === "string") search[key] = value;
     }

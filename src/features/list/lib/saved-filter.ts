@@ -8,10 +8,11 @@
  * Who may do what mirrors `20261213120000_saved_filters.sql`; the database
  * decides, this only shapes the UI.
  */
-import type { ProjectAccessRole } from "@/features/teams";
+import { capabilitiesForRole, type ProjectAccessRole } from "@/features/teams";
 
 import {
     encodeListConditions,
+    LIST_SEARCH_KEYS,
     type ListQuery,
     type ListSearch,
     parseListSearch,
@@ -57,16 +58,6 @@ export const SAVED_FILTERS_CAP = 50;
 /** Longest Saved filter name, as the table's check allows. */
 export const SAVED_FILTER_NAME_MAX = 80;
 
-const QUERY_KEYS = ["c", "cols", "comments", "sort", "text"] as const;
-
-const CONTRIBUTOR_PLUS = new Set<ProjectAccessRole>([
-    "admin",
-    "contributor",
-    "manager",
-    "owner",
-]);
-const MANAGER_PLUS = new Set<ProjectAccessRole>(["admin", "manager", "owner"]);
-
 /**
  * The query the List shows and whether it differs from the open Saved
  * filter's. Without a filter it is the URL's query, as before Saved filters.
@@ -86,7 +77,7 @@ export function resolveListView(
 export function sameListQuery(left: ListQuery, right: ListQuery): boolean {
     const a = toStoredListSearch(left);
     const b = toStoredListSearch(right);
-    return QUERY_KEYS.every((key) => a[key] === b[key]);
+    return LIST_SEARCH_KEYS.every((key) => a[key] === b[key]);
 }
 
 /** Why a Saved filter write was refused, for the message the person sees. */
@@ -106,13 +97,15 @@ export function savedFilterPermissions(
     filter: SavedFilter | undefined,
     viewer: SavedFilterViewer
 ): SavedFilterPermissions {
-    const canShare = viewer.role !== null && CONTRIBUTOR_PLUS.has(viewer.role);
+    // Contributor+ and Manager+, as `can_edit_tasks` / `can_create_tasks`
+    // decide in the table's guard and policies.
+    const { canCreateTasks: isManager, canEditTasks: canShare } =
+        capabilitiesForRole(viewer.role);
     if (!filter) {
         return { canChangeVisibility: true, canEdit: true, canShare };
     }
     const isAuthor =
         viewer.userId !== undefined && filter.authorId === viewer.userId;
-    const isManager = viewer.role !== null && MANAGER_PLUS.has(viewer.role);
     return {
         canChangeVisibility: isAuthor,
         canEdit: isAuthor || (filter.visibility === "team" && isManager),
@@ -161,5 +154,5 @@ export function toStoredListSearch(query: ListQuery): ListSearch {
 }
 
 function hasOwnQuery(search: ListPageSearch): boolean {
-    return QUERY_KEYS.some((key) => search[key] !== undefined);
+    return LIST_SEARCH_KEYS.some((key) => search[key] !== undefined);
 }

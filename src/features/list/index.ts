@@ -7,6 +7,7 @@ export {
     LIST_FIXED_COLUMNS,
     LIST_FLAG_FIELDS,
     LIST_OPERATORS,
+    LIST_SEARCH_KEYS,
     parseListSearch,
     toListSearch,
 } from "./lib/list-query";

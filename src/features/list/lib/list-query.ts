@@ -123,6 +123,18 @@ export type ListSort = {
     field: ListColumn;
 };
 
+/**
+ * Every key of {@link ListSearch}: what the List URL and a Saved filter's
+ * stored query may hold (`saved_filter_query_is_valid` lists them in SQL).
+ */
+export const LIST_SEARCH_KEYS = [
+    "c",
+    "cols",
+    "comments",
+    "sort",
+    "text",
+] as const satisfies ReadonlyArray<keyof ListSearch>;
+
 /** Sprint value that stands for the Backlog (no Sprint). */
 export const LIST_BACKLOG_SPRINT = "backlog";
 

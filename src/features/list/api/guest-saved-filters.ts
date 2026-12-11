@@ -3,9 +3,9 @@
 // 1–80 characters, unique per Project among team filters and per author among
 // personal ones (case-insensitive, 23505); a query with only the List's string
 // keys, at most 8 KiB as the table stores it (23514); the cap (P0001, hint
-// `saved_filters_cap`). A rule changed on
-// one side changes on the other in the same commit, with its case added to
-// both `saved_filters_test.sql` and `guest-saved-filters.seam.test.ts`.
+// `saved_filters_cap`). A rule changed on one side changes on the other in the
+// same commit, with its case added to both `saved_filters_test.sql` and
+// `guest-saved-filters.seam.test.ts`.
 // The visitor is the demo Team's Owner, so no Role check applies here.
 import type { SavedFiltersProvider } from "@/features/list/api/saved-filters-provider";
 
@@ -15,7 +15,11 @@ import {
     type GuestSavedFilter,
     updateGuestSandbox,
 } from "@/features/guest-mode";
-import { type ListSearch, trimSpaces } from "@/features/list/lib/list-query";
+import {
+    LIST_SEARCH_KEYS,
+    type ListSearch,
+    trimSpaces,
+} from "@/features/list/lib/list-query";
 import {
     SAVED_FILTER_NAME_MAX,
     SAVED_FILTERS_CAP,
@@ -23,7 +27,7 @@ import {
     sortSavedFilters,
 } from "@/features/list/lib/saved-filter";
 
-const QUERY_KEYS = new Set(["c", "cols", "comments", "sort", "text"]);
+const QUERY_KEYS = new Set<string>(LIST_SEARCH_KEYS);
 /** The table's `octet_length(query::text) <= 8192`. */
 const SAVED_FILTER_QUERY_MAX_BYTES = 8192;
 
