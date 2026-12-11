@@ -53,6 +53,7 @@ import {
 } from "@/shared/shadcn/ui/empty";
 import { ConfirmDialog } from "@/shared/ui/confirm-dialog";
 import { resolveOpenSavedFilter } from "@/widgets/list-page/lib/open-saved-filter";
+import { savedFilterWriteFailedMessage } from "@/widgets/list-page/lib/saved-filter-messages";
 import { useListOptions } from "@/widgets/list-page/model/use-list-options";
 
 import { ListQueryBar } from "./list-query-bar";
@@ -219,8 +220,8 @@ export function ListPage({ projectId, search }: ListPageProperties) {
                 to: ".",
             });
             toast.success(t("list.savedFilters.saved", { name: filter.name }));
-        } catch {
-            toast.error(t("list.savedFilters.saveFailed"));
+        } catch (error) {
+            toast.error(savedFilterWriteFailedMessage(t, "save", error));
         }
     };
 
@@ -270,8 +271,8 @@ export function ListPage({ projectId, search }: ListPageProperties) {
             toast.success(
                 t("list.savedFilters.deleted", { name: filter.name })
             );
-        } catch {
-            toast.error(t("list.savedFilters.deleteFailed"));
+        } catch (error) {
+            toast.error(savedFilterWriteFailedMessage(t, "delete", error));
         } finally {
             setDeletingId(undefined);
         }

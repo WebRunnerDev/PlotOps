@@ -4,7 +4,6 @@ import { useTranslation } from "react-i18next";
 import {
     SAVED_FILTER_NAME_MAX,
     type SavedFilter,
-    savedFilterErrorKind,
     type SavedFilterVisibility,
 } from "@/features/list";
 import { Alert, AlertDescription } from "@/shared/shadcn/ui/alert";
@@ -20,6 +19,10 @@ import {
 import { Input } from "@/shared/shadcn/ui/input";
 import { Label } from "@/shared/shadcn/ui/label";
 import { Spinner } from "@/shared/shadcn/ui/spinner";
+import {
+    savedFilterDialogError,
+    type SavedFilterDialogError,
+} from "@/widgets/list-page/lib/saved-filter-messages";
 
 type SavedFilterDialogProperties = {
     /** The viewer may change who sees the filter (a new one, or their own). */
@@ -56,7 +59,7 @@ export function SavedFilterDialog({
         filter?.visibility ?? "personal"
     );
     const [error, setError] = useState<
-        "blank" | ReturnType<typeof savedFilterErrorKind> | undefined
+        "blank" | SavedFilterDialogError | undefined
     >();
     const [pending, setPending] = useState(false);
 
@@ -73,7 +76,7 @@ export function SavedFilterDialog({
         try {
             await onSubmit({ name: trimmed, visibility });
         } catch (error_) {
-            setError(savedFilterErrorKind(error_));
+            setError(savedFilterDialogError(error_, visibility));
             setPending(false);
         }
     };
@@ -81,9 +84,9 @@ export function SavedFilterDialog({
     const nameError =
         error === "blank" || error === "nameTaken" ? error : undefined;
     const formError =
-        error === "cap" || error === "forbidden" || error === "other"
-            ? error
-            : undefined;
+        error === "blank" || error === "nameTaken" || error === undefined
+            ? undefined
+            : error;
 
     return (
         <Dialog
@@ -153,13 +156,17 @@ export function SavedFilterDialog({
                             description={t(
                                 "list.savedFilters.dialog.personalHint"
                             )}
+                            disabled={!canChangeVisibility}
                             label={t("list.savedFilters.dialog.personal")}
                             onSelect={() => setVisibility("personal")}
                         />
                         <VisibilityOption
                             checked={visibility === "team"}
                             description={t("list.savedFilters.dialog.teamHint")}
-                            disabled={!canShare && visibility !== "team"}
+                            disabled={
+                                !canChangeVisibility ||
+                                (!canShare && visibility !== "team")
+                            }
                             label={t("list.savedFilters.dialog.team")}
                             onSelect={() => setVisibility("team")}
                         />
