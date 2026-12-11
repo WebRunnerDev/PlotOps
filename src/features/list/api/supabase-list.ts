@@ -23,8 +23,8 @@ const TYPES = new Set<string>(["bug", "epic", "story", "task"]);
 
 /** Real accounts: one `list_query_tasks` call per page. */
 export const supabaseListProvider: ListProvider = {
-    async fetchListPage({ limit, now, offset, projectId, query }) {
-        const arguments_ = toListRpcArguments(query, now);
+    async fetchListPage({ limit, offset, projectId, query, today }) {
+        const arguments_ = toListRpcArguments(query, today);
         const { data, error } = await supabase.rpc("list_query_tasks", {
             ...arguments_,
             p_conditions: asJson(arguments_.p_conditions),

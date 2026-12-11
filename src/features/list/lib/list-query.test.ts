@@ -3,6 +3,8 @@ import { describe, expect, it } from "vitest";
 import {
     DEFAULT_LIST_QUERY,
     type ListCondition,
+    type ListQuery,
+    listResultsKey,
     parseListSearch,
     toListRpcArguments,
     toListSearch,
@@ -82,6 +84,9 @@ describe("parseListSearch", () => {
         ["an Estimate bound that is not a number", "estimate:between:x.."],
         ["a Custom field condition without a field", "custom:isEmpty"],
         ["a contains condition without text", "custom:contains:f1:"],
+        ["a field named like an Object member", "constructor:is"],
+        ["a field named like an Object method", "toString:is"],
+        ["a field named like the prototype", "__proto__:is"],
     ])("drops %s and keeps the rest", (_case, encoded) => {
         expect(
             parseListSearch({ c: `${encoded};done:isNot` }).conditions
@@ -147,6 +152,27 @@ describe("toListSearch", () => {
     });
 });
 
+describe("listResultsKey", () => {
+    it("is the same for queries that differ only in their columns", () => {
+        expect(
+            listResultsKey({
+                ...DEFAULT_LIST_QUERY,
+                columns: ["key", "title", "created"],
+            })
+        ).toEqual(listResultsKey(DEFAULT_LIST_QUERY));
+    });
+
+    it.each<[string, Partial<ListQuery>]>([
+        ["conditions", { conditions: [] }],
+        ["sort", { sort: { direction: "asc", field: "title" } }],
+        ["text", { text: "шлюз" }],
+    ])("changes with the %s", (_case, change) => {
+        expect(
+            listResultsKey({ ...DEFAULT_LIST_QUERY, ...change })
+        ).not.toEqual(listResultsKey(DEFAULT_LIST_QUERY));
+    });
+});
+
 describe("toListRpcArguments", () => {
     it("sends created and updated days as the instants that bound them in the viewer's time zone", () => {
         const arguments_ = toListRpcArguments(
@@ -161,7 +187,7 @@ describe("toListRpcArguments", () => {
                     },
                 ],
             },
-            new Date(2026, 11, 10, 15, 30)
+            "2026-12-10"
         );
 
         expect(arguments_.p_conditions).toEqual([
@@ -187,7 +213,7 @@ describe("toListRpcArguments", () => {
                     },
                 ],
             },
-            new Date(2026, 11, 10)
+            "2026-12-10"
         );
 
         expect(arguments_.p_conditions).toEqual([
@@ -195,14 +221,14 @@ describe("toListRpcArguments", () => {
         ]);
     });
 
-    it("sends the viewer's calendar day, the sort and the trimmed text", () => {
+    it("sends the given day, the sort and the trimmed text", () => {
         const arguments_ = toListRpcArguments(
             {
                 ...DEFAULT_LIST_QUERY,
                 sort: { direction: "asc", field: "title" },
                 text: "  шлюз  ",
             },
-            new Date(2026, 0, 5, 23, 59)
+            "2026-01-05"
         );
 
         expect(arguments_).toMatchObject({

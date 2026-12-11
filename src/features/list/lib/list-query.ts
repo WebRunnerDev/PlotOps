@@ -8,7 +8,6 @@
  * {@link ListCondition} list. The fields and operators each condition may
  * take mirror the RPC's checks (`20261211120000_list_query_tasks.sql`).
  */
-import { toIsoDate } from "@/features/tasks";
 
 /** Table columns the viewer can show; each one sorts the List. */
 export type ListColumn =
@@ -204,7 +203,9 @@ const CONDITION_SEPARATOR = ";";
 /** Whether a condition carries what its field and operator need. */
 export function isCompleteListCondition(condition: ListCondition): boolean {
     const { field, op } = condition;
-    if (!LIST_OPERATORS[field]?.includes(op)) return false;
+    if (!isListField(field) || !LIST_OPERATORS[field].includes(op)) {
+        return false;
+    }
 
     if (field === "custom") {
         if (!condition.fieldId) return false;
@@ -224,6 +225,14 @@ export function isCompleteListCondition(condition: ListCondition): boolean {
     return true;
 }
 
+/**
+ * What decides the List's results: the query as the URL writes it, without
+ * the columns — showing or hiding one is no reason to fetch again.
+ */
+export function listResultsKey(query: ListQuery): ListSearch {
+    return toListSearch({ ...query, columns: DEFAULT_LIST_QUERY.columns });
+}
+
 /** Reads the List query from the URL; anything it cannot read falls back. */
 export function parseListSearch(search: ListSearch): ListQuery {
     return {
@@ -239,9 +248,10 @@ export function parseListSearch(search: ListSearch): ListQuery {
 
 /**
  * The RPC arguments for a query. Created and updated days become the instants
- * that bound them in the viewer's time zone; `p_today` is the viewer's day.
+ * that bound them in the viewer's time zone; `today` is the viewer's day
+ * (`YYYY-MM-DD`), the one the results are cached under.
  */
-export function toListRpcArguments(query: ListQuery, now: Date) {
+export function toListRpcArguments(query: ListQuery, today: string) {
     return {
         p_conditions: query.conditions.map((condition) =>
             toRpcCondition(condition)
@@ -249,7 +259,7 @@ export function toListRpcArguments(query: ListQuery, now: Date) {
         p_descending: query.sort.direction === "desc",
         p_sort: query.sort.field,
         p_text: query.text.trim() || undefined,
-        p_today: toIsoDate(now),
+        p_today: today,
     };
 }
 
@@ -289,12 +299,8 @@ function dayStart(isoDay: string, days: number): string {
 
 function decodeCondition(encoded: string): ListCondition | undefined {
     const [field, op, ...rest] = encoded.split(":");
-    if (!field || !op || !(field in LIST_OPERATORS)) return undefined;
-    const condition = parseConditionParts(
-        field as ListField,
-        op as ListOperator,
-        rest
-    );
+    if (!field || !op || !isListField(field)) return undefined;
+    const condition = parseConditionParts(field, op as ListOperator, rest);
     return condition && isCompleteListCondition(condition)
         ? condition
         : undefined;
@@ -326,6 +332,14 @@ function encodeCondition(condition: ListCondition): string {
             .join(",")}`;
     }
     return head;
+}
+
+/**
+ * An own key of {@link LIST_OPERATORS}: `in` would also take `constructor`,
+ * `toString` or `__proto__` from a crafted URL.
+ */
+function isListField(field: string): field is ListField {
+    return Object.hasOwn(LIST_OPERATORS, field);
 }
 
 function parseColumns(raw: string | undefined): ListColumn[] {

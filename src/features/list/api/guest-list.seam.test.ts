@@ -19,7 +19,7 @@ const LABEL = "l-frontend";
 const FIELD = "f-steps";
 const OWNER = { id: "u-owner", name: "Olga Owner" };
 const VIEWER = { id: "u-viewer", name: "Viktor Viewer" };
-const TODAY = new Date(2026, 11, 10, 12, 0);
+const TODAY = "2026-12-10";
 
 const ALL_OPEN = [
     "Alpha checkout",
@@ -73,7 +73,6 @@ async function titlesFound(
     const provider = await startFixture();
     const page = await provider.fetchListPage({
         limit: 200,
-        now: TODAY,
         offset: 0,
         projectId: PROJECT,
         query: {
@@ -82,6 +81,7 @@ async function titlesFound(
             sort: { direction: "asc", field: "title" },
             text,
         },
+        today: TODAY,
     });
     return page.tasks.map((row) => row.title);
 }
@@ -379,10 +379,10 @@ describe("Guest List, by the RPC's rules", () => {
 
         const page = await provider.fetchListPage({
             limit: 2,
-            now: TODAY,
             offset: 2,
             projectId: PROJECT,
             query,
+            today: TODAY,
         });
 
         expect(page.tasks.map((row) => row.title)).toEqual([

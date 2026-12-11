@@ -13,13 +13,15 @@ import { resolveListProvider } from "@/features/list/api/resolve-list-provider";
 import {
     LIST_PAGE_SIZE,
     type ListQuery,
-    toListRpcArguments,
-    toListSearch,
+    listResultsKey,
 } from "@/features/list/lib/list-query";
+import { toIsoDate } from "@/features/tasks";
 
 /**
  * The List's results, a page at a time. While a changed query loads, the
- * previous results stay on screen (`isPlaceholderData`).
+ * previous results stay on screen (`isPlaceholderData`). The key and the
+ * fetch read one `today`: a refetch after midnight still asks for the day its
+ * cache entry is filed under. Columns stay out of the key (`listResultsKey`).
  */
 export function useListTasks(
     projectId: string,
@@ -27,7 +29,7 @@ export function useListTasks(
     enabled: boolean
 ) {
     const provider = resolveListProvider(isGuest());
-    const today = toListRpcArguments(query, new Date()).p_today;
+    const today = toIsoDate(new Date());
 
     return useInfiniteQuery({
         enabled: Boolean(projectId) && enabled,
@@ -46,12 +48,12 @@ export function useListTasks(
         queryFn: ({ pageParam }) =>
             provider.fetchListPage({
                 limit: LIST_PAGE_SIZE,
-                now: new Date(),
                 offset: pageParam,
                 projectId,
                 query,
+                today,
             }),
-        queryKey: taskKeys.list(projectId, toListSearch(query), today),
+        queryKey: taskKeys.list(projectId, listResultsKey(query), today),
     });
 }
 
