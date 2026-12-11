@@ -272,7 +272,6 @@ export function ListQueryBar({
                             onReset();
                         }}
                         size="sm"
-                        title={t("list.resetHint")}
                         type="button"
                         variant="ghost"
                     >

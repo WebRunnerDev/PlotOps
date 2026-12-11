@@ -29,6 +29,8 @@ import {
 /** What the condition builder offers for each value field. */
 export type ListOptions = {
     customFields: ProjectCustomField[];
+    /** Some values are still on their way: no "Unknown", no "nothing to choose". */
+    loading: boolean;
     values: Partial<Record<ListField, ListValueOption[]>>;
 };
 
@@ -37,6 +39,8 @@ export type ListValueOption = {
     label: string;
     value: string;
 };
+
+const NO_BOARDS: never[] = [];
 
 const SPRINT_STATE_ORDER: Record<Sprint["state"], number> = {
     active: 0,
@@ -59,13 +63,22 @@ const allSprints = (results: Array<{ data?: Sprint[] }>): Sprint[] =>
  */
 export function useListOptions(projectId: string): ListOptions {
     const { t } = useTranslation("board");
-    const { data: boards = [] } = useProjectBoards(projectId);
+    const { data: boardsData } = useProjectBoards(projectId);
+    const boards = boardsData ?? NO_BOARDS;
     const columnsByBoardId = useColumnsByBoardId(projectId, boards);
     const people = useProjectPeople(projectId);
-    const { labels } = useProjectLabels(projectId);
-    const { epics } = useProjectEpics(projectId);
-    const { data: projectTasks } = useProjectTasks(projectId);
-    const { fields } = useProjectCustomFields(projectId);
+    const { isLoading: labelsLoading, labels } = useProjectLabels(projectId);
+    const { epics, isLoading: epicsLoading } = useProjectEpics(projectId);
+    const { data: projectTasks, isLoading: tasksLoading } =
+        useProjectTasks(projectId);
+    const { fields, isLoading: fieldsLoading } =
+        useProjectCustomFields(projectId);
+    const loading =
+        boardsData === undefined ||
+        labelsLoading ||
+        epicsLoading ||
+        tasksLoading ||
+        fieldsLoading;
     const sprintsProvider = resolveSprintsProvider(isGuest());
     const sprints = useQueries({
         combine: allSprints,
@@ -105,6 +118,7 @@ export function useListOptions(projectId: string): ListOptions {
 
         return {
             customFields: fields.filter((field) => !field.systemKey),
+            loading,
             values: {
                 assignee: personOptions,
                 author: personOptions,
@@ -160,6 +174,7 @@ export function useListOptions(projectId: string): ListOptions {
         epics,
         fields,
         labels,
+        loading,
         people,
         projectTasks,
         sprints,

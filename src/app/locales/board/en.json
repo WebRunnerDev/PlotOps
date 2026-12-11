@@ -1587,7 +1587,6 @@
         "editCondition": "Edit condition: {{name}}",
         "removeCondition": "Remove condition: {{name}}",
         "reset": "Reset",
-        "resetHint": "Back to all Tasks not in Done, newest first",
         "count_one": "{{count}} Task found",
         "count_other": "{{count}} Tasks found",
         "shown": "Showing {{shown}} of {{total}}",
@@ -1598,10 +1597,8 @@
         "updating": "Updating results…",
         "tableLabel": "Tasks found",
         "openTask": "Open {{key}}: {{title}}",
-        "sortBy": "Sort by {{column}}",
         "columnsMenu": "Columns",
         "unknown": "Unknown",
-        "none": "None",
         "empty": {
             "title": "No Tasks match",
             "description": "Change or remove a condition, or reset the List."
@@ -1663,9 +1660,7 @@
             "isEmpty": "is empty",
             "isNotEmpty": "is not empty",
             "between": "between",
-            "overdue": "overdue",
-            "contains": "contains",
-            "include": "include"
+            "contains": "contains"
         },
         "chips": {
             "values": "{{field}}: {{values}}",
@@ -1701,9 +1696,8 @@
             "textPlaceholder": "Words the field contains",
             "flagIs": "Yes",
             "flagIsNot": "No",
-            "customHint": "Only fields of the chosen Task types are offered.",
-            "noCustomFields": "This Project has no Custom fields for these Task types.",
-            "done": "Done"
+            "done": "Done",
+            "loading": "Loading values…"
         },
         "archived": "Archived"
     }

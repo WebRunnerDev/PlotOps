@@ -1,4 +1,3 @@
-export { resolveListProvider } from "./api/resolve-list-provider";
 export {
     DEFAULT_LIST_QUERY,
     isCompleteListCondition,
@@ -18,5 +17,5 @@ export type {
     ListSearch,
     ListSort,
 } from "./lib/list-query";
-export type { ListPage, ListTask } from "./model/types";
+export type { ListTask } from "./model/types";
 export { useListTasks, useRefreshList } from "./model/use-list-tasks";

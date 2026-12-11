@@ -103,7 +103,11 @@ export function describeListCondition(
     const labels = values.map(
         (value) =>
             known.find((option) => option.value === value)?.label ??
-            (condition.field === "column" ? value : t("list.unknown"))
+            (condition.field === "column"
+                ? value
+                : options.loading
+                  ? "…"
+                  : t("list.unknown"))
     );
     return t(op === "is" ? "list.chips.values" : "list.chips.notValues", {
         field,
@@ -282,6 +286,7 @@ function ConditionEditor({
 
             {(condition.op === "is" || condition.op === "isNot") && !isFlag ? (
                 <ValuePicker
+                    loading={options.loading}
                     onChange={(values) => onChange({ ...condition, values })}
                     options={options.values[condition.field] ?? []}
                     selected={condition.values ?? []}
@@ -406,10 +411,12 @@ function TextEditor({
 }
 
 function ValuePicker({
+    loading,
     onChange,
     options,
     selected,
 }: {
+    loading: boolean;
     onChange: (values: string[]) => void;
     options: ListValueOption[];
     selected: string[];
@@ -426,8 +433,8 @@ function ValuePicker({
 
     if (options.length === 0) {
         return (
-            <p className="text-meta text-muted-foreground">
-                {t("list.editor.noValues")}
+            <p className="text-meta text-muted-foreground" role="status">
+                {loading ? t("list.editor.loading") : t("list.editor.noValues")}
             </p>
         );
     }

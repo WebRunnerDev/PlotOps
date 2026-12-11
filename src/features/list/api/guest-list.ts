@@ -23,8 +23,12 @@ export const guestListProvider: ListProvider = {
     },
 };
 
+function stripTags(html: string): string {
+    return html.replaceAll(/<[^>]*>/g, " ");
+}
+
 /** Every Task of a Guest Project as a List row, archived and Epics included. */
-export function toGuestListTasks(
+function toGuestListTasks(
     sandbox: GuestSandbox,
     projectId: string
 ): ListSearchableTask[] {
@@ -135,8 +139,4 @@ export function toGuestListTasks(
                 },
             };
         });
-}
-
-function stripTags(html: string): string {
-    return html.replaceAll(/<[^>]*>/g, " ");
 }

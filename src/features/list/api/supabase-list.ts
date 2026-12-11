@@ -42,7 +42,7 @@ export const supabaseListProvider: ListProvider = {
     },
 };
 
-export function mapListRow(row: ListRow): ListTask {
+function mapListRow(row: ListRow): ListTask {
     return {
         archivedAt: row.archived_at ?? undefined,
         assignee: row.assignee_id

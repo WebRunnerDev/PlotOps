@@ -58,7 +58,7 @@ export function ListTable({
     return (
         <div
             aria-label={t("list.tableLabel")}
-            className="w-full overflow-x-auto border border-border bg-card focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
+            className="relative w-full overflow-x-auto border border-border bg-card focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
             role="region"
             // The region scrolls sideways: keyboard users reach it by Tab.
             tabIndex={0}
@@ -94,9 +94,6 @@ export function ListTable({
                                             active && "text-foreground"
                                         )}
                                         onClick={() => onSort(column)}
-                                        title={t("list.sortBy", {
-                                            column: t(`list.columns.${column}`),
-                                        })}
                                         type="button"
                                     >
                                         {t(`list.columns.${column}`)}

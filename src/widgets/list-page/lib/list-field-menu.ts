@@ -1,11 +1,11 @@
 import type { ListCondition } from "@/features/list";
 
 /** A group of the "Add condition" menu. */
-export type ListFieldGroup =
+type ListFieldGroup =
     "dates" | "git" | "people" | "planning" | "where" | "work";
 
 /** One entry of the "Add condition" menu and the condition it starts. */
-export type ListFieldMenuEntry = {
+type ListFieldMenuEntry = {
     group: ListFieldGroup;
     /** Key under `list.fields`. */
     labelKey: string;

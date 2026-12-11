@@ -132,11 +132,10 @@ export function ListPage({ projectId, search }: ListPageProperties) {
 
     const toggleColumn = (column: ListColumn) => {
         const shown = query.columns.includes(column);
+        // A column added goes last: the ones already shown keep their place.
         const columns = shown
             ? query.columns.filter((item) => item !== column)
-            : LIST_COLUMNS.filter(
-                  (item) => item === column || query.columns.includes(item)
-              );
+            : [...query.columns, column];
         setQuery({ ...query, columns });
     };
 
