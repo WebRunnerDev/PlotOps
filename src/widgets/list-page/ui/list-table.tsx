@@ -1,6 +1,11 @@
-import type { ReactNode } from "react";
-
 import { ArrowDown, ArrowUp, ArrowUpDown, Calendar } from "lucide-react";
+import {
+    type ReactNode,
+    type RefObject,
+    useEffect,
+    useRef,
+    useState,
+} from "react";
 import { useTranslation } from "react-i18next";
 
 import type { ProjectLabel } from "@/features/labels";
@@ -11,6 +16,7 @@ import {
     formatDeadline,
     isDeadlineOverdue,
     PRIORITY_DOT_CLASS,
+    useTaskDrawerPreferencesStore,
 } from "@/features/tasks";
 import { EpicColorDot, TaskTypeIcon } from "@/features/tasks/ui";
 import { appLocale } from "@/shared/lib/app-locale";
@@ -57,95 +63,138 @@ export function ListTable({
     tasks,
 }: ListTableProperties) {
     const { t } = useTranslation("board");
+    const drawerSide = useTaskDrawerPreferencesStore(
+        (state) => state.drawerSide
+    );
+    const regionReference = useRef<HTMLDivElement>(null);
+    const bodyReference = useRef<HTMLTableSectionElement>(null);
+    const moreRight = useMoreContentRight(regionReference);
+
+    // The bottom drawer covers the lower part of the page: bring the opened
+    // row up under the top bar so it stays in sight above the drawer.
+    useEffect(() => {
+        if (!openTaskId || drawerSide !== "bottom") return;
+        const frame = globalThis.requestAnimationFrame(() => {
+            const row = bodyReference.current?.querySelector<HTMLElement>(
+                `[data-task-id="${CSS.escape(openTaskId)}"]`
+            );
+            const reduceMotion = globalThis.matchMedia(
+                "(prefers-reduced-motion: reduce)"
+            ).matches;
+            row?.scrollIntoView({
+                behavior: reduceMotion ? "auto" : "smooth",
+                block: "start",
+            });
+        });
+        return () => globalThis.cancelAnimationFrame(frame);
+    }, [drawerSide, openTaskId]);
 
     return (
-        <div
-            aria-label={t("list.tableLabel")}
-            className="relative w-full overflow-x-auto border border-border bg-card focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
-            role="region"
-            // The region scrolls sideways: keyboard users reach it by Tab.
-            tabIndex={0}
-        >
-            <table className="w-full border-collapse text-ui">
-                <thead>
-                    <tr className="border-b border-border">
-                        {columns.map((column) => {
-                            const active = sort.field === column;
-                            const ariaSort = active
-                                ? sort.direction === "asc"
-                                    ? "ascending"
-                                    : "descending"
-                                : undefined;
-                            const SortIcon = active
-                                ? sort.direction === "asc"
-                                    ? ArrowUp
-                                    : ArrowDown
-                                : ArrowUpDown;
-                            return (
-                                <th
-                                    aria-sort={ariaSort}
-                                    className={cn(
-                                        "px-3 py-0 text-left font-normal whitespace-nowrap",
-                                        COLUMN_CLASS[column]
-                                    )}
-                                    key={column}
-                                    scope="col"
-                                >
-                                    <button
+        <div className="relative">
+            <div
+                aria-label={t("list.tableLabel")}
+                className="relative w-full overflow-x-auto border border-border bg-card focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
+                ref={regionReference}
+                role="region"
+                // The region scrolls sideways: keyboard users reach it by Tab.
+                tabIndex={0}
+            >
+                <table className="w-full border-collapse text-ui">
+                    <thead>
+                        <tr className="border-b border-border">
+                            {columns.map((column) => {
+                                const active = sort.field === column;
+                                const ariaSort = active
+                                    ? sort.direction === "asc"
+                                        ? "ascending"
+                                        : "descending"
+                                    : undefined;
+                                const SortIcon = active
+                                    ? sort.direction === "asc"
+                                        ? ArrowUp
+                                        : ArrowDown
+                                    : ArrowUpDown;
+                                return (
+                                    <th
+                                        aria-sort={ariaSort}
                                         className={cn(
-                                            "-mx-1.5 inline-flex h-9 cursor-pointer items-center gap-1 px-1.5 text-meta font-medium tracking-[0.06em] text-muted-foreground uppercase outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50",
-                                            active && "text-foreground"
+                                            "px-3 py-0 text-left font-normal whitespace-nowrap",
+                                            COLUMN_CLASS[column]
                                         )}
-                                        onClick={() => onSort(column)}
-                                        type="button"
+                                        key={column}
+                                        scope="col"
                                     >
-                                        {t(`list.columns.${column}`)}
-                                        <SortIcon
-                                            aria-hidden
+                                        <button
                                             className={cn(
-                                                "size-3.5",
-                                                !active && "opacity-40"
+                                                "-mx-1.5 inline-flex h-9 cursor-pointer items-center gap-1 px-1.5 text-meta font-medium tracking-[0.06em] text-muted-foreground uppercase outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50",
+                                                active && "text-foreground"
                                             )}
-                                        />
-                                    </button>
-                                </th>
+                                            onClick={() => onSort(column)}
+                                            type="button"
+                                        >
+                                            {t(`list.columns.${column}`)}
+                                            <SortIcon
+                                                aria-hidden
+                                                className={cn(
+                                                    "size-3.5",
+                                                    !active && "opacity-40"
+                                                )}
+                                            />
+                                        </button>
+                                    </th>
+                                );
+                            })}
+                        </tr>
+                    </thead>
+                    <tbody ref={bodyReference}>
+                        {tasks.map((task) => {
+                            const open = task.id === openTaskId;
+                            return (
+                                <tr
+                                    aria-current={open ? "true" : undefined}
+                                    className={cn(
+                                        "scroll-mt-28 cursor-pointer border-b border-border last:border-b-0",
+                                        // Open: a stronger fill than hover and a
+                                        // primary bar on the leading edge.
+                                        open
+                                            ? "bg-primary/15"
+                                            : "hover:bg-primary/8"
+                                    )}
+                                    data-task-id={task.id}
+                                    key={task.id}
+                                    onClick={() => onOpenTask(task)}
+                                >
+                                    {columns.map((column) => (
+                                        <td
+                                            className={cn(
+                                                "px-3 py-2 align-middle",
+                                                COLUMN_CLASS[column],
+                                                open &&
+                                                    "first:shadow-[inset_3px_0_0_0_var(--primary)]"
+                                            )}
+                                            key={column}
+                                        >
+                                            <ListCell
+                                                column={column}
+                                                labelsById={labelsById}
+                                                onOpenTask={onOpenTask}
+                                                task={task}
+                                            />
+                                        </td>
+                                    ))}
+                                </tr>
                             );
                         })}
-                    </tr>
-                </thead>
-                <tbody>
-                    {tasks.map((task) => (
-                        <tr
-                            aria-current={
-                                task.id === openTaskId ? "true" : undefined
-                            }
-                            className={cn(
-                                "cursor-pointer border-b border-border last:border-b-0 hover:bg-primary/8",
-                                task.id === openTaskId && "bg-primary/10"
-                            )}
-                            key={task.id}
-                            onClick={() => onOpenTask(task)}
-                        >
-                            {columns.map((column) => (
-                                <td
-                                    className={cn(
-                                        "px-3 py-2 align-middle",
-                                        COLUMN_CLASS[column]
-                                    )}
-                                    key={column}
-                                >
-                                    <ListCell
-                                        column={column}
-                                        labelsById={labelsById}
-                                        onOpenTask={onOpenTask}
-                                        task={task}
-                                    />
-                                </td>
-                            ))}
-                        </tr>
-                    ))}
-                </tbody>
-            </table>
+                    </tbody>
+                </table>
+            </div>
+            {moreRight ? (
+                // More columns lie to the right: fade the edge.
+                <div
+                    aria-hidden
+                    className="pointer-events-none absolute inset-y-px right-px w-10 bg-linear-to-l from-card to-transparent"
+                />
+            ) : undefined}
         </div>
     );
 }
@@ -363,4 +412,34 @@ function ListCell({
             );
         }
     }
+}
+
+/**
+ * Whether a sideways-scrolling region has content past its right edge; it
+ * follows scrolling and any resize of the region or of what it holds.
+ */
+function useMoreContentRight(
+    regionReference: RefObject<HTMLDivElement | null>
+): boolean {
+    const [moreRight, setMoreRight] = useState(false);
+    useEffect(() => {
+        const region = regionReference.current;
+        if (!region) return;
+        const update = () => {
+            setMoreRight(
+                region.scrollLeft + region.clientWidth < region.scrollWidth - 1
+            );
+        };
+        update();
+        region.addEventListener("scroll", update, { passive: true });
+        const observer = new ResizeObserver(update);
+        observer.observe(region);
+        if (region.firstElementChild)
+            observer.observe(region.firstElementChild);
+        return () => {
+            region.removeEventListener("scroll", update);
+            observer.disconnect();
+        };
+    }, [regionReference]);
+    return moreRight;
 }

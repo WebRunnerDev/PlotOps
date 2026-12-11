@@ -147,6 +147,10 @@ export function ListPage({ projectId, search }: ListPageProperties) {
     const reset = () => {
         setQuery({ ...DEFAULT_LIST_QUERY, columns: query.columns });
     };
+    const searchText = query.text.trim();
+    const clearText = () => {
+        setQuery({ ...query, text: "" });
+    };
 
     if (access.isSettled && (access.isError || !access.canView)) {
         return (
@@ -188,18 +192,32 @@ export function ListPage({ projectId, search }: ListPageProperties) {
 
             <div className="flex flex-col gap-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                    <p
-                        aria-live="polite"
-                        className="font-mono text-meta text-muted-foreground tabular-nums"
-                    >
-                        {firstLoad
-                            ? t("list.loading")
-                            : updating
-                              ? t("list.updating")
-                              : results.data
-                                ? t("list.count", { count: total })
-                                : ""}
-                    </p>
+                    <div className="flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-1">
+                        <p
+                            aria-live="polite"
+                            className="font-mono text-meta text-muted-foreground tabular-nums"
+                        >
+                            {firstLoad
+                                ? t("list.loading")
+                                : updating
+                                  ? t("list.updating")
+                                  : results.data
+                                    ? t("list.count", { count: total })
+                                    : ""}
+                        </p>
+                        {/* No header shows the sort when its column is hidden. */}
+                        {query.columns.includes(
+                            query.sort.field
+                        ) ? undefined : (
+                            <p className="text-meta text-muted-foreground">
+                                {t(`list.sortedBy.${query.sort.direction}`, {
+                                    column: t(
+                                        `list.columns.${query.sort.field}`
+                                    ),
+                                })}
+                            </p>
+                        )}
+                    </div>
                     <DropdownMenu>
                         <DropdownMenuTrigger
                             render={
@@ -248,20 +266,39 @@ export function ListPage({ projectId, search }: ListPageProperties) {
                             <EmptyMedia variant="icon">
                                 <SearchX />
                             </EmptyMedia>
-                            <EmptyTitle>{t("list.empty.title")}</EmptyTitle>
+                            <EmptyTitle>
+                                {searchText
+                                    ? t("list.empty.textTitle", {
+                                          text: searchText,
+                                      })
+                                    : t("list.empty.title")}
+                            </EmptyTitle>
                             <EmptyDescription>
-                                {t("list.empty.description")}
+                                {searchText
+                                    ? t("list.empty.textDescription")
+                                    : t("list.empty.description")}
                             </EmptyDescription>
                         </EmptyHeader>
-                        {canReset ? (
-                            <EmptyContent>
-                                <Button
-                                    onClick={reset}
-                                    type="button"
-                                    variant="outline"
-                                >
-                                    {t("list.reset")}
-                                </Button>
+                        {searchText || canReset ? (
+                            <EmptyContent className="flex-row flex-wrap justify-center">
+                                {searchText ? (
+                                    <Button
+                                        onClick={clearText}
+                                        type="button"
+                                        variant="outline"
+                                    >
+                                        {t("list.clearText")}
+                                    </Button>
+                                ) : undefined}
+                                {canReset ? (
+                                    <Button
+                                        onClick={reset}
+                                        type="button"
+                                        variant="outline"
+                                    >
+                                        {t("list.reset")}
+                                    </Button>
+                                ) : undefined}
                             </EmptyContent>
                         ) : undefined}
                     </Empty>
