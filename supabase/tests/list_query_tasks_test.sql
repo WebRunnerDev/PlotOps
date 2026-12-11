@@ -2,10 +2,12 @@
 -- the archive and Epic defaults, column match by name across Boards, text
 -- search with Russian word forms, sort, paging and total count, and who may
 -- read. The caller is a Viewer throughout: the List is visible to every Role.
+-- STORY-333: text search in Comments when asked, and the snippet that shows
+-- why a Comment matched.
 begin;
 create extension if not exists pgtap with schema extensions;
 
-select plan(50);
+select plan(61);
 
 select set_config('test.owner', 'f3270000-0000-0000-0000-000000000001', true);
 select set_config('test.viewer', 'f3270000-0000-0000-0000-000000000002', true);
@@ -252,6 +254,42 @@ values
   (current_setting('test.eta')::uuid, current_setting('test.field')::uuid, 'Click the red button'),
   (current_setting('test.gamma')::uuid, current_setting('test.field')::uuid, 'Red herring');
 
+-- Comments. Gamma: a root Comment with entities. Delta: an older root and a
+-- newer reply, both naming the invoice. Alpha: a Comment naming Eta's key.
+-- Beta: a long Comment, cut around its hit.
+insert into public.task_comments (id, task_id, project_id, author_id, parent_id, body, created_at)
+values
+  (
+    'f3270000-0000-0000-0000-000000000201', current_setting('test.gamma')::uuid,
+    current_setting('test.project')::uuid, current_setting('test.owner')::uuid, null,
+    '<p>Релиз ждёт &amp; подписи <strong>юриста</strong></p>', '2026-11-11T10:00:00Z'
+  ),
+  (
+    'f3270000-0000-0000-0000-000000000202', current_setting('test.delta')::uuid,
+    current_setting('test.project')::uuid, current_setting('test.owner')::uuid, null,
+    '<p>First invoice draft</p>', '2026-11-16T10:00:00Z'
+  ),
+  (
+    'f3270000-0000-0000-0000-000000000204', current_setting('test.beta')::uuid,
+    current_setting('test.project')::uuid, current_setting('test.owner')::uuid, null,
+    '<p>' || repeat('lorem ', 20) || 'ledger ' || repeat('ipsum ', 40) || '</p>', '2026-11-06T10:00:00Z'
+  );
+
+insert into public.task_comments (id, task_id, project_id, author_id, parent_id, body, created_at)
+values
+  (
+    'f3270000-0000-0000-0000-000000000203', current_setting('test.delta')::uuid,
+    current_setting('test.project')::uuid, current_setting('test.owner')::uuid,
+    'f3270000-0000-0000-0000-000000000202',
+    '<p>The invoice is paid</p>', '2026-11-17T10:00:00Z'
+  ),
+  (
+    'f3270000-0000-0000-0000-000000000205', current_setting('test.alpha')::uuid,
+    current_setting('test.project')::uuid, current_setting('test.owner')::uuid, null,
+    (select '<p>Blocked on ' || t.task_key || '</p>' from public.tasks as t where t.id = current_setting('test.eta')::uuid),
+    '2026-11-02T10:00:00Z'
+  );
+
 -- Alpha was edited on 5 December: its Activity, not its creation, is "updated".
 insert into public.activity_log (project_id, task_id, action, metadata, created_at)
 values (
@@ -280,7 +318,8 @@ $$;
 -- Titles of the Tasks the List finds for these conditions (and text), A→Z.
 create or replace function pg_temp.titles_found(
   p_conditions jsonb,
-  p_text text default null
+  p_text text default null,
+  p_search_comments boolean default false
 )
 returns text[]
 language sql
@@ -294,7 +333,34 @@ as $$
     false,
     '2026-12-10'::date,
     200,
-    0
+    0,
+    p_search_comments
+  ) as r;
+$$;
+
+-- "Title: snippet" of each Task a text search finds (Comments too when
+-- asked), A→Z; "Title: -" for a row without a snippet.
+create or replace function pg_temp.snippets_found(
+  p_text text,
+  p_search_comments boolean
+)
+returns text[]
+language sql
+as $$
+  select coalesce(
+    array_agg(r.title || ': ' || coalesce(r.comment_snippet, '-') order by r.title),
+    '{}'::text[]
+  )
+  from public.list_query_tasks(
+    current_setting('test.project')::uuid,
+    '[]'::jsonb,
+    p_text,
+    'title',
+    false,
+    '2026-12-10'::date,
+    200,
+    0,
+    p_search_comments
   ) as r;
 $$;
 
@@ -595,6 +661,64 @@ select is(
 );
 
 -- ---------------------------------------------------------------------------
+-- Text in Comments
+-- ---------------------------------------------------------------------------
+
+select is(
+  pg_temp.titles_found('[]', 'юриста'),
+  '{}'::text[],
+  'text alone does not look in Comments'
+);
+
+select is(
+  pg_temp.snippets_found('юриста', true),
+  array['Gamma release notes: Релиз ждёт & подписи юриста'],
+  'text in Comments finds the Task and shows the Comment as text, tags cut and entities decoded'
+);
+
+select is(
+  pg_temp.titles_found('[]', 'юристу', true),
+  array['Gamma release notes'],
+  'text in Comments finds another Russian word form'
+);
+
+select is(
+  pg_temp.snippets_found('invoice', true),
+  array['Delta second board: The invoice is paid'],
+  'text in Comments searches replies and shows the newest matching Comment'
+);
+
+select is(
+  pg_temp.snippets_found('ledger', true),
+  array['Beta payments: …lorem lorem lorem lorem lorem lorem ledger ipsum ipsum ipsum ipsum ipsum ipsum ipsum ipsum ipsum ipsum ipsum ipsum ipsum ipsum ipsum ipsum ipsum ipsum ipsum…'],
+  'a long Comment shows a window around the hit, cut at words, with … where text was cut'
+);
+
+select is(
+  pg_temp.titles_found('[]', (select t.task_key from public.tasks as t where t.id = current_setting('test.eta')::uuid), true),
+  array['Alpha checkout', 'Epsilon subtask', 'Eta open review'],
+  'text shaped like a key, in Comments too, adds the Task whose Comment contains it'
+);
+
+select is(
+  pg_temp.snippets_found('gamma', true),
+  array['Gamma release notes: -'],
+  'a Task found by its title alone has no snippet'
+);
+
+select is(
+  pg_temp.titles_found('[{"field": "done", "op": "isNot"}]', 'юриста', true),
+  '{}'::text[],
+  'text in Comments and conditions are joined by AND'
+);
+
+select is(
+  pg_temp.titles_found('[]', null, true),
+  array['Alpha checkout', 'Beta payments', 'Delta second board', 'Epsilon subtask', 'Eta open review', 'Gamma release notes'],
+  'searching Comments with no text filters nothing'
+);
+
+-- ---------------------------------------------------------------------------
 -- Sort, paging, total
 -- ---------------------------------------------------------------------------
 
@@ -665,15 +789,30 @@ select is(
   'a user outside the Team gets no Tasks'
 );
 
+select is(
+  pg_temp.titles_found('[]', 'юриста', true),
+  '{}'::text[],
+  'a user outside the Team finds no Task by a Comment'
+);
+
 reset role;
 
 select ok(
   not has_function_privilege(
     'anon',
-    'public.list_query_tasks(uuid, jsonb, text, text, boolean, date, integer, integer)',
+    'public.list_query_tasks(uuid, jsonb, text, text, boolean, date, integer, integer, boolean)',
     'execute'
   ),
   'anon cannot call list_query_tasks'
+);
+
+select ok(
+  not (
+    select p.prosecdef
+    from pg_proc as p
+    where p.oid = 'public.list_query_tasks(uuid, jsonb, text, text, boolean, date, integer, integer, boolean)'::regprocedure
+  ),
+  'list_query_tasks runs as the caller, so the caller''s RLS decides which Comments it reads'
 );
 
 select * from finish();
