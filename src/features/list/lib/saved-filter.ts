@@ -120,12 +120,13 @@ export function savedFilterPermissions(
     };
 }
 
-/** By name, as the picker lists them. */
+/** By name, numbers in names by value («Sprint 2» before «Sprint 10»). */
 export function sortSavedFilters(filters: SavedFilter[]): SavedFilter[] {
     return filters.toSorted(
         (left, right) =>
-            left.name.localeCompare(right.name) ||
-            left.id.localeCompare(right.id)
+            left.name.localeCompare(right.name, undefined, {
+                numeric: true,
+            }) || left.id.localeCompare(right.id)
     );
 }
 

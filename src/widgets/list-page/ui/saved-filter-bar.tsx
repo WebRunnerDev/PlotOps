@@ -79,10 +79,7 @@ export function SavedFilterBar({
                         key={filter.id}
                         onClick={() => onOpen(filter)}
                     >
-                        <span
-                            className="min-w-0 flex-1 truncate"
-                            title={filter.name}
-                        >
+                        <span className="line-clamp-2 min-w-0 flex-1 break-words">
                             {filter.name}
                         </span>
                         {filter.id === current?.id ? (
@@ -138,7 +135,7 @@ export function SavedFilterBar({
                             </DropdownMenuItem>
                         </>
                     ) : filters?.length === 0 ? (
-                        <p className="px-2 py-1.5 text-meta text-muted-foreground">
+                        <p className="px-2 py-1.5 text-ui text-muted-foreground">
                             {t("list.savedFilters.empty")}
                         </p>
                     ) : (

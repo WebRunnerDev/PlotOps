@@ -101,7 +101,9 @@ export function ListConditionChip({
                     aria-hidden
                     className="shrink-0 rounded-sm bg-destructive/10 px-1 text-[0.7rem] font-medium text-destructive"
                 >
-                    {t("list.removed.mark")}
+                    {gone.whole
+                        ? t("list.removed.mark")
+                        : t("list.removed.partialMark")}
                 </span>
             ) : undefined}
         </>

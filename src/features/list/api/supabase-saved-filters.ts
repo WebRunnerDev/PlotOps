@@ -2,7 +2,10 @@ import type { SavedFiltersProvider } from "@/features/list/api/saved-filters-pro
 import type { ListSearch } from "@/features/list/lib/list-query";
 import type { Database } from "@/shared/api/database.types";
 
-import { type SavedFilter } from "@/features/list/lib/saved-filter";
+import {
+    type SavedFilter,
+    sortSavedFilters,
+} from "@/features/list/lib/saved-filter";
 import { supabase } from "@/shared/api/supabase";
 
 type SavedFilterRow = Database["public"]["Tables"]["saved_filters"]["Row"];
@@ -46,11 +49,9 @@ export const supabaseSavedFiltersProvider: SavedFiltersProvider = {
         const { data, error } = await supabase
             .from("saved_filters")
             .select(COLUMNS)
-            .eq("project_id", projectId)
-            .order("name")
-            .order("id");
+            .eq("project_id", projectId);
         if (error) throw error;
-        return data.map((row) => mapSavedFilter(row));
+        return sortSavedFilters(data.map((row) => mapSavedFilter(row)));
     },
 
     async updateSavedFilter(filterId, patch) {

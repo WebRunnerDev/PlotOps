@@ -165,12 +165,12 @@ export function SavedFilterDialog({
                         />
                         {canChangeVisibility ? (
                             canShare ? undefined : (
-                                <p className="text-meta text-muted-foreground">
+                                <p className="text-ui text-muted-foreground">
                                     {t("list.savedFilters.dialog.teamRole")}
                                 </p>
                             )
                         ) : (
-                            <p className="text-meta text-muted-foreground">
+                            <p className="text-ui text-muted-foreground">
                                 {t("list.savedFilters.dialog.authorOnly")}
                             </p>
                         )}
@@ -239,10 +239,7 @@ function VisibilityOption({
                 >
                     {label}
                 </Label>
-                <p
-                    className="text-meta text-muted-foreground"
-                    id={`${id}-hint`}
-                >
+                <p className="text-ui text-muted-foreground" id={`${id}-hint`}>
                     {description}
                 </p>
             </div>

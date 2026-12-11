@@ -383,6 +383,7 @@ export function ListPage({ projectId, search }: ListPageProperties) {
                         <AlertDescription className="flex flex-wrap items-center justify-between gap-2">
                             {t("list.savedFilters.notFound")}
                             <Button
+                                className="text-foreground"
                                 onClick={() => openFilter()}
                                 size="sm"
                                 type="button"
@@ -402,6 +403,7 @@ export function ListPage({ projectId, search }: ListPageProperties) {
                             {t("list.removed.warning")}
                             {permissions.canEdit ? (
                                 <Button
+                                    className="text-foreground"
                                     disabled={saved.update.isPending}
                                     onClick={() => {
                                         void saveOverFilter();

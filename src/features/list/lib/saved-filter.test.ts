@@ -7,6 +7,7 @@ import {
     savedFilterErrorKind,
     savedFilterPermissions,
     type SavedFilterViewer,
+    sortSavedFilters,
     toListPageSearch,
     toStoredListSearch,
 } from "./saved-filter";
@@ -30,6 +31,10 @@ const FILTER: SavedFilter = {
     updatedAt: "2026-12-11T10:00:00.000Z",
     visibility: "team",
 };
+
+function named(name: string): SavedFilter {
+    return { ...FILTER, id: name, name };
+}
 
 describe("toStoredListSearch", () => {
     it("writes conditions, sort and columns even when they are the List's default", () => {
@@ -171,5 +176,17 @@ describe("savedFilterErrorKind", () => {
         ["another P0001", { code: "P0001", hint: "other" }, "other"],
     ])("reads %s", (_, error, kind) => {
         expect(savedFilterErrorKind(error)).toBe(kind);
+    });
+});
+
+describe("sortSavedFilters", () => {
+    it("lists names by the value of their numbers", () => {
+        expect(
+            sortSavedFilters([
+                named("Sprint 11"),
+                named("Sprint 3"),
+                named("Backlog"),
+            ]).map((filter) => filter.name)
+        ).toEqual(["Backlog", "Sprint 3", "Sprint 11"]);
     });
 });

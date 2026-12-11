@@ -1713,6 +1713,7 @@
         "archived": "Archived",
         "removed": {
             "mark": "deleted",
+            "partialMark": "some deleted",
             "conditionLabel": "{{name}}: deleted, not applied",
             "valuesLabel": "{{name}}: some values are deleted and not applied",
             "warningTitle": "Some conditions are not applied",
