@@ -591,7 +591,7 @@
             "description": "Boards, Tasks, Sprints, Labels, Custom fields, Repositories and Git links move with the Project. Task keys stay the same.",
             "loading": "Loading your Teams",
             "loadFailed": "Could not load your Teams.",
-            "retry": "Retry",
+            "membersLoadFailed": "Could not load the Members of this Team.",
             "empty": "A Project moves only to a Team you own or are an Admin of, and you have no other such Team.",
             "targetLabel": "Team",
             "targetPlaceholder": "Choose a Team",

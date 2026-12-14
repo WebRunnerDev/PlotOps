@@ -30,6 +30,50 @@ describe("ProjectMoveSettings gating seam (TASK-341)", () => {
         expect(ui).toMatch(/if \(!canMove\)\s*\{\s*return null;/);
     });
 
+    // query-load-view.ts: the targets and the Team members load as one view;
+    // a failed refetch over loaded data keeps it, and nothing names people
+    // as "Unknown user" while the members are not in.
+    it.each([
+        ["targets", /\btargets: toQueryLoad\(targets\),/],
+        ["members", /\bmembers: toQueryLoad\(members\),/],
+    ])("feeds the %s query to the load view", (_, wiring) => {
+        const ui = read("src/features/projects/ui/project-move-settings.tsx");
+
+        expect(ui).toMatch(/const load = resolveQueryLoadView\(\{/);
+        expect(ui).toMatch(wiring);
+    });
+
+    it("branches on the load view, not on a query's own flags", () => {
+        const ui = read("src/features/projects/ui/project-move-settings.tsx");
+
+        expect(ui).not.toMatch(
+            /\b(?:targets|members)\.(?:isPending|isLoading|isError)\b/
+        );
+        expect(ui).not.toMatch(/members\.data \?\? \[\]/);
+        expect(ui).toMatch(/load\.kind === "loading"/);
+        expect(ui).toMatch(/load\.kind === "error"/);
+    });
+
+    it("refetches each failed query from Retry", () => {
+        const ui = read("src/features/projects/ui/project-move-settings.tsx");
+
+        expect(ui).toMatch(
+            /if \(load\.failed\.includes\("targets"\)\)\s*void targets\.refetch\(\);/
+        );
+        expect(ui).toMatch(
+            /if \(load\.failed\.includes\("members"\)\)\s*void members\.refetch\(\);/
+        );
+    });
+
+    it("announces loading as a status with text", () => {
+        const ui = read("src/features/projects/ui/project-move-settings.tsx");
+
+        expect(ui).toMatch(
+            /role="status"[^>]*>\s*<span className="sr-only">\s*\{t\("settings\.move\.loading"\)\}/
+        );
+        expect(ui).not.toMatch(/aria-busy/);
+    });
+
     it("keeps the button off while the chosen Team refuses the move", () => {
         const ui = read("src/features/projects/ui/project-move-settings.tsx");
 

@@ -20,6 +20,10 @@ import {
     useProjectMoveTargets,
 } from "@/features/projects/model/use-move-project";
 import { useTeamMembers } from "@/features/teams";
+import {
+    resolveQueryLoadView,
+    toQueryLoad,
+} from "@/shared/lib/query-load-view";
 import { Alert, AlertDescription } from "@/shared/shadcn/ui/alert";
 import { Button } from "@/shared/shadcn/ui/button";
 import { Label } from "@/shared/shadcn/ui/label";
@@ -67,18 +71,25 @@ export function ProjectMoveSettings({
         [selectedId, targets.data]
     );
     const block = selected ? projectMoveBlock(selected) : null;
+    // The confirm names the people who lose access: the Team members load
+    // with the targets, and the move waits for both.
+    const load = resolveQueryLoadView({
+        members: toQueryLoad(members),
+        targets: toQueryLoad(targets),
+    });
 
     if (!canMove) {
         return null;
     }
 
-    const leaving = selected
-        ? leavingPeopleNames(
-              selected.leavingUserIds,
-              members.data ?? [],
-              t("settings.move.unknownPerson")
-          )
-        : [];
+    const leaving =
+        selected && members.data
+            ? leavingPeopleNames(
+                  selected.leavingUserIds,
+                  members.data,
+                  t("settings.move.unknownPerson")
+              )
+            : [];
 
     const handleConfirm = async () => {
         if (!selected) return;
@@ -101,7 +112,7 @@ export function ProjectMoveSettings({
     return (
         <section
             aria-labelledby="project-settings-move-heading"
-            className="motion-reveal border border-border bg-card/60 p-5 backdrop-blur-sm [animation-delay:240ms] sm:p-6"
+            className="motion-reveal border border-border bg-card/60 p-5 backdrop-blur-sm [animation-delay:320ms] sm:p-6"
         >
             <div className="flex min-w-0 flex-col gap-2">
                 <div className="flex min-w-0 items-center gap-2.5">
@@ -119,30 +130,40 @@ export function ProjectMoveSettings({
             </div>
 
             <div className="mt-5">
-                {targets.isPending ? (
-                    <div
-                        aria-busy="true"
-                        aria-label={t("settings.move.loading")}
-                        className="flex flex-col gap-2"
-                    >
+                {load.kind === "loading" ? (
+                    <div className="flex flex-col gap-2" role="status">
+                        <span className="sr-only">
+                            {t("settings.move.loading")}
+                        </span>
                         <Skeleton className="h-4 w-16" />
                         <Skeleton className="h-8 w-full sm:w-72" />
                     </div>
-                ) : targets.isError ? (
+                ) : load.kind === "error" ? (
                     <Alert variant="destructive">
                         <AlertDescription className="flex flex-wrap items-center gap-2">
-                            <span>{t("settings.move.loadFailed")}</span>
+                            {load.failed.map((name) => (
+                                <span key={name}>
+                                    {name === "targets"
+                                        ? t("settings.move.loadFailed")
+                                        : t("settings.move.membersLoadFailed")}
+                                </span>
+                            ))}
                             <Button
-                                onClick={() => void targets.refetch()}
+                                onClick={() => {
+                                    if (load.failed.includes("targets"))
+                                        void targets.refetch();
+                                    if (load.failed.includes("members"))
+                                        void members.refetch();
+                                }}
                                 size="sm"
                                 type="button"
                                 variant="outline"
                             >
-                                {t("settings.move.retry")}
+                                {tCommon("actions.retry")}
                             </Button>
                         </AlertDescription>
                     </Alert>
-                ) : targets.data.length === 0 ? (
+                ) : !targets.data || targets.data.length === 0 ? (
                     <p className="max-w-prose text-ui text-muted-foreground">
                         {t("settings.move.empty")}
                     </p>
@@ -176,11 +197,7 @@ export function ProjectMoveSettings({
                                         {(value) =>
                                             typeof value === "string" ? (
                                                 <span className="truncate">
-                                                    {targets.data.find(
-                                                        (team) =>
-                                                            team.teamId ===
-                                                            value
-                                                    )?.teamName ?? null}
+                                                    {selected?.teamName ?? null}
                                                 </span>
                                             ) : null
                                         }
