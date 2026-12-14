@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import {
     leavingPeopleNames,
+    movedProjectSlug,
     projectMoveBlock,
     projectMoveRefusal,
     type ProjectMoveTarget,
@@ -10,6 +11,7 @@ import {
 function target(partial: Partial<ProjectMoveTarget> = {}): ProjectMoveTarget {
     return {
         leavingUserIds: [],
+        newSlug: "web",
         projectCount: 3,
         takenRepositories: [],
         teamId: "team-b",
@@ -95,5 +97,17 @@ describe("leavingPeopleNames", () => {
         expect(
             leavingPeopleNames(["u-nameless", "u-gone"], members, "Unknown")
         ).toEqual(["Unknown", "Unknown"]);
+    });
+});
+
+describe("movedProjectSlug", () => {
+    it("is the suffixed slug when the target Team already uses the Project's", () => {
+        expect(movedProjectSlug("web", target({ newSlug: "web-2" }))).toBe(
+            "web-2"
+        );
+    });
+
+    it("is null when the Project keeps its slug in the target Team", () => {
+        expect(movedProjectSlug("web", target({ newSlug: "web" }))).toBeNull();
     });
 });

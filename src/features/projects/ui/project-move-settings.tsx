@@ -7,6 +7,7 @@ import type { Project } from "@/features/projects/model/types";
 
 import {
     leavingPeopleNames,
+    movedProjectSlug,
     type ProjectMoveBlock,
     projectMoveBlock,
     projectMoveRefusal,
@@ -232,14 +233,7 @@ export function ProjectMoveSettings({
                 confirmVariant={leaving.length > 0 ? "destructive" : "default"}
                 description={
                     selected
-                        ? leaving.length > 0
-                            ? t("settings.move.confirmPeopleLeave", {
-                                  names: namesList(leaving, t),
-                                  team: selected.teamName,
-                              })
-                            : t("settings.move.confirmEveryoneStays", {
-                                  team: selected.teamName,
-                              })
+                        ? confirmDescription(project.slug, selected, leaving, t)
                         : ""
                 }
                 onCancel={() => setConfirming(false)}
@@ -269,6 +263,35 @@ function blockMessage(
               repositories: block.repositories.join(", "),
               team: target.teamName,
           });
+}
+
+/**
+ * The confirm text: who loses access (or that nobody does), then the new
+ * address when the target Team already uses the Project's slug.
+ */
+function confirmDescription(
+    slug: string,
+    target: ProjectMoveTarget,
+    leaving: readonly string[],
+    t: Translate
+): string {
+    const people =
+        leaving.length > 0
+            ? t("settings.move.confirmPeopleLeave", {
+                  names: namesList(leaving, t),
+                  team: target.teamName,
+              })
+            : t("settings.move.confirmEveryoneStays", {
+                  team: target.teamName,
+              });
+    const newSlug = movedProjectSlug(slug, target);
+    return newSlug
+        ? `${people} ${t("settings.move.confirmAddressChanges", {
+              newSlug,
+              slug,
+              team: target.teamName,
+          })}`
+        : people;
 }
 
 function namesList(names: readonly string[], t: Translate): string {

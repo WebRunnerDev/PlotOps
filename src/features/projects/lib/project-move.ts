@@ -20,6 +20,8 @@ export type ProjectMoveRefusal = "targetAdminLost" | ProjectMoveBlock["kind"];
 export type ProjectMoveTarget = {
     /** People of the Project's Team who are not in this one. */
     leavingUserIds: string[];
+    /** The slug the Project takes there: its own, or `<slug>-2`, … when taken. */
+    newSlug: string;
     projectCount: number;
     /** GitHub repositories of the Project this Team already links elsewhere. */
     takenRepositories: string[];
@@ -50,6 +52,17 @@ export function leavingPeopleNames(
             return (profile && formatProfileDisplayName(profile)) || fallback;
         })
         .toSorted((a, b) => a.localeCompare(b));
+}
+
+/**
+ * The Project's new slug in `target`, or null when it keeps `slug`. The slug
+ * is the Project's address (`/projects/<slug>`), so a change breaks old links.
+ */
+export function movedProjectSlug(
+    slug: string,
+    target: ProjectMoveTarget
+): null | string {
+    return target.newSlug === slug ? null : target.newSlug;
 }
 
 /** What refuses a move into `target`, or null. A full Team is named first. */

@@ -3,8 +3,8 @@ import type { ProjectMoveTarget } from "@/features/projects/lib/project-move";
 import { supabase } from "@/shared/api/supabase";
 
 /**
- * Teams the Owner may move the Project to, with what would refuse each move
- * and who would lose access (`list_project_move_targets`, TASK-341). Only the
+ * Teams the Owner may move the Project to, with what would refuse each move,
+ * who would lose access and the slug the Project would take (`list_project_move_targets`, TASK-341). Only the
  * Owner of the Project's Team may ask.
  */
 export async function fetchProjectMoveTargets(
@@ -16,6 +16,7 @@ export async function fetchProjectMoveTargets(
     if (error) throw error;
     return (data ?? []).map((row) => ({
         leavingUserIds: row.leaving_user_ids ?? [],
+        newSlug: row.new_slug,
         projectCount: row.project_count,
         takenRepositories: row.taken_repositories ?? [],
         teamId: row.team_id,

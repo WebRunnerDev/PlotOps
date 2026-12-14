@@ -4,7 +4,7 @@ begin;
 create extension if not exists pgtap with schema extensions;
 create extension if not exists pgrowlocks with schema extensions;
 
-select plan(29);
+select plan(31);
 
 -- People
 select set_config('test.owner', 'f3410000-0000-0000-0000-000000000001', true);        -- Owner of A, B, E
@@ -340,6 +340,20 @@ select is(
    where team_id = current_setting('test.team_b')::uuid),
   array[current_setting('test.leaves')::uuid],
   'a target reports the people of the source Team who are not in it'
+);
+
+select is(
+  (select new_slug from public.list_project_move_targets(current_setting('test.project')::uuid)
+   where team_id = current_setting('test.team_b')::uuid),
+  'move-me-2',
+  'a target that already uses the slug reports the suffixed slug the Project would take'
+);
+
+select is(
+  (select new_slug from public.list_project_move_targets(current_setting('test.project')::uuid)
+   where team_id = current_setting('test.team_c')::uuid),
+  'move-me',
+  'a target with the slug free reports the Project''s own slug'
 );
 
 -- ---------------------------------------------------------------------------

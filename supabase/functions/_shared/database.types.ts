@@ -1129,7 +1129,7 @@ isOneToOne: false
                            },
 "list_project_move_targets":
 { Args: { "p_project_id": string }; Returns: {
-              "leaving_user_ids": (string)[],"project_count": number,"taken_repositories": (string)[],"team_id": string,"team_name": string
+              "leaving_user_ids": (string)[],"new_slug": string,"project_count": number,"taken_repositories": (string)[],"team_id": string,"team_name": string
             }[]
                            },
 "list_query_tasks":
@@ -1183,6 +1183,9 @@ isOneToOne: false
                            },
 "project_member_role_of":
 { Args: { "project_uuid": string }; Returns: Database["public"]['Enums']["project_member_role"]
+                           },
+"project_move_free_slug":
+{ Args: { "p_slug": string,"p_team_id": string }; Returns: string
                            },
 "project_move_leaving_people":
 { Args: { "p_source_team_id": string,"p_target_team_id": string }; Returns: (string)[]

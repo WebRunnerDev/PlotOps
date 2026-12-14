@@ -22,6 +22,9 @@
 -- since the list was read).
 -- A slug the target Team already uses is not a refusal: the moved Project
 -- takes the first free `<slug>-2`, `<slug>-3`, … (`projects_team_slug_unique`).
+-- Its address changes with it: old links to `/projects/<slug>/…` may open the
+-- target Team's Project of that slug. The list reports the slug per Team, so
+-- the confirm names the new address.
 --
 -- People who are not in the target Team (not its Owner, no team_members row):
 --   * stay Assignee / Author of the Project's Tasks until the field is changed,
@@ -168,21 +171,54 @@ $$;
 
 revoke all on function public.project_move_leaving_people(uuid, uuid) from public, anon, authenticated;
 
+-- The slug the Project takes in the Team: its own, or the first free
+-- `<slug>-2`, `<slug>-3`, …. Internal: no execute for clients.
+create or replace function public.project_move_free_slug(
+  p_slug text,
+  p_team_id uuid
+)
+returns text
+language plpgsql
+stable
+security definer
+set search_path = ''
+as $$
+declare
+  v_slug text := p_slug;
+  v_suffix integer := 1;
+begin
+  while exists (
+    select 1
+    from public.projects as p
+    where p.team_id = p_team_id
+      and p.slug = v_slug
+  ) loop
+    v_suffix := v_suffix + 1;
+    v_slug := p_slug || '-' || v_suffix;
+  end loop;
+  return v_slug;
+end;
+$$;
+
+revoke all on function public.project_move_free_slug(text, uuid) from public, anon, authenticated;
+
 -- ---------------------------------------------------------------------------
 -- list_project_move_targets
 -- ---------------------------------------------------------------------------
 
 -- Teams the caller may move the Project to: every other Team they own or are
 -- an Admin of (`can_manage_team_members`, the check the move makes). Per Team: its Project count, the Project's GitHub repositories
--- it already links elsewhere, and the people of the Project's Team who are
--- not in it. Only the Owner of the Project's Team may ask.
+-- it already links elsewhere, the people of the Project's Team who are not
+-- in it, and the slug the Project would take there. Only the Owner of the
+-- Project's Team may ask.
 create or replace function public.list_project_move_targets(p_project_id uuid)
 returns table (
   team_id uuid,
   team_name text,
   project_count integer,
   taken_repositories text[],
-  leaving_user_ids uuid[]
+  leaving_user_ids uuid[],
+  new_slug text
 )
 language plpgsql
 stable
@@ -191,8 +227,9 @@ set search_path = ''
 as $$
 declare
   v_source_team uuid;
+  v_slug text;
 begin
-  select p.team_id into v_source_team
+  select p.team_id, p.slug into v_source_team, v_slug
   from public.projects as p
   where p.id = p_project_id;
 
@@ -212,7 +249,8 @@ begin
     t.name,
     (select count(*)::integer from public.projects as p where p.team_id = t.id),
     public.project_move_taken_repositories(p_project_id, t.id),
-    public.project_move_leaving_people(v_source_team, t.id)
+    public.project_move_leaving_people(v_source_team, t.id),
+    public.project_move_free_slug(v_slug, t.id)
   from public.teams as t
   where t.id <> v_source_team
     and public.can_manage_team_members(t.id)
@@ -242,7 +280,6 @@ declare
   v_count integer;
   v_taken text[];
   v_slug text;
-  v_suffix integer := 1;
   v_constraint text;
 begin
   select * into v_project
@@ -292,16 +329,7 @@ begin
       using errcode = 'P0001', hint = 'project_move_repository_taken';
   end if;
 
-  v_slug := v_project.slug;
-  while exists (
-    select 1
-    from public.projects as p
-    where p.team_id = p_target_team_id
-      and p.slug = v_slug
-  ) loop
-    v_suffix := v_suffix + 1;
-    v_slug := v_project.slug || '-' || v_suffix;
-  end loop;
+  v_slug := public.project_move_free_slug(v_project.slug, p_target_team_id);
 
   perform set_config('plotops.moving_project', p_project_id::text, true);
 

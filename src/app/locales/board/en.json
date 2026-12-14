@@ -603,6 +603,7 @@
             "confirmTitle": "Move “{{project}}” to “{{team}}”?",
             "confirmEveryoneStays": "Everyone in this Team is also in “{{team}}”. After the move the Project shows up in “{{team}}” only.",
             "confirmPeopleLeave": "These people are not in “{{team}}” and lose access to the Project: {{names}}. Their Watches and personal Saved filters in this Project are deleted. Tasks they are Assignee or Author of keep them.",
+            "confirmAddressChanges": "“{{team}}” already has a Project at /projects/{{slug}}, so this one moves to /projects/{{newSlug}}. Old links to it and its Tasks may open that other Project.",
             "namesMore": "{{names}} and {{count}} more",
             "unknownPerson": "Unknown user",
             "moved": "Project moved to “{{team}}”",
