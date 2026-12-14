@@ -3,7 +3,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 
-select plan(27);
+select plan(26);
 
 -- People
 select set_config('test.owner', 'f3410000-0000-0000-0000-000000000001', true);        -- Owner of A, B, E
@@ -114,8 +114,11 @@ from public.boards as b
 where b.project_id = current_setting('test.project')::uuid
 limit 1;
 
+-- The auto-watch trigger may already have enrolled the Assignee and Author;
+-- the fixture does not lean on it.
 insert into public.task_watchers (task_id, project_id, user_id)
 values
+  (current_setting('test.task')::uuid, current_setting('test.project')::uuid, current_setting('test.leaves')::uuid),
   (current_setting('test.task')::uuid, current_setting('test.project')::uuid, current_setting('test.stays')::uuid)
 on conflict do nothing;
 
@@ -150,13 +153,15 @@ begin
 end;
 $$;
 
-create or replace function pg_temp.move_sql(p_team text)
+-- A move of the Project named by the setting `p_project` into the Team
+-- named by `p_team`.
+create or replace function pg_temp.move_sql(p_project text, p_team text)
 returns text
 language sql
 as $$
   select format(
     $f$select public.move_project_to_team(%L::uuid, %L::uuid)$f$,
-    current_setting('test.project'), current_setting(p_team)
+    current_setting(p_project), current_setting(p_team)
   );
 $$;
 
@@ -172,15 +177,6 @@ insert into public.saved_filters (id, project_id, author_id, name, visibility, q
 values
   (current_setting('test.filter_stays')::uuid, current_setting('test.project')::uuid, current_setting('test.stays')::uuid, 'Mine', 'personal', '{}'::jsonb);
 
--- The author and Assignee are auto-enrolled; make sure the leaver watches.
-select is(
-  (select count(*)::integer from public.task_watchers
-   where task_id = current_setting('test.task')::uuid
-     and user_id = current_setting('test.leaves')::uuid),
-  1,
-  'fixture: the person who will leave watches the Task'
-);
-
 -- ---------------------------------------------------------------------------
 -- Who may move: the Owner of the source Team, Admin+ of the target
 -- ---------------------------------------------------------------------------
@@ -188,7 +184,7 @@ select is(
 select pg_temp.as_user(current_setting('test.source_admin')::uuid);
 
 select throws_ok(
-  pg_temp.move_sql('test.team_b'),
+  pg_temp.move_sql('test.project', 'test.team_b'),
   '42501',
   'Only the Owner can move a Project',
   'an Admin of the source Team who is Admin of the target cannot move the Project'
@@ -204,7 +200,7 @@ select throws_ok(
 select pg_temp.as_user(current_setting('test.outsider')::uuid);
 
 select throws_ok(
-  pg_temp.move_sql('test.team_b'),
+  pg_temp.move_sql('test.project', 'test.team_b'),
   '42501',
   'Only the Owner can move a Project',
   'a user outside the source Team cannot move the Project'
@@ -213,7 +209,7 @@ select throws_ok(
 select pg_temp.as_user(current_setting('test.owner')::uuid);
 
 select throws_ok(
-  pg_temp.move_sql('test.team_d'),
+  pg_temp.move_sql('test.project', 'test.team_d'),
   '42501',
   'Only Admin+ of the target Team can move a Project into it',
   'the Owner cannot move the Project into a Team where they are a Manager'
@@ -230,7 +226,7 @@ select throws_ok(
 );
 
 select throws_ok(
-  pg_temp.move_sql('test.team_a'),
+  pg_temp.move_sql('test.project', 'test.team_a'),
   '22023',
   'The Project is already in this Team',
   'the Owner cannot move the Project into its own Team'
@@ -251,14 +247,14 @@ select throws_ok(
 -- ---------------------------------------------------------------------------
 
 select throws_ok(
-  pg_temp.move_sql('test.team_e'),
+  pg_temp.move_sql('test.project', 'test.team_e'),
   'P0001',
   'A Team may hold at most 10 Projects',
   'a move into a Team holding 10 Projects is refused'
 );
 
 select throws_ok(
-  pg_temp.move_sql('test.team_f'),
+  pg_temp.move_sql('test.project', 'test.team_f'),
   'P0001',
   'Already linked to another Project of the target Team: acme/web',
   'a move into a Team that links the same GitHub repository is refused'
@@ -303,7 +299,7 @@ select is(
 -- ---------------------------------------------------------------------------
 
 select lives_ok(
-  pg_temp.move_sql('test.team_b'),
+  pg_temp.move_sql('test.project', 'test.team_b'),
   'the Owner of both Teams moves the Project'
 );
 
@@ -384,11 +380,13 @@ select is(
   'a person in the target Team sees the Task under its old key'
 );
 
--- Admin+ of the target is enough: from B (owned) into C (Admin).
+-- Admin+ of the target is enough: the Project, now in B (owned), moves on
+-- into C (Admin).
+select set_config('test.project_in_owned_team', current_setting('test.project'), true);
 select pg_temp.as_user(current_setting('test.owner')::uuid);
 
 select lives_ok(
-  pg_temp.move_sql('test.team_c'),
+  pg_temp.move_sql('test.project_in_owned_team', 'test.team_c'),
   'the Owner moves the Project into a Team where they are an Admin'
 );
 
