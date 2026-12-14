@@ -69,6 +69,7 @@ export function AppShellSeo({ notFound = false }: AppShellSeoProperties) {
                 dashboard: t("seo.dashboard"),
                 home: t("nav.home"),
                 invite: t("seo.invite"),
+                list: t("nav.list"),
                 notFound: t("notFound.title"),
                 notifications: t("nav.notifications"),
                 settings: t("nav.settings"),

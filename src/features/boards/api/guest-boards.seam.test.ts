@@ -45,10 +45,7 @@ describe("guest boards provider happy path", () => {
         expect(board.isDevelopment).toBe(true);
         expect(board.projectId).toBe(projectId);
 
-        const columnsAfterCreate = await provider.fetchBoardColumns(
-            projectId,
-            board.id
-        );
+        const columnsAfterCreate = await provider.fetchBoardColumns(board.id);
         expect(columnsAfterCreate.length).toBeGreaterThan(0);
 
         const columnId = await provider.createBoardColumn(
@@ -59,7 +56,7 @@ describe("guest boards provider happy path", () => {
         expect(columnId).toMatch(/^col_/);
 
         await provider.renameBoardColumn(board.id, columnId, "Waiting");
-        const renamed = await provider.fetchBoardColumns(projectId, board.id);
+        const renamed = await provider.fetchBoardColumns(board.id);
         expect(renamed.find((column) => column.id === columnId)?.name).toBe(
             "Waiting"
         );

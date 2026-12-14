@@ -61,7 +61,10 @@ const TASK_LIST_SELECT =
 const TASK_GIT_LINKS_SELECT =
     "git_links:task_git_links(id, repository_id, branch_name, pr_number, pr_state, pr_url, created_at, repository:project_repositories(github_full_name, github_html_url))";
 
-export const TASK_DETAIL_SELECT = `${TASK_LIST_SELECT}, description, epic_color, sprint_id, ${TASK_GIT_LINKS_SELECT}`;
+/** `sprint` (null = Backlog) names where the Task is, e.g. after create_task. */
+const TASK_SPRINT_SELECT = "sprint:sprints(id, name, state)";
+
+export const TASK_DETAIL_SELECT = `${TASK_LIST_SELECT}, description, epic_color, sprint_id, ${TASK_SPRINT_SELECT}, ${TASK_GIT_LINKS_SELECT}`;
 
 const COMMENT_SELECT =
     "id, task_id, parent_id, body, author_id, created_at, updated_at";
@@ -225,7 +228,10 @@ async function createTask(
                 : requireUuid(arguments_.assignee_id, "assignee_id");
     }
 
-    const sprintId = optionalUuid(arguments_.sprint_id, "sprint_id");
+    const wantsActiveSprint = arguments_.sprint_id === ACTIVE_SPRINT;
+    const sprintId = wantsActiveSprint
+        ? undefined
+        : optionalUuid(arguments_.sprint_id, "sprint_id");
     if (sprintId) options.sprint_id = sprintId;
 
     const epicId = optionalUuid(arguments_.epic_id, "epic_id");
@@ -266,6 +272,11 @@ async function createTask(
     }
     if (arguments_.estimate != undefined) {
         options.estimate = estimateOf(arguments_.estimate);
+    }
+
+    // Last, after every local check: the only read before the RPC.
+    if (wantsActiveSprint) {
+        options.sprint_id = await activeSprintIdOf(boardId, context);
     }
 
     const id = await rpcResult(
@@ -544,6 +555,60 @@ async function listProjects(
         .limit(limit);
     if (error) throw new Error(error.message);
     return { text: jsonText({ projects: data ?? [] }) };
+}
+
+/** `sprint_id` value that names the Board's one Active Sprint. */
+const ACTIVE_SPRINT = "active";
+
+/**
+ * The id of the Board's Active Sprint. A Board may run several at once
+ * (ADR 0030), so none or several is refused with the ids to choose from:
+ * with none, the Board's Draft Sprints, else the Backlog.
+ */
+async function activeSprintIdOf(
+    boardId: string,
+    context: ToolContext
+): Promise<string> {
+    const { data, error } = await context.supabase
+        .from("sprints")
+        .select("id, name, state")
+        .eq("board_id", boardId)
+        .in("state", ["active", "draft"])
+        .order("created_at");
+    if (error) throw new Error(error.message);
+    const active = data.filter((sprint) => sprint.state === "active");
+    const [only, ...others] = active;
+    if (!only) {
+        if (data.length === 0) {
+            throw new ToolInputError(
+                "The Board has no open Sprint: put the Task in the Backlog"
+            );
+        }
+        throw new ToolInputError(
+            `The Board has no Active Sprint; pass a Draft Sprint's id as sprint_id, or put the Task in the Backlog: ${sprintChoicesOf(data)}`
+        );
+    }
+    if (others.length > 0) {
+        throw new ToolInputError(
+            `The Board has ${active.length} Active Sprints; pass one id as sprint_id: ${sprintChoicesOf(active)}`
+        );
+    }
+    return only.id;
+}
+
+async function boardIdOfTask(
+    taskId: string,
+    context: ToolContext
+): Promise<string> {
+    const { data, error } = await context.supabase
+        .from("tasks")
+        .select("board_id")
+        .eq("id", taskId)
+        .limit(1);
+    if (error) throw new Error(error.message);
+    const task = data[0];
+    if (!task) throw new Error("Task not found");
+    return task.board_id;
 }
 
 /** Read-only: creating, starting and closing Sprints stays in the app. */
@@ -834,6 +899,11 @@ async function rpcResult<T>(
     if (error) throw new Error(error.message);
     // supabase-js returns `data: null` only alongside an error.
     return data as T;
+}
+
+/** Sprints as `id (name)` for a refusal that lists the ids to choose from. */
+function sprintChoicesOf(sprints: { id: string; name: string }[]): string {
+    return sprints.map((sprint) => `${sprint.id} (${sprint.name})`).join(", ");
 }
 
 /** The value, trimmed, when it reads as a Task key such as BUG-12 (any case). */
@@ -1569,10 +1639,13 @@ async function updateTask(
 
     let nextSprint: null | string | undefined;
     if ("sprint_id" in arguments_) {
+        const value = arguments_.sprint_id;
         nextSprint =
-            arguments_.sprint_id === null || arguments_.sprint_id === ""
+            value === null || value === ""
                 ? null
-                : requireUuid(arguments_.sprint_id, "sprint_id");
+                : value === ACTIVE_SPRINT
+                  ? ACTIVE_SPRINT
+                  : requireUuid(value, "sprint_id");
     }
 
     let nextParent: null | string | undefined;
@@ -1616,7 +1689,15 @@ async function updateTask(
             ...(nextLabels === undefined ? [] : ["label_ids"]),
         ];
         try {
-            await setSprint(taskId, nextSprint, context);
+            // Resolved here, after a parent link may have moved the Board.
+            const sprintId =
+                nextSprint === ACTIVE_SPRINT
+                    ? await activeSprintIdOf(
+                          await boardIdOfTask(taskId, context),
+                          context
+                      )
+                    : nextSprint;
+            await setSprint(taskId, sprintId, context);
         } catch (error) {
             if (saved.length === 0) throw error;
             const reason =
@@ -1785,7 +1866,7 @@ export const TOOLS: ToolDefinition[] = [
         readOnly: false,
     },
     {
-        description: `List a board's Sprints, newest first: id, name, state (draft / active / closed / canceled), starts_on, ends_on. At most ${MAX_LIST_LIMIT} per call: when ${MAX_LIST_LIMIT} come back, call again with offset for older ones. Use id as sprint_id on create_task, update_task or list_tasks. Creating, starting and closing Sprints stays in the app.`,
+        description: `List a board's Sprints, newest first: id, name, state (draft / active / closed / canceled), starts_on, ends_on. At most ${MAX_LIST_LIMIT} per call: when ${MAX_LIST_LIMIT} come back, call again with offset for older ones. Use id as sprint_id on create_task, update_task or list_tasks. A Closed Sprint keeps its completed Tasks: list them with list_tasks sprint_id (incomplete ones were carried over to the Backlog or another Sprint). Creating, starting and closing Sprints stays in the app.`,
         handler: listSprints,
         inputSchema: {
             additionalProperties: false,
@@ -1832,7 +1913,8 @@ export const TOOLS: ToolDefinition[] = [
                 project_id: { type: "string" },
                 q: { type: "string" },
                 sprint_id: {
-                    description: "Only Tasks in this Sprint",
+                    description:
+                        "Only Tasks in this Sprint; for a Closed Sprint, the Tasks completed in it",
                     type: "string",
                 },
                 status: {
@@ -1871,7 +1953,7 @@ export const TOOLS: ToolDefinition[] = [
         readOnly: true,
     },
     {
-        description: `Create a task on a board. Status defaults to the first column; type defaults to the board setting; author is the signed-in user. Set relations with fields, not description text: assignee_id (list_members), epic_id (list_epics), parent_id (creates a Subtask on the parent's board in one step: status is kept in the parent's board column with the same id and name, else the same name, else the same id, else the first column; it joins the parent's open Sprint, or keeps sprint_id on the parent's board when the parent has none, so with parent_id pass sprint_id only for a parent without an open Sprint). Add blocks/relates_to links afterwards with link_tasks. ${GIT_NAMING_DESCRIPTION}`,
+        description: `Create a task on a board. Status defaults to the first column; type defaults to the board setting; author is the signed-in user. Set relations with fields, not description text: assignee_id (list_members), epic_id (list_epics), parent_id (creates a Subtask on the parent's board in one step: status is kept in the parent's board column with the same id and name, else the same name, else the same id, else the first column; it joins the parent's open Sprint, or keeps sprint_id on the parent's board when the parent has none, so with parent_id pass sprint_id only for a parent without an open Sprint). Add blocks/relates_to links afterwards with link_tasks. The result's task.sprint is where it landed (null = Backlog). ${GIT_NAMING_DESCRIPTION}`,
         handler: createTask,
         inputSchema: {
             additionalProperties: false,
@@ -1916,7 +1998,7 @@ export const TOOLS: ToolDefinition[] = [
                 project_id: { type: "string" },
                 sprint_id: {
                     description:
-                        "Draft or Active Sprint on this board (list_sprints)",
+                        "Draft or Active Sprint on this board (list_sprints), or \"active\" for the board's Active Sprint (refused with the choices when it has none or several). Omitted: the Backlog, or for a Subtask its parent's open Sprint. When it is unclear the work is for now, omit it, then tell the user where the Task landed (the result's task.sprint; null = Backlog) and that it can be moved to the Active Sprint.",
                     type: "string",
                 },
                 status: { description: "Board column id", type: "string" },
@@ -1969,7 +2051,7 @@ export const TOOLS: ToolDefinition[] = [
                 },
                 sprint_id: {
                     description:
-                        "Manager+. Draft or Active Sprint on the task's board (list_sprints); null moves it to the Backlog. Not for Epics.",
+                        "Manager+. Draft or Active Sprint on the task's board (list_sprints), or \"active\" for that board's Active Sprint (refused with the choices when it has none or several); null moves it to the Backlog. Not for Epics.",
                     type: ["string", "null"],
                 },
                 task_id: { type: "string" },

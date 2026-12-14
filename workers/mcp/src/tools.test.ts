@@ -182,11 +182,9 @@ describe("tools on the multi-repo schema", () => {
 
     it("tells agents to put the task key in git names", async () => {
         const { SERVER_INSTRUCTIONS } = await import("./mcp.ts");
-        const { TOOLS } = await import("./tools.ts");
         expect(SERVER_INSTRUCTIONS).toMatch(/task_key.*branch.*commit.*PR/s);
         for (const name of ["get_task", "create_task", "change_status"]) {
-            const tool = TOOLS.find((item) => item.name === name)!;
-            expect(tool.description).toMatch(/`git`/);
+            expect(await toolText(name)).toMatch(/`git`/);
         }
     });
 
@@ -246,6 +244,10 @@ function payloadOf<T>(result: { text: string }): T {
 /**
  * Table rows are returned for every select; filters are recorded, not
  * applied. A write returns `tables["table:op"]`, else the table's rows.
+ *
+ * Rule: since rows come back for any filter, a test that relies on a read
+ * asserts that read's filters (`queries[…].filters`), e.g. the Task id it
+ * looks up; else a read of the wrong row passes.
  */
 function scriptedSupabase(
     tables: Record<string, unknown[]>,
@@ -258,6 +260,8 @@ function scriptedSupabase(
     const queries: { filters: Filter[]; select?: string; table: string }[] = [];
     const rpcs: { args?: Record<string, unknown>; fn: string }[] = [];
     const writes: Write[] = [];
+    /** Selects and RPCs in call order, e.g. `select tasks board_id`, `rpc set_task_parent`. */
+    const calls: string[] = [];
 
     const builder = (table: string, filters: Filter[], write?: Write) => {
         const error = write ? (scripted.writeErrors?.[table] ?? null) : null;
@@ -310,6 +314,7 @@ function scriptedSupabase(
             select: (select?: string) => {
                 const filters: Filter[] = [];
                 queries.push({ filters, select, table });
+                calls.push(`select ${table} ${select ?? "*"}`);
                 return builder(table, filters);
             },
             update: write(table, "update"),
@@ -317,6 +322,7 @@ function scriptedSupabase(
         }),
         rpc: (fn: string, args?: Record<string, unknown>) => {
             rpcs.push({ args, fn });
+            calls.push(`rpc ${fn}`);
             const error = scripted.rpcErrors?.[fn] ?? null;
             const data =
                 fn in (scripted.rpcData ?? {})
@@ -327,7 +333,7 @@ function scriptedSupabase(
             return Promise.resolve({ data: error ? null : data, error });
         },
     };
-    return { queries, rpcs, supabase: supabase as never, writes };
+    return { calls, queries, rpcs, supabase: supabase as never, writes };
 }
 
 describe("rich text descriptions", () => {
@@ -382,25 +388,91 @@ describe("rich text descriptions", () => {
 
     it("tells agents about the editor format in schemas and instructions", async () => {
         const { SERVER_INSTRUCTIONS } = await import("./mcp.ts");
-        const { TOOLS } = await import("./tools.ts");
-        const schemaText = (name: string, field: string) => {
-            const tool = TOOLS.find((item) => item.name === name)!;
-            const properties = tool.inputSchema.properties as Record<
-                string,
-                { description?: string }
-            >;
-            return properties[field]?.description ?? "";
-        };
-        expect(schemaText("create_task", "description")).toMatch(
+        expect(await toolText("create_task", "description")).toMatch(
             /NOT Markdown/
         );
-        expect(schemaText("update_task", "description")).toMatch(
+        expect(await toolText("update_task", "description")).toMatch(
             /NOT Markdown/
         );
-        expect(schemaText("add_comment", "body")).toMatch(/NOT Markdown/);
+        expect(await toolText("add_comment", "body")).toMatch(/NOT Markdown/);
         expect(SERVER_INSTRUCTIONS).toMatch(/NOT Markdown/);
         expect(SERVER_INSTRUCTIONS).toMatch(/list_members/);
         expect(SERVER_INSTRUCTIONS).toMatch(/link_tasks/);
+    });
+});
+
+/** A tool's description, or one of its fields' schema description. */
+async function toolText(name: string, field?: string): Promise<string> {
+    const { TOOLS } = await import("./tools.ts");
+    const tool = TOOLS.find((item) => item.name === name)!;
+    if (!field) return tool.description;
+    const properties = tool.inputSchema.properties as Record<
+        string,
+        { description?: string }
+    >;
+    return properties[field]?.description ?? "";
+}
+
+describe("Sprint or Backlog in tool guidance", () => {
+    it('initialize instructions tell agents to pass sprint_id "active" when the user asks for work now', async () => {
+        const { SERVER_INSTRUCTIONS } = await import("./mcp.ts");
+        expect(SERVER_INSTRUCTIONS).toMatch(/work now[^\n]*sprint_id "active"/);
+    });
+
+    it.each([
+        {
+            source: "initialize instructions",
+            text: async () => {
+                const { SERVER_INSTRUCTIONS } = await import("./mcp.ts");
+                return SERVER_INSTRUCTIONS;
+            },
+        },
+        {
+            source: "create_task sprint_id",
+            text: () => toolText("create_task", "sprint_id"),
+        },
+    ])(
+        "$source tell agents, when it is unclear the work is for now, to omit sprint_id and report where the Task landed",
+        async ({ text }) => {
+            expect(await text()).toMatch(
+                /unclear[^\n]*omit[^\n]*tell the user where the Task landed \(the result's task\.sprint; null = Backlog\)[^\n]*moved to the Active Sprint/
+            );
+        }
+    );
+
+    it.each(["create_task", "update_task"])(
+        '%s sprint_id takes "active" for the Board\'s Active Sprint',
+        async (name) => {
+            expect(await toolText(name, "sprint_id")).toMatch(
+                /"active".*Active Sprint/s
+            );
+        }
+    );
+
+    it("list_sprints tells agents a Closed Sprint keeps its completed Tasks for list_tasks", async () => {
+        expect(await toolText("list_sprints")).toMatch(
+            /Closed Sprint keeps its completed Tasks.*list_tasks/s
+        );
+    });
+
+    it("TASK_DETAIL_SELECT embeds the Task's Sprint (id, name, state)", () => {
+        expect(TASK_DETAIL_SELECT).toContain("sprint:sprints(id, name, state)");
+    });
+
+    it("create_task returns the new Task read with TASK_DETAIL_SELECT", async () => {
+        const fake = scriptedSupabase({ tasks: [{ id: TASK_ID }] });
+        await callTool(
+            "create_task",
+            { board_id: BOARD_ID, title: "Hi" },
+            contextWith(fake.supabase)
+        );
+        expect(fake.queries).toEqual([
+            {
+                filters: [["eq", "id", TASK_ID]],
+                select: TASK_DETAIL_SELECT,
+                table: "tasks",
+            },
+        ]);
     });
 });
 
@@ -628,7 +700,35 @@ describe("list_members", () => {
 const PROJECT_ID = "11111111-1111-4111-8111-111111111111";
 const BOARD_ID = "22222222-2222-4222-8222-222222222222";
 const SPRINT_ID = "33333333-3333-4333-8333-333333333333";
+const OTHER_SPRINT_ID = "36363636-3636-4636-8636-363636363636";
+const DRAFT_SPRINT_ID = "37373737-3737-4737-8737-373737373737";
 const LABEL_ID = "44444444-4444-4444-8444-444444444444";
+
+/** Boards on which `sprint_id: "active"` names no single Sprint. */
+const SPRINT_ACTIVE_REFUSALS = [
+    {
+        board: "no open Sprint",
+        message: "The Board has no open Sprint: put the Task in the Backlog",
+        openSprints: [],
+    },
+    {
+        board: "only Draft Sprints",
+        message: `The Board has no Active Sprint; pass a Draft Sprint's id as sprint_id, or put the Task in the Backlog: ${SPRINT_ID} (Sprint 5), ${OTHER_SPRINT_ID} (Mobile 3)`,
+        openSprints: [
+            { id: SPRINT_ID, name: "Sprint 5", state: "draft" },
+            { id: OTHER_SPRINT_ID, name: "Mobile 3", state: "draft" },
+        ],
+    },
+    {
+        board: "two Active Sprints and a Draft",
+        message: `The Board has 2 Active Sprints; pass one id as sprint_id: ${SPRINT_ID} (Sprint 4), ${OTHER_SPRINT_ID} (Mobile 2)`,
+        openSprints: [
+            { id: SPRINT_ID, name: "Sprint 4", state: "active" },
+            { id: DRAFT_SPRINT_ID, name: "Sprint 5", state: "draft" },
+            { id: OTHER_SPRINT_ID, name: "Mobile 2", state: "active" },
+        ],
+    },
+];
 
 describe("Labels and Sprints (#517)", () => {
     it("list_labels returns the Project's Labels", async () => {
@@ -757,6 +857,43 @@ describe("Labels and Sprints (#517)", () => {
         });
     });
 
+    it('create_task sprint_id "active" puts the Task in the Board\'s Active Sprint', async () => {
+        const fake = scriptedSupabase({
+            sprints: [{ id: SPRINT_ID, name: "Sprint 4", state: "active" }],
+            tasks: [{ id: TASK_ID }],
+        });
+        await callTool(
+            "create_task",
+            { board_id: BOARD_ID, sprint_id: "active", title: "Hi" },
+            contextWith(fake.supabase)
+        );
+        const sprints = fake.queries.find((q) => q.table === "sprints");
+        expect(sprints?.filters).toEqual(
+            expect.arrayContaining([
+                ["eq", "board_id", BOARD_ID],
+                ["in", "state", ["active", "draft"]],
+            ])
+        );
+        expect(fake.rpcs[0]?.args?.p_options).toEqual({
+            sprint_id: SPRINT_ID,
+        });
+    });
+
+    it.each(SPRINT_ACTIVE_REFUSALS)(
+        'create_task sprint_id "active" on a Board with $board is refused before the RPC, naming the way out',
+        async ({ message, openSprints }) => {
+            const fake = scriptedSupabase({ sprints: openSprints });
+            await expect(
+                callTool(
+                    "create_task",
+                    { board_id: BOARD_ID, sprint_id: "active", title: "Hi" },
+                    contextWith(fake.supabase)
+                )
+            ).rejects.toThrow(new ToolInputError(message));
+            expect(fake.rpcs).toEqual([]);
+        }
+    );
+
     it("create_task refuses a non-Fibonacci estimate before the RPC", async () => {
         const fake = scriptedSupabase({});
         await expect(
@@ -836,6 +973,102 @@ describe("Labels and Sprints (#517)", () => {
             },
         ]);
     });
+
+    it('update_task sprint_id "active" moves the Task into the Active Sprint of its own Board', async () => {
+        const fake = scriptedSupabase({
+            sprints: [{ id: SPRINT_ID, name: "Sprint 4", state: "active" }],
+            tasks: [{ board_id: BOARD_ID, id: TASK_ID, sprint_position: 6 }],
+        });
+        await callTool(
+            "update_task",
+            { sprint_id: "active", task_id: TASK_ID },
+            contextWith(fake.supabase)
+        );
+        const board = fake.queries.find(
+            (q) => q.table === "tasks" && q.select === "board_id"
+        );
+        expect(board?.filters).toContainEqual(["eq", "id", TASK_ID]);
+        const sprints = fake.queries.find((q) => q.table === "sprints");
+        expect(sprints?.filters).toEqual(
+            expect.arrayContaining([
+                ["eq", "board_id", BOARD_ID],
+                ["in", "state", ["active", "draft"]],
+            ])
+        );
+        expect(fake.rpcs).toEqual([
+            {
+                args: {
+                    p_updates: [
+                        {
+                            sprintId: SPRINT_ID,
+                            sprintPosition: 7,
+                            taskId: TASK_ID,
+                        },
+                    ],
+                },
+                fn: "assign_tasks_to_sprint",
+            },
+        ]);
+    });
+
+    it('update_task with parent_id and sprint_id "active" reads the Board after linking the parent', async () => {
+        const fake = scriptedSupabase({
+            sprints: [{ id: SPRINT_ID, name: "Sprint 4", state: "active" }],
+            tasks: [
+                {
+                    board_id: BOARD_ID,
+                    id: TASK_ID,
+                    parent_id: null,
+                    sprint_position: 6,
+                },
+            ],
+        });
+        await callTool(
+            "update_task",
+            { parent_id: PARENT_ID, sprint_id: "active", task_id: TASK_ID },
+            contextWith(fake.supabase)
+        );
+        // The new parent may move the Task to its Board: read it after.
+        expect(fake.calls.indexOf("rpc set_task_parent")).toBeLessThan(
+            fake.calls.indexOf("select tasks board_id")
+        );
+        expect(fake.rpcs.at(-1)).toEqual({
+            args: {
+                p_updates: [
+                    {
+                        sprintId: SPRINT_ID,
+                        sprintPosition: 7,
+                        taskId: TASK_ID,
+                    },
+                ],
+            },
+            fn: "assign_tasks_to_sprint",
+        });
+    });
+
+    it.each(SPRINT_ACTIVE_REFUSALS)(
+        'update_task title with sprint_id "active" on a Board with $board says the title was saved and the Sprint change refused',
+        async ({ message, openSprints }) => {
+            const fake = scriptedSupabase({
+                sprints: openSprints,
+                tasks: [{ board_id: BOARD_ID, id: TASK_ID }],
+            });
+            await expect(
+                callTool(
+                    "update_task",
+                    { sprint_id: "active", task_id: TASK_ID, title: "Hi" },
+                    contextWith(fake.supabase)
+                )
+            ).rejects.toThrow(
+                new Error(
+                    `Saved title; only the Sprint change was refused: ${message}`
+                )
+            );
+            expect(fake.rpcs.map((rpc) => rpc.fn)).toEqual([
+                "update_task_details",
+            ]);
+        }
+    );
 
     it("update_task says which fields were saved when the Sprint change is refused", async () => {
         const fake = scriptedSupabase(

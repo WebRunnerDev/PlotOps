@@ -17,5 +17,10 @@
         "erasableSyntaxOnly": true,
         "noFallthroughCasesInSwitch": true
     },
-    "include": ["e2e", "playwright.config.ts", "workers/mcp/src/**/*.test.ts"]
+    "include": [
+        "e2e",
+        "playwright.config.ts",
+        "workers/mcp/src/**/*.test.ts",
+        "workers/web/src/**/*.test.ts"
+    ]
 }

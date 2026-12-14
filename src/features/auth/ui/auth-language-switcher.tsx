@@ -1,14 +1,12 @@
 import { useTranslation } from "react-i18next";
 
+import { APP_LOCALES, appLocale } from "@/shared/lib/app-locale";
 import { cn } from "@/shared/lib/utils";
 import { Button } from "@/shared/shadcn/ui/button";
 
-const locales = ["ru", "en"] as const;
-
 export function AuthLanguageSwitcher() {
     const { i18n, t } = useTranslation("common");
-    const currentLocale =
-        locales.find((locale) => i18n.language.startsWith(locale)) ?? "ru";
+    const currentLocale = appLocale();
 
     return (
         <div
@@ -16,7 +14,7 @@ export function AuthLanguageSwitcher() {
             className="inline-flex rounded-lg border border-border p-0.5"
             role="group"
         >
-            {locales.map((locale) => (
+            {APP_LOCALES.map((locale) => (
                 <Button
                     aria-pressed={currentLocale === locale}
                     className={cn(

@@ -15,6 +15,7 @@ import {
 } from "@/features/tasks/lib/toast-bulk-outcome";
 import { useArchivedTasks } from "@/features/tasks/model/use-archived-tasks";
 import { useBoardTasks } from "@/features/tasks/model/use-board-tasks";
+import { appLocale } from "@/shared/lib/app-locale";
 import { Button } from "@/shared/shadcn/ui/button";
 import { Checkbox } from "@/shared/shadcn/ui/checkbox";
 import {
@@ -57,7 +58,7 @@ export function BoardArchiveDialog({
     boardId,
     projectId,
 }: BoardArchiveDialogProperties) {
-    const { i18n, t } = useTranslation("board");
+    const { t } = useTranslation("board");
     const [open, setOpen] = useState(false);
     const { canDeleteTasks, isSettled } = useProjectAccess(projectId);
     const canDelete = isSettled && canDeleteTasks;
@@ -345,7 +346,7 @@ export function BoardArchiveDialog({
                                     {archived.map((task) => {
                                         const archivedLabel = task.archivedAt
                                             ? new Intl.DateTimeFormat(
-                                                  i18n.language,
+                                                  appLocale(),
                                                   {
                                                       dateStyle: "medium",
                                                       timeStyle: "short",

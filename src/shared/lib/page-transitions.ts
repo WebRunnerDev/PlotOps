@@ -12,13 +12,14 @@ type PageTransitionChangeInfo = {
     toLocation: TransitionLocation;
 };
 
-type ProjectSection = "backlog" | "board" | "cicd" | "settings";
+type ProjectSection = "backlog" | "board" | "cicd" | "list" | "settings";
 
 type TransitionLocation = Pick<ParsedLocation, "pathname" | "state">;
 
 /** Nav order in `ProjectSectionNav` — drives slide direction. */
 const PROJECT_SECTION_ORDER: readonly ProjectSection[] = [
     "board",
+    "list",
     "backlog",
     "cicd",
     "settings",
@@ -26,7 +27,7 @@ const PROJECT_SECTION_ORDER: readonly ProjectSection[] = [
 
 /**
  * Directional full-page view-transition types for TanStack Router.
- * Same-project section switches (board / backlog / CI/CD / settings) follow
+ * Same-project section switches (board / List / backlog / CI/CD / settings) follow
  * nav order with a subtler `section-slide-*` motion.
  * Cross project/non-project layout → fade only (shell width differs).
  * Deeper routes → slide-left; shallower → slide-right; same depth → fade.
@@ -94,6 +95,9 @@ export function resolveProjectSection(
     const projectId = parts[1];
     const rest = parts.slice(2);
 
+    if (rest[0] === "list" && rest.length === 1) {
+        return { projectId, section: "list" };
+    }
     if (rest[0] === "ci-cd" && rest.length === 1) {
         return { projectId, section: "cicd" };
     }

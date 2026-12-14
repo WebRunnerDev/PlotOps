@@ -1,0 +1,14 @@
+{
+    "changes": [
+        {
+            "kind": "fixed",
+            "en": "A Contributor's AI agent connected over MCP can create a Subtask, as the Contributor can in the app.",
+            "ru": "ИИ-агент контрибьютора, подключённый по MCP, может создать подзадачу — как сам контрибьютор в приложении."
+        },
+        {
+            "kind": "improved",
+            "en": "When a Task, Board, Sprint or Team action is refused for lack of rights, the message names the Role it needs, such as Contributor+ (Contributor and above) or Manager+ (Manager and above); a few refusals still give a generic access error.",
+            "ru": "Когда действие с задачей, доской, спринтом или командой запрещено из-за прав, сообщение называет нужную роль, например Contributor+ (контрибьютор и выше) или Manager+ (менеджер и выше); несколько запретов пока дают общую ошибку доступа."
+        }
+    ]
+}

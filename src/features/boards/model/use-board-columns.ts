@@ -10,10 +10,13 @@ import type { BoardColumn } from "@/features/boards/model/types";
 import { isColumnNameTaken } from "@/entities/board-column";
 import { orderColumnsByIds } from "@/features/boards/api/board-mappers";
 import { resolveBoardsProvider } from "@/features/boards/api/resolve-boards-provider";
+import { boardColumnsQuery } from "@/features/boards/model/board-columns-query";
 import { invalidateBoardColumns } from "@/features/boards/model/invalidate-boards";
 import { boardKeys } from "@/features/boards/model/query-keys";
 import { isGuest } from "@/features/guest-mode";
+import { catchUpAfterReconnect } from "@/shared/api/realtime-catch-up";
 import { supabase } from "@/shared/api/supabase";
+import { toQueryLoad } from "@/shared/lib/query-load-view";
 
 /** Ref-count Realtime channels so multiple mounts share one `board_columns` subscription. */
 const columnChannels = new Map<
@@ -29,9 +32,8 @@ export function useBoardColumns(projectId: string, boardId: string) {
     const boardsProvider = resolveBoardsProvider(guest);
 
     const columnsQuery = useQuery({
+        ...boardColumnsQuery(boardsProvider, projectId, boardId),
         enabled: Boolean(projectId && boardId),
-        queryFn: () => boardsProvider.fetchBoardColumns(projectId, boardId),
-        queryKey: boardKeys.columns(projectId, boardId),
     });
 
     useEffect(() => {
@@ -155,12 +157,14 @@ export function useBoardColumns(projectId: string, boardId: string) {
         dragGestureColumnsReference.current = null;
     };
 
+    const load = toQueryLoad(columnsQuery);
+
     return {
         addColumn: (name: string) => addColumnMutation.mutateAsync(name),
         columns,
         columnsError: columnsQuery.isError,
         /** True once columns have been fetched (including an empty list). */
-        columnsReady: columnsQuery.data !== undefined,
+        columnsReady: load.hasData,
         commitColumnDragGesture: () => {
             const previous = dragGestureColumnsReference.current;
             if (!previous) return;
@@ -194,6 +198,10 @@ export function useBoardColumns(projectId: string, boardId: string) {
         },
         error: columnsQuery.error ?? null,
         isLoading: columnsQuery.isLoading,
+        /** The columns request for `resolveQueryLoadView` (`@/shared/lib/query-load-view`). */
+        load,
+        /** Retry after a load error. */
+        refetch: () => columnsQuery.refetch(),
         renameColumn: async (columnId: string, name: string) => {
             const trimmed = name.trim();
             if (!trimmed) return false;
@@ -263,7 +271,7 @@ function subscribeBoardColumnsChannel(
             },
             onColumnsChange
         )
-        .subscribe();
+        .subscribe(catchUpAfterReconnect(onColumnsChange));
 
     columnChannels.set(projectId, { channel, subscribers: 1 });
     return () => releaseBoardColumnsChannel(projectId);

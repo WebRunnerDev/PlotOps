@@ -1,0 +1,727 @@
+import { useNavigate } from "@tanstack/react-router";
+import { Columns3, SearchX } from "lucide-react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useTranslation } from "react-i18next";
+import Skeleton from "react-loading-skeleton";
+import { toast } from "sonner";
+
+import { useTaskPeekStore, useTasksUiStore } from "@/entities/task";
+import { useAuth } from "@/features/auth";
+import { GUEST_SEED_ACTOR_ID, isGuest } from "@/features/guest-mode";
+import { useProjectLabels } from "@/features/labels";
+import {
+    DEFAULT_LIST_QUERY,
+    findRemovedReferences,
+    hasListReferences,
+    LIST_COLUMNS,
+    LIST_FIXED_COLUMNS,
+    type ListColumn,
+    type ListCondition,
+    type ListPageSearch,
+    type ListQuery,
+    type ListTask,
+    type RemovedReference,
+    resolveListView,
+    type SavedFilter,
+    savedFilterPermissions,
+    type SavedFilterVisibility,
+    toListPageSearch,
+    toListSearch,
+    toStoredListSearch,
+    useListTasks,
+    useRefreshList,
+    useSavedFilters,
+    withoutRemovedReferences,
+} from "@/features/list";
+import { useProject, useProjectAccess } from "@/features/projects";
+import { resolveQueryLoadView } from "@/shared/lib/query-load-view";
+import { Alert, AlertDescription, AlertTitle } from "@/shared/shadcn/ui/alert";
+import { Button } from "@/shared/shadcn/ui/button";
+import {
+    DropdownMenu,
+    DropdownMenuCheckboxItem,
+    DropdownMenuContent,
+    DropdownMenuTrigger,
+} from "@/shared/shadcn/ui/dropdown-menu";
+import {
+    Empty,
+    EmptyContent,
+    EmptyDescription,
+    EmptyHeader,
+    EmptyMedia,
+    EmptyTitle,
+} from "@/shared/shadcn/ui/empty";
+import { ConfirmDialog } from "@/shared/ui/confirm-dialog";
+import { resolveOpenSavedFilter } from "@/widgets/list-page/lib/open-saved-filter";
+import { savedFilterWriteFailedMessage } from "@/widgets/list-page/lib/saved-filter-messages";
+import { useListOptions } from "@/widgets/list-page/model/use-list-options";
+
+import { ListQueryBar } from "./list-query-bar";
+import { ListTable } from "./list-table";
+import { SavedFilterBar } from "./saved-filter-bar";
+import { SavedFilterDialog } from "./saved-filter-dialog";
+
+/** Which Saved filter dialog is open. */
+type FilterDialog = "create" | "delete" | "edit" | undefined;
+
+type ListPageProperties = {
+    projectId: string;
+    /** The route's search params: the List query and the open Saved filter. */
+    search: ListPageSearch;
+};
+
+const NO_TASKS: ListTask[] = [];
+/** Until the List knows what is gone, no condition reads as removed. */
+const NOTHING_REMOVED: ReadonlyArray<RemovedReference | undefined> = [];
+const SKELETON_ROWS = 8;
+
+/** Sorting by these starts with the largest / newest value. */
+const DESCENDING_FIRST = new Set<ListColumn>([
+    "created",
+    "estimate",
+    "priority",
+    "updated",
+]);
+
+/**
+ * List — every Task of one Project across its Boards, filtered by a query
+ * held in the URL, or by a Saved filter the URL names. A row opens the Task
+ * in the panel; the results stay put. A condition naming something gone is
+ * struck on its chip and left out of the query that runs.
+ */
+export function ListPage({ projectId, search }: ListPageProperties) {
+    const { t } = useTranslation("board");
+    const navigate = useNavigate();
+    const { user } = useAuth();
+    const { data: project } = useProject(projectId);
+    const access = useProjectAccess(projectId);
+    const canRead = access.isSettled && !access.isError && access.canView;
+    const saved = useSavedFilters(projectId, canRead);
+    const filtersView = resolveQueryLoadView({ filters: saved.load });
+    // The filter this page is deleting: gone from the cache before the URL
+    // drops it, it is not "not found".
+    const [deletingId, setDeletingId] = useState<string>();
+    const openFilter = resolveOpenSavedFilter({
+        deletingId,
+        filterId: search.filter,
+        filters: saved.filters,
+        view: filtersView,
+    });
+    const filter = openFilter.kind === "open" ? openFilter.filter : undefined;
+    // The URL names a filter that is not here yet: the List waits for it, and
+    // nothing edits the query meanwhile (an edit would drop the filter).
+    const filterHeld =
+        openFilter.kind === "loading" || openFilter.kind === "failed";
+    const view = useMemo(
+        () => resolveListView(search, filter),
+        [filter, search]
+    );
+    const query = view.query;
+    const options = useListOptions(projectId);
+    const live = options.live;
+    const removed = useMemo(
+        () =>
+            live
+                ? findRemovedReferences(query.conditions, live)
+                : NOTHING_REMOVED,
+        [live, query.conditions]
+    );
+    const hasRemoved = removed.some((item) => item !== undefined);
+    // What runs: the query without what is gone. Until the List knows what
+    // is gone, a query naming things waits, so no wrong rows flash by.
+    const appliedQuery = useMemo(
+        () =>
+            live
+                ? {
+                      ...query,
+                      conditions: withoutRemovedReferences(
+                          query.conditions,
+                          live
+                      ),
+                  }
+                : query,
+        [live, query]
+    );
+    const waitingForLive =
+        !live &&
+        options.liveLoad === "loading" &&
+        hasListReferences(query.conditions);
+    const results = useListTasks(
+        projectId,
+        appliedQuery,
+        canRead && !filterHeld && !waitingForLive
+    );
+    const refreshList = useRefreshList(projectId);
+    const permissions = savedFilterPermissions(filter, {
+        role: access.role,
+        userId: isGuest() ? GUEST_SEED_ACTOR_ID : user?.id,
+    });
+    const [dialog, setDialog] = useState<FilterDialog>();
+    const { labels } = useProjectLabels(projectId);
+    const labelsById = useMemo(
+        () => new Map(labels.map((label) => [label.id, label])),
+        [labels]
+    );
+
+    const setPeekTarget = useTaskPeekStore((state) => state.setTarget);
+    const selectTask = useTasksUiStore((state) => state.selectTask);
+    const selectedTaskId = useTasksUiStore((state) => state.selectedTaskId);
+    const openedFromList = useRef(false);
+
+    // The panel closed: show what the edits changed (a Task may now fall
+    // outside the query). Rows stay as they were while it is open.
+    useEffect(() => {
+        if (selectedTaskId) return;
+        if (!openedFromList.current) return;
+        openedFromList.current = false;
+        refreshList();
+    }, [refreshList, selectedTaskId]);
+
+    const setQuery = useCallback(
+        (next: ListQuery, history: "push" | "replace" = "push") => {
+            void navigate({
+                replace: history === "replace",
+                resetScroll: false,
+                search: toListPageSearch(next, filter),
+                to: ".",
+            });
+        },
+        [filter, navigate]
+    );
+
+    const showFilter = (next?: SavedFilter) => {
+        void navigate({
+            resetScroll: false,
+            // Leaving a filter keeps the columns, as Reset does.
+            search: next
+                ? { filter: next.id }
+                : toListSearch({
+                      ...DEFAULT_LIST_QUERY,
+                      columns: query.columns,
+                  }),
+            to: ".",
+        });
+    };
+
+    /** The query as a Saved filter stores it: without what is gone. */
+    const storedQuery = () => toStoredListSearch(appliedQuery);
+
+    const saveOverFilter = async () => {
+        if (!filter) return;
+        try {
+            await saved.update.mutateAsync({
+                filterId: filter.id,
+                patch: { search: storedQuery() },
+            });
+            void navigate({
+                replace: true,
+                resetScroll: false,
+                search: { filter: filter.id },
+                to: ".",
+            });
+            toast.success(t("list.savedFilters.saved", { name: filter.name }));
+        } catch (error) {
+            toast.error(savedFilterWriteFailedMessage(t, "save", error));
+        }
+    };
+
+    const createFilter = async (input: {
+        name: string;
+        visibility: SavedFilterVisibility;
+    }) => {
+        const created = await saved.create.mutateAsync({
+            ...input,
+            search: storedQuery(),
+        });
+        setDialog(undefined);
+        showFilter(created);
+        toast.success(t("list.savedFilters.saved", { name: created.name }));
+    };
+
+    const editFilter = async (input: {
+        name: string;
+        visibility: SavedFilterVisibility;
+    }) => {
+        if (!filter) return;
+        await saved.update.mutateAsync({
+            filterId: filter.id,
+            patch: {
+                name: input.name,
+                ...(input.visibility === filter.visibility
+                    ? {}
+                    : { visibility: input.visibility }),
+            },
+        });
+        setDialog(undefined);
+    };
+
+    const deleteFilter = async () => {
+        if (!filter) return;
+        setDeletingId(filter.id);
+        try {
+            await saved.remove.mutateAsync(filter.id);
+            setDialog(undefined);
+            // The query stays on screen, now without the filter.
+            await navigate({
+                replace: true,
+                resetScroll: false,
+                search: toListSearch(query),
+                to: ".",
+            });
+            toast.success(
+                t("list.savedFilters.deleted", { name: filter.name })
+            );
+        } catch (error) {
+            toast.error(savedFilterWriteFailedMessage(t, "delete", error));
+        } finally {
+            setDeletingId(undefined);
+        }
+    };
+
+    const onTextChange = useCallback(
+        (text: string) => {
+            setQuery({ ...query, text }, "replace");
+        },
+        [query, setQuery]
+    );
+
+    const openTask = (task: ListTask) => {
+        openedFromList.current = true;
+        setPeekTarget({ boardId: task.boardId, projectId });
+        selectTask(task.id);
+    };
+
+    const sortBy = (column: ListColumn) => {
+        const direction =
+            query.sort.field === column
+                ? query.sort.direction === "asc"
+                    ? "desc"
+                    : "asc"
+                : DESCENDING_FIRST.has(column)
+                  ? "desc"
+                  : "asc";
+        setQuery({ ...query, sort: { direction, field: column } });
+    };
+
+    const toggleColumn = (column: ListColumn) => {
+        const shown = query.columns.includes(column);
+        // A column added goes last: the ones already shown keep their place.
+        const columns = shown
+            ? query.columns.filter((item) => item !== column)
+            : [...query.columns, column];
+        setQuery({ ...query, columns });
+    };
+
+    // Reset keeps the columns: they are a view choice, not part of the query.
+    // With a Saved filter open, Reset goes back to the filter as saved.
+    const canReset = filter
+        ? view.modified
+        : Object.keys(
+              toListSearch({ ...query, columns: DEFAULT_LIST_QUERY.columns })
+          ).length > 0;
+    const reset = () => {
+        if (filter) {
+            showFilter(filter);
+            return;
+        }
+        setQuery({ ...DEFAULT_LIST_QUERY, columns: query.columns });
+    };
+    const searchText = query.text.trim();
+    const clearText = () => {
+        setQuery({ ...query, text: "" });
+    };
+    const setComments = (comments: boolean) => {
+        setQuery({ ...query, comments });
+    };
+
+    if (access.isSettled && (access.isError || !access.canView)) {
+        return (
+            <div className="px-4 py-8">
+                <Alert variant="destructive">
+                    <AlertDescription>
+                        {t("list.projectLoadFailed")}
+                    </AlertDescription>
+                </Alert>
+            </div>
+        );
+    }
+
+    const tasks = results.data?.pages.flatMap((page) => page.tasks) ?? NO_TASKS;
+    const total = results.data?.pages[0]?.total ?? 0;
+    const filterFailed = openFilter.kind === "failed";
+    const firstLoad =
+        results.data === undefined && !results.isError && !filterFailed;
+    const updating = results.isPlaceholderData && results.isFetching;
+
+    return (
+        <div className="flex min-w-0 flex-col gap-6 px-4 py-8">
+            <div className="flex min-w-0 flex-col gap-1">
+                <h1 className="truncate">{t("list.title")}</h1>
+                <p className="text-body text-muted-foreground">
+                    {project?.name ? `${project.name} · ` : ""}
+                    {t("list.subtitle")}
+                </p>
+            </div>
+
+            <div className="flex flex-col gap-3">
+                <SavedFilterBar
+                    current={filter}
+                    filters={saved.filters}
+                    held={filterHeld}
+                    load={filtersView.kind}
+                    modified={view.modified}
+                    onDelete={() => setDialog("delete")}
+                    onEdit={() => setDialog("edit")}
+                    onOpen={showFilter}
+                    onRetry={() => {
+                        void saved.refetch();
+                    }}
+                    onSave={() => {
+                        void saveOverFilter();
+                    }}
+                    onSaveAs={() => setDialog("create")}
+                    permissions={permissions}
+                    saving={saved.update.isPending}
+                />
+                {openFilter.kind === "missing" ? (
+                    <Alert>
+                        <AlertDescription className="flex flex-wrap items-center justify-between gap-2">
+                            {t("list.savedFilters.notFound")}
+                            <Button
+                                className="text-foreground"
+                                onClick={() => showFilter()}
+                                size="sm"
+                                type="button"
+                                variant="outline"
+                            >
+                                {t("list.savedFilters.openWithout")}
+                            </Button>
+                        </AlertDescription>
+                    </Alert>
+                ) : undefined}
+                {filter && hasRemoved ? (
+                    <Alert>
+                        <AlertTitle>
+                            {t("list.removed.warningTitle")}
+                        </AlertTitle>
+                        <AlertDescription className="flex flex-col items-start gap-2">
+                            {t("list.removed.warning")}
+                            {permissions.canEdit ? (
+                                <Button
+                                    className="text-foreground"
+                                    disabled={saved.update.isPending}
+                                    onClick={() => {
+                                        void saveOverFilter();
+                                    }}
+                                    size="sm"
+                                    type="button"
+                                    variant="outline"
+                                >
+                                    {t("list.removed.saveWithout")}
+                                </Button>
+                            ) : undefined}
+                        </AlertDescription>
+                    </Alert>
+                ) : undefined}
+            </div>
+
+            {filterHeld ? (
+                <ListQueryBarSkeleton />
+            ) : (
+                <ListQueryBar
+                    canReset={canReset}
+                    onCommentsChange={setComments}
+                    onConditionsChange={(
+                        conditions: ListCondition[],
+                        history
+                    ) => {
+                        setQuery({ ...query, conditions }, history);
+                    }}
+                    onReset={reset}
+                    onTextChange={onTextChange}
+                    options={options}
+                    query={query}
+                    removed={removed}
+                />
+            )}
+
+            <div className="flex flex-col gap-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-1">
+                        <p
+                            aria-live="polite"
+                            className="font-mono text-meta text-muted-foreground tabular-nums"
+                        >
+                            {firstLoad
+                                ? t("list.loading")
+                                : updating
+                                  ? t("list.updating")
+                                  : results.data
+                                    ? t("list.count", { count: total })
+                                    : ""}
+                        </p>
+                        {/* No header shows the sort when its column is hidden. */}
+                        {query.columns.includes(
+                            query.sort.field
+                        ) ? undefined : (
+                            <p className="text-meta text-muted-foreground">
+                                {t(`list.sortedBy.${query.sort.direction}`, {
+                                    column: t(
+                                        `list.columns.${query.sort.field}`
+                                    ),
+                                })}
+                            </p>
+                        )}
+                    </div>
+                    <DropdownMenu>
+                        <DropdownMenuTrigger
+                            disabled={filterHeld}
+                            render={
+                                <Button
+                                    size="sm"
+                                    type="button"
+                                    variant="outline"
+                                />
+                            }
+                        >
+                            <Columns3 data-icon="inline-start" />
+                            {t("list.columnsMenu")}
+                        </DropdownMenuTrigger>
+                        <DropdownMenuContent
+                            align="end"
+                            className="w-auto min-w-44"
+                        >
+                            {LIST_COLUMNS.map((column) => (
+                                <DropdownMenuCheckboxItem
+                                    checked={query.columns.includes(column)}
+                                    disabled={LIST_FIXED_COLUMNS.includes(
+                                        column
+                                    )}
+                                    key={column}
+                                    onCheckedChange={() => toggleColumn(column)}
+                                >
+                                    {t(`list.columns.${column}`)}
+                                </DropdownMenuCheckboxItem>
+                            ))}
+                        </DropdownMenuContent>
+                    </DropdownMenu>
+                </div>
+
+                {filterFailed ? (
+                    <ListLoadFailed
+                        onRetry={() => {
+                            void saved.refetch();
+                        }}
+                        retrying={saved.isFetching}
+                    />
+                ) : results.isError && !results.data ? (
+                    <ListLoadFailed
+                        onRetry={() => {
+                            void results.refetch();
+                        }}
+                        retrying={results.isFetching}
+                    />
+                ) : firstLoad ? (
+                    <ListSkeleton />
+                ) : tasks.length === 0 ? (
+                    <Empty className="border border-dashed">
+                        <EmptyHeader>
+                            <EmptyMedia variant="icon">
+                                <SearchX />
+                            </EmptyMedia>
+                            <EmptyTitle>
+                                {searchText
+                                    ? t("list.empty.textTitle", {
+                                          text: searchText,
+                                      })
+                                    : t("list.empty.title")}
+                            </EmptyTitle>
+                            <EmptyDescription>
+                                {searchText
+                                    ? t("list.empty.textDescription")
+                                    : t("list.empty.description")}
+                            </EmptyDescription>
+                        </EmptyHeader>
+                        {searchText || canReset ? (
+                            <EmptyContent className="flex-row flex-wrap justify-center">
+                                {searchText && !query.comments ? (
+                                    <Button
+                                        onClick={() => setComments(true)}
+                                        type="button"
+                                        variant="outline"
+                                    >
+                                        {t("list.searchComments")}
+                                    </Button>
+                                ) : undefined}
+                                {searchText ? (
+                                    <Button
+                                        onClick={clearText}
+                                        type="button"
+                                        variant="outline"
+                                    >
+                                        {t("list.clearText")}
+                                    </Button>
+                                ) : undefined}
+                                {canReset ? (
+                                    <Button
+                                        onClick={reset}
+                                        type="button"
+                                        variant="outline"
+                                    >
+                                        {t("list.reset")}
+                                    </Button>
+                                ) : undefined}
+                            </EmptyContent>
+                        ) : undefined}
+                    </Empty>
+                ) : (
+                    <div
+                        className={
+                            updating
+                                ? "opacity-60 transition-opacity"
+                                : "transition-opacity"
+                        }
+                    >
+                        <ListTable
+                            columns={query.columns}
+                            labelsById={labelsById}
+                            onOpenTask={openTask}
+                            onSort={sortBy}
+                            openTaskId={selectedTaskId}
+                            searchText={searchText}
+                            sort={query.sort}
+                            tasks={tasks}
+                        />
+                    </div>
+                )}
+
+                {tasks.length > 0 ? (
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                        <p className="font-mono text-meta text-muted-foreground tabular-nums">
+                            {t("list.shown", {
+                                shown: tasks.length,
+                                total,
+                            })}
+                        </p>
+                        {results.hasNextPage ? (
+                            <Button
+                                disabled={results.isFetchingNextPage}
+                                onClick={() => {
+                                    void results.fetchNextPage();
+                                }}
+                                type="button"
+                                variant="outline"
+                            >
+                                {t("list.loadMore")}
+                            </Button>
+                        ) : undefined}
+                    </div>
+                ) : undefined}
+                {results.isError && results.data ? (
+                    <ListLoadFailed
+                        onRetry={() => {
+                            void results.refetch();
+                        }}
+                        retrying={results.isFetching}
+                    />
+                ) : undefined}
+            </div>
+
+            {dialog === "create" || (dialog === "edit" && filter) ? (
+                <SavedFilterDialog
+                    canChangeVisibility={
+                        dialog === "create" || permissions.canChangeVisibility
+                    }
+                    canShare={permissions.canShare}
+                    filter={dialog === "edit" ? filter : undefined}
+                    onClose={() => setDialog(undefined)}
+                    onSubmit={dialog === "edit" ? editFilter : createFilter}
+                />
+            ) : undefined}
+            {filter ? (
+                <ConfirmDialog
+                    cancelLabel={t("list.savedFilters.dialog.cancel")}
+                    confirmLabel={t("list.savedFilters.deleteConfirm")}
+                    description={
+                        filter.visibility === "team"
+                            ? t("list.savedFilters.deleteTeamDescription")
+                            : t("list.savedFilters.deletePersonalDescription")
+                    }
+                    onCancel={() => setDialog(undefined)}
+                    onConfirm={() => {
+                        void deleteFilter();
+                    }}
+                    open={dialog === "delete"}
+                    pending={deletingId !== undefined}
+                    title={t("list.savedFilters.deleteTitle", {
+                        name: filter.name,
+                    })}
+                />
+            ) : undefined}
+        </div>
+    );
+}
+
+function ListLoadFailed({
+    onRetry,
+    retrying,
+}: {
+    onRetry: () => void;
+    retrying: boolean;
+}) {
+    const { t } = useTranslation("board");
+    return (
+        <Alert variant="destructive">
+            <AlertDescription className="flex flex-wrap items-center justify-between gap-2">
+                {t("list.loadFailed")}
+                <Button
+                    disabled={retrying}
+                    onClick={onRetry}
+                    size="sm"
+                    type="button"
+                    variant="outline"
+                >
+                    {t("list.retry")}
+                </Button>
+            </AlertDescription>
+        </Alert>
+    );
+}
+
+/** The query bar's place while the filter the URL names loads. */
+function ListQueryBarSkeleton() {
+    return (
+        <div aria-hidden className="flex flex-col gap-3">
+            <Skeleton height={32} />
+            <div className="flex flex-wrap gap-2">
+                <Skeleton height={28} width={160} />
+                <Skeleton height={28} width={120} />
+            </div>
+        </div>
+    );
+}
+
+function ListSkeleton() {
+    return (
+        <div
+            aria-hidden
+            className="flex flex-col border-x border-t border-border bg-card"
+        >
+            {Array.from({ length: SKELETON_ROWS }, (_, index) => (
+                <div
+                    className="flex items-center gap-3 border-b border-border px-3 py-2.5"
+                    key={index}
+                >
+                    <Skeleton width={72} />
+                    <div className="min-w-0 flex-1">
+                        <Skeleton />
+                    </div>
+                    <div className="hidden sm:block">
+                        <Skeleton width={96} />
+                    </div>
+                    <Skeleton width={56} />
+                </div>
+            ))}
+        </div>
+    );
+}

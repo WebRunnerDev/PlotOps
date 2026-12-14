@@ -1,9 +1,10 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { resolveCustomFieldsProvider } from "@/features/custom-fields/api/resolve-custom-fields-provider";
-import { invalidateTaskCustomFieldValues } from "@/features/custom-fields/model/invalidate-custom-fields";
 import { customFieldKeys } from "@/features/custom-fields/model/query-keys";
+import { taskCustomFieldValueUpsert } from "@/features/custom-fields/model/task-custom-field-value-upsert";
 import { isGuest } from "@/features/guest-mode";
+import { toQueryLoad } from "@/shared/lib/query-load-view";
 
 /** Task drawer: load + upsert custom field values. */
 export function useTaskCustomFieldValues(taskId: string) {
@@ -16,13 +17,9 @@ export function useTaskCustomFieldValues(taskId: string) {
         queryKey: customFieldKeys.taskValues(taskId),
     });
 
-    const upsertMutation = useMutation({
-        mutationFn: ({ fieldId, value }: { fieldId: string; value: string }) =>
-            provider.upsertTaskCustomFieldValue(taskId, fieldId, value),
-        onSuccess: () => {
-            invalidateTaskCustomFieldValues(queryClient, taskId);
-        },
-    });
+    const upsertMutation = useMutation(
+        taskCustomFieldValueUpsert(queryClient, provider, taskId)
+    );
 
     const values = valuesQuery.data ?? [];
     const valueByFieldId = new Map(
@@ -32,6 +29,8 @@ export function useTaskCustomFieldValues(taskId: string) {
     return {
         error: valuesQuery.error ?? null,
         isLoading: valuesQuery.isLoading,
+        /** The values request for `resolveQueryLoadView` (`@/shared/lib/query-load-view`). */
+        load: toQueryLoad(valuesQuery),
         refetch: () => valuesQuery.refetch(),
         setCustomFieldValue: (fieldId: string, value: string) =>
             upsertMutation.mutateAsync({ fieldId, value }),

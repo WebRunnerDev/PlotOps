@@ -34,6 +34,7 @@ import {
     resolveCardEpic,
 } from "@/features/tasks";
 import { EpicBadge, TaskTypeIcon } from "@/features/tasks/ui";
+import { appLocale } from "@/shared/lib/app-locale";
 import { cn } from "@/shared/lib/utils";
 import { Avatar, AvatarFallback, AvatarImage } from "@/shared/shadcn/ui/avatar";
 import { Checkbox } from "@/shared/shadcn/ui/checkbox";
@@ -168,7 +169,7 @@ export function SprintTaskTable({
     rowSelection,
     tasks,
 }: SprintTaskTableProperties) {
-    const { i18n, t } = useTranslation("board");
+    const { t } = useTranslation("board");
     const { isOver, setNodeRef } = useDroppable({
         disabled: !canManage,
         id: containerId,
@@ -213,6 +214,7 @@ export function SprintTaskTable({
         [onRowSelectionChange, tasks]
     );
 
+    const locale = appLocale();
     const columns = useMemo<ColumnDef<Task>[]>(
         () => [
             {
@@ -429,7 +431,7 @@ export function SprintTaskTable({
                             )}
                         >
                             <Calendar aria-hidden className="size-3 shrink-0" />
-                            {formatDeadline(deadline, i18n.language)}
+                            {formatDeadline(deadline, locale)}
                         </span>
                     );
                 },
@@ -443,8 +445,8 @@ export function SprintTaskTable({
             canOpenTask,
             epicsById,
             handleSelectClick,
-            i18n.language,
             labelsById,
+            locale,
             onEstimateChange,
             statusNameById,
             t,

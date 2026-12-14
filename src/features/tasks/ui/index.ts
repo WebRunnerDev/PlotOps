@@ -13,6 +13,7 @@ export { BoardTaskToolbar } from "./board-task-toolbar";
 export { EpicBadge, EpicColorDot } from "./epic-badge";
 export { GithubTaskMeta } from "./github-task-meta";
 export { TaskCard } from "./task-card";
+export { TASK_CARD_OPEN_FOCUS_RING_CLASS } from "./task-card-open-focus";
 export { TaskDrawer } from "./task-drawer";
 export { TaskDrawerSettings } from "./task-drawer-settings";
 export { TaskGithubPanel } from "./task-github-panel";

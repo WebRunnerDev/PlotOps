@@ -1,0 +1,9 @@
+{
+    "changes": [
+        {
+            "kind": "new",
+            "en": "The List saves its query as a named filter, just for you or for the whole Team, and a link to the filter always opens its latest saved version.",
+            "ru": "Список сохраняет запрос как именованный фильтр — только для вас или для всей Команды, а ссылка на фильтр всегда открывает его последнюю сохранённую версию."
+        }
+    ]
+}

@@ -28,7 +28,11 @@ import type { BoardColumn } from "@/features/boards";
 import type { TaskTreeMove } from "@/features/tasks/api/tasks-provider";
 
 import { taskKeys, taskMoveMutationKey } from "@/entities/task";
-import { boardKeys, resolveBoardsProvider } from "@/features/boards";
+import {
+    boardColumnsQuery,
+    boardKeys,
+    resolveBoardsProvider,
+} from "@/features/boards";
 import { isGuest } from "@/features/guest-mode";
 import { notificationsKeys } from "@/features/notifications";
 import { resolveTasksProvider } from "@/features/tasks/api/resolve-tasks-provider";
@@ -97,7 +101,9 @@ import {
 } from "@/features/tasks/model/tasks-realtime-invalidation";
 import { activityKey } from "@/features/tasks/model/use-task-activity";
 import { editTaskDescriptionOptimistically } from "@/features/tasks/model/use-task-details";
+import { catchUpAfterReconnect } from "@/shared/api/realtime-catch-up";
 import { supabase } from "@/shared/api/supabase";
+import { toQueryLoad } from "@/shared/lib/query-load-view";
 
 /** Ref-count Realtime channels so multiple mounts share one `tasks` subscription. */
 const taskChannels = new Map<
@@ -933,6 +939,8 @@ export function useBoardTasks(projectId: string, boardId: string) {
         applyMoveResult(result, persist);
     };
 
+    const load = toQueryLoad(tasksQuery);
+
     return {
         archiveTask: async (taskId: string) => {
             await archiveTasks([taskId]);
@@ -1014,6 +1022,8 @@ export function useBoardTasks(projectId: string, boardId: string) {
         deleteTasks,
         error: tasksQuery.error ?? null,
         isLoading: tasksQuery.isLoading,
+        /** The Tasks request for `resolveQueryLoadView` (`@/shared/lib/query-load-view`). */
+        load,
         moveTasksToColumn,
         moveTaskToColumn: (
             activeId: string,
@@ -1043,23 +1053,24 @@ export function useBoardTasks(projectId: string, boardId: string) {
             }
 
             const sourceColumns = snapshot?.columns ?? [];
-            let targetColumns = queryClient.getQueryData<BoardColumn[]>(
-                boardKeys.columns(projectId, targetBoardId)
-            );
+            const targetColumnsKey = boardColumnsQuery(
+                boardsProvider,
+                projectId,
+                targetBoardId
+            ).queryKey;
+            let targetColumns = queryClient.getQueryData(targetColumnsKey);
+            // Missing columns come from the provider itself, not
+            // `fetchQuery`: offline its retryer would hold the move until
+            // reconnect (see `loadMoveTargetColumns`).
             if (!targetColumns || targetColumns.length === 0) {
-                targetColumns = await boardsProvider.fetchBoardColumns(
-                    projectId,
-                    targetBoardId
-                );
+                targetColumns =
+                    await boardsProvider.fetchBoardColumns(targetBoardId);
             }
             if (!targetColumns || targetColumns.length === 0) {
                 throw new Error("Target board has no columns");
             }
 
-            queryClient.setQueryData(
-                boardKeys.columns(projectId, targetBoardId),
-                targetColumns
-            );
+            queryClient.setQueryData(targetColumnsKey, targetColumns);
 
             const parentGateTasks = collectParentGateTasks(
                 queryClient,
@@ -1120,6 +1131,8 @@ export function useBoardTasks(projectId: string, boardId: string) {
             });
         },
         projectId,
+        /** Retry after a load error. */
+        refetch: () => tasksQuery.refetch(),
         reorderTaskWithin: (
             activeId: string,
             overId: string,
@@ -1166,7 +1179,7 @@ export function useBoardTasks(projectId: string, boardId: string) {
             setTaskParentMutation.mutateAsync({ childId, parentId }),
         tasks,
         /** True once board tasks have been fetched (including an empty list). */
-        tasksReady: tasksQuery.data !== undefined,
+        tasksReady: load.hasData,
         updateTaskDetails: (id: string, details: TaskDetailsUpdate) => {
             // Lists carry no Description (#426): it shows in the drawer's
             // details cache, and a failed write puts it back there too.
@@ -1558,7 +1571,13 @@ function subscribeTasksChannel(
                 requestRealtimeChange(controller, "task_git_links", payload);
             }
         )
-        .subscribe();
+        // Changes missed while the channel was down have no rows to patch
+        // by: refetch the Project's Boards, as a keyless DELETE does.
+        .subscribe(
+            catchUpAfterReconnect(() => {
+                controller.requestInvalidation();
+            })
+        );
 
     taskChannels.set(projectId, { channel, subscribers: 1 });
     return () => releaseTasksChannel(projectId);

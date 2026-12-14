@@ -14,6 +14,7 @@ import {
     formatCycleDuration,
     formatShortDate,
 } from "@/features/flow-reports/ui/flow-chart-parts";
+import { appLocale } from "@/shared/lib/app-locale";
 
 const DAYS_KEY = "days";
 
@@ -34,8 +35,8 @@ export function CycleTimeChart({
     onOpenTask: (taskId: string) => void;
     since: Date;
 }) {
-    const { i18n, t } = useTranslation("board");
-    const locale = i18n.resolvedLanguage;
+    const { t } = useTranslation("board");
+    const locale = appLocale();
     const format = (ms: number) => formatCycleDuration(ms, locale, t);
 
     const data = useMemo(

@@ -265,7 +265,7 @@ select throws_ok(
     current_setting('test.sprint')
   ),
   '42501',
-  'Only managers can start a sprint',
+  'Only Manager+ can start a Sprint',
   'A Contributor cannot start a Sprint'
 );
 

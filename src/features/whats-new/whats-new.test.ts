@@ -133,7 +133,8 @@ describe("What's new public route", () => {
         expect(read("public/sitemap.xml")).toMatch(
             /<loc>https:\/\/plotops\.webrunner\.dev\/whats-new<\/loc>/
         );
-        // Pages serves the prerendered file itself; a rule would shadow it.
+        // The static assets (Workers; Pages before) serve the prerendered
+        // file themselves; a rule would shadow it.
         expect(read("public/_redirects")).not.toMatch(/^\/whats-new/m);
     });
 

@@ -139,7 +139,7 @@ select throws_ok(
     'Viewer child'
   ),
   '42501',
-  'Only editors can create a Subtask',
+  'Only Contributor+ can create Subtasks',
   'Viewer cannot create a Subtask'
 );
 
@@ -229,7 +229,7 @@ select throws_ok(
     )
   ),
   '42501',
-  'Only managers can turn a Subtask into a root Task',
+  'Only Manager+ can turn a Subtask into a root Task',
   'Contributor cannot remove the Parent relationship'
 );
 

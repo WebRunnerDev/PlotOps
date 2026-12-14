@@ -1,10 +1,12 @@
 import { describe, expect, it } from "vitest";
 
+import type { AppLocale } from "@/shared/lib/app-locale";
+
 import { formatNotificationRelativeTime } from "./format-notification-time";
 
 const NOW = new Date("2026-11-22T12:00:00.000Z");
 
-function relative(createdAt: string, locale = "en") {
+function relative(createdAt: string, locale: AppLocale = "en") {
     return formatNotificationRelativeTime(createdAt, {
         justNowLabel: "just now",
         locale,

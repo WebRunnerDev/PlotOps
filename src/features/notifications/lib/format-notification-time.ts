@@ -1,5 +1,6 @@
 import { formatDistanceStrict } from "date-fns";
-import { enUS, ru } from "date-fns/locale";
+
+import { type AppLocale, dateLocaleFor } from "@/shared/lib/app-locale";
 
 const MINUTE_MS = 60_000;
 const WEEK_MS = 7 * 24 * 60 * MINUTE_MS;
@@ -7,7 +8,7 @@ const WEEK_MS = 7 * 24 * 60 * MINUTE_MS;
 /** Full date and time for a tooltip / `<time title>`. */
 export function formatNotificationAbsoluteTime(
     createdAt: string,
-    locale: string
+    locale: AppLocale
 ): string {
     const date = new Date(createdAt);
     if (Number.isNaN(date.getTime())) return "";
@@ -23,7 +24,7 @@ export function formatNotificationAbsoluteTime(
  */
 export function formatNotificationRelativeTime(
     createdAt: string,
-    input: { justNowLabel: string; locale: string; now?: Date }
+    input: { justNowLabel: string; locale: AppLocale; now?: Date }
 ): string {
     const date = new Date(createdAt);
     if (Number.isNaN(date.getTime())) return "";
@@ -36,7 +37,7 @@ export function formatNotificationRelativeTime(
     if (elapsedMs < WEEK_MS) {
         return formatDistanceStrict(date, now, {
             addSuffix: true,
-            locale: input.locale.toLowerCase().startsWith("ru") ? ru : enUS,
+            locale: dateLocaleFor(input.locale),
         });
     }
     return new Intl.DateTimeFormat(input.locale, {

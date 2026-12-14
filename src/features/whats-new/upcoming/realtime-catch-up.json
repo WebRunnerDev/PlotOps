@@ -1,0 +1,9 @@
+{
+    "changes": [
+        {
+            "kind": "fixed",
+            "en": "After a dropped connection, the Board, its columns, Labels, Custom fields and Notifications catch up with changes made meanwhile, without reloading the page.",
+            "ru": "После обрыва соединения доска, её колонки, метки, пользовательские поля и уведомления подтягивают изменения, сделанные за это время, без перезагрузки страницы."
+        }
+    ]
+}

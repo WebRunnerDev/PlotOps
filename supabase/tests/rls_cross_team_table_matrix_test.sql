@@ -269,6 +269,15 @@ values (
 insert into public.mcp_action_log (user_id, tool_name)
 values (current_setting('test.user_a')::uuid, 'list_tasks');
 
+insert into public.saved_filters (project_id, author_id, name, visibility, query)
+values (
+  current_setting('test.project_a')::uuid,
+  current_setting('test.user_a')::uuid,
+  'Matrix filter',
+  'personal',
+  '{"c":"done:isNot"}'::jsonb
+);
+
 -- ---------------------------------------------------------------------------
 -- Matrix guards: no table slips through unscoped or unseeded
 -- ---------------------------------------------------------------------------

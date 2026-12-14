@@ -255,7 +255,7 @@ select throws_ok(
     'epic', current_setting('test.plain')
   ),
   '42501',
-  'Only managers can create or convert Epics',
+  'Only Manager+ can create or convert Epics',
   'Contributor cannot convert a Task into an Epic'
 );
 

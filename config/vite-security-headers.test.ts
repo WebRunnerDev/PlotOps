@@ -118,7 +118,7 @@ describe("public/_headers", () => {
         expect(cacheControlFor(rendered, "/head-boot.js")).toBeUndefined();
     });
 
-    it("keeps each header on one line within the Pages value limit", () => {
+    it("keeps each header value at most 2000 characters long", () => {
         for (const [, value] of parseHeadersFile(rendered)[0]?.headers ?? []) {
             expect(value.length).toBeLessThanOrEqual(2000);
         }

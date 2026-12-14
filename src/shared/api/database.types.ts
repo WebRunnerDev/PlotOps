@@ -339,6 +339,26 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"saved_filters": {
+                  Row: {
+                    "author_id": string | null,"created_at": string,"id": string,"name": string,"project_id": string,"query": NonNullable<Json>,"updated_at": string,"visibility": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "author_id"?: string | null,"created_at"?: string,"id"?: string,"name": string,"project_id": string,"query"?: NonNullable<Json>,"updated_at"?: string,"visibility"?: string
+                  }
+                  Update: {
+                    "author_id"?: string | null,"created_at"?: string,"id"?: string,"name"?: string,"project_id"?: string,"query"?: NonNullable<Json>,"updated_at"?: string,"visibility"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "saved_filters_project_id_fkey"
+      columns: ["project_id"]
+isOneToOne: false
+      referencedRelation: "projects"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"sprint_events": {
                   Row: {
                     "actor_id": string | null,"created_at": string,"event_type": string,"id": string,"payload": NonNullable<Json>,"project_id": string,"sprint_id": string,"task_id": string | null
@@ -411,14 +431,14 @@ isOneToOne: false
                   ]
                 },"task_comments": {
                   Row: {
-                    "author_id": string | null,"body": string,"created_at": string,"id": string,"parent_id": string | null,"project_id": string,"task_id": string,"updated_at": string
+                    "author_id": string | null,"body": string,"created_at": string,"id": string,"parent_id": string | null,"project_id": string,"search_text": string | null,"search_vector": unknown,"task_id": string,"updated_at": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "author_id"?: string | null,"body": string,"created_at"?: string,"id"?: string,"parent_id"?: string | null,"project_id": string,"task_id": string,"updated_at"?: string
+                    "author_id"?: string | null,"body": string,"created_at"?: string,"id"?: string,"parent_id"?: string | null,"project_id": string,"search_text"?: never,"search_vector"?: never,"task_id": string,"updated_at"?: string
                   }
                   Update: {
-                    "author_id"?: string | null,"body"?: string,"created_at"?: string,"id"?: string,"parent_id"?: string | null,"project_id"?: string,"task_id"?: string,"updated_at"?: string
+                    "author_id"?: string | null,"body"?: string,"created_at"?: string,"id"?: string,"parent_id"?: string | null,"project_id"?: string,"search_text"?: never,"search_vector"?: never,"task_id"?: string,"updated_at"?: string
                   }
                   Relationships: [
                     {
@@ -1096,9 +1116,20 @@ isOneToOne: false
 "is_trusted_system_call":
 { Args: Record<PropertyKey, never>; Returns: boolean
                            },
+"list_comment_plain_text":
+{ Args: { "p_body": string }; Returns: string
+                           },
+"list_comment_snippet":
+{ Args: { "p_hit": number,"p_text": string }; Returns: string
+                           },
 "list_notifications_for_recipient":
 { Args: { "p_extra_patterns"?: (string)[],"p_limit"?: number,"p_matched_kinds"?: (string)[],"p_offset"?: number,"p_project_id"?: string,"p_q"?: string }; Returns: {
               "actor_avatar_url": string,"actor_first_name": string,"actor_id": string,"actor_last_name": string,"actor_username": string,"created_at": string,"id": string,"kind": string,"metadata": Json,"project_id": string,"read_at": string,"recipient_id": string,"task_id": string,"task_key": string,"task_title": string
+            }[]
+                           },
+"list_query_tasks":
+{ Args: { "p_conditions"?: Json,"p_descending"?: boolean,"p_limit"?: number,"p_offset"?: number,"p_project_id": string,"p_search_comments"?: boolean,"p_sort"?: string,"p_text"?: string,"p_today"?: string }; Returns: {
+              "archived_at": string,"assignee_avatar_url": string,"assignee_id": string,"assignee_name": string,"author_id": string,"author_name": string,"board_id": string,"board_name": string,"column_name": string,"comment_snippet": string,"created_at": string,"deadline": string,"epic_color": string,"epic_id": string,"epic_key": string,"epic_title": string,"estimate": number,"has_open_blocker": boolean,"has_pr": boolean,"id": string,"is_done": boolean,"label_ids": (string)[],"parent_id": string,"parent_key": string,"pr_merged": boolean,"priority": string,"sprint_id": string,"sprint_name": string,"status": string,"task_key": string,"task_type": string,"title": string,"total_count": number,"updated_at": string
             }[]
                            },
 "lock_sprint_for_task_membership":
@@ -1131,6 +1162,9 @@ isOneToOne: false
 "notification_watcher_kinds":
 { Args: Record<PropertyKey, never>; Returns: (string)[]
                            },
+"parent_board_column":
+{ Args: { "p_parent_board_id": string,"p_source_board_id": string,"p_source_column_id": string }; Returns: string
+                           },
 "persist_task_moves":
 { Args: { "p_board_id": string,"p_updates": Json }; Returns: undefined
                            },
@@ -1156,6 +1190,12 @@ isOneToOne: false
                            },
 "replace_task_labels":
 { Args: { "p_label_ids": (string)[],"p_task_id": string }; Returns: undefined
+                           },
+"saved_filter_query_is_valid":
+{ Args: { "p_query": Json }; Returns: boolean
+                           },
+"saved_filters_cap":
+{ Args: Record<PropertyKey, never>; Returns: number
                            },
 "set_board_done_column":
 { Args: { "p_board_id": string,"p_column_id": string }; Returns: undefined

@@ -30,6 +30,7 @@ import {
 } from "@/features/auth/lib/github-provider-token";
 import { oauthBootSnapshot } from "@/features/auth/lib/oauth-boot-snapshot";
 import { shouldFinishAuthBoot } from "@/features/auth/lib/oauth-callback-url";
+import { tokenRefreshKeepsUser } from "@/features/auth/lib/token-refresh-keeps-user";
 import { isProfileNamesComplete } from "@/features/auth/lib/user-display";
 import { createAsyncGenerationGate } from "@/features/auth/model/async-generation-gate";
 import { AuthContext } from "@/features/auth/model/auth-context";
@@ -338,6 +339,17 @@ export function AuthProvider({
 
                 const nextUser = sessionToApply?.user ?? null;
                 setSession(sessionToApply);
+                if (
+                    tokenRefreshKeepsUser({
+                        appliedUserId: sessionUserIdReference.current,
+                        bootFinished,
+                        event,
+                        nextUserId: nextUser?.id ?? null,
+                    })
+                ) {
+                    // The boot already ended: nothing else to apply.
+                    return;
+                }
                 applySessionUser(nextUser);
                 await loadProfile(nextUser);
                 if (mounted && authEventGate.isCurrent(eventGeneration)) {

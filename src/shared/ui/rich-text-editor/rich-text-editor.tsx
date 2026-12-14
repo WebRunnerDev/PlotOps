@@ -52,6 +52,7 @@ import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 
+import { appLocale } from "@/shared/lib/app-locale";
 import { cn } from "@/shared/lib/utils";
 import { Button, buttonVariants } from "@/shared/shadcn/ui/button";
 import {
@@ -325,6 +326,7 @@ export const RichTextEditor = forwardRef<
 
     const contentLength = richTextLength(value);
     const isOverLimit = maxLength !== undefined && contentLength > maxLength;
+    const locale = appLocale();
 
     const closeMenu = useCallback(() => {
         setMenu(EMPTY_MENU);
@@ -1340,8 +1342,8 @@ export const RichTextEditor = forwardRef<
                             )}
                         >
                             {t("richText.length", {
-                                current: contentLength.toLocaleString(),
-                                max: maxLength.toLocaleString(),
+                                current: contentLength.toLocaleString(locale),
+                                max: maxLength.toLocaleString(locale),
                             })}
                         </p>
                     )}

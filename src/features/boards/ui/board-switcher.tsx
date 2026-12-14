@@ -14,6 +14,7 @@ import {
     hasBlankBaseBranch,
     toBaseBranchDraft,
 } from "@/features/boards/lib/base-branch-draft";
+import { boardSwitcherCurrent } from "@/features/boards/lib/board-switcher-current";
 import { writeLastBoardId } from "@/features/boards/lib/last-board-storage";
 import {
     useBoardMutations,
@@ -64,7 +65,8 @@ export function BoardSwitcher({
     const showGitBranchSettings = repositories.length > 0;
     const { t } = useTranslation("board");
     const navigate = useNavigate();
-    const { data: boards = [], isLoading } = useProjectBoards(projectId);
+    const { data: boardsData } = useProjectBoards(projectId);
+    const boards = boardsData ?? [];
     const { createBoard, isCreating } = useBoardMutations(projectId);
     const [createOpen, setCreateOpen] = useState(false);
     const [name, setName] = useState("");
@@ -73,10 +75,15 @@ export function BoardSwitcher({
         toBaseBranchDraft(repositories, [])
     );
 
-    const current = boards.find((board) => board.id === boardId);
+    const current = boardSwitcherCurrent(boardsData, boardId);
     const currentName =
-        current?.name ??
-        (isLoading ? t("boards.loading") : t("boards.unknown"));
+        current.kind === "board"
+            ? current.name
+            : t(
+                  current.kind === "loading"
+                      ? "boards.loading"
+                      : "boards.unknown"
+              );
 
     const goToBoard = (next: ProjectBoardRecord) => {
         writeLastBoardId(projectId, next.id);
@@ -115,7 +122,8 @@ export function BoardSwitcher({
                             <Button
                                 aria-label={`${t("boards.label")}: ${currentName}`}
                                 className="min-w-36 justify-between rounded-none border-primary/25 font-normal transition-colors duration-150 ease-[var(--ease-out-quart)] hover:border-primary/40 hover:bg-primary/5"
-                                disabled={isLoading}
+                                // No Boards data (pending, paused offline or failed): nothing to switch to.
+                                disabled={current.kind === "loading"}
                                 size="sm"
                                 variant="outline"
                             />

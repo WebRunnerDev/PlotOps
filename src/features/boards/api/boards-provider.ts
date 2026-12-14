@@ -30,10 +30,7 @@ export type BoardsProvider = {
     ): Promise<number>;
     fetchBoard(boardId: string): Promise<ProjectBoardRecord>;
     fetchBoardColumnIds(boardId: string): Promise<string[]>;
-    fetchBoardColumns(
-        projectId: string,
-        boardId: string
-    ): Promise<BoardColumn[]>;
+    fetchBoardColumns(boardId: string): Promise<BoardColumn[]>;
     fetchBoardColumnSummaries(boardId: string): Promise<BoardColumn[]>;
     fetchProjectBoards(projectId: string): Promise<ProjectBoardRecord[]>;
     renameBoardColumn(

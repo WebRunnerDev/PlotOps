@@ -73,10 +73,12 @@ describe("seo seam", () => {
         const redirects = read("public/_redirects");
         const script = read("scripts/ssg.mjs");
 
-        // Pages serves /sign-in/index.html by plain matching; a 200 rule to
-        // an .html target only adds a pretty-URL 308, or a loop Pages ignores.
+        // The static assets (Workers; Pages before) serve /sign-in/index.html
+        // by plain matching; a 200 rule to an .html target only adds a
+        // pretty-URL 308, or a loop the asset host ignores.
         expect(redirects).not.toMatch(/^[^#\n]*\/index\.html/m);
-        // Catch-all to *.html 200 loops with Pages pretty-URLs (308 /spa…).
+        // Catch-all to *.html 200 loops with the static assets' pretty URLs
+        // (308 /spa…).
         expect(redirects).not.toMatch(/\/\*\s+\/(?:spa|404|index)\.html/);
         expect(script).toMatch(/404\.html/);
     });

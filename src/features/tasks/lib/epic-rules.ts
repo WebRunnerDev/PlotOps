@@ -46,7 +46,7 @@ export const EPIC_RULE_ERROR: Record<EpicRefusal, string> = {
     epic_is_subtask: "An Epic cannot be a Subtask",
     epic_missing: "Epic not found",
     epic_subtasks: "An Epic cannot have Subtasks",
-    manager_only: "Only managers can create or convert Epics",
+    manager_only: "Only Manager+ can create or convert Epics",
     not_an_epic: "Target Task is not an Epic",
     parent_becomes_epic: "A Parent Task cannot become an Epic",
     subtask_epic: "A Subtask belongs to its Parent Task's Epic",

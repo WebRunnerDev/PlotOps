@@ -47,9 +47,7 @@ describe("fetchBoardColumns", () => {
     // Seeding default columns on read failed RLS for a Viewer and raced on the
     // primary key when two tabs opened the same empty Board.
     it("lets a Viewer open a Board that has no columns", async () => {
-        await expect(fetchBoardColumns("project", "board")).resolves.toEqual(
-            []
-        );
+        await expect(fetchBoardColumns("board")).resolves.toEqual([]);
         expect(insert).not.toHaveBeenCalled();
     });
 
@@ -59,7 +57,7 @@ describe("fetchBoardColumns", () => {
             { id: "done", is_done: true, name: "Done" },
         ];
 
-        await expect(fetchBoardColumns("project", "board")).resolves.toEqual([
+        await expect(fetchBoardColumns("board")).resolves.toEqual([
             { id: "todo", isDone: false, name: "To Do" },
             { id: "done", isDone: true, name: "Done" },
         ]);

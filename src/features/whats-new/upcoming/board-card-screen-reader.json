@@ -1,0 +1,9 @@
+{
+    "changes": [
+        {
+            "kind": "improved",
+            "en": "Screen readers now read a Board card's key, title, Priority and Assignee, not just its key, and reach the card's select checkbox.",
+            "ru": "Скринридер теперь читает у карточки на доске ключ, название, приоритет и исполнителя, а не только ключ, и находит её чекбокс выбора."
+        }
+    ]
+}

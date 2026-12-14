@@ -22,6 +22,7 @@ import {
     formatCycleDuration,
     formatShortDate,
 } from "@/features/flow-reports/ui/flow-chart-parts";
+import { appLocale } from "@/shared/lib/app-locale";
 import { Alert, AlertDescription } from "@/shared/shadcn/ui/alert";
 import { Button } from "@/shared/shadcn/ui/button";
 import { ButtonGroup } from "@/shared/shadcn/ui/button-group";
@@ -162,9 +163,9 @@ export function FlowReportsPanel({
 }
 
 function CycleTimeSummary({ cycle }: { cycle: CycleTime }) {
-    const { i18n, t } = useTranslation("board");
+    const { t } = useTranslation("board");
     const format = (ms: null | number) =>
-        ms === null ? "—" : formatCycleDuration(ms, i18n.resolvedLanguage, t);
+        ms === null ? "—" : formatCycleDuration(ms, appLocale(), t);
 
     return (
         <dl className="grid min-w-0 grid-cols-3 gap-px border border-border bg-border">
@@ -188,8 +189,8 @@ function CycleTimeTable({
     cycle: CycleTime;
     onOpenTask: (taskId: string) => void;
 }) {
-    const { i18n, t } = useTranslation("board");
-    const locale = i18n.resolvedLanguage;
+    const { t } = useTranslation("board");
+    const locale = appLocale();
     const rows = cycle.points.toSorted((a, b) => b.durationMs - a.durationMs);
 
     return (

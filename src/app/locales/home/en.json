@@ -104,6 +104,8 @@
     "collaboratorSuggestOpenLinkFailed": "Could not create open invite link",
     "collaboratorSuggestSkip": "Skip",
     "collaboratorSuggestInvite": "Invite selected ({{count}})",
-    "collaboratorSuggestInvited": "Sent {{count}} Team invite(s)",
-    "collaboratorSuggestInvitePartialFailed": "{{count}} invite(s) failed"
+    "collaboratorSuggestInvited_one": "Sent {{count}} Team invite",
+    "collaboratorSuggestInvited_other": "Sent {{count}} Team invites",
+    "collaboratorSuggestInvitePartialFailed_one": "{{count}} invite failed",
+    "collaboratorSuggestInvitePartialFailed_other": "{{count}} invites failed"
 }

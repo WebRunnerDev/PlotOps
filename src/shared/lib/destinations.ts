@@ -14,6 +14,7 @@ import {
     PenLine,
     Rocket,
     SlidersHorizontal,
+    TableProperties,
     Tag,
     UserRound,
     Users,
@@ -56,6 +57,7 @@ export type DestinationRoute =
     | "/projects/$projectId/boards/$boardId/backlog"
     | "/projects/$projectId/boards/$boardId/sprints"
     | "/projects/$projectId/ci-cd"
+    | "/projects/$projectId/list"
     | "/projects/$projectId/settings"
     | "/settings"
     | "/teams/$teamId"
@@ -218,6 +220,15 @@ export const DESTINATIONS = [
         keywordsKey: keywords("board"),
         titleKey: "common:nav.board",
         to: "/projects/$projectId/boards/$boardId",
+    },
+    {
+        group: "project",
+        icon: TableProperties,
+        id: "list",
+        isVisible: hasProject,
+        keywordsKey: keywords("list"),
+        titleKey: "common:nav.list",
+        to: "/projects/$projectId/list",
     },
     {
         group: "project",

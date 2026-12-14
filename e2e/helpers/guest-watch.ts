@@ -6,6 +6,15 @@ export const GUEST_SEEDED_TASK_KEY = "FEAT-1";
 /** Guest seed actor display name (Assignee / Author picker). */
 export const GUEST_DEMO_ACTOR_NAME = "Demo Guest";
 
+/**
+ * A Kanban card's open button by its Task key. Its name starts with the key
+ * and goes on with the title, Priority and Assignee, so match the key and
+ * the colon after it: "FEAT-1" alone would also match "FEAT-10".
+ */
+export function boardCard(page: Page, taskKey: string): Locator {
+    return page.getByRole("button", { name: new RegExp(`^${taskKey}: `) });
+}
+
 /** Close the Task drawer so TopBar chrome (bell) is clickable again. */
 export async function closeTaskDrawer(page: Page): Promise<void> {
     const current = new URL(page.url());
@@ -14,9 +23,9 @@ export async function closeTaskDrawer(page: Page): Promise<void> {
     await expect(page.getByTestId("task-watchers")).toHaveCount(0, {
         timeout: 15_000,
     });
-    await expect(
-        page.getByRole("button", { name: GUEST_SEEDED_TASK_KEY })
-    ).toBeVisible({ timeout: 30_000 });
+    await expect(boardCard(page, GUEST_SEEDED_TASK_KEY)).toBeVisible({
+        timeout: 30_000,
+    });
 }
 
 export function collectPageErrors(page: Page): string[] {
@@ -71,9 +80,9 @@ export async function enterGuestDemo(page: Page): Promise<void> {
     await expect(page).toHaveURL(/\/projects\/.*\/boards\/.*/, {
         timeout: 30_000,
     });
-    await expect(
-        page.getByRole("button", { name: GUEST_SEEDED_TASK_KEY })
-    ).toBeVisible({ timeout: 30_000 });
+    await expect(boardCard(page, GUEST_SEEDED_TASK_KEY)).toBeVisible({
+        timeout: 30_000,
+    });
 }
 
 /** From the bell preview, navigate to the full `/notifications` inbox. */
@@ -107,7 +116,7 @@ export async function openSeededTaskDrawer(
     page: Page,
     taskKey: string = GUEST_SEEDED_TASK_KEY
 ): Promise<Locator> {
-    await page.getByRole("button", { name: taskKey }).click();
+    await boardCard(page, taskKey).click();
 
     const watchers = page.getByTestId("task-watchers");
     await expect(watchers).toBeVisible({ timeout: 30_000 });

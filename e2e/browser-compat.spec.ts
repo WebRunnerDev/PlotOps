@@ -1,6 +1,7 @@
 import { expect, test } from "@playwright/test";
 
 import { PLOTOPS_PUBLIC_PATHS } from "../src/shared/config/site";
+import { boardCard } from "./helpers/guest-watch";
 
 function collectPageErrors(page: import("@playwright/test").Page) {
     const errors: string[] = [];
@@ -46,7 +47,7 @@ test.describe("guest demo", () => {
         await expect(page).toHaveURL(/\/projects\/.*\/boards\/.*/, {
             timeout: 30_000,
         });
-        await expect(page.getByRole("button", { name: "FEAT-1" })).toBeVisible({
+        await expect(boardCard(page, "FEAT-1")).toBeVisible({
             timeout: 30_000,
         });
         await expect(page.getByText("Seed demo kanban cards")).toBeVisible();

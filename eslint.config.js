@@ -20,7 +20,7 @@ const FEATURE_LAYERS = [
     ["projects"],
     ["ci-cd", "custom-fields", "labels", "notifications"],
     ["tasks"],
-    ["sprints"],
+    ["list", "sprints"],
     ["app-shell", "command-palette"],
 ];
 

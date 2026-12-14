@@ -1,4 +1,4 @@
-import type { WhatsNewEntry, WhatsNewLocale } from "./releases";
+import type { WhatsNewEntry } from "./releases";
 
 /** Numeric SemVer compare on `MAJOR.MINOR.PATCH` (pre-release tags unused). */
 export function compareVersions(a: string, b: string): number {
@@ -25,10 +25,6 @@ export function latestPublishedVersion(
             (entry) => entry.version !== null
         )?.version ?? null
     );
-}
-
-export function resolveWhatsNewLocale(language: string): WhatsNewLocale {
-    return language.startsWith("en") ? "en" : "ru";
 }
 
 /**

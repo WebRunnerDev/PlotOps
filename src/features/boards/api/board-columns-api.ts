@@ -64,10 +64,9 @@ export async function fetchBoardColumnIds(boardId: string): Promise<string[]> {
  * when they are created (`create_board_with_columns`,
  * `handle_new_project_board`), so a Board without columns shows empty instead
  * of being seeded here: a seed on read failed RLS for a Viewer and raced on the
- * primary key across tabs. `_projectId` keeps the `BoardsProvider` signature.
+ * primary key across tabs.
  */
 export async function fetchBoardColumns(
-    _projectId: string,
     boardId: string
 ): Promise<BoardColumn[]> {
     const { data, error } = await supabase

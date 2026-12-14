@@ -100,7 +100,7 @@ select throws_ok(
     '11111111-1111-1111-1111-111111111111'::uuid,
     current_setting('test.member')::uuid
   )$$,
-  'Only the owner can transfer ownership',
+  'Only the Owner can transfer ownership',
   'non-owner cannot transfer'
 );
 

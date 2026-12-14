@@ -1,6 +1,6 @@
 import { Link, useNavigate } from "@tanstack/react-router";
 import { ArrowRight } from "lucide-react";
-import { type ReactNode, useMemo, useState } from "react";
+import { type ReactNode, type Ref, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import type { Task } from "@/entities/task";
@@ -33,14 +33,28 @@ import {
 import { computeSprintTimeline } from "@/features/sprints/model/compute-sprint-timeline";
 import { formatSprintDateRange } from "@/features/sprints/model/format-sprint-dates";
 import {
+    resolveSprintsPageLoad,
+    sprintsPageLoadFailedMessage,
+} from "@/features/sprints/model/resolve-sprints-page-load";
+import {
     useBoardSprints,
     useSprintEvents,
 } from "@/features/sprints/model/use-sprints";
 import { SprintInsightsPanel } from "@/features/sprints/ui/sprint-insights-panel";
 import { CloseSprintDialog } from "@/features/sprints/ui/sprint-lifecycle-dialogs";
+import {
+    formatMeasure,
+    scopeUnit,
+} from "@/features/sprints/ui/sprint-measure-text";
 import { SprintStateBadge } from "@/features/sprints/ui/sprint-state-badge";
 import { useBoardTasks, withoutEpics } from "@/features/tasks";
 import { TaskDrawer } from "@/features/tasks/ui";
+import { appLocale } from "@/shared/lib/app-locale";
+import {
+    resolveQueryLoadView,
+    toQueryLoad,
+} from "@/shared/lib/query-load-view";
+import { useRetryFocus } from "@/shared/lib/use-retry-focus";
 import { cn } from "@/shared/lib/utils";
 import { Alert, AlertDescription } from "@/shared/shadcn/ui/alert";
 import { Button, buttonVariants } from "@/shared/shadcn/ui/button";
@@ -69,16 +83,11 @@ export function SprintsPage({
     const { canManageBoard, isSettled } = useProjectAccess(projectId);
     const canManage = isSettled && canManageBoard;
     const { data: project } = useProject(projectId);
-    const { data: boards, isPending: boardsLoading } =
-        useProjectBoards(projectId);
+    const boardsQuery = useProjectBoards(projectId);
     const columnsApi = useBoardColumns(projectId, boardId);
     const tasksApi = useBoardTasks(projectId, boardId);
-    const {
-        data: sprintsData,
-        error: sprintsQueryError,
-        isLoading: sprintsLoading,
-        refetch: refetchSprints,
-    } = useBoardSprints(boardId);
+    const sprintsQuery = useBoardSprints(boardId);
+    const sprintsData = sprintsQuery.data;
     const sprints = useMemo(() => sprintsData ?? [], [sprintsData]);
     const tasks = useMemo(() => withoutEpics(tasksApi.tasks), [tasksApi.tasks]);
     const { columns } = columnsApi;
@@ -98,10 +107,27 @@ export function SprintsPage({
 
     const selectTask = useTasksUiStore((state) => state.selectTask);
 
+    // The Flow tab reads only the Board columns; its charts load their own data.
+    const load =
+        view === "flow"
+            ? resolveQueryLoadView({ columns: columnsApi.load })
+            : resolveSprintsPageLoad({
+                  boardFound: (boardsQuery.data ?? []).some(
+                      (board) => board.id === boardId
+                  ),
+                  boards: toQueryLoad(boardsQuery),
+                  columns: columnsApi.load,
+                  sprints: toQueryLoad(sprintsQuery),
+                  tasks: tasksApi.load,
+              });
+    const { headingReference, markRetryPressed, retryReference } =
+        useRetryFocus(load.kind);
+
     const header = (
         <SprintsPageHeader
             boardId={boardId}
             canManage={canManage}
+            headingReference={headingReference}
             project={project}
             projectId={projectId}
             subtitle={view === "flow" ? undefined : t("sprintsPage.subtitle")}
@@ -124,11 +150,54 @@ export function SprintsPage({
         />
     );
 
+    if (load.kind === "error") {
+        const refetchers = {
+            boards: boardsQuery.refetch,
+            columns: columnsApi.refetch,
+            sprints: sprintsQuery.refetch,
+            tasks: tasksApi.refetch,
+        };
+        return (
+            <SprintsPageFrame>
+                {header}
+                <Alert variant="destructive">
+                    <AlertDescription>
+                        {t(sprintsPageLoadFailedMessage(load.failed))}
+                    </AlertDescription>
+                </Alert>
+                <Button
+                    className="self-start"
+                    onClick={() => {
+                        markRetryPressed();
+                        for (const name of load.failed) {
+                            void refetchers[name]();
+                        }
+                    }}
+                    ref={retryReference}
+                    type="button"
+                    variant="outline"
+                >
+                    {t("sprints.retry")}
+                </Button>
+            </SprintsPageFrame>
+        );
+    }
+
+    if (load.kind === "boardNotFound") {
+        return (
+            <SprintsPageFrame>
+                <Alert variant="destructive">
+                    <AlertDescription>{t("boardNotFound")}</AlertDescription>
+                </Alert>
+            </SprintsPageFrame>
+        );
+    }
+
     if (view === "flow") {
         return (
             <SprintsPageFrame>
                 {header}
-                {columnsApi.isLoading ? (
+                {load.kind === "loading" ? (
                     <div aria-busy className="flex flex-col gap-8">
                         <Skeleton className="h-72 w-full" />
                         <Skeleton className="h-72 w-full" />
@@ -145,47 +214,10 @@ export function SprintsPage({
         );
     }
 
-    if (Boolean(sprintsQueryError) && sprintsData === undefined) {
-        return (
-            <SprintsPageFrame>
-                {header}
-                <Alert variant="destructive">
-                    <AlertDescription>
-                        {t("sprints.loadFailed")}
-                    </AlertDescription>
-                </Alert>
-                <Button
-                    className="self-start"
-                    onClick={() => void refetchSprints()}
-                    type="button"
-                    variant="outline"
-                >
-                    {t("sprints.retry")}
-                </Button>
-            </SprintsPageFrame>
-        );
-    }
-
-    if (
-        !boardsLoading &&
-        !(boards ?? []).some((board) => board.id === boardId)
-    ) {
-        return (
-            <SprintsPageFrame>
-                <Alert variant="destructive">
-                    <AlertDescription>{t("boardNotFound")}</AlertDescription>
-                </Alert>
-            </SprintsPageFrame>
-        );
-    }
-
-    const loading =
-        sprintsLoading || columnsApi.isLoading || tasksApi.isLoading;
-
     return (
         <SprintsPageFrame>
             {header}
-            {loading ? (
+            {load.kind === "loading" ? (
                 <div aria-busy className="flex flex-col gap-8">
                     <Skeleton className="h-44 w-full" />
                     <Skeleton className="h-64 w-full" />
@@ -252,6 +284,7 @@ export function SprintsPageHeader({
     boardId,
     canManage,
     children,
+    headingReference,
     project,
     projectId,
     subtitle,
@@ -260,6 +293,8 @@ export function SprintsPageHeader({
     boardId: string;
     canManage: boolean;
     children?: ReactNode;
+    /** Focus target after a successful Retry (`useRetryFocus`). */
+    headingReference?: Ref<HTMLHeadingElement>;
     project: ReturnType<typeof useProject>["data"];
     projectId: string;
     subtitle?: string;
@@ -279,7 +314,11 @@ export function SprintsPageHeader({
                 }
             />
             <div className="flex min-w-0 flex-col gap-1.5">
-                <h1 className="min-w-0 font-heading text-[clamp(1.75rem,1rem+2vw,2.5rem)] font-bold leading-tight tracking-[-0.03em] text-balance wrap-break-word">
+                <h1
+                    className="min-w-0 font-heading text-[clamp(1.75rem,1rem+2vw,2.5rem)] font-bold leading-tight tracking-[-0.03em] text-balance wrap-break-word outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+                    ref={headingReference}
+                    tabIndex={-1}
+                >
                     {title}
                 </h1>
                 {subtitle ? (
@@ -312,7 +351,7 @@ function ActiveSprintHealthCard({
     sprint: Sprint;
     tasks: Task[];
 }) {
-    const { i18n, t } = useTranslation("board");
+    const { t } = useTranslation("board");
     const navigate = useNavigate();
     const [closeOpen, setCloseOpen] = useState(false);
     const { data: events = [] } = useSprintEvents(sprint.id);
@@ -328,7 +367,7 @@ function ActiveSprintHealthCard({
     });
     const dateRange = formatSprintDateRange({
         endsOn: sprint.endsOn,
-        locale: i18n.resolvedLanguage,
+        locale: appLocale(),
         startsOn: sprint.startsOn,
         today,
     });
@@ -342,9 +381,8 @@ function ActiveSprintHealthCard({
         timeline.progress01 === null
             ? null
             : Math.round(timeline.progress01 * 100);
-    const unit = t(
-        summary.metric === "points" ? "sprints.unitPoints" : "sprints.unitTasks"
-    );
+    const scope = measureValue(summary.scope, summary.metric);
+    const unit = scopeUnit(t, summary.metric, scope);
     const behind =
         timePercent !== null &&
         (timeline.phase === "overdue" || timePercent - workPercent >= 20);
@@ -432,7 +470,7 @@ function ActiveSprintHealthCard({
                     tone={behind ? "warning" : "primary"}
                     value={t("sprintsPage.workDoneValue", {
                         done: measureValue(summary.done, summary.metric),
-                        scope: measureValue(summary.scope, summary.metric),
+                        scope,
                         unit,
                     })}
                 />
@@ -456,7 +494,7 @@ function ActiveSprintHealthCard({
                         {t("sprints.reportStatRemaining")}
                     </dt>
                     <dd className="tabular-nums">
-                        {measureValue(summary.remaining, summary.metric)} {unit}
+                        {formatMeasure(t, summary.remaining, summary.metric)}
                     </dd>
                 </div>
                 <div className="flex gap-1.5">
@@ -609,7 +647,7 @@ function SprintHistoryTable({
     projectId: string;
     rows: ReturnType<typeof buildSprintHistoryRows>["rows"];
 }) {
-    const { i18n, t } = useTranslation("board");
+    const { t } = useTranslation("board");
     const today = todayIsoDate();
 
     if (rows.length === 0) {
@@ -687,7 +725,7 @@ function SprintHistoryTable({
                                 <td className="px-3 py-2 whitespace-nowrap text-muted-foreground">
                                     {formatSprintDateRange({
                                         endsOn: row.sprint.endsOn,
-                                        locale: i18n.resolvedLanguage,
+                                        locale: appLocale(),
                                         startsOn: row.sprint.startsOn,
                                         today,
                                     }) ?? "—"}

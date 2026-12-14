@@ -45,17 +45,24 @@ red job means a feature is off in prod: set the named secrets
 (`docs/SUPABASE.md#edge-function-secrets`).
 
 After `migrate` succeeds, the same workflow deploys the Edge Functions
-(`deploy-functions`, then a check that prod serves each one) and the MCP
-Worker (`deploy-mcp`), next to the Cloudflare Pages trigger. Both run on every
-push to `main`, so a failed run is fixed by the next one. A red
-`deploy-functions` or `deploy-mcp` means prod runs older code than `main`:
-rerun the job, or deploy by hand (`docs/SUPABASE.md#edge-functions`,
-`docs/MCP.md#2-deploy-the-worker`).
+(`deploy-functions`, then a check that prod serves each one), the MCP Worker
+(`deploy-mcp`) and the frontend Worker (`deploy-web`: builds the SPA and
+deploys `plotops-web`). They run on every push to `main`, so a failed run is
+fixed by the next one. A red `deploy-functions`, `deploy-mcp` or `deploy-web`
+means prod runs older code than `main`: rerun the job, or deploy by hand
+(`docs/SUPABASE.md#edge-functions`, `docs/MCP.md#2-deploy-the-worker`,
+`docs/CLOUDFLARE.md#rollback`). `deploy-web` also fails when a secret or a
+build variable is missing, and names it
+(`docs/CLOUDFLARE.md#1-github-secrets-and-variables`).
 
-A red `trigger-cloudflare` means the frontend was not deployed: set
-`CLOUDFLARE_PAGES_DEPLOY_HOOK_URL` in the `production` environment
-(`docs/SUPABASE.md#one-time-cloudflare-setup-migrations-before-frontend`) and
-rerun the job.
+Until the domain moves from Cloudflare Pages to `plotops-web`,
+`trigger-cloudflare` also POSTs the Pages Deploy Hook. It fails when
+`CLOUDFLARE_PAGES_DEPLOY_HOOK_URL` is missing, because Pages is still the live
+site; after the domain moves, one PR removes the job and the secret is deleted
+with it (`docs/CLOUDFLARE.md`, cutover step 4).
+
+Each PR from this repository also gets a preview of the SPA (`web-preview`
+workflow, behind Cloudflare Access); its URL is the PR's "View deployment".
 
 The `security-advisor` job runs the Supabase Security Advisor on prod after
 `db push` and fails on any ERROR-level finding. It does not stop the deploy

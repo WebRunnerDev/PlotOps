@@ -319,7 +319,7 @@ select is(
 );
 
 -- ---------------------------------------------------------------------------
--- create_task with parent_id (Manager+)
+-- create_task with parent_id (as the Owner)
 -- ---------------------------------------------------------------------------
 
 select pg_temp.as_user(current_setting('test.owner')::uuid);

@@ -336,7 +336,9 @@ export function CloseSprintDialog({
         showPoints
             ? t("sprints.closeSizePoints", {
                   count: summary.taskCount,
-                  points: summary.pointsSum,
+                  pointsText: t("sprints.reportPointsValue", {
+                      count: summary.pointsSum,
+                  }),
               })
             : t("sprints.reportTasksValue", { count: summary.taskCount });
 

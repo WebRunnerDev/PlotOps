@@ -145,8 +145,11 @@ function BrandMark({ reduceMotion }: { reduceMotion: boolean }) {
                 {[...BRAND].map((char, index) => {
                     const riseDelay = 0.08 + index * 0.04;
                     return (
+                        // Mask clips the rise vertically only: tracking-tighter
+                        // makes each box narrower than its glyph, so clipping
+                        // x too shaves the right edge off letters (the final s).
                         <span
-                            className="inline-block overflow-hidden pb-[0.06em] align-bottom"
+                            className="inline-block overflow-y-clip pb-[0.06em] align-bottom"
                             // biome-ignore lint/suspicious/noArrayIndexKey: stable brand string
                             key={`${char}-${index}`}
                         >

@@ -46,7 +46,10 @@
         "test:e2e:report": "playwright show-report",
         "mcp:dev": "wrangler dev --config workers/mcp/wrangler.toml",
         "mcp:deploy": "wrangler deploy --config workers/mcp/wrangler.toml",
-        "mcp:check": "wrangler deploy --dry-run --config workers/mcp/wrangler.toml"
+        "mcp:check": "wrangler deploy --dry-run --config workers/mcp/wrangler.toml",
+        "web:dev": "wrangler dev --config workers/web/wrangler.toml",
+        "web:deploy": "wrangler deploy --config workers/web/wrangler.toml",
+        "web:check": "wrangler deploy --dry-run --config workers/web/wrangler.toml"
     },
     "dependencies": {
         "@base-ui/react": "^1.6.0",

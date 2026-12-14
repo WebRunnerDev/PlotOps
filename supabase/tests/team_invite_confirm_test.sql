@@ -288,7 +288,7 @@ select throws_ok(
     current_setting('test.outsider')::uuid
   )$$,
   'P0001',
-  'Only the owner can confirm admin invites',
+  'Only the Owner can confirm Admin invites',
   'admin cannot confirm an admin invite'
 );
 

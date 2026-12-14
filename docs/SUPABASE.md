@@ -134,10 +134,10 @@ Schema changes reach remote via **GitHub Actions** after the migration file is m
 
 ### CI/CD workflows
 
-| Workflow                                                                                          | Trigger                       | What it does                                                                                                                                                                                                                                                                                                                                                                                                              |
-| ------------------------------------------------------------------------------------------------- | ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| [`.github/workflows/supabase-migrate-check.yml`](../.github/workflows/supabase-migrate-check.yml) | `pull_request`                | New migrations must sort after the base branch's latest (`scripts/migration-order-check.ts`), then local Docker: `supabase start` + `db reset` when `supabase/migrations/**` (etc.) change; **Security Advisor** (`db advisors --local --fail-on error`). Check name: **`supabase-migrate-check`**.                                                                                                                       |
-| [`.github/workflows/supabase-migrate.yml`](../.github/workflows/supabase-migrate.yml)             | `push` to `main` (every push) | `supabase link`, R2 backup, **Security Advisor** baseline on linked remote, `db push` to PlotOps (job **`migrate`**); then Edge Functions, MCP Worker and the Cloudflare Deploy Hook. The `security-advisor` job reruns the advisor after the push and fails on any ERROR finding, marking which ones this release added ([`scripts/advisor-report.ts`](../scripts/advisor-report.ts)); it does not hold back the deploy. |
+| Workflow                                                                                          | Trigger                       | What it does                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| ------------------------------------------------------------------------------------------------- | ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [`.github/workflows/supabase-migrate-check.yml`](../.github/workflows/supabase-migrate-check.yml) | `pull_request`                | New migrations must sort after the base branch's latest (`scripts/migration-order-check.ts`), then local Docker: `supabase start` + `db reset` when `supabase/migrations/**` (etc.) change; **Security Advisor** (`db advisors --local --fail-on error`). Check name: **`supabase-migrate-check`**.                                                                                                                                   |
+| [`.github/workflows/supabase-migrate.yml`](../.github/workflows/supabase-migrate.yml)             | `push` to `main` (every push) | `supabase link`, R2 backup, **Security Advisor** baseline on linked remote, `db push` to PlotOps (job **`migrate`**); then Edge Functions, the MCP Worker and the frontend Worker (`deploy-web`). The `security-advisor` job reruns the advisor after the push and fails on any ERROR finding, marking which ones this release added ([`scripts/advisor-report.ts`](../scripts/advisor-report.ts)); it does not hold back the deploy. |
 
 ### One-time GitHub setup
 
@@ -152,22 +152,24 @@ additionally runs only on `main`.
 | `SUPABASE_ACCESS_TOKEN`            | secret   | [Supabase Account → Access Tokens](https://supabase.com/dashboard/account/tokens); scope it to this project if possible |
 | `SUPABASE_DB_PASSWORD`             | secret   | Project Settings → Database → Database password                                                                         |
 | `SUPABASE_PROJECT_ID`              | variable | `ijcelrdcygzyzhcijkhe` (PlotOps ref)                                                                                    |
-| `CLOUDFLARE_PAGES_DEPLOY_HOOK_URL` | secret   | Cloudflare project → Settings → Builds → Deploy Hooks (production branch)                                               |
+| `CLOUDFLARE_API_TOKEN`             | secret   | Cloudflare "Edit Cloudflare Workers" token; `deploy-mcp` and `deploy-web` ([CLOUDFLARE.md](CLOUDFLARE.md))              |
+| `CLOUDFLARE_ACCOUNT_ID`            | variable | Cloudflare account id (optional when the token reaches one account)                                                     |
+| `CLOUDFLARE_PAGES_DEPLOY_HOOK_URL` | secret   | Only until the domain moves off Cloudflare Pages; delete it then ([CLOUDFLARE.md](CLOUDFLARE.md), step 4)               |
 
-The R2 backup variables and secrets are listed in [BACKUPS.md](BACKUPS.md). `RELEASE_PLEASE_TOKEN`
+The frontend build reads the public repository variables `VITE_SUPABASE_URL`,
+`VITE_SUPABASE_PUBLISHABLE_KEY` and `VITE_TURNSTILE_SITE_KEY`; PR previews use the environment
+`preview` ([CLOUDFLARE.md](CLOUDFLARE.md#1-github-secrets-and-variables)). The R2 backup variables
+and secrets are listed in [BACKUPS.md](BACKUPS.md). `RELEASE_PLEASE_TOKEN`
 lives in a separate environment `release` (`main` only), see [RELEASING.md](RELEASING.md).
 
 Rulesets on `main` and `dev` require the status check **`supabase-migrate-check`** before merge.
 
-### One-time Cloudflare setup (migrations before frontend)
+### Cloudflare: migrations before frontend
 
-Cloudflare Pages/Workers **does not wait** for an arbitrary GitHub check. To keep schema ahead of the UI:
-
-1. Disable **automatic production branch deployments** (Branch control).
-2. Create a **Deploy Hook** for the production branch; paste the URL into `CLOUDFLARE_PAGES_DEPLOY_HOOK_URL`.
-3. Production builds then start only after the `migrate` job succeeds and POSTs the hook.
-
-The `migrate` job pushes schema without the Deploy Hook secret, but the `trigger-cloudflare` job then fails: with automatic deploys off, nothing else would deploy the frontend.
+The frontend is the Worker `plotops-web` (Workers with static assets; it replaced Cloudflare Pages).
+It has no Git integration in Cloudflare: the only production deploy is the `deploy-web` job, which
+needs `migrate`, so the UI never runs ahead of the schema. Setup, the cutover from Pages, PR
+previews, Workers Logs and rollback: [CLOUDFLARE.md](CLOUDFLARE.md).
 
 ### Emergency laptop link / push
 

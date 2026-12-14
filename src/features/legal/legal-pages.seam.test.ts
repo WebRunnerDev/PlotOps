@@ -23,7 +23,9 @@ describe("legal pages seam", () => {
         expect(documents).toMatch(/docs\/legal\/user-agreement-en\.md\?raw/);
         expect(documents).toMatch(/docs\/legal\/privacy-policy-ru\.md\?raw/);
         expect(documents).toMatch(/docs\/legal\/privacy-policy-en\.md\?raw/);
-        expect(documents).toMatch(/resolveLegalLocale/);
+        expect(read("src/features/legal/ui/legal-document-page.tsx")).toMatch(
+            /getLegalDocument\(documentId, appLocale\(\)\)/
+        );
     });
 
     it("prevents long legal copy from forcing horizontal overflow", () => {

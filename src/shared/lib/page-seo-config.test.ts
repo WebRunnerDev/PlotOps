@@ -28,6 +28,7 @@ describe("buildAppShellSeo", () => {
                 dashboard: "Dashboard",
                 home: "Home",
                 invite: "Team invite",
+                list: "List",
                 notFound: "Page not found",
                 notifications: "Notifications",
                 settings: "Settings",

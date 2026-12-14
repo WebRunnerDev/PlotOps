@@ -51,6 +51,7 @@ import {
     useProject,
     useProjectAccess,
 } from "@/features/projects";
+import { appLocale } from "@/shared/lib/app-locale";
 import { cn } from "@/shared/lib/utils";
 import { Alert, AlertDescription } from "@/shared/shadcn/ui/alert";
 import { Badge } from "@/shared/shadcn/ui/badge";
@@ -86,7 +87,8 @@ const STATUS_WORD: Record<BuildStatus, string> = {
 };
 
 export function CiCdPage({ projectId }: CiCdPageProperties) {
-    const { i18n, t } = useTranslation("board");
+    const { t } = useTranslation("board");
+    const locale = appLocale();
     const { githubAccessToken } = useAuth();
     const guest = isGuest();
     const {
@@ -380,7 +382,7 @@ export function CiCdPage({ projectId }: CiCdPageProperties) {
                     {signalBuild ? (
                         <LiveSignal
                             build={signalBuild}
-                            locale={i18n.language}
+                            locale={locale}
                             onDefault={isOnDefaultBranch(
                                 signalBuild,
                                 repositoriesById
@@ -545,7 +547,7 @@ export function CiCdPage({ projectId }: CiCdPageProperties) {
                                     {liveBuilds.length > 0 ? (
                                         <RunSection
                                             builds={liveBuilds}
-                                            locale={i18n.language}
+                                            locale={locale}
                                             onSelect={setSelectedBuild}
                                             openLogsLabel={(branch) =>
                                                 t("cicd.openLogs", { branch })
@@ -567,7 +569,7 @@ export function CiCdPage({ projectId }: CiCdPageProperties) {
                                     {historyBuilds.length > 0 ? (
                                         <RunSection
                                             builds={historyBuilds}
-                                            locale={i18n.language}
+                                            locale={locale}
                                             onSelect={setSelectedBuild}
                                             openLogsLabel={(branch) =>
                                                 t("cicd.openLogs", { branch })

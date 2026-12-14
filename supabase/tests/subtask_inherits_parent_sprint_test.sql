@@ -267,7 +267,7 @@ select throws_ok(
     current_setting('test.sprint_other')
   ),
   '42501',
-  'Only managers can change sprint membership',
+  'Only Manager+ can change Sprint membership',
   'Contributor cannot put a new Subtask into a Sprint other than the Parent''s'
 );
 
@@ -281,7 +281,7 @@ select throws_ok(
     current_setting('test.sprint_other')
   ),
   '42501',
-  'Only managers can change sprint membership',
+  'Only Manager+ can change Sprint membership',
   'Contributor cannot insert a Subtask into a Sprint other than the Parent''s'
 );
 
@@ -292,7 +292,7 @@ select throws_ok(
     'Child of active'
   ),
   '42501',
-  'Only managers can change sprint membership',
+  'Only Manager+ can change Sprint membership',
   'Contributor cannot move a Subtask to another Sprint'
 );
 
@@ -302,7 +302,7 @@ select throws_ok(
     'Child of active'
   ),
   '42501',
-  'Only managers can change sprint membership',
+  'Only Manager+ can change Sprint membership',
   'Contributor cannot take a Subtask out of the Parent''s Sprint'
 );
 
@@ -312,7 +312,7 @@ select throws_ok(
     'Child of active'
   ),
   '42501',
-  'Only managers can change sprint membership',
+  'Only Manager+ can change Sprint membership',
   'Contributor cannot reorder a Subtask inside the Sprint'
 );
 

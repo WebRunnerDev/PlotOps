@@ -1,0 +1,9 @@
+{
+    "changes": [
+        {
+            "kind": "fixed",
+            "en": "When the Sprints page or its Flow tab fails to load, it now says so and offers Retry instead of empty results such as No active sprint.",
+            "ru": "Если страница спринтов или вкладка «Поток» не загрузилась, страница так и сообщает и предлагает «Повторить», а не показывает пустые данные вроде «Активного спринта нет»."
+        }
+    ]
+}

@@ -1,0 +1,9 @@
+{
+    "changes": [
+        {
+            "kind": "improved",
+            "en": "An AI agent connected over MCP puts a new Task in an Active Sprint of the Board when you ask for work now, and otherwise tells you where the Task landed and that it can be moved to an Active Sprint.",
+            "ru": "ИИ-агент, подключённый по MCP, кладёт новую задачу в активный спринт доски, когда вы просите сделать её сейчас, а иначе сообщает, куда попала задача и что её можно перенести в активный спринт."
+        }
+    ]
+}

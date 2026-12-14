@@ -12,6 +12,10 @@ import { useBoardSprints } from "@/features/sprints/model/use-sprints";
 import { useSprintsUiStore } from "@/features/sprints/model/use-sprints-ui-store";
 import { StartSprintDialog } from "@/features/sprints/ui/sprint-lifecycle-dialogs";
 import { useBoardTasks } from "@/features/tasks";
+import {
+    isBlockingQueryFailure,
+    toQueryLoad,
+} from "@/shared/lib/query-load-view";
 import { Button } from "@/shared/shadcn/ui/button";
 import { ButtonGroup } from "@/shared/shadcn/ui/button-group";
 
@@ -28,14 +32,9 @@ export function BoardSprintControls({
     const { canManageBoard, isSettled } = useProjectAccess(projectId);
     const canManage = isSettled && canManageBoard;
     const { tasks } = useBoardTasks(projectId, boardId);
-    const {
-        data: sprintsData,
-        error: sprintsQueryError,
-        refetch: refetchSprints,
-    } = useBoardSprints(boardId);
-    const sprints = sprintsData ?? [];
-    const sprintsError =
-        Boolean(sprintsQueryError) && sprintsData === undefined;
+    const sprintsQuery = useBoardSprints(boardId);
+    const sprints = sprintsQuery.data ?? [];
+    const sprintsError = isBlockingQueryFailure(toQueryLoad(sprintsQuery));
     const boardSprintScope = useSprintsUiStore(
         (state) => state.boardSprintScope
     );
@@ -97,7 +96,7 @@ export function BoardSprintControls({
                     {t("sprints.loadFailed")}
                 </p>
                 <Button
-                    onClick={() => void refetchSprints()}
+                    onClick={() => void sprintsQuery.refetch()}
                     size="xs"
                     type="button"
                     variant="outline"

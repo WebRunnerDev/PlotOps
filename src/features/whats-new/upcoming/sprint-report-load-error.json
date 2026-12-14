@@ -1,0 +1,9 @@
+{
+    "changes": [
+        {
+            "kind": "fixed",
+            "en": "When a Sprint report fails to load, it now says so and offers Retry instead of claiming the Sprint was not found.",
+            "ru": "Если отчёт спринта не загрузился, страница так и сообщает и предлагает «Повторить», а не пишет, что спринт не найден."
+        }
+    ]
+}

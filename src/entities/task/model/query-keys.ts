@@ -21,6 +21,15 @@ export const taskKeys = {
     /** Project Epics with rollup progress (RPC `project_epics`). */
     epics: (projectId: string) =>
         [...taskKeys.all, "epics", projectId] as const,
+    /**
+     * List pages of a Project for one query (the List page's URL search) on
+     * the viewer's day, which "overdue" depends on.
+     */
+    list: (projectId: string, search: object, today: string) =>
+        [...taskKeys.all, "list", projectId, search, today] as const,
+    /** Every List query of a Project. */
+    listAll: (projectId: string) =>
+        [...taskKeys.all, "list", projectId] as const,
     /** Active (non-archived) Tasks across all Boards in a Project.
      * With `includeArchived: true`, the same Project list plus archived Tasks.
      */

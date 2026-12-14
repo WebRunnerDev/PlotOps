@@ -215,7 +215,7 @@ select throws_ok(
     'relates_to'
   ),
   '42501',
-  'Only editors can create a Task Link',
+  'Only Contributor+ can create a Task Link',
   'Viewer cannot create a relates to Task Link'
 );
 
@@ -362,7 +362,7 @@ select throws_ok(
     )
   ),
   '42501',
-  'Only editors can remove a Task Link',
+  'Only Contributor+ can remove a Task Link',
   'Viewer cannot remove a Task Link'
 );
 

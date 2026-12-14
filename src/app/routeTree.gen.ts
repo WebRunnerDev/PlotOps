@@ -27,6 +27,7 @@ import { Route as OauthConsentRouteImport } from './../routes/oauth/consent'
 import { Route as mainProjectsProjectIdRouteRouteImport } from './../routes/(main)/projects/$projectId/route'
 import { Route as mainProjectsProjectIdIndexRouteImport } from './../routes/(main)/projects/$projectId/index'
 import { Route as mainProjectsProjectIdCiCdRouteImport } from './../routes/(main)/projects/$projectId/ci-cd'
+import { Route as mainProjectsProjectIdListRouteImport } from './../routes/(main)/projects/$projectId/list'
 import { Route as mainProjectsProjectIdSettingsRouteImport } from './../routes/(main)/projects/$projectId/settings'
 import { Route as mainTeamsTeamIdIndexRouteImport } from './../routes/(main)/teams/$teamId/index'
 import { Route as mainTeamsTeamIdSettingsRouteImport } from './../routes/(main)/teams/$teamId/settings'
@@ -130,6 +131,12 @@ const mainProjectsProjectIdCiCdRoute =
     path: '/ci-cd',
     getParentRoute: () => mainProjectsProjectIdRouteRoute,
   } as any)
+const mainProjectsProjectIdListRoute =
+  mainProjectsProjectIdListRouteImport.update({
+    id: '/list',
+    path: '/list',
+    getParentRoute: () => mainProjectsProjectIdRouteRoute,
+  } as any)
 const mainProjectsProjectIdSettingsRoute =
   mainProjectsProjectIdSettingsRouteImport.update({
     id: '/settings',
@@ -205,6 +212,7 @@ export interface FileRoutesByFullPath {
   '/oauth/consent': typeof OauthConsentRoute
   '/projects/$projectId': typeof mainProjectsProjectIdRouteRouteWithChildren
   '/projects/$projectId/ci-cd': typeof mainProjectsProjectIdCiCdRoute
+  '/projects/$projectId/list': typeof mainProjectsProjectIdListRoute
   '/projects/$projectId/settings': typeof mainProjectsProjectIdSettingsRoute
   '/teams/$teamId/settings': typeof mainTeamsTeamIdSettingsRoute
   '/teams/$teamId/tasks': typeof mainTeamsTeamIdTasksRoute
@@ -233,6 +241,7 @@ export interface FileRoutesByTo {
   '/invite/$token': typeof InviteTokenRoute
   '/oauth/consent': typeof OauthConsentRoute
   '/projects/$projectId/ci-cd': typeof mainProjectsProjectIdCiCdRoute
+  '/projects/$projectId/list': typeof mainProjectsProjectIdListRoute
   '/projects/$projectId/settings': typeof mainProjectsProjectIdSettingsRoute
   '/teams/$teamId/settings': typeof mainTeamsTeamIdSettingsRoute
   '/teams/$teamId/tasks': typeof mainTeamsTeamIdTasksRoute
@@ -263,6 +272,7 @@ export interface FileRoutesById {
   '/oauth/consent': typeof OauthConsentRoute
   '/(main)/projects/$projectId': typeof mainProjectsProjectIdRouteRouteWithChildren
   '/(main)/projects/$projectId/ci-cd': typeof mainProjectsProjectIdCiCdRoute
+  '/(main)/projects/$projectId/list': typeof mainProjectsProjectIdListRoute
   '/(main)/projects/$projectId/settings': typeof mainProjectsProjectIdSettingsRoute
   '/(main)/teams/$teamId/settings': typeof mainTeamsTeamIdSettingsRoute
   '/(main)/teams/$teamId/tasks': typeof mainTeamsTeamIdTasksRoute
@@ -294,6 +304,7 @@ export interface FileRouteTypes {
     | '/oauth/consent'
     | '/projects/$projectId'
     | '/projects/$projectId/ci-cd'
+    | '/projects/$projectId/list'
     | '/projects/$projectId/settings'
     | '/teams/$teamId/settings'
     | '/teams/$teamId/tasks'
@@ -322,6 +333,7 @@ export interface FileRouteTypes {
     | '/invite/$token'
     | '/oauth/consent'
     | '/projects/$projectId/ci-cd'
+    | '/projects/$projectId/list'
     | '/projects/$projectId/settings'
     | '/teams/$teamId/settings'
     | '/teams/$teamId/tasks'
@@ -351,6 +363,7 @@ export interface FileRouteTypes {
     | '/oauth/consent'
     | '/(main)/projects/$projectId'
     | '/(main)/projects/$projectId/ci-cd'
+    | '/(main)/projects/$projectId/list'
     | '/(main)/projects/$projectId/settings'
     | '/(main)/teams/$teamId/settings'
     | '/(main)/teams/$teamId/tasks'
@@ -505,6 +518,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof mainProjectsProjectIdCiCdRouteImport
       parentRoute: typeof mainProjectsProjectIdRouteRoute
     }
+    '/(main)/projects/$projectId/list': {
+      id: '/(main)/projects/$projectId/list'
+      path: '/list'
+      fullPath: '/projects/$projectId/list'
+      preLoaderRoute: typeof mainProjectsProjectIdListRouteImport
+      parentRoute: typeof mainProjectsProjectIdRouteRoute
+    }
     '/(main)/projects/$projectId/settings': {
       id: '/(main)/projects/$projectId/settings'
       path: '/settings'
@@ -604,6 +624,7 @@ const mainProjectsProjectIdBoardsBoardIdRouteWithChildren =
 
 interface mainProjectsProjectIdRouteRouteChildren {
   mainProjectsProjectIdCiCdRoute: typeof mainProjectsProjectIdCiCdRoute
+  mainProjectsProjectIdListRoute: typeof mainProjectsProjectIdListRoute
   mainProjectsProjectIdSettingsRoute: typeof mainProjectsProjectIdSettingsRoute
   mainProjectsProjectIdIndexRoute: typeof mainProjectsProjectIdIndexRoute
   mainProjectsProjectIdBoardsBoardIdRoute: typeof mainProjectsProjectIdBoardsBoardIdRouteWithChildren
@@ -613,6 +634,7 @@ interface mainProjectsProjectIdRouteRouteChildren {
 const mainProjectsProjectIdRouteRouteChildren: mainProjectsProjectIdRouteRouteChildren =
   {
     mainProjectsProjectIdCiCdRoute: mainProjectsProjectIdCiCdRoute,
+    mainProjectsProjectIdListRoute: mainProjectsProjectIdListRoute,
     mainProjectsProjectIdSettingsRoute: mainProjectsProjectIdSettingsRoute,
     mainProjectsProjectIdIndexRoute: mainProjectsProjectIdIndexRoute,
     mainProjectsProjectIdBoardsBoardIdRoute:

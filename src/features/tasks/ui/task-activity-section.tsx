@@ -9,6 +9,7 @@ import type {
 
 import { statusReferenceLabel } from "@/entities/board-column";
 import { useTaskActivity } from "@/features/tasks/model/use-task-activity";
+import { appLocale } from "@/shared/lib/app-locale";
 import { Avatar, AvatarFallback, AvatarImage } from "@/shared/shadcn/ui/avatar";
 import {
     Collapsible,
@@ -30,7 +31,7 @@ export function TaskActivitySection({
     open,
     taskId,
 }: TaskActivitySectionProperties) {
-    const { i18n, t } = useTranslation("board");
+    const { t } = useTranslation("board");
     const {
         data: events = [],
         isFetching,
@@ -68,7 +69,7 @@ export function TaskActivitySection({
                                 <li key={event.id}>
                                     <ActivityEventItem
                                         event={event}
-                                        locale={i18n.language}
+                                        locale={appLocale()}
                                         t={t}
                                     />
                                 </li>

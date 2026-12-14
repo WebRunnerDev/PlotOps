@@ -10,6 +10,7 @@ import { useBoardColumns } from "@/features/boards";
 import { useProject, useProjectAccess } from "@/features/projects";
 import { todayIsoDate } from "@/features/sprints/api/sprints-api";
 import { formatSprintDateRange } from "@/features/sprints/model/format-sprint-dates";
+import { resolveSprintReportView } from "@/features/sprints/model/resolve-sprint-report-view";
 import {
     useBoardSprints,
     useSprintMutations,
@@ -23,20 +24,14 @@ import {
 } from "@/features/sprints/ui/sprints-page";
 import { useBoardTasks, withoutEpics } from "@/features/tasks";
 import { TaskDrawer } from "@/features/tasks/ui";
+import { appLocale } from "@/shared/lib/app-locale";
+import { toQueryLoad } from "@/shared/lib/query-load-view";
+import { useRetryFocus } from "@/shared/lib/use-retry-focus";
 import { cn } from "@/shared/lib/utils";
 import { Alert, AlertDescription } from "@/shared/shadcn/ui/alert";
-import {
-    AlertDialog,
-    AlertDialogAction,
-    AlertDialogCancel,
-    AlertDialogContent,
-    AlertDialogDescription,
-    AlertDialogFooter,
-    AlertDialogHeader,
-    AlertDialogTitle,
-} from "@/shared/shadcn/ui/alert-dialog";
 import { Button, buttonVariants } from "@/shared/shadcn/ui/button";
 import { Spinner } from "@/shared/shadcn/ui/spinner";
+import { ConfirmDialog } from "@/shared/ui/confirm-dialog";
 
 type SprintReportPageProperties = {
     boardId: string;
@@ -50,7 +45,7 @@ export function SprintReportPage({
     projectId,
     sprintId,
 }: SprintReportPageProperties) {
-    const { i18n, t } = useTranslation("board");
+    const { t } = useTranslation("board");
     const navigate = useNavigate();
     const { githubAccessToken } = useAuth();
     const { canManageBoard, isSettled } = useProjectAccess(projectId);
@@ -59,15 +54,15 @@ export function SprintReportPage({
     const columnsApi = useBoardColumns(projectId, boardId);
     const tasksApi = useBoardTasks(projectId, boardId);
     const selectTask = useTasksUiStore((state) => state.selectTask);
-    const { data: sprintsData, isLoading: sprintsLoading } =
-        useBoardSprints(boardId);
+    const sprintsQuery = useBoardSprints(boardId);
+    const sprintsData = sprintsQuery.data;
     const { removePast } = useSprintMutations(projectId, boardId);
     const [closeOpen, setCloseOpen] = useState(false);
     const [deleteOpen, setDeleteOpen] = useState(false);
 
     const sprints = useMemo(() => sprintsData ?? [], [sprintsData]);
     const tasks = useMemo(() => withoutEpics(tasksApi.tasks), [tasksApi.tasks]);
-    const sprint = sprints.find((item) => item.id === sprintId);
+    const foundSprint = sprints.find((item) => item.id === sprintId);
     const members = useMemo(
         () => tasks.filter((task) => task.sprintId === sprintId),
         [sprintId, tasks]
@@ -87,7 +82,17 @@ export function SprintReportPage({
         </Link>
     );
 
-    if (sprintsLoading || columnsApi.isLoading || tasksApi.isLoading) {
+    const view = resolveSprintReportView({
+        columns: columnsApi.load,
+        sprint: foundSprint,
+        sprints: toQueryLoad(sprintsQuery),
+        tasks: tasksApi.load,
+    });
+
+    const { headingReference, markRetryPressed, retryReference } =
+        useRetryFocus(view.kind);
+
+    if (view.kind === "loading") {
         return (
             <SprintsPageFrame>
                 {backLink}
@@ -98,7 +103,39 @@ export function SprintReportPage({
         );
     }
 
-    if (!sprint) {
+    if (view.kind === "error") {
+        const refetchers = {
+            columns: columnsApi.refetch,
+            sprints: sprintsQuery.refetch,
+            tasks: tasksApi.refetch,
+        };
+        return (
+            <SprintsPageFrame>
+                {backLink}
+                <Alert variant="destructive">
+                    <AlertDescription>
+                        {t("sprintsPage.reportLoadFailed")}
+                    </AlertDescription>
+                </Alert>
+                <Button
+                    className="self-start"
+                    onClick={() => {
+                        markRetryPressed();
+                        for (const name of view.failed) {
+                            void refetchers[name]();
+                        }
+                    }}
+                    ref={retryReference}
+                    type="button"
+                    variant="outline"
+                >
+                    {t("sprints.retry")}
+                </Button>
+            </SprintsPageFrame>
+        );
+    }
+
+    if (view.kind === "notFound") {
         return (
             <SprintsPageFrame>
                 {backLink}
@@ -111,10 +148,11 @@ export function SprintReportPage({
         );
     }
 
+    const { sprint } = view;
     const isPast = sprint.state === "closed" || sprint.state === "canceled";
     const dateRange = formatSprintDateRange({
         endsOn: sprint.endsOn,
-        locale: i18n.resolvedLanguage,
+        locale: appLocale(),
         startsOn: sprint.startsOn,
         today: todayIsoDate(),
     });
@@ -139,6 +177,7 @@ export function SprintReportPage({
             <SprintsPageHeader
                 boardId={boardId}
                 canManage={canManage}
+                headingReference={headingReference}
                 project={project}
                 projectId={projectId}
                 title={sprint.name}
@@ -219,34 +258,18 @@ export function SprintReportPage({
                 />
             ) : null}
 
-            <AlertDialog onOpenChange={setDeleteOpen} open={deleteOpen}>
-                <AlertDialogContent size="sm">
-                    <AlertDialogHeader>
-                        <AlertDialogTitle>
-                            {t("sprints.deletePastTitle", {
-                                name: sprint.name,
-                            })}
-                        </AlertDialogTitle>
-                        <AlertDialogDescription>
-                            {t("sprints.deletePastDescription")}
-                        </AlertDialogDescription>
-                    </AlertDialogHeader>
-                    <AlertDialogFooter>
-                        <AlertDialogCancel disabled={removePast.isPending}>
-                            {t("sprints.deletePastKeep")}
-                        </AlertDialogCancel>
-                        <AlertDialogAction
-                            disabled={removePast.isPending}
-                            onClick={() => {
-                                void handleDelete();
-                            }}
-                            variant="destructive"
-                        >
-                            {t("sprints.deletePastConfirm")}
-                        </AlertDialogAction>
-                    </AlertDialogFooter>
-                </AlertDialogContent>
-            </AlertDialog>
+            <ConfirmDialog
+                cancelLabel={t("sprints.deletePastKeep")}
+                confirmLabel={t("sprints.deletePastConfirm")}
+                description={t("sprints.deletePastDescription")}
+                onCancel={() => setDeleteOpen(false)}
+                onConfirm={() => {
+                    void handleDelete();
+                }}
+                open={deleteOpen}
+                pending={removePast.isPending}
+                title={t("sprints.deletePastTitle", { name: sprint.name })}
+            />
 
             <TaskDrawer
                 boardId={boardId}

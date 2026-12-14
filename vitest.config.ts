@@ -17,6 +17,7 @@ export default defineConfig({
             "config/**/*.test.ts",
             "scripts/**/*.test.ts",
             "workers/mcp/src/**/*.test.ts",
+            "workers/web/src/**/*.test.ts",
         ],
     },
 });

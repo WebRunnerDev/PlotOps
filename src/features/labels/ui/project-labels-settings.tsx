@@ -826,7 +826,7 @@ function LabelRow({
                             {usageKnown
                                 ? hasArchivedUsage
                                     ? t("labelSettings.transferWithArchived", {
-                                          archived: archivedUsageCount,
+                                          count: archivedUsageCount,
                                       })
                                     : usageCount > 0
                                       ? t("labelSettings.transferWithTasks", {

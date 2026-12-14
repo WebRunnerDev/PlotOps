@@ -1,3 +1,5 @@
+import type { AppLocale } from "@/shared/lib/app-locale";
+
 import privacyPolicyEn from "../../../../docs/legal/privacy-policy-en.md?raw";
 import privacyPolicyRu from "../../../../docs/legal/privacy-policy-ru.md?raw";
 import userAgreementEn from "../../../../docs/legal/user-agreement-en.md?raw";
@@ -12,7 +14,7 @@ export type LegalDocument = {
 
 export type LegalDocumentId = (typeof LEGAL_DOCUMENT_IDS)[number];
 
-export type LegalLocale = "en" | "ru";
+export type LegalLocale = AppLocale;
 
 const LEGAL_DOCUMENTS: Record<
     LegalLocale,
@@ -45,8 +47,4 @@ export function getLegalDocument(
     locale: LegalLocale = "ru"
 ): LegalDocument {
     return LEGAL_DOCUMENTS[locale][id];
-}
-
-export function resolveLegalLocale(language: string): LegalLocale {
-    return language.startsWith("en") ? "en" : "ru";
 }
