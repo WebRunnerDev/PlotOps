@@ -23,6 +23,7 @@ import {
     useProjectAccess,
 } from "@/features/projects";
 import {
+    ProjectMoveSettings,
     ProjectNameSettings,
     ProjectRepositoriesSettings,
 } from "@/features/projects/ui";
@@ -69,6 +70,7 @@ function ProjectSettingsRoute() {
         isError: accessError,
         isLoading: accessLoading,
         isSettled,
+        role,
     } = useProjectAccess(projectId);
     const {
         data: boards = [],
@@ -346,6 +348,12 @@ function ProjectSettingsRoute() {
                                 />
                             ) : undefined}
                         </div>
+
+                        {/* Owner only; Guest Mode moves nothing, as it deletes no Project. */}
+                        <ProjectMoveSettings
+                            canMove={isSettled && role === "owner" && !guest}
+                            project={project}
+                        />
 
                         {defaultBoardId ? (
                             <TaskDrawer

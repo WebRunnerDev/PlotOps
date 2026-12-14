@@ -1127,6 +1127,11 @@ isOneToOne: false
               "actor_avatar_url": string,"actor_first_name": string,"actor_id": string,"actor_last_name": string,"actor_username": string,"created_at": string,"id": string,"kind": string,"metadata": Json,"project_id": string,"read_at": string,"recipient_id": string,"task_id": string,"task_key": string,"task_title": string
             }[]
                            },
+"list_project_move_targets":
+{ Args: { "p_project_id": string }; Returns: {
+              "leaving_user_ids": (string)[],"project_count": number,"taken_repositories": (string)[],"team_id": string,"team_name": string
+            }[]
+                           },
 "list_query_tasks":
 { Args: { "p_conditions"?: Json,"p_descending"?: boolean,"p_limit"?: number,"p_offset"?: number,"p_project_id": string,"p_search_comments"?: boolean,"p_sort"?: string,"p_text"?: string,"p_today"?: string }; Returns: {
               "archived_at": string,"assignee_avatar_url": string,"assignee_id": string,"assignee_name": string,"author_id": string,"author_name": string,"board_id": string,"board_name": string,"column_name": string,"comment_snippet": string,"created_at": string,"deadline": string,"epic_color": string,"epic_id": string,"epic_key": string,"epic_title": string,"estimate": number,"has_open_blocker": boolean,"has_pr": boolean,"id": string,"is_done": boolean,"label_ids": (string)[],"parent_id": string,"parent_key": string,"pr_merged": boolean,"priority": string,"sprint_id": string,"sprint_name": string,"status": string,"task_key": string,"task_type": string,"title": string,"total_count": number,"updated_at": string
@@ -1146,6 +1151,9 @@ isOneToOne: false
                            },
 "move_project_label":
 { Args: { "p_label_id": string,"p_target_project_id": string }; Returns: undefined
+                           },
+"move_project_to_team":
+{ Args: { "p_project_id": string,"p_target_team_id": string }; Returns: undefined
                            },
 "move_task_tree_to_board":
 { Args: { "p_subtasks"?: Json,"p_target_board_id": string,"p_target_sprint_id"?: string,"p_target_status": string,"p_task_id": string }; Returns: undefined
@@ -1175,6 +1183,12 @@ isOneToOne: false
                            },
 "project_member_role_of":
 { Args: { "project_uuid": string }; Returns: Database["public"]['Enums']["project_member_role"]
+                           },
+"project_move_leaving_people":
+{ Args: { "p_source_team_id": string,"p_target_team_id": string }; Returns: (string)[]
+                           },
+"project_move_taken_repositories":
+{ Args: { "p_project_id": string,"p_team_id": string }; Returns: (string)[]
                            },
 "project_repositories_cap":
 { Args: Record<PropertyKey, never>; Returns: number
