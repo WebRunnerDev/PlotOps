@@ -131,8 +131,9 @@ previews did; Access keeps them to the team.
    the secret exists, `web-preview` builds and warns but uploads nothing.
 
 Each PR (from this repository, not from forks or Dependabot) then gets
-`https://<alias>-plotops-web.<subdomain>.workers.dev`: the alias is the branch name
-(`scripts/preview-alias.ts`), the URL is the PR's `preview` deployment ("View deployment") and the
+`https://<alias>-plotops-web.<subdomain>.workers.dev`: the alias is the branch name plus a short
+hash of it, e.g. `feat-task-338-observability-5ac9e9` for `feat/TASK-338-observability`
+(`scripts/preview-alias.ts`; the hash keeps `fix/a_b` and `fix/a-b` apart), the URL is the PR's `preview` deployment ("View deployment") and the
 run summary. A push to the PR moves the alias to the new build. Uploading a version does not
 deploy it; prod changes only through `deploy-web`. Requests to preview URLs are not in Workers
 Logs.

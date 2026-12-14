@@ -8,9 +8,11 @@
  *
  * Cloudflare's rules (developers.cloudflare.com/workers/configuration/previews/):
  * lowercase letters, digits and dashes only, starting with a letter, and
- * alias + "-" + Worker name at most 63 characters (one DNS label). A longer
- * branch is cut and ends in a short hash of the full branch name, so two long
- * branches that share a prefix still get different URLs.
+ * alias + "-" + Worker name at most 63 characters (one DNS label). Every
+ * alias ends in a short hash of the exact branch name: the cleanup maps
+ * different branches to the same text (`fix/a_b` and `fix/a-b`, `Feat/X` and
+ * `feat-x`), and a branch too long for the label is cut, so the text alone
+ * could give two branches one URL. The hash keeps them apart.
  */
 import { createHash } from "node:crypto";
 import path from "node:path";
@@ -32,7 +34,6 @@ export function previewAlias(branch: string, workerName: string): string {
     }
     const alias = /^[a-z]/.test(sanitized) ? sanitized : `b-${sanitized}`;
     const room = DNS_LABEL_LENGTH - workerName.length - 1;
-    if (alias.length <= room) return alias;
     const hash = createHash("sha256")
         .update(branch)
         .digest("hex")
