@@ -9,6 +9,9 @@ export const projectKeys = {
     list: () => [...projectKeys.all, "list"] as const,
     listByTeam: (teamId: string) =>
         [...projectKeys.all, "list", "team", teamId] as const,
+    /** Teams the Project may move to (`list_project_move_targets`). */
+    moveTargets: (projectId: string) =>
+        [...projectKeys.detail(projectId), "move-targets"] as const,
     myMembership: (projectId: string, userId: string | undefined) =>
         [...projectKeys.detail(projectId), "my-membership", userId] as const,
     repositoryGitLinkCount: (repositoryId: string) =>
