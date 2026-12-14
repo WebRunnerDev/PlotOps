@@ -147,14 +147,13 @@ environment secret only reaches jobs that run from the environment's allowed bra
 (`main`, plus `dev` for the scheduled backup, see [BACKUPS.md](BACKUPS.md)). The `migrate` job
 additionally runs only on `main`.
 
-| Name                               | Kind     | Where to get it                                                                                                         |
-| ---------------------------------- | -------- | ----------------------------------------------------------------------------------------------------------------------- |
-| `SUPABASE_ACCESS_TOKEN`            | secret   | [Supabase Account → Access Tokens](https://supabase.com/dashboard/account/tokens); scope it to this project if possible |
-| `SUPABASE_DB_PASSWORD`             | secret   | Project Settings → Database → Database password                                                                         |
-| `SUPABASE_PROJECT_ID`              | variable | `ijcelrdcygzyzhcijkhe` (PlotOps ref)                                                                                    |
-| `CLOUDFLARE_API_TOKEN`             | secret   | Cloudflare "Edit Cloudflare Workers" token; `deploy-mcp` and `deploy-web` ([CLOUDFLARE.md](CLOUDFLARE.md))              |
-| `CLOUDFLARE_ACCOUNT_ID`            | variable | Cloudflare account id (optional when the token reaches one account)                                                     |
-| `CLOUDFLARE_PAGES_DEPLOY_HOOK_URL` | secret   | Only until the domain moves off Cloudflare Pages; delete it then ([CLOUDFLARE.md](CLOUDFLARE.md), step 4)               |
+| Name                    | Kind     | Where to get it                                                                                                         |
+| ----------------------- | -------- | ----------------------------------------------------------------------------------------------------------------------- |
+| `SUPABASE_ACCESS_TOKEN` | secret   | [Supabase Account → Access Tokens](https://supabase.com/dashboard/account/tokens); scope it to this project if possible |
+| `SUPABASE_DB_PASSWORD`  | secret   | Project Settings → Database → Database password                                                                         |
+| `SUPABASE_PROJECT_ID`   | variable | `ijcelrdcygzyzhcijkhe` (PlotOps ref)                                                                                    |
+| `CLOUDFLARE_API_TOKEN`  | secret   | Cloudflare "Edit Cloudflare Workers" token; `deploy-mcp` and `deploy-web` ([CLOUDFLARE.md](CLOUDFLARE.md))              |
+| `CLOUDFLARE_ACCOUNT_ID` | variable | Cloudflare account id (optional when the token reaches one account)                                                     |
 
 The frontend build reads the public repository variables `VITE_SUPABASE_URL`,
 `VITE_SUPABASE_PUBLISHABLE_KEY` and `VITE_TURNSTILE_SITE_KEY`; PR previews use the environment
