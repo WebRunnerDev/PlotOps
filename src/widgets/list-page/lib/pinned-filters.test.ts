@@ -90,6 +90,13 @@ describe("pickPinnedValues", () => {
         );
     });
 
+    it("leaves the query as it was when nothing is ticked and the field has no condition", () => {
+        expect(pickPinnedValues([NOT_DONE], "priority", [])).toEqual({
+            conditions: [NOT_DONE],
+            history: "replace",
+        });
+    });
+
     it("removes the condition when its last value is unticked, as a new history entry", () => {
         expect(
             pickPinnedValues(
