@@ -23,6 +23,17 @@ request ─▶ zone WAF (webrunner.dev) ─▶ plotops-web (src/index.ts) ─▶
 The zone's WAF rules run before the Worker, so a blocked request costs no invocation. Each request
 that passes is one invocation: the free limit is 100,000 a day per account, prod has about 1,200.
 
+**One flood takes down both Workers.** The limit is shared by every Worker in the account and
+resets at 00:00 UTC. With `run_worker_first = true`, asset requests are invocations too, and past
+the limit Cloudflare does not fall back to serving the static assets: `plotops-web` answers
+**429** to every request, and `plotops-mcp` answers **Error 1027**, until 00:00 UTC. About 100,000
+requests that get past the WAF, to either Worker, are enough. Two ways out, neither taken yet:
+
+- **Workers Paid** ($5/month): no daily request cap.
+- **`run_worker_first` only for non-asset paths** (a list of route patterns instead of `true`):
+  requests for files in `dist/` are served without an invocation and do not count, but they also
+  leave no entry in Workers Logs.
+
 Release order stays as before: `supabase-migrate` deploys the frontend only after `migrate`
 (`deploy-web`). `plotops-web` has no Git integration in Cloudflare, so nothing else deploys it.
 
@@ -99,6 +110,11 @@ Pick a quiet moment; expect a minute or two of errors on `plotops.webrunner.dev`
 5. Web Analytics: open the site, view source, and look for
    `static.cloudflareinsights.com/beacon.min.js`. Pages injected it from its own toggle; if it is
    gone, Web Analytics → `plotops.webrunner.dev` → enable automatic setup for the hostname.
+6. Open a follow-up PR that sets `workers_dev = false` in `workers/web/wrangler.toml`. Until then
+   `https://plotops-web.<subdomain>.workers.dev` serves prod outside the `webrunner.dev` zone, so
+   the zone's WAF rules never see its requests. Turning the workers.dev route off in the dashboard
+   is not enough: the next `wrangler deploy` turns it back on unless the config says
+   `workers_dev = false`. Preview URLs keep working with workers.dev off (`preview_urls = true`).
 
 `wrangler deploy` leaves this dashboard-attached domain alone: `workers/web/wrangler.toml` has no
 `routes`, and wrangler touches routes and custom domains only when the config lists them. So the CI
@@ -125,24 +141,29 @@ previews did; Access keeps them to the team.
    **Enable Cloudflare Access**. Cloudflare creates the account-wide policy "Cloudflare Workers
    Preview URLs". **Manage Cloudflare Access** → allow the same emails as the Pages preview
    application.
-2. Optional: the same for **workers.dev** (prod content, so not secret, but it skips the zone WAF).
+2. Optional, only until step 3.6 turns workers.dev off: the same for **workers.dev** (prod
+   content, so not secret, but it skips the zone WAF).
 3. Check in a private window: a preview URL asks for the Access login.
-4. Only now create the GitHub environment `preview` (no branch restriction) with secret
-   `CLOUDFLARE_API_TOKEN` and variable `CLOUDFLARE_ACCOUNT_ID`. Use a separate token from the "Edit
-   Cloudflare Workers" template limited to this account, so it can be revoked on its own. Until
-   the secret exists, `web-preview` builds and warns but uploads nothing.
+4. The GitHub environment `preview` already exists: the first `web-preview` run created it, with
+   no protection rules. Restrict it first (Settings → Environments → `preview`: deployment
+   branches, required reviewer), and only then add secret `CLOUDFLARE_API_TOKEN` and variable
+   `CLOUDFLARE_ACCOUNT_ID`. Use a separate token from the "Edit Cloudflare Workers" template
+   limited to this account, so it can be revoked on its own. Until the secret exists,
+   `web-preview` builds and warns but uploads nothing.
 
 Each PR (from this repository, not from forks or Dependabot) then gets
 `https://<alias>-plotops-web.<subdomain>.workers.dev`: the alias is the branch name plus a short
 hash of it, e.g. `feat-task-338-observability-5ac9e9` for `feat/TASK-338-observability`
-(`scripts/preview-alias.ts`; the hash keeps `fix/a_b` and `fix/a-b` apart), the URL is the PR's `preview` deployment ("View deployment") and the
-run summary. A push to the PR moves the alias to the new build. Uploading a version does not
+(`scripts/preview-alias.ts`; the hash keeps `fix/a_b` and `fix/a-b` apart). The URL is the PR's
+`preview` deployment ("View deployment") and the run summary. A push to the PR moves the alias to the new build. Uploading a version does not
 deploy it; prod changes only through `deploy-web`. Requests to preview URLs are not in Workers
 Logs.
 
 ## Workers Logs
 
 Workers & Pages → `plotops-web` → **Observability** (Events / Investigate). Kept up to 7 days.
+On the Free plan Workers Logs ingests at most 0.5 GB a day; past that it stops ingesting until
+00:00 UTC, and the requests in between leave no entry.
 Every request is one invocation event: `$workers.event.request.url`,
 `$workers.event.response.status`, `$workers.outcome` (`ok`, `exception`, `exceededCpu`,
 `canceled`), plus the request's `cf` data.

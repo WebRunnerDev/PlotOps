@@ -157,7 +157,7 @@ flowchart LR
 
 1. **PR** — migration check on a clean DB (required status check); a preview of the SPA on a Worker preview URL behind Cloudflare Access.
 2. **`main` push** — [`supabase-migrate`](.github/workflows/supabase-migrate.yml) links PlotOps, runs `supabase db push`, then deploys the Edge Functions and the two Cloudflare Workers.
-3. **Cloudflare** — two Workers: `plotops-web` serves the SPA (it replaced Cloudflare Pages) and `plotops-mcp` the MCP server. Neither has a Git integration, so the UI never races ahead of schema. Every request to the SPA lands in Workers Logs ([`docs/CLOUDFLARE.md`](docs/CLOUDFLARE.md)).
+3. **Cloudflare** — two Workers: `plotops-web` serves the SPA (it replaced Cloudflare Pages) and `plotops-mcp` the MCP server. Neither has a Git integration, so the UI never races ahead of schema. Every request that reaches the production Worker lands in Workers Logs, up to the Free plan's 0.5 GB a day; requests the WAF blocks and preview URLs do not ([`docs/CLOUDFLARE.md`](docs/CLOUDFLARE.md)).
 
 Local safety net: **Husky** on pre-commit — **gitleaks** (`protect --staged`) then **lint-staged** (ESLint `--fix`, Prettier). Hooks install via `npm install` → `prepare`. If gitleaks’ postinstall was blocked, run `npm rebuild @b12k/gitleaks` (or `npm approve-scripts @b12k/gitleaks` then rebuild).
 

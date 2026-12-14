@@ -15,9 +15,12 @@ compatibility_date = "2025-10-11"
 # `routes` in this file `wrangler deploy` leaves dashboard domains alone, and
 # the CI token needs no zone permissions.
 #
-# workers.dev serves prod for the first check before the domain moves; the
-# Preview URLs (`<alias>-plotops-web.<subdomain>.workers.dev`) serve PR
-# previews and sit behind Cloudflare Access (docs/CLOUDFLARE.md).
+# workers.dev serves prod for the first check before the domain moves; it
+# skips the zone WAF, so a follow-up PR sets workers_dev = false once the
+# domain is on this Worker (docs/CLOUDFLARE.md, cutover step 3.6). The
+# dashboard toggle alone is undone by the next deploy. The Preview URLs
+# (`<alias>-plotops-web.<subdomain>.workers.dev`) serve PR previews, keep
+# working with workers.dev off, and sit behind Cloudflare Access.
 workers_dev = true
 preview_urls = true
 
@@ -25,8 +28,14 @@ preview_urls = true
 directory = "../../dist"
 binding = "ASSETS"
 # Every request runs src/index.ts first, so every request is an invocation in
-# Workers Logs (billed: free up to 100k a day per account). env.ASSETS.fetch
-# still applies public/_redirects and public/_headers.
+# Workers Logs (billed: free up to 100k a day per account, shared with
+# plotops-mcp, reset at 00:00 UTC). env.ASSETS.fetch still applies
+# public/_redirects and public/_headers.
+# Past the limit there is no fallback to the static assets: this Worker
+# answers 429 to every request and plotops-mcp answers Error 1027 until
+# 00:00 UTC, so one flood takes down both. Ways out: Workers Paid ($5/month,
+# no daily cap), or run_worker_first only for non-asset paths
+# (docs/CLOUDFLARE.md).
 run_worker_first = true
 # Pages' defaults: /x/index.html serves /x/ and /x redirects to /x/, and the
 # top-level 404.html is the not-found page (HTTP 404).
@@ -34,7 +43,8 @@ html_handling = "auto-trailing-slash"
 not_found_handling = "404-page"
 
 # Workers Logs: one entry per request (URL, status, outcome, the request's cf
-# data) plus console output, kept up to 7 days. Dashboard: Workers → plotops-web → Logs.
+# data) plus console output, kept up to 7 days. Dashboard: Workers & Pages →
+# plotops-web → Observability.
 [observability]
 enabled = true
 head_sampling_rate = 1
