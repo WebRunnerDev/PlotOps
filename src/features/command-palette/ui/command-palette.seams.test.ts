@@ -123,14 +123,11 @@ describe("Command palette Recent seam", () => {
 });
 
 describe("Command palette include-archived search seam", () => {
-    it("opts into archived Task search via toggle and fetch options", () => {
+    it("opts into archived Task search via the toggle, which filters the loaded Tasks", () => {
         const source = readUi("command-palette.tsx");
 
-        expect(source).toMatch(/includeArchived/);
         expect(source).toMatch(/command:includeArchived/);
-        expect(source).toMatch(
-            /useProjectTasks\([\s\S]*\{\s*includeArchived\s*\}/
-        );
+        expect(source).toMatch(/setIncludeArchived\(checked === true\)/);
         expect(source).toMatch(
             /resolveCommandPaletteTaskHits\([\s\S]*\{\s*includeArchived\s*\}/
         );
@@ -173,5 +170,30 @@ describe("Command palette jump Parent and blockers seam", () => {
         expect(source).not.toMatch(/createSubtask/);
         expect(source).not.toMatch(/createTaskLink/);
         expect(source).not.toMatch(/addLink/);
+    });
+});
+
+// The palette is always mounted: it loaded every Project Task twice (active,
+// and with archive) on every Project page, opened or not (TASK-200).
+describe("Command palette Project Tasks request seam", () => {
+    it("requests Project Tasks once, archive included, only while open", () => {
+        const source = readUi("command-palette.tsx");
+
+        expect(source.match(/useProjectTasks\(/g)).toHaveLength(1);
+        expect(source).toMatch(
+            /useProjectTasks\(\s*projectId \?\? "",\s*isOpen,\s*\{\s*includeArchived:\s*true,?\s*\}\s*\)/
+        );
+    });
+
+    it("shows loading or a retry instead of no matches before Tasks arrive", () => {
+        const source = readUi("command-palette.tsx");
+
+        expect(source).toMatch(/resolveCommandPaletteTasksView/);
+        expect(source).toMatch(/command:tasksLoading/);
+        expect(source).toMatch(/command:tasksLoadFailed/);
+        expect(source).toMatch(/tasksQuery\.refetch\(\)/);
+        expect(source).toMatch(
+            /tasksView\s*===\s*"loading"\s*\?\s*null\s*:\s*\(\s*<CommandEmpty>/
+        );
     });
 });

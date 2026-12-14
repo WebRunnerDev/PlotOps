@@ -150,6 +150,9 @@
     "shortcut": "Ctrl Л",
     "shortcutMac": "⌘Л",
     "tasks": "Задачи",
+    "tasksLoadFailed": "Не удалось загрузить задачи.",
+    "tasksLoading": "Загрузка задач…",
+    "tasksRetry": "Повторить загрузку задач",
     "title": "Палитра команд",
     "unknownMember": "Неизвестный пользователь"
 }
