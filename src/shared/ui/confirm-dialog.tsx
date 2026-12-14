@@ -1,3 +1,7 @@
+// Rule: the description names every effect of the action beyond the one its
+// title states: data or access it removes, an address or link it changes,
+// and every person or item that loses them, not "and N more"
+// (docs/review-patterns.md, "Confirm copy omits a side effect").
 import type { ReactNode } from "react";
 
 import {

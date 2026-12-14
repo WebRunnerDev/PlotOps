@@ -7,9 +7,11 @@ import type { Project } from "@/features/projects/model/types";
 
 import {
     leavingPeopleNames,
+    movedProjectSlug,
     type ProjectMoveBlock,
     projectMoveBlock,
-    projectMoveErrorBlock,
+    projectMoveRefusal,
+    type ProjectMoveRefusal,
     type ProjectMoveTarget,
 } from "@/features/projects/lib/project-move";
 import { TEAM_PROJECTS_CAP } from "@/features/projects/model/limits";
@@ -18,6 +20,10 @@ import {
     useProjectMoveTargets,
 } from "@/features/projects/model/use-move-project";
 import { useTeamMembers } from "@/features/teams";
+import {
+    resolveQueryLoadView,
+    toQueryLoad,
+} from "@/shared/lib/query-load-view";
 import { Alert, AlertDescription } from "@/shared/shadcn/ui/alert";
 import { Button } from "@/shared/shadcn/ui/button";
 import { Label } from "@/shared/shadcn/ui/label";
@@ -30,9 +36,6 @@ import {
 } from "@/shared/shadcn/ui/select";
 import { Skeleton } from "@/shared/shadcn/ui/skeleton";
 import { ConfirmDialog } from "@/shared/ui/confirm-dialog";
-
-/** Names shown in the confirm before «and N more». */
-const NAMES_SHOWN = 5;
 
 type ProjectMoveSettingsProperties = {
     /** Owner of the Project's Team, outside Guest Mode (TASK-341). */
@@ -65,18 +68,25 @@ export function ProjectMoveSettings({
         [selectedId, targets.data]
     );
     const block = selected ? projectMoveBlock(selected) : null;
+    // The confirm names the people who lose access: the Team members load
+    // with the targets, and the move waits for both.
+    const load = resolveQueryLoadView({
+        members: toQueryLoad(members),
+        targets: toQueryLoad(targets),
+    });
 
     if (!canMove) {
         return null;
     }
 
-    const leaving = selected
-        ? leavingPeopleNames(
-              selected.leavingUserIds,
-              members.data ?? [],
-              t("settings.move.unknownPerson")
-          )
-        : [];
+    const leaving =
+        selected && members.data
+            ? leavingPeopleNames(
+                  selected.leavingUserIds,
+                  members.data,
+                  t("settings.move.unknownPerson")
+              )
+            : [];
 
     const handleConfirm = async () => {
         if (!selected) return;
@@ -90,17 +100,8 @@ export function ProjectMoveSettings({
         } catch (error) {
             setConfirming(false);
             void targets.refetch();
-            const kind = projectMoveErrorBlock(error);
             toast.error(
-                kind === "teamFull"
-                    ? t("settings.move.failedTeamFull", {
-                          team: selected.teamName,
-                      })
-                    : kind === "repositoryTaken"
-                      ? t("settings.move.failedRepositoryTaken", {
-                            team: selected.teamName,
-                        })
-                      : t("settings.move.moveFailed")
+                refusalMessage(projectMoveRefusal(error), selected.teamName, t)
             );
         }
     };
@@ -108,7 +109,7 @@ export function ProjectMoveSettings({
     return (
         <section
             aria-labelledby="project-settings-move-heading"
-            className="motion-reveal border border-border bg-card/60 p-5 backdrop-blur-sm [animation-delay:240ms] sm:p-6"
+            className="motion-reveal border border-border bg-card/60 p-5 backdrop-blur-sm [animation-delay:320ms] sm:p-6"
         >
             <div className="flex min-w-0 flex-col gap-2">
                 <div className="flex min-w-0 items-center gap-2.5">
@@ -126,30 +127,40 @@ export function ProjectMoveSettings({
             </div>
 
             <div className="mt-5">
-                {targets.isPending ? (
-                    <div
-                        aria-busy="true"
-                        aria-label={t("settings.move.loading")}
-                        className="flex flex-col gap-2"
-                    >
+                {load.kind === "loading" ? (
+                    <div className="flex flex-col gap-2" role="status">
+                        <span className="sr-only">
+                            {t("settings.move.loading")}
+                        </span>
                         <Skeleton className="h-4 w-16" />
                         <Skeleton className="h-8 w-full sm:w-72" />
                     </div>
-                ) : targets.isError ? (
+                ) : load.kind === "error" ? (
                     <Alert variant="destructive">
                         <AlertDescription className="flex flex-wrap items-center gap-2">
-                            <span>{t("settings.move.loadFailed")}</span>
+                            {load.failed.map((name) => (
+                                <span key={name}>
+                                    {name === "targets"
+                                        ? t("settings.move.loadFailed")
+                                        : t("settings.move.membersLoadFailed")}
+                                </span>
+                            ))}
                             <Button
-                                onClick={() => void targets.refetch()}
+                                onClick={() => {
+                                    if (load.failed.includes("targets"))
+                                        void targets.refetch();
+                                    if (load.failed.includes("members"))
+                                        void members.refetch();
+                                }}
                                 size="sm"
                                 type="button"
                                 variant="outline"
                             >
-                                {t("settings.move.retry")}
+                                {tCommon("actions.retry")}
                             </Button>
                         </AlertDescription>
                     </Alert>
-                ) : targets.data.length === 0 ? (
+                ) : !targets.data || targets.data.length === 0 ? (
                     <p className="max-w-prose text-ui text-muted-foreground">
                         {t("settings.move.empty")}
                     </p>
@@ -183,11 +194,7 @@ export function ProjectMoveSettings({
                                         {(value) =>
                                             typeof value === "string" ? (
                                                 <span className="truncate">
-                                                    {targets.data.find(
-                                                        (team) =>
-                                                            team.teamId ===
-                                                            value
-                                                    )?.teamName ?? null}
+                                                    {selected?.teamName ?? null}
                                                 </span>
                                             ) : null
                                         }
@@ -240,14 +247,7 @@ export function ProjectMoveSettings({
                 confirmVariant={leaving.length > 0 ? "destructive" : "default"}
                 description={
                     selected
-                        ? leaving.length > 0
-                            ? t("settings.move.confirmPeopleLeave", {
-                                  names: namesList(leaving, t),
-                                  team: selected.teamName,
-                              })
-                            : t("settings.move.confirmEveryoneStays", {
-                                  team: selected.teamName,
-                              })
+                        ? confirmDescription(project.slug, selected, leaving, t)
                         : ""
                 }
                 onCancel={() => setConfirming(false)}
@@ -274,17 +274,65 @@ function blockMessage(
               team: target.teamName,
           })
         : t("settings.move.blockRepositoryTaken", {
+              count: block.repositories.length,
               repositories: block.repositories.join(", "),
               team: target.teamName,
           });
 }
 
-function namesList(names: readonly string[], t: Translate): string {
-    const shown = names.slice(0, NAMES_SHOWN).join(", ");
-    const more = names.length - NAMES_SHOWN;
-    return more > 0
-        ? t("settings.move.namesMore", { count: more, names: shown })
-        : shown;
+/**
+ * The confirm text: who loses access (or that nobody does), then the new
+ * address when the target Team already uses the Project's slug.
+ */
+function confirmDescription(
+    slug: string,
+    target: ProjectMoveTarget,
+    leaving: readonly string[],
+    t: Translate
+): string {
+    const people =
+        leaving.length > 0
+            ? t("settings.move.confirmPeopleLeave", {
+                  count: leaving.length,
+                  names: leaving.join(", "),
+                  team: target.teamName,
+              })
+            : t("settings.move.confirmEveryoneStays", {
+                  team: target.teamName,
+              });
+    const newSlug = movedProjectSlug(slug, target);
+    return newSlug
+        ? `${people} ${t("settings.move.confirmAddressChanges", {
+              newSlug,
+              slug,
+              team: target.teamName,
+          })}`
+        : people;
+}
+
+/** The toast for a refused move; `null` is any other failure. */
+function refusalMessage(
+    refusal: null | ProjectMoveRefusal,
+    team: string,
+    t: Translate
+): string {
+    switch (refusal) {
+        case null: {
+            return t("settings.move.moveFailed");
+        }
+        case "repositoryTaken": {
+            return t("settings.move.repositoryTakenFailed", { team });
+        }
+        case "sourceOwnerLost": {
+            return t("settings.move.noLongerOwnerFailed");
+        }
+        case "targetAdminLost": {
+            return t("settings.move.noLongerAdminFailed", { team });
+        }
+        case "teamFull": {
+            return t("settings.move.teamFullFailed", { team });
+        }
+    }
 }
 
 /** A short reason next to a Team the Project cannot move to. */

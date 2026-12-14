@@ -4,6 +4,34 @@ Technical log of every release, written by release-please from Conventional
 Commits. The user-facing story lives on the **What's new** page
 (`/whats-new`, notes in `src/features/whats-new/`).
 
+## [1.8.0](https://github.com/WebRunnerDev/PlotOps/compare/v1.7.0...v1.8.0) (2026-12-14)
+
+
+### Features
+
+* move_project_to_team RPC moves a Project into another Team (TASK-341) ([006fb6c](https://github.com/WebRunnerDev/PlotOps/commit/006fb6c837482b0be0fe2edb808f5035c6b386a7))
+* Project settings move a Project to another Team (TASK-341) ([08910cd](https://github.com/WebRunnerDev/PlotOps/commit/08910cdad24d9afdc6e553317521eb8c316f04bc))
+* the move confirm names the Project's new address when its slug is taken (TASK-341) ([9105483](https://github.com/WebRunnerDev/PlotOps/commit/9105483f116a9f2d89358ad86ace40be894eafbe))
+
+
+### Bug Fixes
+
+* a move refused because the caller no longer owns the Project's Team says so (TASK-341) ([ae51ff8](https://github.com/WebRunnerDev/PlotOps/commit/ae51ff85ec9b06d919769e0b28650024a685623e))
+* a move refused for lost Admin rights says so; failed-move keys end in Failed (TASK-341) ([98279c3](https://github.com/WebRunnerDev/PlotOps/commit/98279c3c0a69eacdaf599787230421a4657db01e))
+* a new Project locks its Team row, so it and a move cannot both pass the cap (TASK-341) ([c09fc48](https://github.com/WebRunnerDev/PlotOps/commit/c09fc487221ed91f44ff782e9a1f134071598517))
+* move_project_to_team refuses a repository linked meanwhile and names lost target rights by hint (TASK-341) ([fd1bd56](https://github.com/WebRunnerDev/PlotOps/commit/fd1bd564d48ab900fc0f9f727d1599e507c3bbcc))
+* palette and drawer Task pickers wait for the Project Tasks load; a new Board refreshes Project columns (TASK-200) ([df3528a](https://github.com/WebRunnerDev/PlotOps/commit/df3528a80c96aed064115bc21e30c82b1dfba853))
+* task_status_changes records wall-clock time and keeps history when its Board is deleted (TASK-231) ([72e2cc0](https://github.com/WebRunnerDev/PlotOps/commit/72e2cc07aed808ee8001644904963ba1f1bdddc9))
+* the move copy follows the count and names everyone who loses access (TASK-341) ([176cafd](https://github.com/WebRunnerDev/PlotOps/commit/176cafddb989ddcec6f9118dac82c8c52e231745))
+* the Move section lists Saved filters among what moves and spells Project as CONTEXT.md does (TASK-341) ([bba1054](https://github.com/WebRunnerDev/PlotOps/commit/bba1054d8875c38c2feba9f2fdba6e249771b52d))
+* the Move section waits for the Team Members and keeps its Teams over a failed refetch (TASK-341) ([35e8668](https://github.com/WebRunnerDev/PlotOps/commit/35e86681e1b27193c93b552bbdb1f65cbc57bdc7))
+
+
+### Performance Improvements
+
+* command palette loads Project Tasks only once opened, in one request (TASK-200) ([26c4207](https://github.com/WebRunnerDev/PlotOps/commit/26c42070e41c089d21f04747efcd11b3d3624c2e))
+* Task drawer reads Tasks from the Project list and columns in one Project request (TASK-200) ([c522f7b](https://github.com/WebRunnerDev/PlotOps/commit/c522f7ba6c2e65fc2e245b6e5fc2b6067fb0032e))
+
 ## [1.7.0](https://github.com/WebRunnerDev/PlotOps/compare/v1.6.3...v1.7.0) (2026-12-14)
 
 

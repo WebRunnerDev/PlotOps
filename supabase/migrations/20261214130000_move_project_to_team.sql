@@ -10,12 +10,22 @@
 -- Refused when (P0001, hint for the app):
 --   * the target Team already holds `team_projects_cap()` Projects
 --     (hint `team_projects_cap`). `team_projects_cap` fires BEFORE INSERT on
---     projects only, so the move counts itself;
+--     projects only, so the move counts itself. Both lock the Team row
+--     (`for no key update`) before counting, so a new Project and a move into
+--     the same Team wait for each other instead of both passing at 9;
 --   * a GitHub repository of the Project is already linked to another Project
 --     of the target Team (hint `project_move_repository_taken`): one
---     Repository per GitHub repository per Team (ADR 0035).
+--     Repository per GitHub repository per Team (ADR 0035). A link made
+--     between the check and the move gets the same refusal.
+-- Refused with 42501 and hint `project_move_target_admin` when the caller is
+-- not the Owner or an Admin of the target Team, and hint
+-- `project_move_source_owner` when they are not the Owner of the Project's
+-- Team (either may have changed since the list was read).
 -- A slug the target Team already uses is not a refusal: the moved Project
 -- takes the first free `<slug>-2`, `<slug>-3`, … (`projects_team_slug_unique`).
+-- Its address changes with it: old links to `/projects/<slug>/…` may open the
+-- target Team's Project of that slug. The list reports the slug per Team, so
+-- the confirm names the new address.
 --
 -- People who are not in the target Team (not its Owner, no team_members row):
 --   * stay Assignee / Author of the Project's Tasks until the field is changed,
@@ -62,6 +72,41 @@ create trigger projects_keys_immutable
   before update of team_id on public.projects
   for each row
   execute function public.projects_team_id_guard();
+
+-- ---------------------------------------------------------------------------
+-- Project cap (20260925120000): lock the Team row before counting
+-- ---------------------------------------------------------------------------
+
+-- Same check as before; the lock makes concurrent creations and moves into
+-- the Team count one after another. `no key update` does not wait on the
+-- key-share locks that inserts of rows referencing the Team take.
+create or replace function public.assert_team_projects_cap()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_cap integer := public.team_projects_cap();
+  v_count integer;
+begin
+  perform 1 from public.teams as t where t.id = new.team_id for no key update;
+
+  select count(*)::integer
+  into v_count
+  from public.projects as p
+  where p.team_id = new.team_id;
+
+  if v_count >= v_cap then
+    raise exception 'A Team may hold at most % Projects', v_cap
+      using errcode = 'P0001', hint = 'team_projects_cap';
+  end if;
+
+  return new;
+end;
+$$;
+
+revoke all on function public.assert_team_projects_cap() from public, anon, authenticated;
 
 -- ---------------------------------------------------------------------------
 -- Shared rules
@@ -127,21 +172,54 @@ $$;
 
 revoke all on function public.project_move_leaving_people(uuid, uuid) from public, anon, authenticated;
 
+-- The slug the Project takes in the Team: its own, or the first free
+-- `<slug>-2`, `<slug>-3`, …. Internal: no execute for clients.
+create or replace function public.project_move_free_slug(
+  p_slug text,
+  p_team_id uuid
+)
+returns text
+language plpgsql
+stable
+security definer
+set search_path = ''
+as $$
+declare
+  v_slug text := p_slug;
+  v_suffix integer := 1;
+begin
+  while exists (
+    select 1
+    from public.projects as p
+    where p.team_id = p_team_id
+      and p.slug = v_slug
+  ) loop
+    v_suffix := v_suffix + 1;
+    v_slug := p_slug || '-' || v_suffix;
+  end loop;
+  return v_slug;
+end;
+$$;
+
+revoke all on function public.project_move_free_slug(text, uuid) from public, anon, authenticated;
+
 -- ---------------------------------------------------------------------------
 -- list_project_move_targets
 -- ---------------------------------------------------------------------------
 
 -- Teams the caller may move the Project to: every other Team they own or are
--- an Admin of. Per Team: its Project count, the Project's GitHub repositories
--- it already links elsewhere, and the people of the Project's Team who are
--- not in it. Only the Owner of the Project's Team may ask.
+-- an Admin of (`can_manage_team_members`, the check the move makes). Per Team: its Project count, the Project's GitHub repositories
+-- it already links elsewhere, the people of the Project's Team who are not
+-- in it, and the slug the Project would take there. Only the Owner of the
+-- Project's Team may ask.
 create or replace function public.list_project_move_targets(p_project_id uuid)
 returns table (
   team_id uuid,
   team_name text,
   project_count integer,
   taken_repositories text[],
-  leaving_user_ids uuid[]
+  leaving_user_ids uuid[],
+  new_slug text
 )
 language plpgsql
 stable
@@ -149,10 +227,10 @@ security definer
 set search_path = ''
 as $$
 declare
-  caller uuid := (select auth.uid());
   v_source_team uuid;
+  v_slug text;
 begin
-  select p.team_id into v_source_team
+  select p.team_id, p.slug into v_source_team, v_slug
   from public.projects as p
   where p.id = p_project_id;
 
@@ -172,19 +250,11 @@ begin
     t.name,
     (select count(*)::integer from public.projects as p where p.team_id = t.id),
     public.project_move_taken_repositories(p_project_id, t.id),
-    public.project_move_leaving_people(v_source_team, t.id)
+    public.project_move_leaving_people(v_source_team, t.id),
+    public.project_move_free_slug(v_slug, t.id)
   from public.teams as t
   where t.id <> v_source_team
-    and (
-      t.owner_id = caller
-      or exists (
-        select 1
-        from public.team_members as m
-        where m.team_id = t.id
-          and m.user_id = caller
-          and m.role = 'admin'::public.project_member_role
-      )
-    )
+    and public.can_manage_team_members(t.id)
   order by lower(t.name), t.id;
 end;
 $$;
@@ -211,7 +281,7 @@ declare
   v_count integer;
   v_taken text[];
   v_slug text;
-  v_suffix integer := 1;
+  v_constraint text;
 begin
   select * into v_project
   from public.projects as p
@@ -225,7 +295,7 @@ begin
 
   if not public.is_team_owner(v_project.team_id) then
     raise exception 'Only the Owner can move a Project'
-      using errcode = '42501';
+      using errcode = '42501', hint = 'project_move_source_owner';
   end if;
 
   if v_project.team_id = p_target_team_id then
@@ -237,11 +307,12 @@ begin
   -- does not exist.
   if public.can_manage_team_members(p_target_team_id) is not true then
     raise exception 'Only Admin+ of the target Team can move a Project into it'
-      using errcode = '42501';
+      using errcode = '42501', hint = 'project_move_target_admin';
   end if;
 
-  -- Serialise moves into the same Team so the cap cannot be raced.
-  perform 1 from public.teams as t where t.id = p_target_team_id for update;
+  -- The lock `assert_team_projects_cap` takes on a new Project: moves and
+  -- creations into this Team count one after another.
+  perform 1 from public.teams as t where t.id = p_target_team_id for no key update;
 
   select count(*)::integer into v_count
   from public.projects as p
@@ -259,16 +330,7 @@ begin
       using errcode = 'P0001', hint = 'project_move_repository_taken';
   end if;
 
-  v_slug := v_project.slug;
-  while exists (
-    select 1
-    from public.projects as p
-    where p.team_id = p_target_team_id
-      and p.slug = v_slug
-  ) loop
-    v_suffix := v_suffix + 1;
-    v_slug := v_project.slug || '-' || v_suffix;
-  end loop;
+  v_slug := public.project_move_free_slug(v_project.slug, p_target_team_id);
 
   perform set_config('plotops.moving_project', p_project_id::text, true);
 
@@ -279,9 +341,23 @@ begin
 
   perform set_config('plotops.moving_project', '', true);
 
-  update public.project_repositories as r
-  set team_id = p_target_team_id
-  where r.project_id = p_project_id;
+  -- A link made in the target Team after the check above hits the
+  -- one-Repository-per-GitHub-repository rule here: the same refusal.
+  begin
+    update public.project_repositories as r
+    set team_id = p_target_team_id
+    where r.project_id = p_project_id;
+  exception when unique_violation then
+    get stacked diagnostics v_constraint = constraint_name;
+    if v_constraint is distinct from 'project_repositories_team_github_repo_unique' then
+      raise;
+    end if;
+    raise exception 'Already linked to another Project of the target Team: %',
+      array_to_string(
+        public.project_move_taken_repositories(p_project_id, p_target_team_id), ', '
+      )
+      using errcode = 'P0001', hint = 'project_move_repository_taken';
+  end;
 
   -- is_project_participant now answers for the target Team.
   delete from public.task_watchers as tw
