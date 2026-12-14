@@ -4,7 +4,7 @@ begin;
 create extension if not exists pgtap with schema extensions;
 create extension if not exists pgrowlocks with schema extensions;
 
-select plan(27);
+select plan(29);
 
 -- People
 select set_config('test.owner', 'f3410000-0000-0000-0000-000000000001', true);        -- Owner of A, B, E
@@ -23,6 +23,7 @@ select set_config('test.team_f', 'f3411111-0000-0000-0000-00000000000f', true); 
 -- Rows
 select set_config('test.project', 'f3412222-0000-0000-0000-000000000001', true);
 select set_config('test.repeat_project', 'f3412222-0000-0000-0000-000000000002', true);
+select set_config('test.racing_project', 'f3412222-0000-0000-0000-000000000003', true); -- in A; F links its repo meanwhile
 select set_config('test.task', 'f3413333-0000-0000-0000-000000000001', true);
 select set_config('test.filter_leaves', 'f3414444-0000-0000-0000-000000000001', true);
 select set_config('test.filter_stays', 'f3414444-0000-0000-0000-000000000002', true);
@@ -84,7 +85,8 @@ insert into public.projects (id, team_id, name, slug)
 values
   (current_setting('test.project')::uuid, current_setting('test.team_a')::uuid, 'Move me', 'move-me'),
   -- Team B already uses the slug.
-  (current_setting('test.repeat_project')::uuid, current_setting('test.team_b')::uuid, 'Same slug', 'move-me');
+  (current_setting('test.repeat_project')::uuid, current_setting('test.team_b')::uuid, 'Same slug', 'move-me'),
+  (current_setting('test.racing_project')::uuid, current_setting('test.team_a')::uuid, 'Races a link', 'races-a-link');
 
 insert into public.projects (team_id, name, slug)
 select current_setting('test.team_e')::uuid, 'Full ' || n, 'full-' || n
@@ -100,6 +102,11 @@ values
   (
     (select id from public.projects where slug = 'has-the-repo'),
     current_setting('test.team_f')::uuid, 341001, 'acme/web', 'https://github.com/acme/web'
+  ),
+  (current_setting('test.racing_project')::uuid, current_setting('test.team_a')::uuid, 341003, 'acme/docs', 'https://github.com/acme/docs'),
+  (
+    (select id from public.projects where slug = 'has-the-repo'),
+    current_setting('test.team_f')::uuid, 341003, 'acme/docs', 'https://github.com/acme/docs'
   );
 
 insert into public.tasks (id, project_id, board_id, title, status, assignee_id, author_id)
@@ -164,6 +171,23 @@ as $$
     $f$select public.move_project_to_team(%L::uuid, %L::uuid)$f$,
     current_setting(p_project), current_setting(p_team)
   );
+$$;
+
+-- SQLSTATE and hint of a refused move, as the app reads them.
+create or replace function pg_temp.move_error(p_project text, p_team text)
+returns text
+language plpgsql
+as $$
+declare
+  v_state text;
+  v_hint text;
+begin
+  execute pg_temp.move_sql(p_project, p_team);
+  return 'moved';
+exception when others then
+  get stacked diagnostics v_state = returned_sqlstate, v_hint = pg_exception_hint;
+  return v_state || ' ' || v_hint;
+end;
 $$;
 
 -- Saved filters, each under its author's claims (the guard reads auth.uid()).
@@ -231,6 +255,12 @@ select throws_ok(
   '42501',
   'Only Admin+ of the target Team can move a Project into it',
   'the Owner cannot move the Project into a Team where they are a Manager'
+);
+
+select is(
+  pg_temp.move_error('test.project', 'test.team_d'),
+  '42501 project_move_target_admin',
+  'a refusal for rights in the target Team carries the hint project_move_target_admin'
 );
 
 select throws_ok(
@@ -406,6 +436,26 @@ select pg_temp.as_user(current_setting('test.owner')::uuid);
 select lives_ok(
   pg_temp.move_sql('test.project_in_owned_team', 'test.team_c'),
   'the Owner moves the Project into a Team where they are an Admin'
+);
+
+-- A repository linked in the target Team after the check: the check is
+-- stubbed to miss it, as it would when the link lands between the check and
+-- the update.
+select pg_temp.as_postgres();
+
+create or replace function public.project_move_taken_repositories(p_project_id uuid, p_team_id uuid)
+returns text[]
+language sql
+security definer
+set search_path = ''
+as $$ select '{}'::text[] $$;
+
+select pg_temp.as_user(current_setting('test.owner')::uuid);
+
+select is(
+  pg_temp.move_error('test.racing_project', 'test.team_f'),
+  'P0001 project_move_repository_taken',
+  'a repository linked in the target Team after the check refuses the move with its hint'
 );
 
 select finish();

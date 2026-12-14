@@ -15,7 +15,11 @@
 --     the same Team wait for each other instead of both passing at 9;
 --   * a GitHub repository of the Project is already linked to another Project
 --     of the target Team (hint `project_move_repository_taken`): one
---     Repository per GitHub repository per Team (ADR 0035).
+--     Repository per GitHub repository per Team (ADR 0035). A link made
+--     between the check and the move gets the same refusal.
+-- Refused with 42501 and hint `project_move_target_admin` when the caller is
+-- not the Owner or an Admin of the target Team (they may have lost the Role
+-- since the list was read).
 -- A slug the target Team already uses is not a refusal: the moved Project
 -- takes the first free `<slug>-2`, `<slug>-3`, … (`projects_team_slug_unique`).
 --
@@ -249,6 +253,7 @@ declare
   v_taken text[];
   v_slug text;
   v_suffix integer := 1;
+  v_constraint text;
 begin
   select * into v_project
   from public.projects as p
@@ -274,7 +279,7 @@ begin
   -- does not exist.
   if public.can_manage_team_members(p_target_team_id) is not true then
     raise exception 'Only Admin+ of the target Team can move a Project into it'
-      using errcode = '42501';
+      using errcode = '42501', hint = 'project_move_target_admin';
   end if;
 
   -- The lock `assert_team_projects_cap` takes on a new Project: moves and
@@ -317,9 +322,23 @@ begin
 
   perform set_config('plotops.moving_project', '', true);
 
-  update public.project_repositories as r
-  set team_id = p_target_team_id
-  where r.project_id = p_project_id;
+  -- A link made in the target Team after the check above hits the
+  -- one-Repository-per-GitHub-repository rule here: the same refusal.
+  begin
+    update public.project_repositories as r
+    set team_id = p_target_team_id
+    where r.project_id = p_project_id;
+  exception when unique_violation then
+    get stacked diagnostics v_constraint = constraint_name;
+    if v_constraint is distinct from 'project_repositories_team_github_repo_unique' then
+      raise;
+    end if;
+    raise exception 'Already linked to another Project of the target Team: %',
+      array_to_string(
+        public.project_move_taken_repositories(p_project_id, p_target_team_id), ', '
+      )
+      using errcode = 'P0001', hint = 'project_move_repository_taken';
+  end;
 
   -- is_project_participant now answers for the target Team.
   delete from public.task_watchers as tw
