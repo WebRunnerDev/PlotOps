@@ -12,7 +12,7 @@ import {
 } from "@/features/custom-fields";
 import { isGuest } from "@/features/guest-mode";
 import { useProjectLabels } from "@/features/labels";
-import { LIST_BACKLOG_SPRINT } from "@/features/list";
+import { LIST_BACKLOG_SPRINT, LIST_UNASSIGNED } from "@/features/list";
 import {
     useProject,
     useProjectMembers,
@@ -243,7 +243,10 @@ export function useListOptions(projectId: string): ListOptions {
             load,
             retry,
             values: {
-                assignee: personOptions,
+                assignee: [
+                    { label: t("fields.memberNone"), value: LIST_UNASSIGNED },
+                    ...personOptions,
+                ],
                 author: personOptions,
                 board: boards.map((board) => ({
                     label: board.name,

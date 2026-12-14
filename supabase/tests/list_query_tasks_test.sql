@@ -4,10 +4,12 @@
 -- read. The caller is a Viewer throughout: the List is visible to every Role.
 -- STORY-333: text search in Comments when asked, and the snippet that shows
 -- why a Comment matched.
+-- STORY-342: Assignee "none" stands for no Assignee, as Sprint "backlog"
+-- stands for no Sprint.
 begin;
 create extension if not exists pgtap with schema extensions;
 
-select plan(67);
+select plan(70);
 
 select set_config('test.owner', 'f3270000-0000-0000-0000-000000000001', true);
 select set_config('test.viewer', 'f3270000-0000-0000-0000-000000000002', true);
@@ -478,6 +480,24 @@ select is(
   pg_temp.titles_found('[{"field": "assignee", "op": "isEmpty"}]'),
   array['Beta payments', 'Delta second board', 'Epsilon subtask', 'Eta open review', 'Gamma release notes'],
   'Assignee is empty finds unassigned Tasks'
+);
+
+select is(
+  pg_temp.titles_found('[{"field": "assignee", "op": "is", "values": ["none"]}]'),
+  array['Beta payments', 'Delta second board', 'Epsilon subtask', 'Eta open review', 'Gamma release notes'],
+  'Assignee is no one finds unassigned Tasks'
+);
+
+select is(
+  pg_temp.titles_found(format('[{"field": "assignee", "op": "is", "values": ["%s", "none"]}]', current_setting('test.alpha_assignee'))::jsonb),
+  array['Alpha checkout', 'Beta payments', 'Delta second board', 'Epsilon subtask', 'Eta open review', 'Gamma release notes'],
+  'Assignee is a person or no one finds that person''s Tasks and unassigned ones'
+);
+
+select is(
+  pg_temp.titles_found('[{"field": "assignee", "op": "isNot", "values": ["none"]}]'),
+  array['Alpha checkout'],
+  'Assignee is not no one finds assigned Tasks'
 );
 
 select is(

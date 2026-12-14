@@ -32,7 +32,8 @@ export type ListColumn =
 /**
  * One condition. Which keys it carries follows from `field` and `op`:
  * - `is` / `isNot` on a value field: `values` (ids, Priorities, Task types,
- *   column names; Sprint takes {@link LIST_BACKLOG_SPRINT} for the Backlog);
+ *   column names; Sprint takes {@link LIST_BACKLOG_SPRINT} for the Backlog,
+ *   Assignee {@link LIST_UNASSIGNED} for no Assignee);
  * - `is` / `isNot` on `done`, `blocked`, `hasPr`, `prMerged`: nothing;
  * - `between`: `from` and / or `to` — `YYYY-MM-DD` days for Deadline, created
  *   and updated (both ends included), whole numbers for Estimate;
@@ -137,6 +138,9 @@ export const LIST_SEARCH_KEYS = [
 
 /** Sprint value that stands for the Backlog (no Sprint). */
 export const LIST_BACKLOG_SPRINT = "backlog";
+
+/** Assignee value that stands for no Assignee. */
+export const LIST_UNASSIGNED = "none";
 
 /** Every column, in the order the column picker lists them. */
 export const LIST_COLUMNS: readonly ListColumn[] = [

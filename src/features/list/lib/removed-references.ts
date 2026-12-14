@@ -7,6 +7,7 @@
  */
 import {
     LIST_BACKLOG_SPRINT,
+    LIST_UNASSIGNED,
     type ListCondition,
     type ListField,
 } from "./list-query";
@@ -96,7 +97,8 @@ function removedIn(
     const removed = values.filter(
         (value) =>
             !live[field].has(value) &&
-            !(field === "sprint" && value === LIST_BACKLOG_SPRINT)
+            !(field === "sprint" && value === LIST_BACKLOG_SPRINT) &&
+            !(field === "assignee" && value === LIST_UNASSIGNED)
     );
     if (removed.length === 0) return undefined;
     return { values: removed, whole: removed.length === values.length };

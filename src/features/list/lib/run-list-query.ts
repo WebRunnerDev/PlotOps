@@ -18,6 +18,7 @@ import type { ListPage, ListTask } from "@/features/list/model/types";
 
 import {
     LIST_BACKLOG_SPRINT,
+    LIST_UNASSIGNED,
     type ListColumn,
     type ListRpcCondition,
     type toListRpcArguments,
@@ -228,7 +229,11 @@ function matchesCondition(
             return true;
         }
         case "assignee": {
-            return person(task.row.assignee?.id);
+            const id = task.row.assignee?.id;
+            if (id === undefined && (op === "is" || op === "isNot")) {
+                return values.includes(LIST_UNASSIGNED) === isOp;
+            }
+            return person(id);
         }
         case "author": {
             return person(task.row.author?.id);
