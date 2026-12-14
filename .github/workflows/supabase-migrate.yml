@@ -319,9 +319,10 @@ jobs:
 
     # Transition only: keeps deploying the old Cloudflare Pages project while
     # plotops.webrunner.dev still points at it, so the release that brings
-    # deploy-web does not leave the live frontend behind the schema. Once the
-    # domain is on plotops-web, delete the CLOUDFLARE_PAGES_DEPLOY_HOOK_URL
-    # secret and this job only leaves a notice (docs/CLOUDFLARE.md, cutover).
+    # deploy-web does not leave the live frontend behind the schema. A missing
+    # CLOUDFLARE_PAGES_DEPLOY_HOOK_URL fails the job: until the domain moves,
+    # Pages is the live site. Once the domain is on plotops-web, one PR removes
+    # this job and the secret is deleted with it (docs/CLOUDFLARE.md, cutover).
     trigger-cloudflare:
         name: trigger-cloudflare
         needs: migrate
@@ -334,8 +335,11 @@ jobs:
               env:
                   DEPLOY_HOOK_URL: ${{ secrets.CLOUDFLARE_PAGES_DEPLOY_HOOK_URL }}
               run: |
+                  # Until the domain moves, Pages serves prod and only this hook
+                  # deploys it, so a missing secret leaves the live frontend
+                  # behind the schema: fail the job.
                   if [ -z "$DEPLOY_HOOK_URL" ]; then
-                    echo "::notice::CLOUDFLARE_PAGES_DEPLOY_HOOK_URL is not set: Pages is retired, the frontend is deployed by deploy-web."
-                    exit 0
+                    echo "::error::CLOUDFLARE_PAGES_DEPLOY_HOOK_URL is not set in the production environment; Cloudflare Pages, which still serves plotops.webrunner.dev, was not deployed. Set the secret again, or, if the domain is already on plotops-web, remove this job (docs/CLOUDFLARE.md, cutover step 4)."
+                    exit 1
                   fi
                   curl --fail --silent --show-error -X POST "$DEPLOY_HOOK_URL"

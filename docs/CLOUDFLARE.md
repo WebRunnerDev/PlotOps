@@ -29,7 +29,7 @@ Release order stays as before: `supabase-migrate` deploys the frontend only afte
 ## What the user sets up once (cutover)
 
 Steps in order. Until step 3 the site keeps running on Pages; the `trigger-cloudflare` job keeps
-deploying Pages on every release while the Deploy Hook secret exists.
+deploying Pages on every release and fails if the Deploy Hook secret is missing.
 
 ### 1. GitHub secrets and variables
 
@@ -106,8 +106,10 @@ token needs no zone permissions.
 
 ### 4. Turn off Pages, keep it for rollback
 
-1. Delete the secret `CLOUDFLARE_PAGES_DEPLOY_HOOK_URL` from the `production` environment. From
-   then on `trigger-cloudflare` only leaves a notice. The job can be removed in a later PR.
+1. Open a PR that removes the `trigger-cloudflare` job from `supabase-migrate.yml`. When it is
+   merged, delete the secret `CLOUDFLARE_PAGES_DEPLOY_HOOK_URL` from the `production`
+   environment. Not the other way round: the job fails without the secret, because until the
+   domain moves a missing hook means prod's frontend falls behind the schema.
 2. Pages → `plotops` → Settings → Builds → Branch control: turn off preview deployments
    (production automatic deployments are already off). Keep the project and its last production
    deployment for **14 days** as the rollback target.
@@ -173,6 +175,6 @@ matching Worker error is again a subrequest; a Worker error with `$workers.outco
   back to the previous _deployment_; PR previews are uploaded versions, never deployments, so it
   does not pick one. The next release deploys `main` again.
 - **Back to Pages (within the 14 days of step 4):** remove `plotops.webrunner.dev` from
-  `plotops-web` (Domains & Routes), add it back in Pages → `plotops` → Custom domains, and set
-  `CLOUDFLARE_PAGES_DEPLOY_HOOK_URL` again so releases deploy Pages. The Pages project serves its
-  last production deployment until then.
+  `plotops-web` (Domains & Routes), add it back in Pages → `plotops` → Custom domains, set
+  `CLOUDFLARE_PAGES_DEPLOY_HOOK_URL` again and revert the PR that removed `trigger-cloudflare`, so
+  releases deploy Pages. The Pages project serves its last production deployment until then.
