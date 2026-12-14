@@ -12,7 +12,7 @@ import {
 } from "@/features/custom-fields";
 import { isGuest } from "@/features/guest-mode";
 import { useProjectLabels } from "@/features/labels";
-import { LIST_BACKLOG_SPRINT } from "@/features/list";
+import { LIST_BACKLOG_SPRINT, LIST_UNASSIGNED } from "@/features/list";
 import {
     useProject,
     useProjectMembers,
@@ -39,6 +39,11 @@ import {
 
 /** What the condition builder offers for each value field. */
 export type ListOptions = {
+    /**
+     * Every Board's columns, for the empty List to tell when the ticked
+     * columns are Done columns that «Not Done» hides; `[]` while they load.
+     */
+    boardColumns: ReadonlyArray<{ isDone: boolean; name: string }>;
     customFields: ProjectCustomField[];
     /**
      * What still exists, for conditions that name a deleted or archived thing
@@ -50,8 +55,8 @@ export type ListOptions = {
     liveLoad: QueryLoadView<string>["kind"];
     /**
      * Whether the values are all here, still on their way or failed: until
-     * `ready`, no "Unknown" and no "nothing to choose". People and columns are
-     * not counted: their hooks report no load yet (TASK-322).
+     * `ready`, no "Unknown" and no "nothing to choose". Columns are not
+     * counted: their hook reports no load yet (TASK-322).
      */
     load: QueryLoadView<string>["kind"];
     /** Asks again for the values that failed. */
@@ -159,6 +164,7 @@ export function useListOptions(projectId: string): ListOptions {
         fields: fieldsApi.load,
         labels: labelsApi.load,
         tasks: toQueryLoad(tasksQuery),
+        ...peopleLoads,
         ...sprintResults.loads,
     }).kind;
     // Every query's own refetch: the hooks' objects change on each render.
@@ -168,27 +174,37 @@ export function useListOptions(projectId: string): ListOptions {
     const refetchFields = fieldsApi.refetch;
     const refetchLabels = labelsApi.refetch;
     const refetchSprints = sprintResults.refetchFailed;
+    const refetchMembers = membersQuery.refetch;
+    const refetchOwner = ownerQuery.refetch;
     const boardsFailed = boardsQuery.isError;
     const epicsFailed = epicsQuery.isError;
     const tasksFailed = tasksQuery.isError;
     const fieldsFailed = fieldsApi.load.isError;
     const labelsFailed = labelsApi.load.isError;
+    const membersFailed = membersQuery.isError;
+    const ownerFailed = ownerQuery.isError;
     const retry = useCallback(() => {
         if (boardsFailed) void refetchBoards();
         if (epicsFailed) void refetchEpics();
         if (tasksFailed) void refetchTasks();
         if (fieldsFailed) void refetchFields();
         if (labelsFailed) void refetchLabels();
+        if (membersFailed) void refetchMembers();
+        if (ownerFailed) void refetchOwner();
         refetchSprints();
     }, [
         boardsFailed,
         epicsFailed,
         fieldsFailed,
         labelsFailed,
+        membersFailed,
+        ownerFailed,
         refetchBoards,
         refetchEpics,
         refetchFields,
         refetchLabels,
+        refetchMembers,
+        refetchOwner,
         refetchSprints,
         refetchTasks,
         tasksFailed,
@@ -199,6 +215,9 @@ export function useListOptions(projectId: string): ListOptions {
             boards.map((board) => [board.id, board.name])
         );
         const columnOptions = new Map<string, ListValueOption>();
+        const boardColumns = boards.flatMap(
+            (board) => columnsByBoardId.get(board.id) ?? []
+        );
         for (const board of boards) {
             for (const column of columnsByBoardId.get(board.id) ?? []) {
                 const value = column.name.trim();
@@ -226,6 +245,7 @@ export function useListOptions(projectId: string): ListOptions {
         const peopleIds = new Set(people.map((person) => person.id));
 
         return {
+            boardColumns,
             customFields: fields.filter((field) => !field.systemKey),
             live:
                 referencesLoad === "ready"
@@ -243,7 +263,10 @@ export function useListOptions(projectId: string): ListOptions {
             load,
             retry,
             values: {
-                assignee: personOptions,
+                assignee: [
+                    { label: t("fields.memberNone"), value: LIST_UNASSIGNED },
+                    ...personOptions,
+                ],
                 author: personOptions,
                 board: boards.map((board) => ({
                     label: board.name,

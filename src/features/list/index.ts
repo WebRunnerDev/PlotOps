@@ -8,6 +8,7 @@ export {
     LIST_FLAG_FIELDS,
     LIST_OPERATORS,
     LIST_SEARCH_KEYS,
+    LIST_UNASSIGNED,
     parseListSearch,
     toListSearch,
 } from "./lib/list-query";

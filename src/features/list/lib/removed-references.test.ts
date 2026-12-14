@@ -56,6 +56,7 @@ describe("findRemovedReferences", () => {
 
     it.each<[string, ListCondition]>([
         ["the Backlog", { field: "sprint", op: "is", values: ["backlog"] }],
+        ["no Assignee", { field: "assignee", op: "is", values: ["none"] }],
         ["a column name", { field: "column", op: "is", values: ["Review"] }],
         ["no value", { field: "label", op: "isEmpty" }],
         ["a live Label", { field: "label", op: "is", values: ["l-ui"] }],

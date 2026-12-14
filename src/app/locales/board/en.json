@@ -1629,6 +1629,10 @@
         "commentMatch": "Match in a comment",
         "conditionsLabel": "Conditions — a Task must match all of them",
         "addCondition": "Add condition",
+        "pinned": {
+            "label": "Quick filters",
+            "me": "Me"
+        },
         "editCondition": "Edit condition: {{name}}",
         "removeCondition": "Remove condition: {{name}}",
         "reset": "Reset",
@@ -1652,6 +1656,7 @@
         "empty": {
             "title": "No Tasks match",
             "description": "Change or remove a condition, or reset the List.",
+            "doneColumns": "The ticked columns are Done columns, and the “Not Done” condition hides their Tasks.",
             "textTitle": "Nothing found for “{{text}}”",
             "textDescription": "Change the search text or the conditions, or clear the search."
         },

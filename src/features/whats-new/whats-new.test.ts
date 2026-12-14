@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
@@ -93,6 +93,24 @@ describe("What's new content", () => {
             } else {
                 expect(item.version).toMatch(/^\d+\.\d+\.\d+$/);
                 expect(item.from, item.id).toBeUndefined();
+            }
+        }
+    });
+});
+
+describe("upcoming What's new notes", () => {
+    // After a release the folder holds no notes: one case over all of them.
+    it("keeps each change to one sentence in EN and RU", () => {
+        const folder = "src/features/whats-new/upcoming";
+        for (const name of readdirSync(path.join(root, folder))) {
+            if (!name.endsWith(".json")) continue;
+            const { changes } = JSON.parse(read(`${folder}/${name}`)) as {
+                changes: Array<{ en: string; ru: string }>;
+            };
+            for (const text of changes.flatMap(({ en, ru }) => [en, ru])) {
+                // A full stop, "!" or "?" before a capital starts a second
+                // sentence.
+                expect(text, name).not.toMatch(/[.!?]\s+[«"“]?[A-ZА-ЯЁ]/u);
             }
         }
     });

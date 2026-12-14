@@ -52,6 +52,7 @@ import {
     EmptyTitle,
 } from "@/shared/shadcn/ui/empty";
 import { ConfirmDialog } from "@/shared/ui/confirm-dialog";
+import { doneColumnConflict } from "@/widgets/list-page/lib/done-column-conflict";
 import { resolveOpenSavedFilter } from "@/widgets/list-page/lib/open-saved-filter";
 import { savedFilterWriteFailedMessage } from "@/widgets/list-page/lib/saved-filter-messages";
 import { useListOptions } from "@/widgets/list-page/model/use-list-options";
@@ -152,9 +153,10 @@ export function ListPage({ projectId, search }: ListPageProperties) {
         canRead && !filterHeld && !waitingForLive
     );
     const refreshList = useRefreshList(projectId);
+    const meId = isGuest() ? GUEST_SEED_ACTOR_ID : user?.id;
     const permissions = savedFilterPermissions(filter, {
         role: access.role,
-        userId: isGuest() ? GUEST_SEED_ACTOR_ID : user?.id,
+        userId: meId,
     });
     const [dialog, setDialog] = useState<FilterDialog>();
     const { labels } = useProjectLabels(projectId);
@@ -327,6 +329,11 @@ export function ListPage({ projectId, search }: ListPageProperties) {
         setQuery({ ...DEFAULT_LIST_QUERY, columns: query.columns });
     };
     const searchText = query.text.trim();
+    // Done columns ticked under «Not Done»: the empty List says why.
+    const notDoneConflict = doneColumnConflict(
+        query.conditions,
+        options.boardColumns
+    );
     const clearText = () => {
         setQuery({ ...query, text: "" });
     };
@@ -430,6 +437,7 @@ export function ListPage({ projectId, search }: ListPageProperties) {
             ) : (
                 <ListQueryBar
                     canReset={canReset}
+                    meId={meId}
                     onCommentsChange={setComments}
                     onConditionsChange={(
                         conditions: ListCondition[],
@@ -537,13 +545,38 @@ export function ListPage({ projectId, search }: ListPageProperties) {
                                     : t("list.empty.title")}
                             </EmptyTitle>
                             <EmptyDescription>
-                                {searchText
-                                    ? t("list.empty.textDescription")
-                                    : t("list.empty.description")}
+                                {notDoneConflict === undefined
+                                    ? searchText
+                                        ? t("list.empty.textDescription")
+                                        : t("list.empty.description")
+                                    : t("list.empty.doneColumns")}
                             </EmptyDescription>
                         </EmptyHeader>
-                        {searchText || canReset ? (
+                        {searchText ||
+                        canReset ||
+                        notDoneConflict !== undefined ? (
                             <EmptyContent className="flex-row flex-wrap justify-center">
+                                {notDoneConflict === undefined ? undefined : (
+                                    <Button
+                                        onClick={() => {
+                                            setQuery({
+                                                ...query,
+                                                conditions:
+                                                    query.conditions.filter(
+                                                        (_, index) =>
+                                                            index !==
+                                                            notDoneConflict
+                                                    ),
+                                            });
+                                        }}
+                                        type="button"
+                                        variant="outline"
+                                    >
+                                        {t("list.removeCondition", {
+                                            name: t("list.chips.notDone"),
+                                        })}
+                                    </Button>
+                                )}
                                 {searchText && !query.comments ? (
                                     <Button
                                         onClick={() => setComments(true)}
@@ -693,6 +726,10 @@ function ListQueryBarSkeleton() {
     return (
         <div aria-hidden className="flex flex-col gap-3">
             <Skeleton height={32} />
+            {/* The pinned pickers' row. */}
+            <div className="max-w-md">
+                <Skeleton height={28} />
+            </div>
             <div className="flex flex-wrap gap-2">
                 <Skeleton height={28} width={160} />
                 <Skeleton height={28} width={120} />

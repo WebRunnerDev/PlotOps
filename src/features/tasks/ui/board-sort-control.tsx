@@ -19,6 +19,7 @@ import {
     DropdownMenuRadioItem,
     DropdownMenuTrigger,
 } from "@/shared/shadcn/ui/dropdown-menu";
+import { MENU_TRIGGER_CLASS } from "@/shared/ui/menu-trigger";
 
 type BoardSortControlProperties = {
     /** Offer Manual order — off for lists with no Manual order to restore. */
@@ -60,7 +61,7 @@ export function BoardSortControl({
                 <DropdownMenuTrigger
                     aria-label={t("sort.label")}
                     className={cn(
-                        "inline-flex h-7 max-w-full cursor-pointer items-center gap-1.5 rounded-[min(var(--radius-md),12px)] border border-border bg-background px-2.5 text-[0.8rem] font-medium outline-none select-none hover:bg-muted focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 aria-expanded:bg-muted",
+                        MENU_TRIGGER_CLASS,
                         isActive && "border-primary/40 bg-primary/5"
                     )}
                 >

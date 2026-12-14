@@ -398,6 +398,21 @@ describe("Guest List, by the RPC's rules", () => {
             ALL_OPEN.filter((title) => title !== "Alpha checkout"),
         ],
         [
+            "Assignee is no one",
+            [{ field: "assignee", op: "is", values: ["none"] }],
+            ALL_OPEN.filter((title) => title !== "Alpha checkout"),
+        ],
+        [
+            "Assignee is a person or no one",
+            [{ field: "assignee", op: "is", values: [VIEWER.id, "none"] }],
+            ALL_OPEN,
+        ],
+        [
+            "Assignee is not no one",
+            [{ field: "assignee", op: "isNot", values: ["none"] }],
+            ["Alpha checkout"],
+        ],
+        [
             "Label is frontend",
             [{ field: "label", op: "is", values: [LABEL] }],
             ["Alpha checkout"],
