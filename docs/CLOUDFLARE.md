@@ -39,8 +39,9 @@ Release order stays as before: `supabase-migrate` deploys the frontend only afte
 
 ## What the user sets up once (cutover)
 
-Steps in order. Until step 3 the site keeps running on Pages; the `trigger-cloudflare` job keeps
-deploying Pages on every release and fails if the Deploy Hook secret is missing.
+Steps in order. Status: steps 1–3 were done on 2026-12-14 (the domain is on `plotops-web`,
+workers.dev is off), and the PR of step 4.1 removed `trigger-cloudflare`. Left: deleting the
+secret (4.1), steps 4.2–4.3, step 5 and the WAF rules.
 
 ### 1. GitHub secrets and variables
 

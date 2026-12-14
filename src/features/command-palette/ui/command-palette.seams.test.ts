@@ -123,14 +123,11 @@ describe("Command palette Recent seam", () => {
 });
 
 describe("Command palette include-archived search seam", () => {
-    it("opts into archived Task search via toggle and fetch options", () => {
+    it("opts into archived Task search via the toggle, which filters the loaded Tasks", () => {
         const source = readUi("command-palette.tsx");
 
-        expect(source).toMatch(/includeArchived/);
         expect(source).toMatch(/command:includeArchived/);
-        expect(source).toMatch(
-            /useProjectTasks\([\s\S]*\{\s*includeArchived\s*\}/
-        );
+        expect(source).toMatch(/setIncludeArchived\(/);
         expect(source).toMatch(
             /resolveCommandPaletteTaskHits\([\s\S]*\{\s*includeArchived\s*\}/
         );
@@ -173,5 +170,48 @@ describe("Command palette jump Parent and blockers seam", () => {
         expect(source).not.toMatch(/createSubtask/);
         expect(source).not.toMatch(/createTaskLink/);
         expect(source).not.toMatch(/addLink/);
+    });
+});
+
+// The palette is always mounted: it loaded every Project Task twice (active,
+// and with archive) on every Project page, opened or not (TASK-200).
+describe("Command palette Project Tasks request seam", () => {
+    it("requests Project Tasks once, archive included, only while open", () => {
+        const source = readUi("command-palette.tsx");
+
+        expect(source.match(/useProjectTasks\(/g)).toHaveLength(1);
+        expect(source).toMatch(
+            /useProjectTasks\([^;]*isOpen[^;]*includeArchived:\s*true/
+        );
+    });
+
+    // Which view shows loading, an error or hits is unit-tested in
+    // `resolve-command-palette-tasks-view.test.ts`.
+    it("reads the Tasks view from the shared load of the Tasks query", () => {
+        const source = readUi("command-palette.tsx");
+
+        expect(source).toMatch(/resolveCommandPaletteTasksView/);
+        expect(source).toMatch(/toQueryLoad\(tasksQuery\)/);
+        expect(source).not.toMatch(/hasData:/);
+    });
+
+    // A listbox owns only options and groups: a status or alert inside it
+    // breaks its structure (axe aria-required-children).
+    it("announces Tasks loading and failure outside the listbox", () => {
+        const source = readUi("command-palette.tsx");
+        const listStart = source.indexOf("<CommandList");
+        const listEnd = source.indexOf("</CommandList>");
+        const groups = source.slice(
+            source.indexOf("const groups"),
+            source.indexOf("return (", source.indexOf("const groups"))
+        );
+        const beforeList = source.slice(0, listStart);
+
+        expect(listStart).toBeGreaterThan(-1);
+        expect(beforeList).toMatch(/aria-live/);
+        for (const inList of [source.slice(listStart, listEnd), groups]) {
+            expect(inList).not.toMatch(/role="(?:status|alert)"/);
+            expect(inList).not.toMatch(/aria-live/);
+        }
     });
 });

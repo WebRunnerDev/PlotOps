@@ -6,8 +6,10 @@ import {
     BugIcon,
     CornerUpLeftIcon,
     FolderIcon,
+    LoaderCircleIcon,
     MoonIcon,
     PlusIcon,
+    RotateCwIcon,
     SquareCheckBigIcon,
     SunIcon,
     UsersIcon,
@@ -20,6 +22,7 @@ import { toast } from "sonner";
 import { useTasksUiStore } from "@/entities/task";
 import { formatProfileDisplayName, useAuth } from "@/features/auth";
 import { useBoardColumns } from "@/features/boards";
+import { resolveCommandPaletteTasksView } from "@/features/command-palette/lib/resolve-command-palette-tasks-view";
 import { isCommandPaletteShortcut } from "@/features/command-palette/model/command-palette-shortcut";
 import {
     type CommandPaletteGroup,
@@ -80,6 +83,7 @@ import {
     resolveDestinationAddress,
     resolveVisibleDestinations,
 } from "@/shared/lib/destinations";
+import { toQueryLoad } from "@/shared/lib/query-load-view";
 import { useTheme } from "@/shared/lib/theme";
 import { Checkbox } from "@/shared/shadcn/ui/checkbox";
 import {
@@ -152,16 +156,13 @@ export function CommandPalette() {
             ? createTaskSprint.sprintId
             : undefined;
     const [includeArchived, setIncludeArchived] = useState(false);
-    const { data: projectTasks = [] } = useProjectTasks(
-        projectId ?? "",
-        Boolean(projectId),
-        { includeArchived }
-    );
-    const { data: jumpTasks = [] } = useProjectTasks(
-        projectId ?? "",
-        Boolean(projectId),
-        { includeArchived: true }
-    );
+    const isOpen = useCommandPaletteStore((state) => state.isOpen);
+    // The palette is always mounted: Tasks load only once it opens, in one
+    // request with the archive — "Include archived" filters, never refetches.
+    const tasksQuery = useProjectTasks(projectId ?? "", isOpen, {
+        includeArchived: true,
+    });
+    const projectTasks = tasksQuery.data ?? [];
     const selectTask = useTasksUiStore((state) => state.selectTask);
     const openAfterCreate = useTaskDrawerPreferencesStore(
         (state) => state.openAfterCreate
@@ -170,7 +171,6 @@ export function CommandPalette() {
         (state) => state.requestOpenArchiveDialog
     );
     const selectedTaskId = useTasksUiStore((state) => state.selectedTaskId);
-    const isOpen = useCommandPaletteStore((state) => state.isOpen);
     const close = useCommandPaletteStore((state) => state.close);
     const open = useCommandPaletteStore((state) => state.open);
     const toggle = useCommandPaletteStore((state) => state.toggle);
@@ -232,7 +232,7 @@ export function CommandPalette() {
         key: task.key,
         title: task.title,
     }));
-    const jumpCatalog = jumpTasks.map((task) => ({
+    const jumpCatalog = projectTasks.map((task) => ({
         archivedAt: task.archivedAt,
         boardId: task.boardId,
         hasOpenBlocker: task.hasOpenBlocker,
@@ -253,6 +253,17 @@ export function CommandPalette() {
         query,
         { includeArchived }
     );
+    const tasksView = resolveCommandPaletteTasksView({
+        load: toQueryLoad(tasksQuery),
+        searching: normalizedQuery.length > 0,
+        showTasks: visibility.tasks,
+    });
+    const tasksAnnouncement =
+        tasksView === "loading"
+            ? t("command:tasksLoading")
+            : tasksView === "error"
+              ? t("command:tasksLoadFailed")
+              : "";
     const jumpIntents = resolveJumpTaskIntents(selectedTaskId, jumpCatalog);
     const visibleJumpIntents = jumpIntents.filter((jump) =>
         matchesJumpQuery(jump.kind, jump.targetKey, normalizedQuery, t)
@@ -317,7 +328,7 @@ export function CommandPalette() {
                           : null,
                   task: (item) =>
                       visibility.tasks && item.projectId === projectId
-                          ? (jumpTasks.find(
+                          ? (projectTasks.find(
                                 (task) =>
                                     task.id === item.taskId && !task.archivedAt
                             ) ?? null)
@@ -688,7 +699,39 @@ export function CommandPalette() {
                 </CommandGroup>
             ) : null,
         tasks:
-            visibility.tasks && taskHits.length > 0 ? (
+            tasksView === "loading" ? (
+                <CommandGroup heading={t("command:tasks")}>
+                    {/* Shown here, announced by the live region outside the list. */}
+                    <div
+                        aria-hidden
+                        className="flex items-center gap-2 px-2 py-1.5 text-sm text-muted-foreground"
+                    >
+                        <LoaderCircleIcon
+                            aria-hidden
+                            className="size-4 shrink-0 motion-safe:animate-spin"
+                        />
+                        <span>{t("command:tasksLoading")}</span>
+                    </div>
+                </CommandGroup>
+            ) : tasksView === "error" ? (
+                <CommandGroup heading={t("command:tasks")}>
+                    <p
+                        aria-hidden
+                        className="px-2 py-1.5 text-sm text-destructive"
+                    >
+                        {t("command:tasksLoadFailed")}
+                    </p>
+                    <CommandItem
+                        onSelect={() => {
+                            void tasksQuery.refetch();
+                        }}
+                        value="retry-tasks"
+                    >
+                        <RotateCwIcon />
+                        <span>{t("command:tasksRetry")}</span>
+                    </CommandItem>
+                </CommandGroup>
+            ) : tasksView === "hits" && taskHits.length > 0 ? (
                 <CommandGroup heading={t("command:tasks")}>
                     {taskHits.map((task) => renderTaskItem(task, ""))}
                 </CommandGroup>
@@ -734,18 +777,34 @@ export function CommandPalette() {
                         </Label>
                     </div>
                 ) : null}
+                {/*
+                 * A listbox owns only options and groups, so the Tasks load
+                 * is announced here, outside it; mounted always, so the
+                 * change of text is what screen readers hear.
+                 */}
+                <p
+                    aria-atomic
+                    aria-live="polite"
+                    className="sr-only"
+                    role="status"
+                >
+                    {tasksAnnouncement}
+                </p>
                 <CommandList>
-                    <CommandEmpty>
-                        <span
-                            aria-hidden
-                            className="font-mono text-meta text-primary/70"
-                        >
-                            // no_matches
-                        </span>
-                        <span className="text-sm text-muted-foreground">
-                            {t("command:empty")}
-                        </span>
-                    </CommandEmpty>
+                    {/* Before Tasks arrive a search is not "no matches" yet. */}
+                    {tasksView === "loading" ? null : (
+                        <CommandEmpty>
+                            <span
+                                aria-hidden
+                                className="font-mono text-meta text-primary/70"
+                            >
+                                // no_matches
+                            </span>
+                            <span className="text-sm text-muted-foreground">
+                                {t("command:empty")}
+                            </span>
+                        </CommandEmpty>
+                    )}
                     {groupOrder.map((group) => (
                         <Fragment key={group}>{groups[group]}</Fragment>
                     ))}

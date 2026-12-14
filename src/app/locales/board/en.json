@@ -322,6 +322,11 @@
             "subtaskEpic": "Subtasks follow their parent task's epic."
         }
     },
+    "taskCandidates": {
+        "loading": "Loading Tasks…",
+        "loadFailed": "Could not load Tasks.",
+        "retry": "Retry"
+    },
     "taskLinks": {
         "title": "Linked tasks",
         "relatesTo": "Relates to",
@@ -580,6 +585,34 @@
             "nameSave": "Save",
             "nameSaved": "Project name updated",
             "nameSaveFailed": "Could not update Project name. Try again."
+        },
+        "move": {
+            "title": "Move to another Team",
+            "description": "Boards, Tasks, Sprints, Labels, Custom fields, Saved filters, Repositories and Git links move with the Project. Task keys stay the same.",
+            "loading": "Loading your Teams",
+            "loadFailed": "Could not load your Teams.",
+            "membersLoadFailed": "Could not load the Members of this Team.",
+            "empty": "A Project moves only to a Team you own or are an Admin of, and you have no other such Team.",
+            "targetLabel": "Team",
+            "targetPlaceholder": "Choose a Team",
+            "noteTeamFull": "full",
+            "noteRepositoryTaken": "repository already linked",
+            "blockTeamFull": "“{{team}}” already holds the most Projects a Team can ({{cap}}). Delete or move one of its Projects first.",
+            "blockRepositoryTaken_one": "“{{team}}” already links {{repositories}} to another Project. Unlink it there first.",
+            "blockRepositoryTaken_other": "“{{team}}” already links {{count}} of this Project's repositories to other Projects: {{repositories}}. Unlink them there first.",
+            "move": "Move Project",
+            "confirmTitle": "Move “{{project}}” to “{{team}}”?",
+            "confirmEveryoneStays": "Everyone in this Team is also in “{{team}}”. After the move the Project shows up in “{{team}}” only.",
+            "confirmPeopleLeave_one": "{{names}} is not in “{{team}}” and loses access to the Project. Their Watches and personal Saved filters in this Project are deleted. Tasks they are Assignee or Author of keep them.",
+            "confirmPeopleLeave_other": "{{count}} people are not in “{{team}}” and lose access to the Project: {{names}}. Their Watches and personal Saved filters in this Project are deleted. Tasks they are Assignee or Author of keep them.",
+            "confirmAddressChanges": "“{{team}}” already has a Project at /projects/{{slug}}, so this one moves to /projects/{{newSlug}}. Old links to it and its Tasks may open that other Project.",
+            "unknownPerson": "Unknown user",
+            "moved": "Project moved to “{{team}}”",
+            "moveFailed": "Could not move the Project. Try again.",
+            "teamFullFailed": "“{{team}}” already holds the most Projects a Team can. The Project was not moved.",
+            "repositoryTakenFailed": "“{{team}}” already links a repository of this Project to another Project. The Project was not moved.",
+            "noLongerOwnerFailed": "You are no longer the Owner of this Project's Team. The Project was not moved.",
+            "noLongerAdminFailed": "You are no longer the Owner or an Admin of “{{team}}”. The Project was not moved."
         },
         "repository": {
             "title": "Repositories",

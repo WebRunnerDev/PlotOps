@@ -55,12 +55,6 @@ means prod runs older code than `main`: rerun the job, or deploy by hand
 build variable is missing, and names it
 (`docs/CLOUDFLARE.md#1-github-secrets-and-variables`).
 
-Until the domain moves from Cloudflare Pages to `plotops-web`,
-`trigger-cloudflare` also POSTs the Pages Deploy Hook. It fails when
-`CLOUDFLARE_PAGES_DEPLOY_HOOK_URL` is missing, because Pages is still the live
-site; after the domain moves, one PR removes the job and the secret is deleted
-with it (`docs/CLOUDFLARE.md`, cutover step 4).
-
 Each PR from this repository also gets a preview of the SPA (`web-preview`
 workflow, behind Cloudflare Access); its URL is the PR's "View deployment".
 

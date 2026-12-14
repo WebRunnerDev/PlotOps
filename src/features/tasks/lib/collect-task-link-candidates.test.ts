@@ -2,10 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import type { Task } from "@/entities/task";
 
-import {
-    collectTaskLinkCandidates,
-    mergeTaskCatalogs,
-} from "./collect-task-link-candidates";
+import { collectTaskLinkCandidates } from "./collect-task-link-candidates";
 
 function task(id: string, patch: Partial<Task> & Pick<Task, "boardId">): Task {
     return {
@@ -29,7 +26,7 @@ describe("collectTaskLinkCandidates", () => {
             peers: [],
             projectId: "project",
             taskId: current.id,
-            tasks: mergeTaskCatalogs([[current], [other]]),
+            tasks: [current, other],
         });
 
         expect(candidates.map((item) => item.id)).toEqual(["b"]);

@@ -12,6 +12,24 @@ export function invalidateBoardColumns(
     });
 }
 
+/**
+ * A Board was added or deleted: refresh the Board list and the columns of
+ * every Board of the Project. That columns key does not name its Boards, so
+ * a new Board does not change it, and Guest Mode has no Realtime to refresh
+ * it: without this, a new Board read as having no columns for up to the
+ * query's stale time.
+ */
+export function invalidateBoardSetChange(
+    queryClient: QueryClient,
+    projectId: string
+) {
+    invalidateProjectBoards(queryClient, projectId);
+    void queryClient.invalidateQueries({
+        exact: true,
+        queryKey: boardKeys.projectColumns(projectId),
+    });
+}
+
 /** Refresh Project Board list only — not columns or Tasks. */
 export function invalidateProjectBoards(
     queryClient: QueryClient,

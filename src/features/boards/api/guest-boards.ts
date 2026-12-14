@@ -2,6 +2,7 @@ import type { BoardsProvider } from "@/features/boards/api/boards-provider";
 import type {
     BoardColumn,
     BoardRepositoryBaseBranch,
+    ProjectBoardColumn,
     ProjectBoardRecord,
 } from "@/features/boards/model/types";
 import type { GuestBoard, GuestSandbox } from "@/features/guest-mode";
@@ -258,6 +259,24 @@ export const guestBoardsProvider: BoardsProvider = {
             .filter((board) => board.projectId === projectId)
             .toSorted((a, b) => a.position - b.position)
             .map((board) => mapBoard(board));
+    },
+
+    async fetchProjectColumns(projectId) {
+        const sandbox = getGuestSandbox();
+        if (!sandbox) {
+            throw new Error("No Guest Session");
+        }
+        return [...sandbox.boards]
+            .filter((board) => board.projectId === projectId)
+            .toSorted((a, b) => a.position - b.position)
+            .flatMap((board) =>
+                sortedColumns(board).map((column): ProjectBoardColumn => ({
+                    boardId: board.id,
+                    id: column.id,
+                    isDone: Boolean(column.isDone),
+                    name: column.name,
+                }))
+            );
     },
 
     async renameBoardColumn(boardId, columnId, name) {

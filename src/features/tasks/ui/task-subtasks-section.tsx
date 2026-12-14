@@ -1,4 +1,3 @@
-import { useQueries } from "@tanstack/react-query";
 import { Plus, User } from "lucide-react";
 import { useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -8,22 +7,21 @@ import type { Task } from "@/entities/task";
 import type { BoardColumn } from "@/features/boards";
 
 import { columnDisplayName } from "@/entities/board-column";
-import { taskKeys, useTasksUiStore } from "@/entities/task";
+import { useTasksUiStore } from "@/entities/task";
 import { useBoardColumns, useProjectBoards } from "@/features/boards";
-import { isGuest } from "@/features/guest-mode";
 import { useProjectLabels } from "@/features/labels";
 import { useProjectPeople } from "@/features/projects";
-import { resolveTasksProvider } from "@/features/tasks/api/resolve-tasks-provider";
 import {
     collectParentTaskCandidates,
     collectSubtaskLinkCandidates,
 } from "@/features/tasks/lib/collect-parent-task-candidates";
-import { mergeTaskCatalogs } from "@/features/tasks/lib/collect-task-link-candidates";
 import { PARENT_LINK_ERROR } from "@/features/tasks/lib/task-structure";
 import { TASK_TITLE_MAX_LENGTH } from "@/features/tasks/model/constants";
 import { useBoardTasks } from "@/features/tasks/model/use-board-tasks";
 import { useProjectTasks } from "@/features/tasks/model/use-project-tasks";
+import { TaskCandidatesLoad } from "@/features/tasks/ui/task-candidates-load";
 import { TaskSearchPicker } from "@/features/tasks/ui/task-search-picker";
+import { toQueryLoad } from "@/shared/lib/query-load-view";
 import { Avatar, AvatarFallback, AvatarImage } from "@/shared/shadcn/ui/avatar";
 import { Button } from "@/shared/shadcn/ui/button";
 import { Input } from "@/shared/shadcn/ui/input";
@@ -59,20 +57,20 @@ export function TaskSubtasksSection({
         boardId
     );
     const { columns } = useBoardColumns(projectId, boardId);
-    const { data: projectTasks = [] } = useProjectTasks(projectId, true, {
+    const projectTasksQuery = useProjectTasks(projectId, true, {
         includeArchived: true,
     });
+    const projectTasksLoad = toQueryLoad(projectTasksQuery);
+    const projectTasks = useMemo(
+        () => projectTasksQuery.data ?? [],
+        [projectTasksQuery.data]
+    );
+    const retryProjectTasks = () => {
+        void projectTasksQuery.refetch();
+    };
     const { data: boards = [] } = useProjectBoards(projectId);
     const { labels } = useProjectLabels(projectId);
     const people = useProjectPeople(projectId);
-    const tasksProvider = resolveTasksProvider(isGuest());
-    const boardTaskQueries = useQueries({
-        queries: boards.map((board) => ({
-            enabled: Boolean(projectId && board.id),
-            queryFn: () => tasksProvider.fetchBoardTasks(board.id),
-            queryKey: taskKeys.board(projectId, board.id),
-        })),
-    });
     const selectTask = useTasksUiStore((state) => state.selectTask);
     const [addOpen, setAddOpen] = useState(false);
     const [addMode, setAddMode] = useState<AddMode>("create");
@@ -93,23 +91,15 @@ export function TaskSubtasksSection({
               (item) => item.parentId === task.id && !item.archivedAt
           );
 
-    const catalog = useMemo(
-        () =>
-            mergeTaskCatalogs([
-                projectTasks,
-                ...boardTaskQueries.map((query) => query.data?.tasks ?? []),
-            ]),
-        [boardTaskQueries, projectTasks]
-    );
-
+    // The Project Tasks list holds every Board's Tasks: no request per Board.
     const subtaskCandidates = useMemo(
         () =>
             collectSubtaskLinkCandidates({
                 parentId: task.id,
                 projectId,
-                tasks: catalog,
+                tasks: projectTasks,
             }),
-        [catalog, projectId, task.id]
+        [projectId, projectTasks, task.id]
     );
 
     const parentCandidates = useMemo(
@@ -117,9 +107,9 @@ export function TaskSubtasksSection({
             collectParentTaskCandidates({
                 childId: task.id,
                 projectId,
-                tasks: catalog,
+                tasks: projectTasks,
             }),
-        [catalog, projectId, task.id]
+        [projectId, projectTasks, task.id]
     );
 
     const formOpen = addOpen || setParentOpen;
@@ -349,20 +339,25 @@ export function TaskSubtasksSection({
                             value={title}
                         />
                     ) : (
-                        <TaskSearchPicker
-                            boards={boards}
-                            currentBoardId={boardId}
-                            disabled={isSubmitting}
-                            emptyText={t("subtasks.linkNoResults")}
-                            items={subtaskCandidates}
-                            labels={labels}
-                            onSelect={(target) => {
-                                void linkSubtask(target);
-                            }}
-                            people={people}
-                            placeholder={t("subtasks.linkPlaceholder")}
-                            projectId={projectId}
-                        />
+                        <TaskCandidatesLoad
+                            load={projectTasksLoad}
+                            onRetry={retryProjectTasks}
+                        >
+                            <TaskSearchPicker
+                                boards={boards}
+                                currentBoardId={boardId}
+                                disabled={isSubmitting}
+                                emptyText={t("subtasks.linkNoResults")}
+                                items={subtaskCandidates}
+                                labels={labels}
+                                onSelect={(target) => {
+                                    void linkSubtask(target);
+                                }}
+                                people={people}
+                                placeholder={t("subtasks.linkPlaceholder")}
+                                projectId={projectId}
+                            />
+                        </TaskCandidatesLoad>
                     )}
                 </div>
             ) : undefined}
@@ -372,20 +367,25 @@ export function TaskSubtasksSection({
                     <p className="text-ui text-muted-foreground">
                         {t("subtasks.setParentHint")}
                     </p>
-                    <TaskSearchPicker
-                        boards={boards}
-                        currentBoardId={boardId}
-                        disabled={isSubmitting}
-                        emptyText={t("subtasks.setParentNoResults")}
-                        items={parentCandidates}
-                        labels={labels}
-                        onSelect={(target) => {
-                            void assignParent(target);
-                        }}
-                        people={people}
-                        placeholder={t("subtasks.setParentPlaceholder")}
-                        projectId={projectId}
-                    />
+                    <TaskCandidatesLoad
+                        load={projectTasksLoad}
+                        onRetry={retryProjectTasks}
+                    >
+                        <TaskSearchPicker
+                            boards={boards}
+                            currentBoardId={boardId}
+                            disabled={isSubmitting}
+                            emptyText={t("subtasks.setParentNoResults")}
+                            items={parentCandidates}
+                            labels={labels}
+                            onSelect={(target) => {
+                                void assignParent(target);
+                            }}
+                            people={people}
+                            placeholder={t("subtasks.setParentPlaceholder")}
+                            projectId={projectId}
+                        />
+                    </TaskCandidatesLoad>
                 </div>
             ) : undefined}
 
