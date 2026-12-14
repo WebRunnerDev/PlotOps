@@ -322,6 +322,11 @@
             "subtaskEpic": "Subtasks follow their parent task's epic."
         }
     },
+    "taskCandidates": {
+        "loading": "Loading Tasks…",
+        "loadFailed": "Could not load Tasks.",
+        "retry": "Retry"
+    },
     "taskLinks": {
         "title": "Linked tasks",
         "relatesTo": "Relates to",

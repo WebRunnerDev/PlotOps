@@ -292,4 +292,33 @@ describe("guest boards provider happy path", () => {
             firstColumnId,
         ]);
     });
+
+    it("reads the columns of every Board of the Project as the per-Board reads do, each naming its Board", async () => {
+        const { getGuestSandbox, startGuestSession } =
+            await import("@/features/guest-mode");
+
+        startGuestSession();
+        const projectId = getGuestSandbox()!.projects[0]!.id;
+        const provider = resolveBoardsProvider(true);
+        const second = await provider.createBoard(projectId, "Bugs", {
+            isDevelopment: false,
+        });
+        await provider.createBoardColumn(projectId, second.id, "Triage");
+        const boards = await provider.fetchProjectBoards(projectId);
+        expect(boards.length).toBeGreaterThan(1);
+
+        const perBoard = await Promise.all(
+            boards.map(async (board) => {
+                const columns = await provider.fetchBoardColumns(board.id);
+                return columns.map((column) => ({
+                    ...column,
+                    boardId: board.id,
+                }));
+            })
+        );
+
+        await expect(provider.fetchProjectColumns(projectId)).resolves.toEqual(
+            perBoard.flat()
+        );
+    });
 });

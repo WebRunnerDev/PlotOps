@@ -1,4 +1,7 @@
-import type { BoardColumn } from "@/features/boards/model/types";
+import type {
+    BoardColumn,
+    ProjectBoardColumn,
+} from "@/features/boards/model/types";
 
 import { supabase } from "@/shared/api/supabase";
 
@@ -93,6 +96,30 @@ export async function fetchBoardColumnSummaries(
 
     if (error) throw error;
     return (data ?? []).map((row) => ({
+        id: row.id as string,
+        isDone: Boolean(row.is_done),
+        name: row.name as string,
+    }));
+}
+
+/**
+ * The columns of every Board of a Project in one request, ordered by Board
+ * then position: views that show Tasks of several Boards (Task drawer, list
+ * page) read this instead of one request per Board.
+ */
+export async function fetchProjectColumns(
+    projectId: string
+): Promise<ProjectBoardColumn[]> {
+    const { data, error } = await supabase
+        .from("board_columns")
+        .select("id, board_id, name, is_done")
+        .eq("project_id", projectId)
+        .order("board_id", { ascending: true })
+        .order("position", { ascending: true });
+
+    if (error) throw error;
+    return (data ?? []).map((row) => ({
+        boardId: row.board_id as string,
         id: row.id as string,
         isDone: Boolean(row.is_done),
         name: row.name as string,

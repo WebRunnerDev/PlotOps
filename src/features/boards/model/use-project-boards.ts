@@ -8,7 +8,10 @@ import type {
 } from "@/features/boards/model/types";
 
 import { resolveBoardsProvider } from "@/features/boards/api/resolve-boards-provider";
-import { invalidateProjectBoards } from "@/features/boards/model/invalidate-boards";
+import {
+    invalidateBoardSetChange,
+    invalidateProjectBoards,
+} from "@/features/boards/model/invalidate-boards";
 import { boardKeys } from "@/features/boards/model/query-keys";
 import { isGuest } from "@/features/guest-mode";
 
@@ -33,7 +36,7 @@ export function useBoardMutations(projectId: string) {
             toast.error(t("boards.createFailed"));
         },
         onSuccess: () => {
-            invalidate();
+            invalidateBoardSetChange(queryClient, projectId);
         },
     });
 
@@ -56,7 +59,7 @@ export function useBoardMutations(projectId: string) {
     const deleteMutation = useMutation({
         mutationFn: (boardId: string) => boardsProvider.deleteBoard(boardId),
         onSuccess: () => {
-            invalidate();
+            invalidateBoardSetChange(queryClient, projectId);
         },
     });
 

@@ -6,6 +6,7 @@ import { describe, expect, it } from "vitest";
 
 import {
     invalidateBoardColumns,
+    invalidateBoardSetChange,
     invalidateProjectBoards,
 } from "./invalidate-boards";
 import { boardKeys } from "./query-keys";
@@ -110,6 +111,34 @@ describe("boards feature query seam", () => {
         expect(queryClient.getQueryState(tasksBoardKey)?.isInvalidated).toBe(
             false
         );
+    });
+});
+
+// The Project-wide columns key does not name its Boards, so adding a Board
+// does not change it; Guest Mode has no Realtime to refresh it (TASK-200).
+describe("Board added or deleted", () => {
+    it("marks the Board list and the Project-wide columns stale", () => {
+        const queryClient = new QueryClient();
+        const listKey = boardKeys.list(projectId);
+        const projectColumnsKey = boardKeys.projectColumns(projectId);
+        queryClient.setQueryData(listKey, []);
+        queryClient.setQueryData(projectColumnsKey, []);
+
+        invalidateBoardSetChange(queryClient, projectId);
+
+        expect(queryClient.getQueryState(listKey)?.isInvalidated).toBe(true);
+        expect(
+            queryClient.getQueryState(projectColumnsKey)?.isInvalidated
+        ).toBe(true);
+    });
+
+    it("is what Board create and delete run on success", () => {
+        const source = readFileSync(
+            path.join(dirname, "use-project-boards.ts"),
+            "utf8"
+        );
+
+        expect(source.match(/invalidateBoardSetChange\(/g)).toHaveLength(2);
     });
 });
 
