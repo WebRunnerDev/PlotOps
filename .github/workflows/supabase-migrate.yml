@@ -1,13 +1,15 @@
 # Production: back up the remote PlotOps DB to R2, apply pending migrations, then
-# deploy the Edge Functions and the MCP Worker and trigger Cloudflare Pages.
+# deploy the Edge Functions, the MCP Worker and the frontend Worker.
 # No backup -> no migration (docs/BACKUPS.md); no migration -> no deploy.
 # The Security Advisor on prod never blocks the deploy: migrate records a
 # baseline before the push, security-advisor reports after it.
-# Check / job name Cloudflare / branch protection may reference: migrate
+# Check / job name branch protection may reference: migrate
 #
-# Cloudflare Pages does not wait for GitHub checks. Order is enforced by:
-#   1) disable automatic production deployments in CF
-#   2) POST Deploy Hook only after migrate succeeds
+# The frontend never runs ahead of the schema: the frontend Worker
+# (plotops-web) has no Git integration in Cloudflare, so the only production
+# deploy is deploy-web below, which needs migrate (docs/CLOUDFLARE.md). Until
+# the domain moves, trigger-cloudflare also POSTs the old Pages project's
+# Deploy Hook after migrate (Pages' automatic production deploys stay off).
 name: supabase-migrate
 
 on:
@@ -252,6 +254,74 @@ jobs:
                   if [ -z "$CLOUDFLARE_ACCOUNT_ID" ]; then unset CLOUDFLARE_ACCOUNT_ID; fi
                   npm run mcp:deploy
 
+    # Release step: build the SPA and deploy the frontend Worker (plotops-web,
+    # workers/web/) once the schema it reads is in prod. It replaced the
+    # Cloudflare Pages Deploy Hook. Same wrangler (package-lock.json) and token
+    # as deploy-mcp; the build reads the public VITE_* repository variables
+    # (docs/CLOUDFLARE.md#1-github-secrets-and-variables).
+    deploy-web:
+        name: deploy-web
+        needs: migrate
+        runs-on: ubuntu-latest
+        timeout-minutes: 15
+        environment: production
+
+        env:
+            WRANGLER_SEND_METRICS: "false"
+            VITE_SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL }}
+            VITE_SUPABASE_PUBLISHABLE_KEY: ${{ vars.VITE_SUPABASE_PUBLISHABLE_KEY }}
+            VITE_TURNSTILE_SITE_KEY: ${{ vars.VITE_TURNSTILE_SITE_KEY }}
+
+        steps:
+            # Without the token or a build variable nothing is deployed and
+            # prod keeps the previous frontend, so the job fails and names it.
+            - name: Check secrets and build variables
+              env:
+                  CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+              run: |
+                  missing=()
+                  for name in CLOUDFLARE_API_TOKEN VITE_SUPABASE_URL VITE_SUPABASE_PUBLISHABLE_KEY VITE_TURNSTILE_SITE_KEY; do
+                    if [ -z "${!name}" ]; then missing+=("$name"); fi
+                  done
+                  if [ "${#missing[@]}" -gt 0 ]; then
+                    echo "::error::Not set: ${missing[*]}. The frontend was not deployed (docs/CLOUDFLARE.md#1-github-secrets-and-variables)."
+                    exit 1
+                  fi
+
+            - name: Checkout
+              uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+              with:
+                  persist-credentials: false
+
+            - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+              with:
+                  node-version-file: .nvmrc
+                  cache: npm
+
+            # Install scripts never run here, and the token is only in the
+            # check and deploy steps' env.
+            - run: npm ci --ignore-scripts
+
+            # DEPLOY_BRANCH=main: a production bundle, no preview banner.
+            - name: Build
+              env:
+                  DEPLOY_BRANCH: main
+              run: npm run build
+
+            - name: Deploy frontend Worker
+              env:
+                  CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+                  CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+              run: |
+                  # An unset repo variable arrives as "", which wrangler would use.
+                  if [ -z "$CLOUDFLARE_ACCOUNT_ID" ]; then unset CLOUDFLARE_ACCOUNT_ID; fi
+                  npm run web:deploy
+
+    # Transition only: keeps deploying the old Cloudflare Pages project while
+    # plotops.webrunner.dev still points at it, so the release that brings
+    # deploy-web does not leave the live frontend behind the schema. Once the
+    # domain is on plotops-web, delete the CLOUDFLARE_PAGES_DEPLOY_HOOK_URL
+    # secret and this job only leaves a notice (docs/CLOUDFLARE.md, cutover).
     trigger-cloudflare:
         name: trigger-cloudflare
         needs: migrate
@@ -260,14 +330,12 @@ jobs:
         environment: production
 
         steps:
-            - name: Trigger Cloudflare production deploy
+            - name: Trigger Cloudflare Pages deploy (until cutover)
               env:
                   DEPLOY_HOOK_URL: ${{ secrets.CLOUDFLARE_PAGES_DEPLOY_HOOK_URL }}
               run: |
-                  # Without the hook the frontend is never deployed (automatic
-                  # production deploys are off), so a missing secret fails the job.
                   if [ -z "$DEPLOY_HOOK_URL" ]; then
-                    echo "::error::CLOUDFLARE_PAGES_DEPLOY_HOOK_URL is not set in the production environment; the frontend was not deployed. See docs/SUPABASE.md, One-time Cloudflare setup."
-                    exit 1
+                    echo "::notice::CLOUDFLARE_PAGES_DEPLOY_HOOK_URL is not set: Pages is retired, the frontend is deployed by deploy-web."
+                    exit 0
                   fi
                   curl --fail --silent --show-error -X POST "$DEPLOY_HOOK_URL"
