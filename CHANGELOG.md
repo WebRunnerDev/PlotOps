@@ -4,6 +4,70 @@ Technical log of every release, written by release-please from Conventional
 Commits. The user-facing story lives on the **What's new** page
 (`/whats-new`, notes in `src/features/whats-new/`).
 
+## [1.7.0](https://github.com/WebRunnerDev/PlotOps/compare/v1.6.3...v1.7.0) (2026-12-14)
+
+
+### Features
+
+* a browser language PlotOps does not offer gets English, not Russian (TASK-268) ([531a0d4](https://github.com/WebRunnerDev/PlotOps/commit/531a0d49436a1d8d9efd3b2ea1c538b2b4f58c79))
+* ask before a Task type change hides filled Custom fields (TASK-334) ([9efe557](https://github.com/WebRunnerDev/PlotOps/commit/9efe5576e2c1b58d21328175eda67d58c8e9e7b1))
+* create_task and update_task take sprint_id "active", agents told Sprint or Backlog (TASK-325, TASK-326) ([ef05718](https://github.com/WebRunnerDev/PlotOps/commit/ef057181440e30a0149ae00b5aabba98c9cc765d))
+* find the filled Custom fields a Task type change would hide (TASK-334) ([95fc8e6](https://github.com/WebRunnerDev/PlotOps/commit/95fc8e69e2a90ff3451c8285930b60762a2372a0))
+* List page picks, saves and edits Saved filters; conditions naming deleted things are struck and not applied (STORY-329) ([c7929e1](https://github.com/WebRunnerDev/PlotOps/commit/c7929e10179f8be3b18d7116eec021f96991711a))
+* List searches Comments with a checkbox and marks the matching Comment in the row (STORY-333) ([59e82d6](https://github.com/WebRunnerDev/PlotOps/commit/59e82d6efebb4fad8b0d6f526f87ced84afb77f5))
+* list_query_tasks searches Comments when asked and returns a snippet of the match (STORY-333) ([d30393d](https://github.com/WebRunnerDev/PlotOps/commit/d30393d0ef3cebf9b26481f9842cd792fcf76076))
+* Saved filters in the List feature: URL with the filter id, removed references, Guest twin (STORY-329) ([42bb16c](https://github.com/WebRunnerDev/PlotOps/commit/42bb16cb3acc1e3f5ecc435611374f67cf2a32d4))
+* saved_filters table: personal for every Role, team for Contributor+, edited by the author or Manager+ (STORY-329) ([a58ff73](https://github.com/WebRunnerDev/PlotOps/commit/a58ff7306d75a6bce1a08e53185ee6afe1c306d5))
+
+
+### Bug Fixes
+
+* a successful Retry gives focus to the page's heading (TASK-317) ([20d75cb](https://github.com/WebRunnerDev/PlotOps/commit/20d75cb91c4fb0376ff5a619a4ee20daf76b2abe))
+* address review on Realtime catch-up and token refresh (TASK-243, TASK-241) ([1adfb8f](https://github.com/WebRunnerDev/PlotOps/commit/1adfb8fec9dca2a2e5db17ff91214e335a0ca1f1))
+* address review on the Sprint report error state (TASK-288) ([f3256ba](https://github.com/WebRunnerDev/PlotOps/commit/f3256ba6f4bbaddefa6b36dd24e44dd068ef47cd))
+* an en-US browser gets English again, the html lang attribute no longer feeds language detection (TASK-268) ([83ce8d0](https://github.com/WebRunnerDev/PlotOps/commit/83ce8d00095c994b490a1b4edb8357fc37f102c9))
+* an unsupported browser language gets text and dates in one language, through one appLocale() helper (TASK-268) ([7e697a5](https://github.com/WebRunnerDev/PlotOps/commit/7e697a52398d6bfb27f6f52738f2f8e87828838e))
+* Backlog loading skeleton is announced as Loading, as the spinner was (TASK-316) ([00a2c24](https://github.com/WebRunnerDev/PlotOps/commit/00a2c24041f0637f1a13161a8fef3fbc3d62bf0a))
+* Backlog loading skeleton says Loading in screen-reader text (TASK-316) ([da8e055](https://github.com/WebRunnerDev/PlotOps/commit/da8e0550068620eace39192ab9925b8744f124f8))
+* Backlog loads, fails and retries by the Sprints page's load rule (TASK-316) ([3065ade](https://github.com/WebRunnerDev/PlotOps/commit/3065ade3d0f10d863e39383010c119f816933211))
+* board card names its key, title, Priority and Assignee, and its checkbox leaves the button (TASK-269) ([d15b322](https://github.com/WebRunnerDev/PlotOps/commit/d15b322f7e595f69f56f963c604c50e4df814bc0))
+* Board switcher waits, not Unknown board, while the Boards failed or are paused (TASK-315) ([7576f78](https://github.com/WebRunnerDev/PlotOps/commit/7576f7841fe5d3c3da4fe7e127e2da97651fa5bf))
+* boot screen letter mask clips only vertically, so the final s keeps its edge (BUG-314) ([fe2a7b2](https://github.com/WebRunnerDev/PlotOps/commit/fe2a7b2eb8f52769bf1969402484edb95797e617))
+* card name reuses the Assignee field's Unassigned string, one test case per language (TASK-269) ([5045062](https://github.com/WebRunnerDev/PlotOps/commit/5045062795489545f7deabb96caeb6c1bcb93cff))
+* catch-up refetch after Realtime channel error (TASK-243, TASK-241) ([7077cb9](https://github.com/WebRunnerDev/PlotOps/commit/7077cb9689433264dad61278abd8591861183ce4))
+* create_task with parent_id lets a Contributor create a Subtask; refusal texts name Roles as the glossary does (TASK-216) ([40e6ebf](https://github.com/WebRunnerDev/PlotOps/commit/40e6ebf1728273a39772d19f84e1f0ed16a09bea))
+* deleting the open Saved filter shows no «not found» on the way out; Guest refuses a gone filter as the table does (STORY-329) ([aaef763](https://github.com/WebRunnerDev/PlotOps/commit/aaef7634eba7b0d0dc895b0a6637c29e9ca231e4))
+* Epics panel sits beside the Sprints and hides done Epics (BUG-311) ([fc80a3a](https://github.com/WebRunnerDev/PlotOps/commit/fc80a3af66b6374e38b396dff8e0f5833ef5b38b))
+* Estimate on a new Subtask is Manager+, restore security invoker (TASK-216) ([696d96c](https://github.com/WebRunnerDev/PlotOps/commit/696d96c05c573a3491f00b00c008b85116565cd7))
+* Guest Mode refuses a Saved filter query over 8 KiB as the table does, and its tests cover the team cap (STORY-329) ([44e0031](https://github.com/WebRunnerDev/PlotOps/commit/44e003177ab3ea79844cc979e23128683651b4ae))
+* invite expiry and character counters format in the app language, not the browser's (TASK-268) ([192235b](https://github.com/WebRunnerDev/PlotOps/commit/192235b1dd124f820ec7034e39e904ac8eb4ad09))
+* keep the user across a token refresh (TASK-241, TASK-243) ([3dab56a](https://github.com/WebRunnerDev/PlotOps/commit/3dab56ab32e99021d76fc6993ca29ad05a817dae))
+* load move-target columns from the provider, not fetchQuery (TASK-321) ([fead807](https://github.com/WebRunnerDev/PlotOps/commit/fead8075dfc055dda7f2b34689b1f65f3428ef8c))
+* name the active Epic filter above the Sprints (BUG-311) ([80077e5](https://github.com/WebRunnerDev/PlotOps/commit/80077e57d35a0132dccedf4c7844b538214b3634))
+* one Retry refetches every failed request when the Boards or Sprints request failed too (TASK-315) ([2673c39](https://github.com/WebRunnerDev/PlotOps/commit/2673c390adbf8e323ae753e3db3cbec58b29bd06))
+* one RU wording per plural key, shared but for the counted words (TASK-264, TASK-290) ([100b53d](https://github.com/WebRunnerDev/PlotOps/commit/100b53df376a59622f53b61e401cc943add64826))
+* page headings show the Button's 3px focus ring (TASK-317) ([cd74fa0](https://github.com/WebRunnerDev/PlotOps/commit/cd74fa0380c9e456250e3adf023c5bc6cf54d0f2))
+* plural forms for counted EN and RU strings, RU story points in очки (TASK-264, TASK-290) ([2b6c20d](https://github.com/WebRunnerDev/PlotOps/commit/2b6c20db24acf5ebeca3698af95ac5cc0ccddbed))
+* resolve the Sprint report view from its queries (TASK-288) ([e73f60d](https://github.com/WebRunnerDev/PlotOps/commit/e73f60d3b9e6fe609fee9fe27a189ad293736523))
+* Retry focus hook takes a load view kind with loading and error, not any string (TASK-315) ([255848f](https://github.com/WebRunnerDev/PlotOps/commit/255848f3a420ca507330a4246f8774a9b78c9dd2))
+* Retry gives focus to the heading only when focus was lost (TASK-317) ([5285f83](https://github.com/WebRunnerDev/PlotOps/commit/5285f838b3743a8286da6e8f25bab736221a01c2))
+* RU _one forms read right at 21, Labels say Метка, per-form {{variables}} check (TASK-264, TASK-290) ([5dac6bd](https://github.com/WebRunnerDev/PlotOps/commit/5dac6bdbcc947cc34bc69ced10733493992fc980))
+* RU Sprint and Epic points say «балл» and every number agrees with its word (TASK-324) ([1d584b9](https://github.com/WebRunnerDev/PlotOps/commit/1d584b9f12b1c849f492b3c862593644106e24a2))
+* RU story points in баллы (TASK-264, TASK-290) ([b0789f6](https://github.com/WebRunnerDev/PlotOps/commit/b0789f6f083211a78c9189f2b1fa96915a791747))
+* RU Subtask progress says «Готово» like Epics, What's New names Velocity, locale guard drops stale variables (TASK-324) ([fa03508](https://github.com/WebRunnerDev/PlotOps/commit/fa03508fac0072c1f53cce956818b0c6af6b71e6))
+* Saved filter picker lists names by number value and wraps long ones; partly removed conditions say so (STORY-329) ([61eec82](https://github.com/WebRunnerDev/PlotOps/commit/61eec82c411a98cfe2be4246d31f0e6a36799ad1))
+* Saved filter toasts and the cap message say why a write was refused, locked visibility options look disabled, EN copy says Could not (STORY-329) ([fea31f3](https://github.com/WebRunnerDev/PlotOps/commit/fea31f3cb69528723f2317a09c493165478f46e9))
+* Space on a card's open button opens the Task once and never also toggles selection (TASK-269) ([8d2fb6d](https://github.com/WebRunnerDev/PlotOps/commit/8d2fb6d1b2229553b7bfc5e1bc8d05c12c576bce))
+* Sprint report deletes a past Sprint through ConfirmDialog (TASK-288) ([df3e42c](https://github.com/WebRunnerDev/PlotOps/commit/df3e42cd403103bfc1e9e41e06c43a47cf8e931e))
+* Sprint report shows a load error with Retry, not Sprint not found (TASK-288) ([b441023](https://github.com/WebRunnerDev/PlotOps/commit/b4410237aa2d3f1375761db737f225a76121e5cd))
+* sprint_id "active" without an Active Sprint lists Draft Sprints, agents report where the Task landed (TASK-325, TASK-326) ([48ab92d](https://github.com/WebRunnerDev/PlotOps/commit/48ab92dce5e697865d9db458e37520ad435e7049))
+* Sprints page names a failed load as the Backlog does (TASK-315) ([f9cedfa](https://github.com/WebRunnerDev/PlotOps/commit/f9cedfa31ee9e952c3d3c2633ef4fb272236f364))
+* Sprints page shows a load error with Retry, not No active sprint (TASK-315) ([e8bee53](https://github.com/WebRunnerDev/PlotOps/commit/e8bee53ea13879156faada46e7a3a87db91a4dd3))
+* the «deleted» mark on a List condition chip is the shared destructive Badge (STORY-329) ([036c1ab](https://github.com/WebRunnerDev/PlotOps/commit/036c1ab65fefe135cd45ee035015fd040e084623))
+* the keyboard reaches the hidden field list in the type change dialog (TASK-334) ([9d24562](https://github.com/WebRunnerDev/PlotOps/commit/9d2456244881258427a18cb2025c47794899c824))
+* the Task type change check reads what the Custom fields show, and waits for their data (TASK-334) ([5b295f1](https://github.com/WebRunnerDev/PlotOps/commit/5b295f16de7443b07f4b29018613574fb8b8915b))
+* while a linked Saved filter loads or fails, the List offers no query edit that would drop it; its Retry shows progress (STORY-329) ([3958031](https://github.com/WebRunnerDev/PlotOps/commit/3958031c9e2d155f5143b9cbe5390a59f090a223))
+
 ## [1.6.3](https://github.com/WebRunnerDev/PlotOps/compare/v1.6.2...v1.6.3) (2026-12-08)
 
 

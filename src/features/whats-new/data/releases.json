@@ -1,5 +1,97 @@
 [
     {
+        "id": "v1-7-0",
+        "version": "1.7.0",
+        "date": "2026-12-14",
+        "changes": [
+            {
+                "kind": "improved",
+                "en": "If your browser is set to a language PlotOps doesn't offer, the interface is now in English, with dates, times and numbers in the same language.",
+                "ru": "Если в браузере выбран язык, которого в PlotOps нет, интерфейс теперь на английском, а даты, время и числа — на том же языке."
+            },
+            {
+                "kind": "improved",
+                "en": "On wide screens the Backlog's Epics panel sits beside the Sprints, filters by \"All tasks\" or \"No epic\", and hides done Epics until you show them.",
+                "ru": "На широком экране панель эпиков в бэклоге стоит рядом со спринтами, фильтрует по «Все задачи» и «Без эпика» и скрывает завершённые эпики, пока их не покажешь."
+            },
+            {
+                "kind": "fixed",
+                "en": "While offline, the Backlog now shows that it is still loading instead of empty Sprints, and when it fails to load it offers Retry.",
+                "ru": "Без сети бэклог теперь показывает, что ещё загружается, а не пустые спринты, а если он не загрузился, предлагает «Повторить»."
+            },
+            {
+                "kind": "improved",
+                "en": "After a successful Retry on the Backlog, the Sprints page or a Sprint report, keyboard focus moves to the page title instead of being lost.",
+                "ru": "После успешного «Повторить» на бэклоге, странице спринтов или в отчёте спринта фокус клавиатуры переходит на заголовок страницы, а не теряется."
+            },
+            {
+                "kind": "improved",
+                "en": "Screen readers now read a Board card's key, title, Priority and Assignee, not just its key, and reach the card's select checkbox.",
+                "ru": "Скринридер теперь читает у карточки на доске ключ, название, приоритет и исполнителя, а не только ключ, и находит её чекбокс выбора."
+            },
+            {
+                "kind": "fixed",
+                "en": "A Contributor's AI agent connected over MCP can create a Subtask, as the Contributor can in the app.",
+                "ru": "ИИ-агент контрибьютора, подключённый по MCP, может создать подзадачу — как сам контрибьютор в приложении."
+            },
+            {
+                "kind": "improved",
+                "en": "When a Task, Board, Sprint or Team action is refused for lack of rights, the message names the Role it needs, such as Contributor+ (Contributor and above) or Manager+ (Manager and above); a few refusals still give a generic access error.",
+                "ru": "Когда действие с задачей, доской, спринтом или командой запрещено из-за прав, сообщение называет нужную роль, например Contributor+ (контрибьютор и выше) или Manager+ (менеджер и выше); несколько запретов пока дают общую ошибку доступа."
+            },
+            {
+                "kind": "improved",
+                "en": "The List can search Comments too: tick “Search comments too”, and a Task found by a Comment shows that Comment with the found words marked.",
+                "ru": "Список ищет и в комментариях: отметьте «Искать и в комментариях», и у задачи, найденной по комментарию, будет виден этот комментарий с отмеченными словами."
+            },
+            {
+                "kind": "new",
+                "en": "The List saves its query as a named filter, just for you or for the whole Team, and a link to the filter always opens its latest saved version.",
+                "ru": "Список сохраняет запрос как именованный фильтр — только для вас или для всей Команды, а ссылка на фильтр всегда открывает его последнюю сохранённую версию."
+            },
+            {
+                "kind": "improved",
+                "en": "An AI agent connected over MCP puts a new Task in an Active Sprint of the Board when you ask for work now, and otherwise tells you where the Task landed and that it can be moved to an Active Sprint.",
+                "ru": "ИИ-агент, подключённый по MCP, кладёт новую задачу в активный спринт доски, когда вы просите сделать её сейчас, а иначе сообщает, куда попала задача и что её можно перенести в активный спринт."
+            },
+            {
+                "kind": "fixed",
+                "en": "Counts of Tasks, Sprints, files and checks, and the points of a Task estimate, now agree with the number: “1 task”, “2 tasks”, “1 pt” instead of “task(s)” and “1 pts”.",
+                "ru": "Числа задач, спринтов, файлов и проверок теперь согласованы со словом после них: «1 задача», «3 задачи», «5 задач» вместо «задач(и)», а оценка задачи и итог отчёта по спринту показаны в баллах: «1 балл», «3 балла», «8 баллов» вместо «pts»."
+            },
+            {
+                "kind": "new",
+                "en": "The List page finds any Task of a Project across its Boards by conditions and text, shows them in a table you can sort and pick columns for, and keeps the whole query in a link you can share.",
+                "ru": "Страница «Список» находит любые задачи проекта со всех досок по условиям и тексту, показывает их в таблице с сортировкой и выбором колонок и хранит весь запрос в ссылке, которой можно поделиться."
+            },
+            {
+                "kind": "fixed",
+                "en": "After a dropped connection, the Board, its columns, Labels, Custom fields and Notifications catch up with changes made meanwhile, without reloading the page.",
+                "ru": "После обрыва соединения доска, её колонки, метки, пользовательские поля и уведомления подтягивают изменения, сделанные за это время, без перезагрузки страницы."
+            },
+            {
+                "kind": "fixed",
+                "en": "Sprint sizes, Velocity and Sprint progress now agree with the number: “1 pt · 3 tasks”, “1 task / sprint” and “0 of 1 task” instead of “1 pts” and “1 tasks”.",
+                "ru": "Размер, скорость и прогресс спринта и баллы эпика теперь пишут «балл» и согласуют слово с числом: «8 баллов · 3 задачи», «1 балл / спринт», «0 из 1 задачи», «Баллы 8/13» вместо «pts», «SP» и «1 задач»."
+            },
+            {
+                "kind": "fixed",
+                "en": "When a Sprint report fails to load, it now says so and offers Retry instead of claiming the Sprint was not found.",
+                "ru": "Если отчёт спринта не загрузился, страница так и сообщает и предлагает «Повторить», а не пишет, что спринт не найден."
+            },
+            {
+                "kind": "fixed",
+                "en": "When the Sprints page or its Flow tab fails to load, it now says so and offers Retry instead of empty results such as No active sprint.",
+                "ru": "Если страница спринтов или вкладка «Поток» не загрузилась, страница так и сообщает и предлагает «Повторить», а не показывает пустые данные вроде «Активного спринта нет»."
+            },
+            {
+                "kind": "improved",
+                "en": "Changing a Task's type now warns which filled Custom fields the new type hides, and that their values come back if you change the type back.",
+                "ru": "При смене типа задачи приложение предупреждает, какие заполненные пользовательские поля скроются у нового типа, и что их значения вернутся вместе с прежним типом."
+            }
+        ]
+    },
+    {
         "id": "v1-6-2",
         "version": "1.6.2",
         "date": "2026-12-08",
