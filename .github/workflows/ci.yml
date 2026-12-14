@@ -131,6 +131,12 @@ jobs:
             - run: npm ci
             - run: npx playwright install --with-deps ${{ matrix.browser }}
             - run: npm run build
+            # The release deploys dist/ as the frontend Worker; bundle it here
+            # (no upload, no Cloudflare credentials) so a broken Worker or
+            # wrangler.toml fails the PR, the same as mcp-check.
+            - run: npm run web:check
+              env:
+                  WRANGLER_SEND_METRICS: "false"
             - run: npm run test:e2e -- --project=${{ matrix.browser }}
             - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
               if: failure()
