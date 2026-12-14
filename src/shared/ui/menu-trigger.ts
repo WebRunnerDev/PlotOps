@@ -3,6 +3,9 @@
  * filters and sort, the List's pinned pickers, Team Tasks), and the count
  * badge beside its label. A trigger that can be disabled adds its
  * `disabled:` classes with `cn`.
+ *
+ * Rule: a toolbar menu trigger and its count badge take these classes, not a
+ * copy of them (docs/review-patterns.md, "Duplicated code").
  */
 export const MENU_TRIGGER_CLASS =
     "inline-flex h-7 max-w-full cursor-pointer items-center gap-1.5 rounded-[min(var(--radius-md),12px)] border border-border bg-background px-2.5 text-[0.8rem] font-medium outline-none select-none hover:bg-muted focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 aria-expanded:bg-muted";

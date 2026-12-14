@@ -1,3 +1,6 @@
+// Rule: the List names a condition's value through `listValueLabel` wherever
+// it shows one (chips, pinned pickers), not with its own fallback chain
+// (docs/review-patterns.md, "Duplicated code").
 import type { TFunction } from "i18next";
 
 import type {
