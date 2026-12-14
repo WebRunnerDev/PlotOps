@@ -152,9 +152,10 @@ export function ListPage({ projectId, search }: ListPageProperties) {
         canRead && !filterHeld && !waitingForLive
     );
     const refreshList = useRefreshList(projectId);
+    const meId = isGuest() ? GUEST_SEED_ACTOR_ID : user?.id;
     const permissions = savedFilterPermissions(filter, {
         role: access.role,
-        userId: isGuest() ? GUEST_SEED_ACTOR_ID : user?.id,
+        userId: meId,
     });
     const [dialog, setDialog] = useState<FilterDialog>();
     const { labels } = useProjectLabels(projectId);
@@ -430,6 +431,7 @@ export function ListPage({ projectId, search }: ListPageProperties) {
             ) : (
                 <ListQueryBar
                     canReset={canReset}
+                    meId={meId}
                     onCommentsChange={setComments}
                     onConditionsChange={(
                         conditions: ListCondition[],
@@ -693,6 +695,10 @@ function ListQueryBarSkeleton() {
     return (
         <div aria-hidden className="flex flex-col gap-3">
             <Skeleton height={32} />
+            {/* The pinned pickers' row. */}
+            <div className="max-w-md">
+                <Skeleton height={28} />
+            </div>
             <div className="flex flex-wrap gap-2">
                 <Skeleton height={28} width={160} />
                 <Skeleton height={28} width={120} />

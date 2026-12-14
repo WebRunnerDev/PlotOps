@@ -1625,6 +1625,17 @@
         "commentMatch": "Match in a comment",
         "conditionsLabel": "Conditions — a Task must match all of them",
         "addCondition": "Add condition",
+        "pinned": {
+            "label": "Quick filters",
+            "me": "Me",
+            "fields": {
+                "assignee": "Assignee",
+                "column": "Column",
+                "type": "Type",
+                "priority": "Priority",
+                "label": "Labels"
+            }
+        },
         "editCondition": "Edit condition: {{name}}",
         "removeCondition": "Remove condition: {{name}}",
         "reset": "Reset",

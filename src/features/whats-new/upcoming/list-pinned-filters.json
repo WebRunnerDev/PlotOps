@@ -1,0 +1,9 @@
+{
+    "changes": [
+        {
+            "kind": "improved",
+            "en": "The List keeps Assignee, Column, Type, Priority and Labels pickers on screen under the search, as the Board does: tick values to filter, with Me and Unassigned on Assignee.",
+            "ru": "На странице «Список» под поиском всегда видны списки «Исполнитель», «Колонка», «Тип», «Приоритет» и «Метки», как на доске: отметьте значения, чтобы отфильтровать задачи; в «Исполнителе» есть «Я» и «Не назначен»."
+        }
+    ]
+}

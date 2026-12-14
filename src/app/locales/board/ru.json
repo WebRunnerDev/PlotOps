@@ -1704,6 +1704,17 @@
         "commentMatch": "Совпадение в комментарии",
         "conditionsLabel": "Условия — задача должна подходить под все",
         "addCondition": "Добавить условие",
+        "pinned": {
+            "label": "Быстрые фильтры",
+            "me": "Я",
+            "fields": {
+                "assignee": "Исполнитель",
+                "column": "Колонка",
+                "type": "Тип",
+                "priority": "Приоритет",
+                "label": "Метки"
+            }
+        },
         "editCondition": "Изменить условие: {{name}}",
         "removeCondition": "Убрать условие: {{name}}",
         "reset": "Сбросить",

@@ -31,12 +31,16 @@ import {
     LIST_FIELD_GROUPS,
     LIST_FIELD_MENU,
 } from "@/widgets/list-page/lib/list-field-menu";
+import { pinnedChipIndexes } from "@/widgets/list-page/lib/pinned-filters";
 
 import { ListConditionChip } from "./list-condition-chip";
+import { ListPinnedFilters } from "./list-pinned-filters";
 
 type ListQueryBarProperties = {
     /** True while the query differs from the default, or from the open Saved filter's. */
     canReset: boolean;
+    /** The viewer's id: Me on the pinned Assignee picker. */
+    meId: string | undefined;
     /** Search the text in Comments too, or stop. */
     onCommentsChange: (comments: boolean) => void;
     /** Replace the conditions; `push` adds a history entry (add / remove). */
@@ -64,11 +68,12 @@ type Draft = {
 };
 
 /**
- * The List query: text search with its "in Comments too" box, condition
- * chips, "Add condition", Reset.
+ * The List query: text search with its "in Comments too" box, the pinned
+ * pickers, condition chips, "Add condition", Reset.
  */
 export function ListQueryBar({
     canReset,
+    meId,
     onCommentsChange,
     onConditionsChange,
     onReset,
@@ -142,6 +147,9 @@ export function ListQueryBar({
         setDraft({ ...draft, condition: next });
     };
 
+    // A pinned picker shows its own condition: no chip for it.
+    const pinned = pinnedChipIndexes(query.conditions, removed);
+
     const removeAt = (at: number) => {
         onConditionsChange(
             query.conditions.filter((_, index) => index !== at),
@@ -183,13 +191,21 @@ export function ListQueryBar({
                 </div>
             </div>
 
+            <ListPinnedFilters
+                conditions={query.conditions}
+                meId={meId}
+                onConditionsChange={onConditionsChange}
+                options={options}
+                removed={removed}
+            />
+
             <div
                 aria-label={t("list.conditionsLabel")}
                 className="flex flex-wrap items-center gap-2"
                 role="group"
             >
                 {query.conditions.map((condition, index) =>
-                    draft?.index === index ? undefined : (
+                    draft?.index === index || pinned.has(index) ? undefined : (
                         <ListConditionChip
                             condition={condition}
                             // Place and field name a chip, not its operator or
