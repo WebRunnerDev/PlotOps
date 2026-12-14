@@ -6,6 +6,7 @@ import type {
     ListValueOption,
 } from "@/widgets/list-page/model/use-list-options";
 
+import { hasFinePointer } from "@/shared/lib/has-fine-pointer";
 import { Alert, AlertDescription } from "@/shared/shadcn/ui/alert";
 import { Button } from "@/shared/shadcn/ui/button";
 import { Checkbox } from "@/shared/shadcn/ui/checkbox";
@@ -86,7 +87,8 @@ export function ValuePicker({
             {options.length > FILTER_THRESHOLD ? (
                 <Input
                     aria-label={t("list.editor.filterValues")}
-                    autoFocus
+                    // On a phone, focus would open the keyboard over the list.
+                    autoFocus={hasFinePointer()}
                     onChange={(event) => setFilter(event.target.value)}
                     placeholder={t("list.editor.filterValues")}
                     value={filter}
