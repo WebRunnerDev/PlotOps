@@ -1,5 +1,22 @@
 [
     {
+        "id": "v1-8-0",
+        "version": "1.8.0",
+        "date": "2026-12-14",
+        "changes": [
+            {
+                "kind": "new",
+                "en": "The Team Owner can move a Project to another Team they own or administer, from Project Settings, with all its Boards, Tasks and Repositories.",
+                "ru": "Владелец команды может перенести проект в другую свою команду или в команду, где он администратор, — из настроек проекта, со всеми досками, задачами и репозиториями."
+            },
+            {
+                "kind": "improved",
+                "en": "Project pages and the Task drawer load faster, and the command palette and Task pickers say when Tasks are still loading or failed to load, with Retry, instead of showing no matches.",
+                "ru": "Страницы проекта и карточка задачи загружаются быстрее, а палитра команд и выбор задачи сообщают, что задачи ещё загружаются или не загрузились, с кнопкой «Повторить», вместо «нет совпадений»."
+            }
+        ]
+    },
+    {
         "id": "v1-7-0",
         "version": "1.7.0",
         "date": "2026-12-14",
