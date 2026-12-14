@@ -1,10 +1,11 @@
 /**
- * Which Cloudflare Pages branch this bundle was built from. `vite.config.ts`
- * copies `CF_PAGES_BRANCH` into `VITE_DEPLOY_BRANCH` at build time; it is empty
- * outside Cloudflare (local dev, tests, CI).
+ * Which git branch this bundle was built from. `vite.config.ts` copies
+ * `DEPLOY_BRANCH` (set by the deploy-web and web-preview workflows) into
+ * `VITE_DEPLOY_BRANCH` at build time; it is empty in local dev, tests and CI
+ * checks.
  *
- * Every Pages build, previews included, talks to the production Supabase
- * project, so a preview build works on real data.
+ * Every deployed build, PR previews included, talks to the production
+ * Supabase project, so a preview build works on real data.
  */
 export const PRODUCTION_BRANCH = "main";
 

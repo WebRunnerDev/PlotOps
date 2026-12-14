@@ -9,9 +9,10 @@ import { describe, expect, it } from "vitest";
 import { PLOTOPS_PUBLIC_PATHS } from "@/shared/config/site";
 
 /**
- * Router ↔ `public/_redirects` drift guard. Cloudflare Pages answers 404 for
- * every path without a file or a rule, so each SPA route needs an explicit 200
- * rewrite to the SPA shell. The router's paths come from the generated
+ * Router ↔ `public/_redirects` drift guard. The frontend Worker's static
+ * assets (`not_found_handling = "404-page"`, workers/web/wrangler.toml)
+ * answer 404 for every path without a file or a rule, so each SPA route needs
+ * an explicit 200 rewrite to the SPA shell. The router's paths come from the generated
  * `routeTree.gen.ts` (checked in, rebuilt from `src/routes`), and the rule set
  * is derived from them exactly: a route without params gets an exact rule, a
  * route with params gets a splat rule on the literal prefix before its first
@@ -100,7 +101,7 @@ function spaRewriteSources(paths: readonly string[]): string[] {
         .toSorted();
 }
 
-describe("Cloudflare Pages _redirects", () => {
+describe("Static assets _redirects", () => {
     it("derives exact rules for routes without params and splats under params", () => {
         expect(
             spaRewriteSources([
@@ -146,8 +147,8 @@ describe("Cloudflare Pages _redirects", () => {
     });
 
     it("rewrites with 200 only to the SPA shell", () => {
-        // Pages pretty URLs answer `/x.html` with 308 → `/x` and
-        // `/x/index.html` with 308 → `/x/`, so a 200 rule to a `.html` target
+        // Pretty URLs (`html_handling`) answer `/x.html` with a redirect to
+        // `/x` and `/x/index.html` with one to `/x/`, so a 200 rule to a `.html` target
         // redirects instead of rewriting, and loops when the rule matches the
         // stripped path again (wrangler flags and ignores such rules). The
         // prerendered pages need no rule: their files are served by plain
@@ -172,8 +173,8 @@ describe("Cloudflare Pages _redirects", () => {
     });
 
     it("lists every static rule before the first splat rule", () => {
-        // After the first splat or placeholder, Pages counts every rule as
-        // dynamic (limit 100), static or not.
+        // After the first splat or placeholder, every rule counts as dynamic
+        // (limit 100), static or not.
         const rules = redirectRules();
         const firstSplat = rules.findIndex((rule) => isSplat(rule.from));
         const staticAfterSplat =

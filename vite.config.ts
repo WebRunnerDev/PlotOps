@@ -8,11 +8,13 @@ import { securityHeaders } from "./config/vite-security-headers.ts";
 
 // https://vite.dev/config/
 export default defineConfig({
-    // Pages sets CF_PAGES_BRANCH at build time; previews show a "production
-    // data" banner (src/shared/config/deploy-environment.ts).
+    // The branch this bundle is built from; previews show a "production
+    // data" banner (src/shared/config/deploy-environment.ts). CI sets
+    // DEPLOY_BRANCH (deploy-web, web-preview workflows); CF_PAGES_BRANCH is
+    // what the old Pages project sets while it still builds (docs/CLOUDFLARE.md).
     define: {
         "import.meta.env.VITE_DEPLOY_BRANCH": JSON.stringify(
-            process.env.CF_PAGES_BRANCH ?? ""
+            process.env.DEPLOY_BRANCH ?? process.env.CF_PAGES_BRANCH ?? ""
         ),
     },
     plugins: [

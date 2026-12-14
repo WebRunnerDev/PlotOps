@@ -89,7 +89,7 @@ The job needs, in the GitHub environment `production`:
 - secret `CLOUDFLARE_API_TOKEN`: a Cloudflare API token from the **Edit Cloudflare Workers** template, limited to the account that hosts `plotops-mcp`;
 - variable `CLOUDFLARE_ACCOUNT_ID`: that account's id (optional when the token can reach only one account).
 
-Without the token the job fails and says so. The Worker's own secrets below are set once with `wrangler secret put` and stay across deploys.
+Without the token the job fails and says so. The same token deploys the frontend Worker `plotops-web` (`deploy-web`, [CLOUDFLARE.md](CLOUDFLARE.md)). The Worker's own secrets below are set once with `wrangler secret put` and stay across deploys.
 
 Logs: `[observability]` in `wrangler.toml` turns on Workers Logs (dashboard → Workers → `plotops-mcp` → Logs). A tool call that throws, such as a query on a column a migration dropped, is logged as `{ event: "mcp_tool_error", tool, method, message }`, without the call's arguments.
 
