@@ -16,6 +16,6 @@
         "erasableSyntaxOnly": true,
         "noFallthroughCasesInSwitch": true
     },
-    "include": ["workers/mcp/src/**/*.ts"],
-    "exclude": ["workers/mcp/src/**/*.test.ts"]
+    "include": ["workers/mcp/src/**/*.ts", "workers/web/src/**/*.ts"],
+    "exclude": ["workers/mcp/src/**/*.test.ts", "workers/web/src/**/*.test.ts"]
 }

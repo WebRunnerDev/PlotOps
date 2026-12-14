@@ -1,14 +1,20 @@
-# Cloudflare Pages redirects (https://developers.cloudflare.com/pages/configuration/redirects/).
+# Redirects of the frontend Worker's static assets
+# (https://developers.cloudflare.com/workers/static-assets/redirects/). The
+# Worker (workers/web/) runs first and passes each request to
+# env.ASSETS.fetch, which still applies this file; `html_handling` and
+# `not_found_handling` in workers/web/wrangler.toml keep what Pages did.
 #
 # Prerendered public pages (scripts/ssg.mjs, PLOTOPS_PUBLIC_PATHS) need no
-# rule: Pages serves `/x/index.html` for `/x/` and answers `/x` with a 308 to
-# `/x/`. A rule `/x/  /x/index.html  200` loops on that pretty-URL redirect,
-# so Pages ignores it (`wrangler pages dev` warns "Infinite loop detected").
+# rule: `/x/index.html` is served for `/x/` and `/x` gets a 308 to `/x/` (the
+# platform answers 307; the Worker turns it into the 308 Pages sent). A rule
+# `/x/  /x/index.html  200` loops on that pretty-URL redirect, so it is
+# ignored (wrangler warns "Infinite loop detected").
 
-# SPA routes are rewritten with 200 to the SPA shell. Without a rule Pages
-# serves 404.html (the same shell) with HTTP 404 — the app still opens, but
-# crawlers and uptime checks see 404. The rules come from the router's full
-# paths (src/routes → FileRoutesByFullPath), prerendered pages excepted:
+# SPA routes are rewritten with 200 to the SPA shell. Without a rule the
+# platform serves 404.html (the same shell) with HTTP 404 — the app still
+# opens, but crawlers and uptime checks see 404. The rules come from the
+# router's full paths (src/routes → FileRoutesByFullPath), prerendered pages
+# excepted:
 # - a route without params gets an exact rule for `/x` and one for `/x/`
 #   (an exact rule does not match the trailing-slash form);
 # - a route with params gets one splat on the literal prefix before its first
@@ -17,18 +23,18 @@
 #   app shows its own not-found screen there.
 # Every other path, `/projects` and `/home/garbage` included, keeps HTTP 404.
 #
-# The target is `/404`, not `/404.html`: pretty URLs answer `*.html` with a 308
-# to the extensionless path, and a splat rule that matches that path again
-# loops forever (PR #259). `/404` itself is served from 404.html with 200 and
-# matches no rule here.
+# The target is `/404`, not `/404.html`: pretty URLs answer `*.html` with a
+# redirect to the extensionless path, and a splat rule that matches that path
+# again loops forever (PR #259). `/404` itself is served from 404.html with
+# 200 and matches no rule here.
 #
-# Exact rules stay above all splat rules: after the first splat, Pages counts
-# every rule as dynamic (limit 100).
+# Exact rules stay above all splat rules: after the first splat, every rule
+# counts as dynamic (limit 100).
 #
 # src/app/spa-redirects.seam.test.ts fails until this list matches the router
 # exactly. A top-level param route (`/$lang`) needs its own design here.
 # `vite preview` ignores this file; check status codes locally with
-# `npx wrangler pages dev dist` after `npm run build`.
+# `npm run web:dev` after `npm run build`.
 /about  /404  200
 /about/  /404  200
 /complete-profile  /404  200

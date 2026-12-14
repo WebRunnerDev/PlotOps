@@ -1,4 +1,7 @@
-# Cloudflare Pages response headers (https://developers.cloudflare.com/pages/configuration/headers/).
+# Response headers of the frontend Worker's static assets
+# (https://developers.cloudflare.com/workers/static-assets/headers/). The Worker
+# runs first and passes each request to env.ASSETS.fetch, which still applies
+# this file (workers/web/src/index.ts).
 #
 # __SUPABASE_ORIGIN__ / __SUPABASE_WS_ORIGIN__ are replaced at `vite build`
 # from VITE_SUPABASE_URL (config/vite-security-headers.ts). `vite preview` serves
@@ -27,7 +30,8 @@
 #
 # /assets/* holds only Vite's content-hashed files: a new build gets new
 # names, so browsers may keep them for a year without revalidating. HTML and
-# the unhashed files at the root keep Pages' default (revalidate every time).
+# the unhashed files at the root keep the platform default (revalidate every
+# time). Not-found pages are `no-store`, set by the Worker.
 /*
   Strict-Transport-Security: max-age=31536000; includeSubDomains
   X-Content-Type-Options: nosniff

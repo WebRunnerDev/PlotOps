@@ -3,7 +3,7 @@ import { useTranslation } from "react-i18next";
 import { PREVIEW_BRANCH } from "@/shared/config/deploy-environment";
 
 /**
- * Shown on Cloudflare Pages branch previews, which run unreviewed code against
+ * Shown on PR previews (docs/CLOUDFLARE.md), which run unreviewed code against
  * the production database. Click-through, so it never blocks the UI under it.
  */
 export function PreviewBanner({

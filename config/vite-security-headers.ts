@@ -11,7 +11,7 @@ type HeaderRule = {
 };
 
 /**
- * Parse the Cloudflare Pages `_headers` subset we use: an unindented URL
+ * Parse the Cloudflare `_headers` subset we use: an unindented URL
  * pattern (`*` splat) followed by indented `Name: value` lines.
  */
 export function parseHeadersFile(source: string): HeaderRule[] {
@@ -49,7 +49,8 @@ export function renderHeadersTemplate(
 
 /**
  * Fills Supabase origins into `dist/_headers` after build and applies the
- * same headers in `vite preview`, so e2e sees what Cloudflare Pages serves.
+ * same headers in `vite preview`, so e2e sees what the frontend Worker
+ * (workers/web/) serves.
  */
 export function securityHeaders(): Plugin {
     let config: ResolvedConfig;

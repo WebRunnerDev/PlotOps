@@ -9,7 +9,7 @@ import {
 
 /**
  * `vite preview` applies `dist/_headers` (config/vite-security-headers.ts),
- * so these assert what Cloudflare Pages serves. Violations of the enforced
+ * so these assert what the frontend Worker serves. Violations of the enforced
  * CSP are caught via `securitypolicyviolation`.
  */
 
