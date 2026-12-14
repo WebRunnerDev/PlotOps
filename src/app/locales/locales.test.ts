@@ -9,6 +9,9 @@
 // The same holds for a number in any variable, not only `count`: a word
 // right after it is the counted word of a plural that number picks («8
 // баллов»), else the number goes after a label («Баллы 8/13»).
+// A string around a list (`{{names}}`, `{{repositories}}`) is a count too:
+// the caller passes `count`, so it reads right for one item («These
+// people…» with one name was a bug).
 //
 // Rule: keys of one block share their suffix's meaning. Next to `loadFailed`
 // and `moveFailed`, a request that failed is `<what>Failed`

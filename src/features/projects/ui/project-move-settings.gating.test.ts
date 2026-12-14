@@ -74,6 +74,12 @@ describe("ProjectMoveSettings gating seam (TASK-341)", () => {
         expect(ui).not.toMatch(/aria-busy/);
     });
 
+    it("names every person who loses access in the confirm", () => {
+        const ui = read("src/features/projects/ui/project-move-settings.tsx");
+
+        expect(ui).toMatch(/names: leaving\.join\(", "\)/);
+    });
+
     it("keeps the button off while the chosen Team refuses the move", () => {
         const ui = read("src/features/projects/ui/project-move-settings.tsx");
 

@@ -37,9 +37,6 @@ import {
 import { Skeleton } from "@/shared/shadcn/ui/skeleton";
 import { ConfirmDialog } from "@/shared/ui/confirm-dialog";
 
-/** Names shown in the confirm before «and N more». */
-const NAMES_SHOWN = 5;
-
 type ProjectMoveSettingsProperties = {
     /** Owner of the Project's Team, outside Guest Mode (TASK-341). */
     canMove: boolean;
@@ -277,6 +274,7 @@ function blockMessage(
               team: target.teamName,
           })
         : t("settings.move.blockRepositoryTaken", {
+              count: block.repositories.length,
               repositories: block.repositories.join(", "),
               team: target.teamName,
           });
@@ -295,7 +293,8 @@ function confirmDescription(
     const people =
         leaving.length > 0
             ? t("settings.move.confirmPeopleLeave", {
-                  names: namesList(leaving, t),
+                  count: leaving.length,
+                  names: leaving.join(", "),
                   team: target.teamName,
               })
             : t("settings.move.confirmEveryoneStays", {
@@ -309,14 +308,6 @@ function confirmDescription(
               team: target.teamName,
           })}`
         : people;
-}
-
-function namesList(names: readonly string[], t: Translate): string {
-    const shown = names.slice(0, NAMES_SHOWN).join(", ");
-    const more = names.length - NAMES_SHOWN;
-    return more > 0
-        ? t("settings.move.namesMore", { count: more, names: shown })
-        : shown;
 }
 
 /** The toast for a refused move; `null` is any other failure. */
