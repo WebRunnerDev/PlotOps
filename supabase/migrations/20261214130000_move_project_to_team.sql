@@ -10,7 +10,9 @@
 -- Refused when (P0001, hint for the app):
 --   * the target Team already holds `team_projects_cap()` Projects
 --     (hint `team_projects_cap`). `team_projects_cap` fires BEFORE INSERT on
---     projects only, so the move counts itself;
+--     projects only, so the move counts itself. Both lock the Team row
+--     (`for no key update`) before counting, so a new Project and a move into
+--     the same Team wait for each other instead of both passing at 9;
 --   * a GitHub repository of the Project is already linked to another Project
 --     of the target Team (hint `project_move_repository_taken`): one
 --     Repository per GitHub repository per Team (ADR 0035).
@@ -62,6 +64,41 @@ create trigger projects_keys_immutable
   before update of team_id on public.projects
   for each row
   execute function public.projects_team_id_guard();
+
+-- ---------------------------------------------------------------------------
+-- Project cap (20260925120000): lock the Team row before counting
+-- ---------------------------------------------------------------------------
+
+-- Same check as before; the lock makes concurrent creations and moves into
+-- the Team count one after another. `no key update` does not wait on the
+-- key-share locks that inserts of rows referencing the Team take.
+create or replace function public.assert_team_projects_cap()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_cap integer := public.team_projects_cap();
+  v_count integer;
+begin
+  perform 1 from public.teams as t where t.id = new.team_id for no key update;
+
+  select count(*)::integer
+  into v_count
+  from public.projects as p
+  where p.team_id = new.team_id;
+
+  if v_count >= v_cap then
+    raise exception 'A Team may hold at most % Projects', v_cap
+      using errcode = 'P0001', hint = 'team_projects_cap';
+  end if;
+
+  return new;
+end;
+$$;
+
+revoke all on function public.assert_team_projects_cap() from public, anon, authenticated;
 
 -- ---------------------------------------------------------------------------
 -- Shared rules
@@ -240,8 +277,9 @@ begin
       using errcode = '42501';
   end if;
 
-  -- Serialise moves into the same Team so the cap cannot be raced.
-  perform 1 from public.teams as t where t.id = p_target_team_id for update;
+  -- The lock `assert_team_projects_cap` takes on a new Project: moves and
+  -- creations into this Team count one after another.
+  perform 1 from public.teams as t where t.id = p_target_team_id for no key update;
 
   select count(*)::integer into v_count
   from public.projects as p

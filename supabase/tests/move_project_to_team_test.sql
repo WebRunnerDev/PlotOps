@@ -2,8 +2,9 @@
 -- (20261214130000_move_project_to_team.sql).
 begin;
 create extension if not exists pgtap with schema extensions;
+create extension if not exists pgrowlocks with schema extensions;
 
-select plan(26);
+select plan(27);
 
 -- People
 select set_config('test.owner', 'f3410000-0000-0000-0000-000000000001', true);        -- Owner of A, B, E
@@ -176,6 +177,23 @@ select set_config('request.jwt.claim.sub', current_setting('test.stays'), true);
 insert into public.saved_filters (id, project_id, author_id, name, visibility, query)
 values
   (current_setting('test.filter_stays')::uuid, current_setting('test.project')::uuid, current_setting('test.stays')::uuid, 'Mine', 'personal', '{}'::jsonb);
+
+-- ---------------------------------------------------------------------------
+-- Project cap: a new Project and a move into the Team queue on its row
+-- ---------------------------------------------------------------------------
+
+-- Team D holds no Project yet and no move locks it (moves into D are refused
+-- before the lock). An INSERT alone only key-shares the row for its foreign
+-- key, which does not wait on the move's lock.
+insert into public.projects (team_id, name, slug)
+values (current_setting('test.team_d')::uuid, 'Locks its Team', 'locks-its-team');
+
+select ok(
+  (select 'For No Key Update' = any(l.modes)
+   from extensions.pgrowlocks('public.teams') as l
+   where l.locked_row = (select ctid from public.teams where id = current_setting('test.team_d')::uuid)),
+  'creating a Project locks its Team row as move_project_to_team does'
+);
 
 -- ---------------------------------------------------------------------------
 -- Who may move: the Owner of the source Team, Admin+ of the target
