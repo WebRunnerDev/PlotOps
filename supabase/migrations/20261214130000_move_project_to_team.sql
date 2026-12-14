@@ -173,7 +173,7 @@ revoke all on function public.project_move_leaving_people(uuid, uuid) from publi
 -- ---------------------------------------------------------------------------
 
 -- Teams the caller may move the Project to: every other Team they own or are
--- an Admin of. Per Team: its Project count, the Project's GitHub repositories
+-- an Admin of (`can_manage_team_members`, the check the move makes). Per Team: its Project count, the Project's GitHub repositories
 -- it already links elsewhere, and the people of the Project's Team who are
 -- not in it. Only the Owner of the Project's Team may ask.
 create or replace function public.list_project_move_targets(p_project_id uuid)
@@ -190,7 +190,6 @@ security definer
 set search_path = ''
 as $$
 declare
-  caller uuid := (select auth.uid());
   v_source_team uuid;
 begin
   select p.team_id into v_source_team
@@ -216,16 +215,7 @@ begin
     public.project_move_leaving_people(v_source_team, t.id)
   from public.teams as t
   where t.id <> v_source_team
-    and (
-      t.owner_id = caller
-      or exists (
-        select 1
-        from public.team_members as m
-        where m.team_id = t.id
-          and m.user_id = caller
-          and m.role = 'admin'::public.project_member_role
-      )
-    )
+    and public.can_manage_team_members(t.id)
   order by lower(t.name), t.id;
 end;
 $$;
