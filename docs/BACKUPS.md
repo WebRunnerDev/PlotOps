@@ -90,5 +90,5 @@ This procedure was tested on 2026-11-25: row counts and checksums of `public.tas
    `supabase migration repair --status applied <every version in supabase/migrations>`.
 4. Re-run the `cron.schedule()` statements from the migrations, deploy the Edge Functions
    and set their secrets, and copy the Auth settings.
-5. Point the app at the new project: GitHub secrets `SUPABASE_*`, Cloudflare Pages
-   environment variables, the MCP worker.
+5. Point the app at the new project: GitHub secrets `SUPABASE_*`, the `VITE_SUPABASE_*`
+   repository variables (frontend build, [CLOUDFLARE.md](CLOUDFLARE.md)), the MCP worker.

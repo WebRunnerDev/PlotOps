@@ -1,0 +1,174 @@
+# Cloudflare: frontend Worker, previews, logs
+
+PlotOps runs as **two Cloudflare Workers** in one account:
+
+| Worker        | Code           | Serves                                                    | Deployed by                      |
+| ------------- | -------------- | --------------------------------------------------------- | -------------------------------- |
+| `plotops-web` | `workers/web/` | the SPA (`dist/`) at `plotops.webrunner.dev`, PR previews | `deploy-web`, `web-preview` (CI) |
+| `plotops-mcp` | `workers/mcp/` | the MCP server at its workers.dev URL ([MCP.md](MCP.md))  | `deploy-mcp` (CI)                |
+
+`plotops-web` replaced the Cloudflare Pages project `plotops`. Pages has no request logs; a
+Worker has Workers Logs. `run_worker_first` sends every request through the Worker, so every
+request is an entry there (URL, status, outcome, the request's `cf` data). The script only passes the
+request to the static assets and keeps two Pages answers (see its header comment):
+
+```text
+request ─▶ zone WAF (webrunner.dev) ─▶ plotops-web (src/index.ts) ─▶ env.ASSETS.fetch
+                                         │                            ├─ public/_redirects (SPA rewrites)
+                                         │                            ├─ public/_headers (CSP, HSTS, cache)
+                                         │                            └─ 404.html for unknown paths
+                                         └─ 307 → 308, 404 → Cache-Control: no-store
+```
+
+The zone's WAF rules run before the Worker, so a blocked request costs no invocation. Each request
+that passes is one invocation: the free limit is 100,000 a day per account, prod has about 1,200.
+
+Release order stays as before: `supabase-migrate` deploys the frontend only after `migrate`
+(`deploy-web`). `plotops-web` has no Git integration in Cloudflare, so nothing else deploys it.
+
+## What the user sets up once (cutover)
+
+Steps in order. Until step 3 the site keeps running on Pages; the `trigger-cloudflare` job keeps
+deploying Pages on every release while the Deploy Hook secret exists.
+
+### 1. GitHub secrets and variables
+
+Repository **variables** (Settings → Secrets and variables → Actions → Variables), read by the
+build in `deploy-web` and `web-preview`. They are public: the bundle ships them. Copy the values
+from Pages → `plotops` → Settings → Variables and Secrets (Production):
+
+| Variable                        | Value                                                    |
+| ------------------------------- | -------------------------------------------------------- |
+| `VITE_SUPABASE_URL`             | `https://<project-ref>.supabase.co` of PlotOps           |
+| `VITE_SUPABASE_PUBLISHABLE_KEY` | the publishable (anon) key                               |
+| `VITE_TURNSTILE_SITE_KEY`       | the Turnstile site key (prod's bundle has one; required) |
+
+Environment `production` already has what `deploy-web` needs, the same as `deploy-mcp`:
+secret `CLOUDFLARE_API_TOKEN` ("Edit Cloudflare Workers" template, this account) and variable
+`CLOUDFLARE_ACCOUNT_ID`. `deploy-web` fails and names whatever is missing.
+
+### 2. First deploy, checked on workers.dev
+
+The first release (`dev` → `main`) after this change runs `deploy-web`, which creates
+`plotops-web` and deploys it to `https://plotops-web.<subdomain>.workers.dev`. The same run still
+deploys Pages, which keeps serving the domain. To deploy without a release:
+`gh workflow run supabase-migrate.yml --ref main` (it reruns the backup and `db push`, which has
+nothing to apply).
+
+Check the workers.dev URL; expected answers (the same as prod on Pages today):
+
+```bash
+W=https://plotops-web.<subdomain>.workers.dev
+for p in / /home /projects/x /sign-in /sign-in/ /definitely-not-a-route /404.html; do
+  curl -s -o /dev/null -w "%{http_code} %{redirect_url}  $p\n" "$W$p"
+done
+curl -sI "$W/" | grep -i -E 'content-security-policy|x-frame-options|strict-transport'
+curl -sI "$W/assets/$(curl -s $W/ | grep -o 'index-[^"]*\.js' | head -1)" | grep -i cache-control
+```
+
+| Path                        | Status | Notes                                 |
+| --------------------------- | ------ | ------------------------------------- |
+| `/`, `/home`, `/projects/x` | 200    | `/home`, `/projects/x`: the SPA shell |
+| `/sign-in`                  | 308    | → `/sign-in/` (prerendered page)      |
+| `/definitely-not-a-route`   | 404    | `Cache-Control: no-store`             |
+| `/404.html`                 | 308    | → `/404`                              |
+| `/assets/*.js`              | 200    | `public, max-age=31536000, immutable` |
+
+The CSP names your Supabase project in `img-src`/`connect-src`. Then open Workers & Pages →
+`plotops-web` → Observability: the requests above are there.
+
+Sign-in on workers.dev and on previews needs the same allowances the Pages preview hostnames had.
+For each place that lists `*.plotops.pages.dev` (or `plotops.pages.dev`), add the workers.dev
+equivalent: Supabase Auth → URL Configuration → Redirect URLs
+(`https://*-plotops-web.<subdomain>.workers.dev/**`), the Turnstile widget's hostnames
+(`<subdomain>.workers.dev`), and the `CORS_ALLOWED_ORIGINS` Edge Function secret if it lists
+preview origins. Places that list none need nothing.
+
+### 3. Move the custom domain (short gap)
+
+Pick a quiet moment; expect a minute or two of errors on `plotops.webrunner.dev`.
+
+1. Pages → `plotops` → Custom domains → `plotops.webrunner.dev` → Remove.
+2. DNS → Records (zone `webrunner.dev`): if the `plotops` CNAME to `plotops.pages.dev` is still
+   there, delete it. A Workers Custom Domain cannot be added over an existing CNAME in the
+   dashboard.
+3. Workers & Pages → `plotops-web` → Settings → Domains & Routes → Add → Custom domain →
+   `plotops.webrunner.dev`. Cloudflare creates the DNS record and certificate.
+4. Check: `curl -sI https://plotops.webrunner.dev/home` → 200 with the CSP header, and the request
+   appears in `plotops-web` → Observability within a minute.
+5. Web Analytics: open the site, view source, and look for
+   `static.cloudflareinsights.com/beacon.min.js`. Pages injected it from its own toggle; if it is
+   gone, Web Analytics → `plotops.webrunner.dev` → enable automatic setup for the hostname.
+
+`wrangler deploy` leaves this dashboard-attached domain alone: `workers/web/wrangler.toml` has no
+`routes`, and wrangler touches routes and custom domains only when the config lists them. So the CI
+token needs no zone permissions.
+
+### 4. Turn off Pages, keep it for rollback
+
+1. Delete the secret `CLOUDFLARE_PAGES_DEPLOY_HOOK_URL` from the `production` environment. From
+   then on `trigger-cloudflare` only leaves a notice. The job can be removed in a later PR.
+2. Pages → `plotops` → Settings → Builds → Branch control: turn off preview deployments
+   (production automatic deployments are already off). Keep the project and its last production
+   deployment for **14 days** as the rollback target.
+3. After 14 days without a rollback: delete the Pages project, the Access application that guarded
+   `*.plotops.pages.dev`, and the `CF_PAGES_BRANCH` fallback in `vite.config.ts`.
+
+### 5. Access for previews
+
+Previews run unreviewed code against the production Supabase project, exactly as the Pages
+previews did; Access keeps them to the team.
+
+1. Workers & Pages → `plotops-web` → Settings → Domains & Routes → **Preview URLs** →
+   **Enable Cloudflare Access**. Cloudflare creates the account-wide policy "Cloudflare Workers
+   Preview URLs". **Manage Cloudflare Access** → allow the same emails as the Pages preview
+   application.
+2. Optional: the same for **workers.dev** (prod content, so not secret, but it skips the zone WAF).
+3. Check in a private window: a preview URL asks for the Access login.
+4. Only now create the GitHub environment `preview` (no branch restriction) with secret
+   `CLOUDFLARE_API_TOKEN` and variable `CLOUDFLARE_ACCOUNT_ID`. Use a separate token from the "Edit
+   Cloudflare Workers" template limited to this account, so it can be revoked on its own. Until
+   the secret exists, `web-preview` builds and warns but uploads nothing.
+
+Each PR (from this repository, not from forks or Dependabot) then gets
+`https://<alias>-plotops-web.<subdomain>.workers.dev`: the alias is the branch name
+(`scripts/preview-alias.ts`), the URL is the PR's `preview` deployment ("View deployment") and the
+run summary. A push to the PR moves the alias to the new build. Uploading a version does not
+deploy it; prod changes only through `deploy-web`. Requests to preview URLs are not in Workers
+Logs.
+
+## Workers Logs
+
+Workers & Pages → `plotops-web` → **Observability** (Events / Investigate). Kept up to 7 days.
+Every request is one invocation event: `$workers.event.request.url`,
+`$workers.event.response.status`, `$workers.outcome` (`ok`, `exception`, `exceededCpu`,
+`canceled`), plus the request's `cf` data.
+
+Query Builder examples (field names as Workers Logs documents them; the Query Builder lists the
+rest):
+
+| Question                   | Filter                                                               | Group by    |
+| -------------------------- | -------------------------------------------------------------------- | ----------- |
+| Server errors              | `$workers.event.response.status` ≥ 500, or `$workers.outcome` ≠ `ok` | request URL |
+| Probes that reach the site | `$workers.event.response.status` = 404                               | request URL |
+
+A path that shows up in the second query again and again is a candidate for the WAF rules in
+[the traffic report](audits/2026-12-14-cloudflare-traffic.md#waf).
+
+**The 504 re-check** ([traffic report](audits/2026-12-14-cloudflare-traffic.md#504)): on Pages, zone analytics
+showed 504s that were Cloudflare's own Early Hints subrequests, not visitor responses. After the
+cutover, compare two sources for the same day: Analytics & Logs → Traffic (zone, host
+`plotops.webrunner.dev`, status 504) and the first query above. A 504 in zone analytics with no
+matching Worker error is again a subrequest; a Worker error with `$workers.outcome` other than
+`ok` is real.
+
+## Rollback
+
+- **Bad release, domain on the Worker:** `npx wrangler rollback --config workers/web/wrangler.toml`
+  (or Workers & Pages → `plotops-web` → Deployments → the previous deployment → Rollback). It goes
+  back to the previous _deployment_; PR previews are uploaded versions, never deployments, so it
+  does not pick one. The next release deploys `main` again.
+- **Back to Pages (within the 14 days of step 4):** remove `plotops.webrunner.dev` from
+  `plotops-web` (Domains & Routes), add it back in Pages → `plotops` → Custom domains, and set
+  `CLOUDFLARE_PAGES_DEPLOY_HOOK_URL` again so releases deploy Pages. The Pages project serves its
+  last production deployment until then.

@@ -148,14 +148,16 @@ Remote schema is **not** pushed from laptops day-to-day ([ADR 0016](docs/adr/001
 flowchart LR
   PR["PR"] --> Check["supabase-migrate-check<br/>(Docker reset)"]
   Check --> Merge["Merge to main"]
+  PR --> Preview["web-preview<br/>(Worker preview URL, behind Access)"]
   Merge --> Migrate["supabase db push"]
-  Migrate --> Hook["Cloudflare Deploy Hook"]
-  Hook --> Pages["Cloudflare Pages"]
+  Migrate --> Fn["Edge Functions"]
+  Migrate --> Mcp["Worker plotops-mcp<br/>(MCP server)"]
+  Migrate --> Web["Worker plotops-web<br/>(the SPA, static assets)"]
 ```
 
-1. **PR** — migration check on a clean DB (required status check).
-2. **`main` push** — [`supabase-migrate`](.github/workflows/supabase-migrate.yml) links PlotOps, runs `supabase db push`, then POSTs the Cloudflare Pages Deploy Hook.
-3. **Cloudflare** — automatic production deploys stay off so the UI never races ahead of schema.
+1. **PR** — migration check on a clean DB (required status check); a preview of the SPA on a Worker preview URL behind Cloudflare Access.
+2. **`main` push** — [`supabase-migrate`](.github/workflows/supabase-migrate.yml) links PlotOps, runs `supabase db push`, then deploys the Edge Functions and the two Cloudflare Workers.
+3. **Cloudflare** — two Workers: `plotops-web` serves the SPA (it replaced Cloudflare Pages) and `plotops-mcp` the MCP server. Neither has a Git integration, so the UI never races ahead of schema. Every request to the SPA lands in Workers Logs ([`docs/CLOUDFLARE.md`](docs/CLOUDFLARE.md)).
 
 Local safety net: **Husky** on pre-commit — **gitleaks** (`protect --staged`) then **lint-staged** (ESLint `--fix`, Prettier). Hooks install via `npm install` → `prepare`. If gitleaks’ postinstall was blocked, run `npm rebuild @b12k/gitleaks` (or `npm approve-scripts @b12k/gitleaks` then rebuild).
 
@@ -223,27 +225,30 @@ With `.env.local` present, the app talks to local Supabase (`127.0.0.1:54321`). 
 
 ### Other scripts
 
-| Script                         | Purpose                                       |
-| ------------------------------ | --------------------------------------------- |
-| `npm run build`                | Typecheck + production build                  |
-| `npm run typecheck`            | TypeScript project build check                |
-| `npm run lint`                 | ESLint                                        |
-| `npm run format`               | Format with Prettier                          |
-| `npm test`                     | Run Vitest once                               |
-| `npm run test:watch`           | Vitest watch mode                             |
-| `npm run db:status`            | List remote vs local migrations (read-only)   |
-| `npm run db:start` / `db:stop` | Local Supabase (Docker)                       |
-| `npm run db:reset`             | Reset local DB from migrations                |
-| `npm run db:local-status`      | Local URL + keys                              |
-| `npm run db:new -- <name>`     | Create a new migration                        |
-| `npm run db:push`              | Emergency remote apply only (not day-to-day)  |
-| `npm run shadcn:add -- <name>` | Add a shadcn/ui component                     |
-| `npm run shadcn:exports`       | Regenerate shadcn barrel exports              |
-| `npm run secrets:scan`         | gitleaks on staged files (same as pre-commit) |
-| `npm run secrets:scan:history` | gitleaks full git history scan                |
-| `npm run mcp:dev`              | Local Cloudflare Worker MCP server            |
-| `npm run mcp:deploy`           | Deploy the MCP Worker (release does this)     |
-| `npm run mcp:check`            | Bundle the MCP Worker, no upload (CI)         |
+| Script                         | Purpose                                        |
+| ------------------------------ | ---------------------------------------------- |
+| `npm run build`                | Typecheck + production build                   |
+| `npm run typecheck`            | TypeScript project build check                 |
+| `npm run lint`                 | ESLint                                         |
+| `npm run format`               | Format with Prettier                           |
+| `npm test`                     | Run Vitest once                                |
+| `npm run test:watch`           | Vitest watch mode                              |
+| `npm run db:status`            | List remote vs local migrations (read-only)    |
+| `npm run db:start` / `db:stop` | Local Supabase (Docker)                        |
+| `npm run db:reset`             | Reset local DB from migrations                 |
+| `npm run db:local-status`      | Local URL + keys                               |
+| `npm run db:new -- <name>`     | Create a new migration                         |
+| `npm run db:push`              | Emergency remote apply only (not day-to-day)   |
+| `npm run shadcn:add -- <name>` | Add a shadcn/ui component                      |
+| `npm run shadcn:exports`       | Regenerate shadcn barrel exports               |
+| `npm run secrets:scan`         | gitleaks on staged files (same as pre-commit)  |
+| `npm run secrets:scan:history` | gitleaks full git history scan                 |
+| `npm run mcp:dev`              | Local Cloudflare Worker MCP server             |
+| `npm run mcp:deploy`           | Deploy the MCP Worker (release does this)      |
+| `npm run mcp:check`            | Bundle the MCP Worker, no upload (CI)          |
+| `npm run web:dev`              | Serve `dist/` through the frontend Worker      |
+| `npm run web:deploy`           | Deploy the frontend Worker (release does this) |
+| `npm run web:check`            | Bundle the frontend Worker, no upload          |
 
 Pre-commit (Husky): gitleaks on staged changes, then lint-staged (ESLint `--fix` + Prettier). Hooks install via `npm install` (`prepare`).
 
@@ -258,9 +263,10 @@ Dark, strict, Linear / Neobrutalism-inspired: sharp borders, monospace for git e
 | [`docs/SPEC.md`](docs/SPEC.md)                                             | Product & technical specification, progress, roadmap                     |
 | [`CONTEXT.md`](CONTEXT.md)                                                 | Ubiquitous language (Project, Board, roles, invites, …)                  |
 | [`docs/SUPABASE.md`](docs/SUPABASE.md)                                     | Supabase project / CLI; migrate-check + CI secrets; branch ruleset notes |
-| [`docs/adr/0016-migrations-via-ci.md`](docs/adr/0016-migrations-via-ci.md) | Why remote schema applies only via Actions + Deploy Hook                 |
+| [`docs/adr/0016-migrations-via-ci.md`](docs/adr/0016-migrations-via-ci.md) | Why remote schema applies only via Actions, before the frontend          |
 | [`docs/github-webhook-setup.md`](docs/github-webhook-setup.md)             | GitHub App + webhook Edge Function setup                                 |
 | [`docs/MCP.md`](docs/MCP.md)                                               | Remote MCP server: OAuth 2.1, Worker deploy, connector URL               |
+| [`docs/CLOUDFLARE.md`](docs/CLOUDFLARE.md)                                 | Frontend Worker, PR previews, Workers Logs, cutover from Pages, rollback |
 | [`docs/adr/`](docs/adr/)                                                   | Architecture decision records                                            |
 | [`AGENTS.md`](AGENTS.md) / [`docs/agents/`](docs/agents/)                  | Issue tracker, triage labels, Wayfinder, domain docs for agents          |
 
