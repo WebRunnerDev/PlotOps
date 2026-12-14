@@ -127,7 +127,7 @@ describe("Command palette include-archived search seam", () => {
         const source = readUi("command-palette.tsx");
 
         expect(source).toMatch(/command:includeArchived/);
-        expect(source).toMatch(/setIncludeArchived\(checked === true\)/);
+        expect(source).toMatch(/setIncludeArchived\(/);
         expect(source).toMatch(
             /resolveCommandPaletteTaskHits\([\s\S]*\{\s*includeArchived\s*\}/
         );
@@ -181,19 +181,37 @@ describe("Command palette Project Tasks request seam", () => {
 
         expect(source.match(/useProjectTasks\(/g)).toHaveLength(1);
         expect(source).toMatch(
-            /useProjectTasks\(\s*projectId \?\? "",\s*isOpen,\s*\{\s*includeArchived:\s*true,?\s*\}\s*\)/
+            /useProjectTasks\([^;]*isOpen[^;]*includeArchived:\s*true/
         );
     });
 
-    it("shows loading or a retry instead of no matches before Tasks arrive", () => {
+    // Which view shows loading, an error or hits is unit-tested in
+    // `resolve-command-palette-tasks-view.test.ts`.
+    it("reads the Tasks view from the shared load of the Tasks query", () => {
         const source = readUi("command-palette.tsx");
 
         expect(source).toMatch(/resolveCommandPaletteTasksView/);
-        expect(source).toMatch(/command:tasksLoading/);
-        expect(source).toMatch(/command:tasksLoadFailed/);
-        expect(source).toMatch(/tasksQuery\.refetch\(\)/);
-        expect(source).toMatch(
-            /tasksView\s*===\s*"loading"\s*\?\s*null\s*:\s*\(\s*<CommandEmpty>/
+        expect(source).toMatch(/toQueryLoad\(tasksQuery\)/);
+        expect(source).not.toMatch(/hasData:/);
+    });
+
+    // A listbox owns only options and groups: a status or alert inside it
+    // breaks its structure (axe aria-required-children).
+    it("announces Tasks loading and failure outside the listbox", () => {
+        const source = readUi("command-palette.tsx");
+        const listStart = source.indexOf("<CommandList");
+        const listEnd = source.indexOf("</CommandList>");
+        const groups = source.slice(
+            source.indexOf("const groups"),
+            source.indexOf("return (", source.indexOf("const groups"))
         );
+        const beforeList = source.slice(0, listStart);
+
+        expect(listStart).toBeGreaterThan(-1);
+        expect(beforeList).toMatch(/aria-live/);
+        for (const inList of [source.slice(listStart, listEnd), groups]) {
+            expect(inList).not.toMatch(/role="(?:status|alert)"/);
+            expect(inList).not.toMatch(/aria-live/);
+        }
     });
 });

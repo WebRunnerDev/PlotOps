@@ -150,7 +150,7 @@
     "shortcut": "Ctrl K",
     "shortcutMac": "⌘K",
     "tasks": "Tasks",
-    "tasksLoadFailed": "Couldn't load tasks.",
+    "tasksLoadFailed": "Could not load tasks.",
     "tasksLoading": "Loading tasks…",
     "tasksRetry": "Retry loading tasks",
     "title": "Command palette",

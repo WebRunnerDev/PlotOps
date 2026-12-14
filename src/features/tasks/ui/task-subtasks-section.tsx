@@ -19,7 +19,9 @@ import { PARENT_LINK_ERROR } from "@/features/tasks/lib/task-structure";
 import { TASK_TITLE_MAX_LENGTH } from "@/features/tasks/model/constants";
 import { useBoardTasks } from "@/features/tasks/model/use-board-tasks";
 import { useProjectTasks } from "@/features/tasks/model/use-project-tasks";
+import { TaskCandidatesLoad } from "@/features/tasks/ui/task-candidates-load";
 import { TaskSearchPicker } from "@/features/tasks/ui/task-search-picker";
+import { toQueryLoad } from "@/shared/lib/query-load-view";
 import { Avatar, AvatarFallback, AvatarImage } from "@/shared/shadcn/ui/avatar";
 import { Button } from "@/shared/shadcn/ui/button";
 import { Input } from "@/shared/shadcn/ui/input";
@@ -55,9 +57,17 @@ export function TaskSubtasksSection({
         boardId
     );
     const { columns } = useBoardColumns(projectId, boardId);
-    const { data: projectTasks = [] } = useProjectTasks(projectId, true, {
+    const projectTasksQuery = useProjectTasks(projectId, true, {
         includeArchived: true,
     });
+    const projectTasksLoad = toQueryLoad(projectTasksQuery);
+    const projectTasks = useMemo(
+        () => projectTasksQuery.data ?? [],
+        [projectTasksQuery.data]
+    );
+    const retryProjectTasks = () => {
+        void projectTasksQuery.refetch();
+    };
     const { data: boards = [] } = useProjectBoards(projectId);
     const { labels } = useProjectLabels(projectId);
     const people = useProjectPeople(projectId);
@@ -329,20 +339,25 @@ export function TaskSubtasksSection({
                             value={title}
                         />
                     ) : (
-                        <TaskSearchPicker
-                            boards={boards}
-                            currentBoardId={boardId}
-                            disabled={isSubmitting}
-                            emptyText={t("subtasks.linkNoResults")}
-                            items={subtaskCandidates}
-                            labels={labels}
-                            onSelect={(target) => {
-                                void linkSubtask(target);
-                            }}
-                            people={people}
-                            placeholder={t("subtasks.linkPlaceholder")}
-                            projectId={projectId}
-                        />
+                        <TaskCandidatesLoad
+                            load={projectTasksLoad}
+                            onRetry={retryProjectTasks}
+                        >
+                            <TaskSearchPicker
+                                boards={boards}
+                                currentBoardId={boardId}
+                                disabled={isSubmitting}
+                                emptyText={t("subtasks.linkNoResults")}
+                                items={subtaskCandidates}
+                                labels={labels}
+                                onSelect={(target) => {
+                                    void linkSubtask(target);
+                                }}
+                                people={people}
+                                placeholder={t("subtasks.linkPlaceholder")}
+                                projectId={projectId}
+                            />
+                        </TaskCandidatesLoad>
                     )}
                 </div>
             ) : undefined}
@@ -352,20 +367,25 @@ export function TaskSubtasksSection({
                     <p className="text-ui text-muted-foreground">
                         {t("subtasks.setParentHint")}
                     </p>
-                    <TaskSearchPicker
-                        boards={boards}
-                        currentBoardId={boardId}
-                        disabled={isSubmitting}
-                        emptyText={t("subtasks.setParentNoResults")}
-                        items={parentCandidates}
-                        labels={labels}
-                        onSelect={(target) => {
-                            void assignParent(target);
-                        }}
-                        people={people}
-                        placeholder={t("subtasks.setParentPlaceholder")}
-                        projectId={projectId}
-                    />
+                    <TaskCandidatesLoad
+                        load={projectTasksLoad}
+                        onRetry={retryProjectTasks}
+                    >
+                        <TaskSearchPicker
+                            boards={boards}
+                            currentBoardId={boardId}
+                            disabled={isSubmitting}
+                            emptyText={t("subtasks.setParentNoResults")}
+                            items={parentCandidates}
+                            labels={labels}
+                            onSelect={(target) => {
+                                void assignParent(target);
+                            }}
+                            people={people}
+                            placeholder={t("subtasks.setParentPlaceholder")}
+                            projectId={projectId}
+                        />
+                    </TaskCandidatesLoad>
                 </div>
             ) : undefined}
 

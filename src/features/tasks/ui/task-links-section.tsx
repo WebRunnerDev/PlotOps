@@ -25,7 +25,9 @@ import { TASK_LINK_ERROR } from "@/features/tasks/lib/task-structure";
 import { TASK_TITLE_MAX_LENGTH } from "@/features/tasks/model/constants";
 import { useBoardTasks } from "@/features/tasks/model/use-board-tasks";
 import { useProjectTasks } from "@/features/tasks/model/use-project-tasks";
+import { TaskCandidatesLoad } from "@/features/tasks/ui/task-candidates-load";
 import { TaskSearchPicker } from "@/features/tasks/ui/task-search-picker";
+import { toQueryLoad } from "@/shared/lib/query-load-view";
 import { cn } from "@/shared/lib/utils";
 import { Badge } from "@/shared/shadcn/ui/badge";
 import { Button } from "@/shared/shadcn/ui/button";
@@ -71,7 +73,12 @@ export function TaskLinksSection({
         boardId
     );
     const { columns } = useBoardColumns(projectId, boardId);
-    const { data: projectTasks = [] } = useProjectTasks(projectId);
+    const projectTasksQuery = useProjectTasks(projectId);
+    const projectTasksLoad = toQueryLoad(projectTasksQuery);
+    const projectTasks = useMemo(
+        () => projectTasksQuery.data ?? [],
+        [projectTasksQuery.data]
+    );
     const { data: boards = [] } = useProjectBoards(projectId);
     const { labels } = useProjectLabels(projectId);
     const people = useProjectPeople(projectId);
@@ -360,20 +367,27 @@ export function TaskLinksSection({
                             value={title}
                         />
                     ) : (
-                        <TaskSearchPicker
-                            boards={boards}
-                            currentBoardId={boardId}
-                            disabled={isSubmitting}
-                            emptyText={t("taskLinks.noResults")}
-                            items={candidates}
-                            labels={labels}
-                            onSelect={(target) => {
-                                void addLink(target);
+                        <TaskCandidatesLoad
+                            load={projectTasksLoad}
+                            onRetry={() => {
+                                void projectTasksQuery.refetch();
                             }}
-                            people={people}
-                            placeholder={t("taskLinks.addPlaceholder")}
-                            projectId={projectId}
-                        />
+                        >
+                            <TaskSearchPicker
+                                boards={boards}
+                                currentBoardId={boardId}
+                                disabled={isSubmitting}
+                                emptyText={t("taskLinks.noResults")}
+                                items={candidates}
+                                labels={labels}
+                                onSelect={(target) => {
+                                    void addLink(target);
+                                }}
+                                people={people}
+                                placeholder={t("taskLinks.addPlaceholder")}
+                                projectId={projectId}
+                            />
+                        </TaskCandidatesLoad>
                     )}
                 </div>
             ) : undefined}

@@ -83,6 +83,7 @@ import {
     resolveDestinationAddress,
     resolveVisibleDestinations,
 } from "@/shared/lib/destinations";
+import { toQueryLoad } from "@/shared/lib/query-load-view";
 import { useTheme } from "@/shared/lib/theme";
 import { Checkbox } from "@/shared/shadcn/ui/checkbox";
 import {
@@ -253,11 +254,16 @@ export function CommandPalette() {
         { includeArchived }
     );
     const tasksView = resolveCommandPaletteTasksView({
-        hasData: tasksQuery.data !== undefined,
-        isError: tasksQuery.isError,
+        load: toQueryLoad(tasksQuery),
         searching: normalizedQuery.length > 0,
         showTasks: visibility.tasks,
     });
+    const tasksAnnouncement =
+        tasksView === "loading"
+            ? t("command:tasksLoading")
+            : tasksView === "error"
+              ? t("command:tasksLoadFailed")
+              : "";
     const jumpIntents = resolveJumpTaskIntents(selectedTaskId, jumpCatalog);
     const visibleJumpIntents = jumpIntents.filter((jump) =>
         matchesJumpQuery(jump.kind, jump.targetKey, normalizedQuery, t)
@@ -695,9 +701,10 @@ export function CommandPalette() {
         tasks:
             tasksView === "loading" ? (
                 <CommandGroup heading={t("command:tasks")}>
+                    {/* Shown here, announced by the live region outside the list. */}
                     <div
+                        aria-hidden
                         className="flex items-center gap-2 px-2 py-1.5 text-sm text-muted-foreground"
-                        role="status"
                     >
                         <LoaderCircleIcon
                             aria-hidden
@@ -709,8 +716,8 @@ export function CommandPalette() {
             ) : tasksView === "error" ? (
                 <CommandGroup heading={t("command:tasks")}>
                     <p
+                        aria-hidden
                         className="px-2 py-1.5 text-sm text-destructive"
-                        role="alert"
                     >
                         {t("command:tasksLoadFailed")}
                     </p>
@@ -770,6 +777,19 @@ export function CommandPalette() {
                         </Label>
                     </div>
                 ) : null}
+                {/*
+                 * A listbox owns only options and groups, so the Tasks load
+                 * is announced here, outside it; mounted always, so the
+                 * change of text is what screen readers hear.
+                 */}
+                <p
+                    aria-atomic
+                    aria-live="polite"
+                    className="sr-only"
+                    role="status"
+                >
+                    {tasksAnnouncement}
+                </p>
                 <CommandList>
                     {/* Before Tasks arrive a search is not "no matches" yet. */}
                     {tasksView === "loading" ? null : (
