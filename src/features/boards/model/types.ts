@@ -43,6 +43,9 @@ export type CreateBoardInput = {
     repositoryBaseBranches?: BoardRepositoryBaseBranch[];
 };
 
+/** A column read Project-wide (`fetchProjectColumns`): it names its Board. */
+export type ProjectBoardColumn = BoardColumn & { boardId: string };
+
 export type ProjectBoardRecord = {
     allowedHeadPatterns: string[];
     /** Assign new Tasks on this Board to the creator when the Team is solo. */

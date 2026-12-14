@@ -1,6 +1,7 @@
 import type {
     BoardColumn,
     CreateBoardInput,
+    ProjectBoardColumn,
     ProjectBoardRecord,
     UpdateBoardPatch,
 } from "@/features/boards/model/types";
@@ -33,6 +34,8 @@ export type BoardsProvider = {
     fetchBoardColumns(boardId: string): Promise<BoardColumn[]>;
     fetchBoardColumnSummaries(boardId: string): Promise<BoardColumn[]>;
     fetchProjectBoards(projectId: string): Promise<ProjectBoardRecord[]>;
+    /** Columns of every Board of the Project, ordered by Board then position. */
+    fetchProjectColumns(projectId: string): Promise<ProjectBoardColumn[]>;
     renameBoardColumn(
         boardId: string,
         columnId: string,

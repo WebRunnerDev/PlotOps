@@ -49,14 +49,3 @@ export function collectTaskLinkCandidates(input: {
         return taskLinkRefusal(sourceId, targetId, kind, nodes, edges) === null;
     });
 }
-
-/** Merge Task lists by id (later lists win). */
-export function mergeTaskCatalogs(lists: readonly (readonly Task[])[]): Task[] {
-    const byId = new Map<string, Task>();
-    for (const list of lists) {
-        for (const task of list) {
-            byId.set(task.id, task);
-        }
-    }
-    return [...byId.values()];
-}

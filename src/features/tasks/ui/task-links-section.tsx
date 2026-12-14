@@ -1,6 +1,5 @@
 import type { LucideIcon } from "lucide-react";
 
-import { useQueries } from "@tanstack/react-query";
 import { ArrowRight, Ban, CircleCheck, Link2, Plus, XIcon } from "lucide-react";
 import { useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -11,20 +10,15 @@ import type { BoardColumn } from "@/features/boards";
 import type { TaskDetailsState } from "@/features/tasks/lib/resolve-task-details-state";
 
 import { columnDisplayName } from "@/entities/board-column";
-import { taskKeys, useTasksUiStore } from "@/entities/task";
+import { useTasksUiStore } from "@/entities/task";
 import {
     useBoardColumns,
     useColumnsByBoardId,
     useProjectBoards,
 } from "@/features/boards";
-import { isGuest } from "@/features/guest-mode";
 import { useProjectLabels } from "@/features/labels";
 import { useProjectPeople } from "@/features/projects";
-import { resolveTasksProvider } from "@/features/tasks/api/resolve-tasks-provider";
-import {
-    collectTaskLinkCandidates,
-    mergeTaskCatalogs,
-} from "@/features/tasks/lib/collect-task-link-candidates";
+import { collectTaskLinkCandidates } from "@/features/tasks/lib/collect-task-link-candidates";
 import { isLinkPeerDone } from "@/features/tasks/lib/is-link-peer-done";
 import { taskLinkEndpoints } from "@/features/tasks/lib/task-link-endpoints";
 import { TASK_LINK_ERROR } from "@/features/tasks/lib/task-structure";
@@ -81,14 +75,7 @@ export function TaskLinksSection({
     const { data: boards = [] } = useProjectBoards(projectId);
     const { labels } = useProjectLabels(projectId);
     const people = useProjectPeople(projectId);
-    const tasksProvider = resolveTasksProvider(isGuest());
-    const boardTaskQueries = useQueries({
-        queries: boards.map((board) => ({
-            enabled: Boolean(projectId && board.id),
-            queryFn: () => tasksProvider.fetchBoardTasks(board.id),
-            queryKey: taskKeys.board(projectId, board.id),
-        })),
-    });
+    // One columns request for the Project, not one per Board (TASK-200).
     const columnsByBoardId = useColumnsByBoardId(projectId, boards);
     const selectTask = useTasksUiStore((state) => state.selectTask);
     const [open, setOpen] = useState(false);
@@ -111,15 +98,7 @@ export function TaskLinksSection({
     );
     const related = peers.filter((peer) => peer.kind === "relates_to");
 
-    const catalog = useMemo(
-        () =>
-            mergeTaskCatalogs([
-                projectTasks,
-                ...boardTaskQueries.map((query) => query.data?.tasks ?? []),
-            ]),
-        [boardTaskQueries, projectTasks]
-    );
-
+    // The Project Tasks list holds every Board's Tasks: no request per Board.
     const candidates = useMemo(
         () =>
             collectTaskLinkCandidates({
@@ -127,9 +106,9 @@ export function TaskLinksSection({
                 peers,
                 projectId,
                 taskId: task.id,
-                tasks: catalog,
+                tasks: projectTasks,
             }),
-        [addKind, catalog, peers, projectId, task.id]
+        [addKind, peers, projectId, projectTasks, task.id]
     );
 
     const cancelAdd = () => {
