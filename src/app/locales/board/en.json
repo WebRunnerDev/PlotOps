@@ -611,6 +611,7 @@
             "moveFailed": "Could not move the Project. Try again.",
             "teamFullFailed": "“{{team}}” already holds the most Projects a Team can. The Project was not moved.",
             "repositoryTakenFailed": "“{{team}}” already links a repository of this Project to another Project. The Project was not moved.",
+            "noLongerOwnerFailed": "You are no longer the Owner of this Project's Team. The Project was not moved.",
             "noLongerAdminFailed": "You are no longer the Owner or an Admin of “{{team}}”. The Project was not moved."
         },
         "repository": {

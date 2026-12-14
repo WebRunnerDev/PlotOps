@@ -323,6 +323,9 @@ function refusalMessage(
         case "repositoryTaken": {
             return t("settings.move.repositoryTakenFailed", { team });
         }
+        case "sourceOwnerLost": {
+            return t("settings.move.noLongerOwnerFailed");
+        }
         case "targetAdminLost": {
             return t("settings.move.noLongerAdminFailed", { team });
         }

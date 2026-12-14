@@ -63,6 +63,10 @@ describe("projectMoveRefusal", () => {
             expected: "repositoryTaken",
         },
         {
+            error: { code: "42501", hint: "project_move_source_owner" },
+            expected: "sourceOwnerLost",
+        },
+        {
             error: { code: "42501", hint: "project_move_target_admin" },
             expected: "targetAdminLost",
         },

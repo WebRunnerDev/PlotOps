@@ -11,10 +11,12 @@ export type ProjectMoveBlock =
 
 /**
  * Why `move_project_to_team` refused, read from its hint: one of the two
- * rules, or the caller is no longer the Owner or an Admin of the target Team
+ * rules, the caller is no longer the Owner of the Project's Team
+ * (`sourceOwnerLost`), or no longer the Owner or an Admin of the target Team
  * (`targetAdminLost`). Null for any other error.
  */
-export type ProjectMoveRefusal = "targetAdminLost" | ProjectMoveBlock["kind"];
+export type ProjectMoveRefusal =
+    "sourceOwnerLost" | "targetAdminLost" | ProjectMoveBlock["kind"];
 
 /** A Team the Project may move to (`list_project_move_targets`). */
 export type ProjectMoveTarget = {
@@ -89,6 +91,7 @@ export function projectMoveRefusal(error: unknown): null | ProjectMoveRefusal {
             : undefined;
     if (hint === "team_projects_cap") return "teamFull";
     if (hint === "project_move_repository_taken") return "repositoryTaken";
+    if (hint === "project_move_source_owner") return "sourceOwnerLost";
     if (hint === "project_move_target_admin") return "targetAdminLost";
     return null;
 }

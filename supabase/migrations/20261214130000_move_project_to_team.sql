@@ -18,8 +18,9 @@
 --     Repository per GitHub repository per Team (ADR 0035). A link made
 --     between the check and the move gets the same refusal.
 -- Refused with 42501 and hint `project_move_target_admin` when the caller is
--- not the Owner or an Admin of the target Team (they may have lost the Role
--- since the list was read).
+-- not the Owner or an Admin of the target Team, and hint
+-- `project_move_source_owner` when they are not the Owner of the Project's
+-- Team (either may have changed since the list was read).
 -- A slug the target Team already uses is not a refusal: the moved Project
 -- takes the first free `<slug>-2`, `<slug>-3`, … (`projects_team_slug_unique`).
 -- Its address changes with it: old links to `/projects/<slug>/…` may open the
@@ -294,7 +295,7 @@ begin
 
   if not public.is_team_owner(v_project.team_id) then
     raise exception 'Only the Owner can move a Project'
-      using errcode = '42501';
+      using errcode = '42501', hint = 'project_move_source_owner';
   end if;
 
   if v_project.team_id = p_target_team_id then

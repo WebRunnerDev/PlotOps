@@ -4,7 +4,7 @@ begin;
 create extension if not exists pgtap with schema extensions;
 create extension if not exists pgrowlocks with schema extensions;
 
-select plan(31);
+select plan(32);
 
 -- People
 select set_config('test.owner', 'f3410000-0000-0000-0000-000000000001', true);        -- Owner of A, B, E
@@ -230,6 +230,12 @@ select throws_ok(
   '42501',
   'Only the Owner can move a Project',
   'an Admin of the source Team who is Admin of the target cannot move the Project'
+);
+
+select is(
+  pg_temp.move_error('test.project', 'test.team_b'),
+  '42501 project_move_source_owner',
+  'a refusal for rights in the source Team carries the hint project_move_source_owner'
 );
 
 select throws_ok(
