@@ -152,10 +152,13 @@ rest):
 | Server errors              | `$workers.event.response.status` ≥ 500, or `$workers.outcome` ≠ `ok` | request URL |
 | Probes that reach the site | `$workers.event.response.status` = 404                               | request URL |
 
-A path that shows up in the second query again and again is a candidate for the WAF rules in
-[the traffic report](audits/2026-12-14-cloudflare-traffic.md#waf).
+A path that shows up in the second query again and again is a candidate for the zone's WAF
+custom rules, which are scoped to `http.host eq "plotops.webrunner.dev"` and pasted in the
+dashboard by hand. Their exact expressions are in the local traffic report
+`docs/audits/2026-12-14-cloudflare-traffic.md`: `docs/audits/` stays out of git, because the repo
+is public and audits hold security details.
 
-**The 504 re-check** ([traffic report](audits/2026-12-14-cloudflare-traffic.md#504)): on Pages, zone analytics
+**The 504 re-check:** on Pages, zone analytics
 showed 504s that were Cloudflare's own Early Hints subrequests, not visitor responses. After the
 cutover, compare two sources for the same day: Analytics & Logs → Traffic (zone, host
 `plotops.webrunner.dev`, status 504) and the first query above. A 504 in zone analytics with no
