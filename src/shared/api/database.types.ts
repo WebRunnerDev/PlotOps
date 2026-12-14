@@ -629,14 +629,14 @@ isOneToOne: false
                   ]
                 },"task_status_changes": {
                   Row: {
-                    "board_id": string,"changed_at": string,"from_status": string | null,"from_status_name": string | null,"id": string,"project_id": string,"source": string,"task_id": string,"to_status": string,"to_status_name": string | null
+                    "board_id": string | null,"changed_at": string,"from_status": string | null,"from_status_name": string | null,"id": string,"project_id": string,"source": string,"task_id": string,"to_status": string,"to_status_name": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "board_id": string,"changed_at"?: string,"from_status"?: string | null,"from_status_name"?: string | null,"id"?: string,"project_id": string,"source"?: string,"task_id": string,"to_status": string,"to_status_name"?: string | null
+                    "board_id"?: string | null,"changed_at"?: string,"from_status"?: string | null,"from_status_name"?: string | null,"id"?: string,"project_id": string,"source"?: string,"task_id": string,"to_status": string,"to_status_name"?: string | null
                   }
                   Update: {
-                    "board_id"?: string,"changed_at"?: string,"from_status"?: string | null,"from_status_name"?: string | null,"id"?: string,"project_id"?: string,"source"?: string,"task_id"?: string,"to_status"?: string,"to_status_name"?: string | null
+                    "board_id"?: string | null,"changed_at"?: string,"from_status"?: string | null,"from_status_name"?: string | null,"id"?: string,"project_id"?: string,"source"?: string,"task_id"?: string,"to_status"?: string,"to_status_name"?: string | null
                   }
                   Relationships: [
                     {
