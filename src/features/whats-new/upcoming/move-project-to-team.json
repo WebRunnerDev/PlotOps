@@ -1,9 +1,0 @@
-{
-    "changes": [
-        {
-            "kind": "new",
-            "en": "The Team Owner can move a Project to another Team they own or administer, from Project Settings, with all its Boards, Tasks and Repositories.",
-            "ru": "Владелец команды может перенести проект в другую свою команду или в команду, где он администратор, — из настроек проекта, со всеми досками, задачами и репозиториями."
-        }
-    ]
-}
