@@ -22,6 +22,7 @@ import { cn } from "@/shared/lib/utils";
 import { Badge } from "@/shared/shadcn/ui/badge";
 import { Button } from "@/shared/shadcn/ui/button";
 import { Input } from "@/shared/shadcn/ui/input";
+import { MENU_TRIGGER_BADGE_CLASS } from "@/shared/ui/menu-trigger";
 
 type BoardTaskToolbarProperties = {
     boards?: BoardFilterBoard[];
@@ -110,7 +111,7 @@ export function BoardTaskToolbar({
                     {t("filters.toggle")}
                     {activeCount > 0 ? (
                         <Badge
-                            className="h-4 min-w-4 rounded-sm px-1 font-mono text-[0.625rem]"
+                            className={MENU_TRIGGER_BADGE_CLASS}
                             variant="secondary"
                         >
                             {activeCount}

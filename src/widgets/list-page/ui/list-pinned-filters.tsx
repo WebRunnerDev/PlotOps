@@ -16,6 +16,10 @@ import {
     PopoverTrigger,
 } from "@/shared/shadcn/ui/popover";
 import {
+    MENU_TRIGGER_BADGE_CLASS,
+    MENU_TRIGGER_CLASS,
+} from "@/shared/ui/menu-trigger";
+import {
     pickPinnedValues,
     PINNED_FIELDS,
     pinnedConditionIndex,
@@ -117,7 +121,7 @@ function PinnedPicker({
             <PopoverTrigger
                 aria-label={summary}
                 className={cn(
-                    "inline-flex h-7 max-w-full cursor-pointer items-center gap-1.5 rounded-[min(var(--radius-md),12px)] border border-border bg-background px-2.5 text-[0.8rem] font-medium outline-none select-none hover:bg-muted focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 aria-expanded:bg-muted",
+                    MENU_TRIGGER_CLASS,
                     applied.length > 0 && "border-primary/40 bg-primary/5"
                 )}
                 title={applied.length > 0 ? summary : undefined}
@@ -131,7 +135,7 @@ function PinnedPicker({
                 ) : undefined}
                 {applied.length > 1 ? (
                     <Badge
-                        className="h-4 min-w-4 rounded-sm px-1 font-mono text-[0.625rem]"
+                        className={MENU_TRIGGER_BADGE_CLASS}
                         variant="secondary"
                     >
                         {applied.length}
