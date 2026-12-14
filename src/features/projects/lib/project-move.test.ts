@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
     leavingPeopleNames,
     projectMoveBlock,
-    projectMoveErrorBlock,
+    projectMoveRefusal,
     type ProjectMoveTarget,
 } from "./project-move";
 
@@ -53,18 +53,22 @@ describe("projectMoveBlock", () => {
     });
 });
 
-describe("projectMoveErrorBlock", () => {
+describe("projectMoveRefusal", () => {
     it.each([
         { error: { hint: "team_projects_cap" }, expected: "teamFull" },
         {
             error: { hint: "project_move_repository_taken" },
             expected: "repositoryTaken",
         },
+        {
+            error: { code: "42501", hint: "project_move_target_admin" },
+            expected: "targetAdminLost",
+        },
         { error: { code: "42501" }, expected: null },
         { error: new Error("network"), expected: null },
         { error: null, expected: null },
     ])("$error → $expected", ({ error, expected }) => {
-        expect(projectMoveErrorBlock(error)).toBe(expected);
+        expect(projectMoveRefusal(error)).toBe(expected);
     });
 });
 

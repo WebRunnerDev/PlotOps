@@ -26,7 +26,8 @@ export async function fetchProjectMoveTargets(
 /**
  * Move the Project into another Team (`move_project_to_team`). Postgres checks
  * the rights and both refusals; the thrown error keeps its `hint`
- * (`team_projects_cap`, `project_move_repository_taken`).
+ * (`team_projects_cap`, `project_move_repository_taken`,
+ * `project_move_target_admin`).
  */
 export async function moveProjectToTeam(
     projectId: string,

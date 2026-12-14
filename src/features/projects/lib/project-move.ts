@@ -9,6 +9,13 @@ import { TEAM_PROJECTS_CAP } from "@/features/projects/model/limits";
 export type ProjectMoveBlock =
     { kind: "repositoryTaken"; repositories: string[] } | { kind: "teamFull" };
 
+/**
+ * Why `move_project_to_team` refused, read from its hint: one of the two
+ * rules, or the caller is no longer the Owner or an Admin of the target Team
+ * (`targetAdminLost`). Null for any other error.
+ */
+export type ProjectMoveRefusal = "targetAdminLost" | ProjectMoveBlock["kind"];
+
 /** A Team the Project may move to (`list_project_move_targets`). */
 export type ProjectMoveTarget = {
     /** People of the Project's Team who are not in this one. */
@@ -61,15 +68,14 @@ export function projectMoveBlock(
     return null;
 }
 
-/** The rule a refused `move_project_to_team` call broke, read from its hint. */
-export function projectMoveErrorBlock(
-    error: unknown
-): null | ProjectMoveBlock["kind"] {
+/** The refusal a failed `move_project_to_team` call reports, or null. */
+export function projectMoveRefusal(error: unknown): null | ProjectMoveRefusal {
     const hint =
         typeof error === "object" && error !== null && "hint" in error
             ? (error as { hint?: unknown }).hint
             : undefined;
     if (hint === "team_projects_cap") return "teamFull";
     if (hint === "project_move_repository_taken") return "repositoryTaken";
+    if (hint === "project_move_target_admin") return "targetAdminLost";
     return null;
 }

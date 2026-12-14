@@ -607,8 +607,9 @@
             "unknownPerson": "Unknown user",
             "moved": "Project moved to “{{team}}”",
             "moveFailed": "Could not move the Project. Try again.",
-            "failedTeamFull": "“{{team}}” already holds the most Projects a Team can. The Project was not moved.",
-            "failedRepositoryTaken": "“{{team}}” already links a repository of this Project to another Project. The Project was not moved."
+            "teamFullFailed": "“{{team}}” already holds the most Projects a Team can. The Project was not moved.",
+            "repositoryTakenFailed": "“{{team}}” already links a repository of this Project to another Project. The Project was not moved.",
+            "noLongerAdminFailed": "You are no longer the Owner or an Admin of “{{team}}”. The Project was not moved."
         },
         "repository": {
             "title": "Repositories",

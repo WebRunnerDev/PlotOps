@@ -9,7 +9,8 @@ import {
     leavingPeopleNames,
     type ProjectMoveBlock,
     projectMoveBlock,
-    projectMoveErrorBlock,
+    projectMoveRefusal,
+    type ProjectMoveRefusal,
     type ProjectMoveTarget,
 } from "@/features/projects/lib/project-move";
 import { TEAM_PROJECTS_CAP } from "@/features/projects/model/limits";
@@ -90,17 +91,8 @@ export function ProjectMoveSettings({
         } catch (error) {
             setConfirming(false);
             void targets.refetch();
-            const kind = projectMoveErrorBlock(error);
             toast.error(
-                kind === "teamFull"
-                    ? t("settings.move.failedTeamFull", {
-                          team: selected.teamName,
-                      })
-                    : kind === "repositoryTaken"
-                      ? t("settings.move.failedRepositoryTaken", {
-                            team: selected.teamName,
-                        })
-                      : t("settings.move.moveFailed")
+                refusalMessage(projectMoveRefusal(error), selected.teamName, t)
             );
         }
     };
@@ -285,6 +277,28 @@ function namesList(names: readonly string[], t: Translate): string {
     return more > 0
         ? t("settings.move.namesMore", { count: more, names: shown })
         : shown;
+}
+
+/** The toast for a refused move; `null` is any other failure. */
+function refusalMessage(
+    refusal: null | ProjectMoveRefusal,
+    team: string,
+    t: Translate
+): string {
+    switch (refusal) {
+        case null: {
+            return t("settings.move.moveFailed");
+        }
+        case "repositoryTaken": {
+            return t("settings.move.repositoryTakenFailed", { team });
+        }
+        case "targetAdminLost": {
+            return t("settings.move.noLongerAdminFailed", { team });
+        }
+        case "teamFull": {
+            return t("settings.move.teamFullFailed", { team });
+        }
+    }
 }
 
 /** A short reason next to a Team the Project cannot move to. */
