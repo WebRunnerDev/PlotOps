@@ -50,8 +50,8 @@ export type ListOptions = {
     liveLoad: QueryLoadView<string>["kind"];
     /**
      * Whether the values are all here, still on their way or failed: until
-     * `ready`, no "Unknown" and no "nothing to choose". People and columns are
-     * not counted: their hooks report no load yet (TASK-322).
+     * `ready`, no "Unknown" and no "nothing to choose". Columns are not
+     * counted: their hook reports no load yet (TASK-322).
      */
     load: QueryLoadView<string>["kind"];
     /** Asks again for the values that failed. */
@@ -159,6 +159,7 @@ export function useListOptions(projectId: string): ListOptions {
         fields: fieldsApi.load,
         labels: labelsApi.load,
         tasks: toQueryLoad(tasksQuery),
+        ...peopleLoads,
         ...sprintResults.loads,
     }).kind;
     // Every query's own refetch: the hooks' objects change on each render.
@@ -168,27 +169,37 @@ export function useListOptions(projectId: string): ListOptions {
     const refetchFields = fieldsApi.refetch;
     const refetchLabels = labelsApi.refetch;
     const refetchSprints = sprintResults.refetchFailed;
+    const refetchMembers = membersQuery.refetch;
+    const refetchOwner = ownerQuery.refetch;
     const boardsFailed = boardsQuery.isError;
     const epicsFailed = epicsQuery.isError;
     const tasksFailed = tasksQuery.isError;
     const fieldsFailed = fieldsApi.load.isError;
     const labelsFailed = labelsApi.load.isError;
+    const membersFailed = membersQuery.isError;
+    const ownerFailed = ownerQuery.isError;
     const retry = useCallback(() => {
         if (boardsFailed) void refetchBoards();
         if (epicsFailed) void refetchEpics();
         if (tasksFailed) void refetchTasks();
         if (fieldsFailed) void refetchFields();
         if (labelsFailed) void refetchLabels();
+        if (membersFailed) void refetchMembers();
+        if (ownerFailed) void refetchOwner();
         refetchSprints();
     }, [
         boardsFailed,
         epicsFailed,
         fieldsFailed,
         labelsFailed,
+        membersFailed,
+        ownerFailed,
         refetchBoards,
         refetchEpics,
         refetchFields,
         refetchLabels,
+        refetchMembers,
+        refetchOwner,
         refetchSprints,
         refetchTasks,
         tasksFailed,

@@ -45,8 +45,9 @@ export function ValuePicker({
           )
         : options;
 
-    // Some values may already be here (Backlog, Priorities): the rest are
-    // still on their way or failed, and the editor says so above them.
+    // Some values may already be here (Backlog, Priorities, Me, Unassigned):
+    // the rest are still on their way or failed, and the editor says so
+    // above them.
     const status =
         load === "error" ? (
             <Alert variant="destructive">
