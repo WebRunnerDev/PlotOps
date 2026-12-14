@@ -1,5 +1,8 @@
 # Remote schema changes only via CI/CD
 
+> **Partly superseded (2026-12-14):** the frontend is no longer deployed by a Deploy Hook; CI
+> deploys the Worker `plotops-web` after `migrate`. See "Update 2026-12-14" below.
+
 Laptop `db push` and MCP `apply_migration` race with each other and with Cloudflare deploys. We apply PlotOps remote migrations only from GitHub Actions on every `main` push (after a PR Docker reset check named `supabase-migrate-check`). Cloudflare does not wait for GitHub checks, so production frontend deploys are triggered by a Deploy Hook only after `migrate` succeeds (automatic CF production deploys stay off). Emergency laptop push remains, but is not the happy path.
 
 Update 2026-12-14: the frontend moved from Cloudflare Pages to the Worker `plotops-web`, which CI
