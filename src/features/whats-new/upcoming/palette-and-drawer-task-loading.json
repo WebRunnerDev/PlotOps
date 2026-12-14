@@ -1,9 +1,0 @@
-{
-    "changes": [
-        {
-            "kind": "improved",
-            "en": "Project pages and the Task drawer load faster, and the command palette and Task pickers say when Tasks are still loading or failed to load, with Retry, instead of showing no matches.",
-            "ru": "Страницы проекта и карточка задачи загружаются быстрее, а палитра команд и выбор задачи сообщают, что задачи ещё загружаются или не загрузились, с кнопкой «Повторить», вместо «нет совпадений»."
-        }
-    ]
-}
