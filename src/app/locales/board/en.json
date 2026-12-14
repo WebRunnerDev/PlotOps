@@ -1656,6 +1656,7 @@
         "empty": {
             "title": "No Tasks match",
             "description": "Change or remove a condition, or reset the List.",
+            "doneColumns": "The ticked columns are Done columns, and the “Not Done” condition hides their Tasks.",
             "textTitle": "Nothing found for “{{text}}”",
             "textDescription": "Change the search text or the conditions, or clear the search."
         },

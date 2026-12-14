@@ -10,6 +10,7 @@ import boardRu from "@/app/locales/board/ru.json";
 import { describeListCondition } from "./describe-list-condition";
 
 const OPTIONS: ListOptions = {
+    boardColumns: [],
     customFields: [],
     live: undefined,
     liveLoad: "ready",

@@ -39,6 +39,11 @@ import {
 
 /** What the condition builder offers for each value field. */
 export type ListOptions = {
+    /**
+     * Every Board's columns, for the empty List to tell when the ticked
+     * columns are Done columns that «Not Done» hides; `[]` while they load.
+     */
+    boardColumns: ReadonlyArray<{ isDone: boolean; name: string }>;
     customFields: ProjectCustomField[];
     /**
      * What still exists, for conditions that name a deleted or archived thing
@@ -210,6 +215,9 @@ export function useListOptions(projectId: string): ListOptions {
             boards.map((board) => [board.id, board.name])
         );
         const columnOptions = new Map<string, ListValueOption>();
+        const boardColumns = boards.flatMap(
+            (board) => columnsByBoardId.get(board.id) ?? []
+        );
         for (const board of boards) {
             for (const column of columnsByBoardId.get(board.id) ?? []) {
                 const value = column.name.trim();
@@ -237,6 +245,7 @@ export function useListOptions(projectId: string): ListOptions {
         const peopleIds = new Set(people.map((person) => person.id));
 
         return {
+            boardColumns,
             customFields: fields.filter((field) => !field.systemKey),
             live:
                 referencesLoad === "ready"

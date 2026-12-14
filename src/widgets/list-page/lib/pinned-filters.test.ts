@@ -28,6 +28,7 @@ void i18n.init({ initAsync: false, lng: "en", resources });
 const t = i18n.getFixedT("en", "board");
 
 const OPTIONS: ListOptions = {
+    boardColumns: [],
     customFields: [],
     live: undefined,
     liveLoad: "ready",
