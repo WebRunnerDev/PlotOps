@@ -15,13 +15,13 @@ compatibility_date = "2025-10-11"
 # `routes` in this file `wrangler deploy` leaves dashboard domains alone, and
 # the CI token needs no zone permissions.
 #
-# workers.dev serves prod for the first check before the domain moves; it
-# skips the zone WAF, so a follow-up PR sets workers_dev = false once the
-# domain is on this Worker (docs/CLOUDFLARE.md, cutover step 3.6). The
+# workers.dev is off: the domain is on this Worker since 2026-12-14, and a
+# workers.dev host would serve prod outside the webrunner.dev zone, so the
+# zone's WAF rules would never see its requests. It must stay off here: the
 # dashboard toggle alone is undone by the next deploy. The Preview URLs
 # (`<alias>-plotops-web.<subdomain>.workers.dev`) serve PR previews, keep
 # working with workers.dev off, and sit behind Cloudflare Access.
-workers_dev = true
+workers_dev = false
 preview_urls = true
 
 [assets]
