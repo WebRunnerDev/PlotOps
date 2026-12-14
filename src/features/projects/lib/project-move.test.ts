@@ -2,14 +2,16 @@ import { describe, expect, it } from "vitest";
 
 import {
     leavingPeopleNames,
+    movedProjectSlug,
     projectMoveBlock,
-    projectMoveErrorBlock,
+    projectMoveRefusal,
     type ProjectMoveTarget,
 } from "./project-move";
 
 function target(partial: Partial<ProjectMoveTarget> = {}): ProjectMoveTarget {
     return {
         leavingUserIds: [],
+        newSlug: "web",
         projectCount: 3,
         takenRepositories: [],
         teamId: "team-b",
@@ -53,18 +55,26 @@ describe("projectMoveBlock", () => {
     });
 });
 
-describe("projectMoveErrorBlock", () => {
+describe("projectMoveRefusal", () => {
     it.each([
         { error: { hint: "team_projects_cap" }, expected: "teamFull" },
         {
             error: { hint: "project_move_repository_taken" },
             expected: "repositoryTaken",
         },
+        {
+            error: { code: "42501", hint: "project_move_source_owner" },
+            expected: "sourceOwnerLost",
+        },
+        {
+            error: { code: "42501", hint: "project_move_target_admin" },
+            expected: "targetAdminLost",
+        },
         { error: { code: "42501" }, expected: null },
         { error: new Error("network"), expected: null },
         { error: null, expected: null },
     ])("$error → $expected", ({ error, expected }) => {
-        expect(projectMoveErrorBlock(error)).toBe(expected);
+        expect(projectMoveRefusal(error)).toBe(expected);
     });
 });
 
@@ -91,5 +101,17 @@ describe("leavingPeopleNames", () => {
         expect(
             leavingPeopleNames(["u-nameless", "u-gone"], members, "Unknown")
         ).toEqual(["Unknown", "Unknown"]);
+    });
+});
+
+describe("movedProjectSlug", () => {
+    it("is the suffixed slug when the target Team already uses the Project's", () => {
+        expect(movedProjectSlug("web", target({ newSlug: "web-2" }))).toBe(
+            "web-2"
+        );
+    });
+
+    it("is null when the Project keeps its slug in the target Team", () => {
+        expect(movedProjectSlug("web", target({ newSlug: "web" }))).toBeNull();
     });
 });
