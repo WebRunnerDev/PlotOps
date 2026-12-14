@@ -1631,14 +1631,7 @@
         "addCondition": "Add condition",
         "pinned": {
             "label": "Quick filters",
-            "me": "Me",
-            "fields": {
-                "assignee": "Assignee",
-                "column": "Column",
-                "type": "Type",
-                "priority": "Priority",
-                "label": "Labels"
-            }
+            "me": "Me"
         },
         "editCondition": "Edit condition: {{name}}",
         "removeCondition": "Remove condition: {{name}}",

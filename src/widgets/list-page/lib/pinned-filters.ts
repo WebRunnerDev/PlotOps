@@ -20,7 +20,10 @@ import {
     type RemovedReference,
 } from "@/features/list";
 
-import { listValueLabel } from "./describe-list-condition";
+import {
+    listConditionFieldName,
+    listValueLabel,
+} from "./describe-list-condition";
 
 type PinnedField = Extract<
     ListField,
@@ -110,7 +113,8 @@ export function pinnedOptions(
 }
 
 /**
- * What a picker's trigger says: its field's name, the labels of the values
+ * What a picker's trigger says: its field's name as Add condition and the
+ * chips say it (one field, one name on screen), the labels of the values
  * it applies (from its choices, so the viewer reads as Me) and both as one
  * summary, as the field's chip would read.
  */
@@ -121,7 +125,7 @@ export function pinnedPickerText(
     options: ListOptions,
     t: TFunction<"board">
 ): { labels: string[]; name: string; summary: string } {
-    const name = t(`list.pinned.fields.${field}`);
+    const name = listConditionFieldName({ field, op: "is" }, options, t);
     const labels = applied.map((value) =>
         listValueLabel(field, value, choices, options.load, t)
     );

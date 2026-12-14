@@ -212,6 +212,19 @@ describe("pinnedPickerText", () => {
         ).toEqual(["…"]);
     });
 
+    it.each([
+        ["assignee", "Assignee"],
+        ["column", "Column"],
+        ["type", "Task type"],
+        ["priority", "Priority"],
+        ["label", "Label"],
+    ] as const)(
+        "names the %s picker %s, as Add condition and the chips name it",
+        (field, name) => {
+            expect(pinnedPickerText(field, [], [], OPTIONS, t).name).toBe(name);
+        }
+    );
+
     it("is named by its field alone while nothing is applied", () => {
         expect(pinnedPickerText("priority", [], [], OPTIONS, t).summary).toBe(
             "Priority"

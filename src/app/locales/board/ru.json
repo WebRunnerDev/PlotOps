@@ -1708,14 +1708,7 @@
         "addCondition": "Добавить условие",
         "pinned": {
             "label": "Быстрые фильтры",
-            "me": "Я",
-            "fields": {
-                "assignee": "Исполнитель",
-                "column": "Колонка",
-                "type": "Тип",
-                "priority": "Приоритет",
-                "label": "Метки"
-            }
+            "me": "Я"
         },
         "editCondition": "Изменить условие: {{name}}",
         "removeCondition": "Убрать условие: {{name}}",
