@@ -20,6 +20,7 @@ import {
     PINNED_FIELDS,
     pinnedConditionIndex,
     pinnedOptions,
+    pinnedPickerText,
 } from "@/widgets/list-page/lib/pinned-filters";
 
 import { ValuePicker } from "./list-value-picker";
@@ -92,7 +93,6 @@ function PinnedPicker({
     const { t } = useTranslation("board");
     const { headingReference, markRetryPressed, retryReference } =
         useRetryFocus(options.load);
-    const name = t(`list.pinned.fields.${field}`);
     const choices = pinnedOptions(
         field,
         options.values[field] ?? [],
@@ -103,21 +103,14 @@ function PinnedPicker({
     const gone = at === undefined ? [] : (removed[at]?.values ?? []);
     // A value that is gone is not applied: its struck chip shows it instead.
     const applied = selected.filter((value) => !gone.includes(value));
-    const labelOf = (value: string) =>
-        choices.find((choice) => choice.value === value)?.label ??
-        (field === "column"
-            ? value
-            : options.load === "ready"
-              ? t("list.unknown")
-              : "…");
-    const [only] = applied;
-    const summary =
-        applied.length === 0
-            ? name
-            : t("list.chips.values", {
-                  field: name,
-                  values: applied.map((value) => labelOf(value)).join(", "),
-              });
+    const { labels, name, summary } = pinnedPickerText(
+        field,
+        applied,
+        choices,
+        options,
+        t
+    );
+    const [only] = labels;
 
     return (
         <Popover>
@@ -131,9 +124,9 @@ function PinnedPicker({
             >
                 {ICONS[field]}
                 <span className="shrink-0">{name}</span>
-                {applied.length === 1 && only !== undefined ? (
+                {labels.length === 1 && only !== undefined ? (
                     <span className="max-w-40 truncate text-muted-foreground">
-                        {labelOf(only)}
+                        {only}
                     </span>
                 ) : undefined}
                 {applied.length > 1 ? (

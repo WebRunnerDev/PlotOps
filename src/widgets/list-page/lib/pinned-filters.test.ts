@@ -1,7 +1,12 @@
+import { createInstance } from "i18next";
 import { describe, expect, it } from "vitest";
 
-import type { ListValueOption } from "@/widgets/list-page/model/use-list-options";
+import type {
+    ListOptions,
+    ListValueOption,
+} from "@/widgets/list-page/model/use-list-options";
 
+import { resources } from "@/app/locales/resources";
 import {
     DEFAULT_LIST_QUERY,
     type ListCondition,
@@ -13,9 +18,23 @@ import {
     pinnedChipIndexes,
     pinnedConditionIndex,
     pinnedOptions,
+    pinnedPickerText,
 } from "./pinned-filters";
 
 const NOT_DONE: ListCondition = { field: "done", op: "isNot" };
+
+const i18n = createInstance();
+void i18n.init({ initAsync: false, lng: "en", resources });
+const t = i18n.getFixedT("en", "board");
+
+const OPTIONS: ListOptions = {
+    customFields: [],
+    live: undefined,
+    liveLoad: "ready",
+    load: "ready",
+    retry: () => {},
+    values: {},
+};
 
 describe("pickPinnedValues", () => {
     it("writes the URL Add condition writes for the same `is` condition, as a new history entry", () => {
@@ -154,5 +173,48 @@ describe("pinnedOptions", () => {
         expect(
             pinnedOptions("priority", priorities, { id: "u-olga", label: "Me" })
         ).toEqual(priorities);
+    });
+});
+
+describe("pinnedPickerText", () => {
+    const choices: ListValueOption[] = [
+        { label: "Me", value: "u-olga" },
+        { label: "Anna Author", value: "u-anna" },
+    ];
+
+    it("names the values it applies by their choices, the viewer as Me", () => {
+        expect(
+            pinnedPickerText(
+                "assignee",
+                ["u-olga", "u-anna"],
+                choices,
+                OPTIONS,
+                t
+            ).summary
+        ).toBe("Assignee: Me, Anna Author");
+    });
+
+    it("names a value no choice has as Unknown once the values are loaded", () => {
+        expect(
+            pinnedPickerText("assignee", ["u-gone"], choices, OPTIONS, t).labels
+        ).toEqual(["Unknown"]);
+    });
+
+    it("shows an ellipsis, not Unknown, for a value while the values load", () => {
+        expect(
+            pinnedPickerText(
+                "assignee",
+                ["u-gone"],
+                choices,
+                { ...OPTIONS, load: "loading" },
+                t
+            ).labels
+        ).toEqual(["…"]);
+    });
+
+    it("is named by its field alone while nothing is applied", () => {
+        expect(pinnedPickerText("priority", [], [], OPTIONS, t).summary).toBe(
+            "Priority"
+        );
     });
 });

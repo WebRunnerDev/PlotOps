@@ -7,13 +7,20 @@
  * not shown beside its picker; every other condition on the field (`is not`,
  * empty, a second `is`) stays a chip.
  */
-import type { ListValueOption } from "@/widgets/list-page/model/use-list-options";
+import type { TFunction } from "i18next";
+
+import type {
+    ListOptions,
+    ListValueOption,
+} from "@/widgets/list-page/model/use-list-options";
 
 import {
     type ListCondition,
     type ListField,
     type RemovedReference,
 } from "@/features/list";
+
+import { listValueLabel } from "./describe-list-condition";
 
 type PinnedField = Extract<
     ListField,
@@ -100,4 +107,33 @@ export function pinnedOptions(
         { label: me.label, value: me.id },
         ...options.filter((option) => option.value !== me.id),
     ];
+}
+
+/**
+ * What a picker's trigger says: its field's name, the labels of the values
+ * it applies (from its choices, so the viewer reads as Me) and both as one
+ * summary, as the field's chip would read.
+ */
+export function pinnedPickerText(
+    field: PinnedField,
+    applied: readonly string[],
+    choices: readonly ListValueOption[],
+    options: ListOptions,
+    t: TFunction<"board">
+): { labels: string[]; name: string; summary: string } {
+    const name = t(`list.pinned.fields.${field}`);
+    const labels = applied.map((value) =>
+        listValueLabel(field, value, choices, options.load, t)
+    );
+    return {
+        labels,
+        name,
+        summary:
+            labels.length === 0
+                ? name
+                : t("list.chips.values", {
+                      field: name,
+                      values: labels.join(", "),
+                  }),
+    };
 }
