@@ -588,7 +588,7 @@
         },
         "move": {
             "title": "Move to another Team",
-            "description": "Boards, Tasks, Sprints, Labels, Custom fields, Repositories and Git links move with the Project. Task keys stay the same.",
+            "description": "Boards, Tasks, Sprints, Labels, Custom fields, Saved filters, Repositories and Git links move with the Project. Task keys stay the same.",
             "loading": "Loading your Teams",
             "loadFailed": "Could not load your Teams.",
             "membersLoadFailed": "Could not load the Members of this Team.",
@@ -600,7 +600,7 @@
             "blockTeamFull": "“{{team}}” already holds the most Projects a Team can ({{cap}}). Delete or move one of its Projects first.",
             "blockRepositoryTaken_one": "“{{team}}” already links {{repositories}} to another Project. Unlink it there first.",
             "blockRepositoryTaken_other": "“{{team}}” already links {{count}} of this Project's repositories to other Projects: {{repositories}}. Unlink them there first.",
-            "move": "Move project",
+            "move": "Move Project",
             "confirmTitle": "Move “{{project}}” to “{{team}}”?",
             "confirmEveryoneStays": "Everyone in this Team is also in “{{team}}”. After the move the Project shows up in “{{team}}” only.",
             "confirmPeopleLeave_one": "{{names}} is not in “{{team}}” and loses access to the Project. Their Watches and personal Saved filters in this Project are deleted. Tasks they are Assignee or Author of keep them.",
