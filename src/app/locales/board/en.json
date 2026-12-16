@@ -225,6 +225,7 @@
             "link": "Link existing"
         },
         "addPlaceholder": "Subtask title…",
+        "typeLabel": "Subtask type",
         "linkPlaceholder": "Search Tasks…",
         "linkNoResults": "No matching Tasks.",
         "linked": "Linked {{key}} as Subtask",
