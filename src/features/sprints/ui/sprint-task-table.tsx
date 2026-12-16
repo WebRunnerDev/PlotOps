@@ -524,12 +524,18 @@ export function SprintTaskTable({
                                 {headerGroup.headers.map((header) => (
                                     <TableHead
                                         key={header.id}
-                                        style={{
-                                            width:
-                                                header.column.getSize() === 150
-                                                    ? undefined
-                                                    : header.column.getSize(),
-                                        }}
+                                        // minWidth too: the Title cell is
+                                        // w-full, which would squeeze the
+                                        // sized columns to their content.
+                                        style={
+                                            header.column.getSize() === 150
+                                                ? undefined
+                                                : {
+                                                      minWidth:
+                                                          header.column.getSize(),
+                                                      width: header.column.getSize(),
+                                                  }
+                                        }
                                     >
                                         {header.isPlaceholder
                                             ? null
