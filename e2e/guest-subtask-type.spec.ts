@@ -36,4 +36,28 @@ test.describe("Subtask type in the Task drawer (BUG-340)", () => {
             page.getByRole("dialog").getByRole("combobox", { name: "Type" })
         ).toContainText("Bug");
     });
+
+    test("an empty Subtask form closes on a click away after a type is picked", async ({
+        page,
+    }) => {
+        await enterGuestDemo(page);
+        await boardCard(page, GUEST_SEEDED_TASK_KEY).click();
+        const drawer = page.getByRole("dialog");
+        const subtasks = drawer.locator("section", {
+            has: page.getByRole("heading", { exact: true, name: "Subtasks" }),
+        });
+
+        await subtasks
+            .getByRole("button", { exact: true, name: "Add" })
+            .click();
+        await subtasks.getByRole("combobox", { name: "Subtask type" }).click();
+        await page.getByRole("option", { name: "Bug" }).click();
+        const title = subtasks.getByRole("textbox", { name: "Subtask title…" });
+        await expect(title).toBeFocused();
+
+        await subtasks
+            .getByRole("heading", { exact: true, name: "Subtasks" })
+            .click();
+        await expect(title).toHaveCount(0);
+    });
 });

@@ -80,12 +80,17 @@ export function TaskSubtasksSection({
     const [addMode, setAddMode] = useState<AddMode>("create");
     const [setParentOpen, setSetParentOpen] = useState(false);
     const [title, setTitle] = useState("");
-    // Unset until picked: the new Subtask takes its Board's default type.
-    const [pickedType, setPickedType] = useState<TaskType | undefined>();
+    const [subtaskType, setSubtaskType] = useState<TaskType>("task");
     const [isSubmitting, setIsSubmitting] = useState(false);
     const addFormReference = useRef<HTMLDivElement>(null);
     const inputReference = useRef<HTMLInputElement>(null);
+    // Set only while the title input has focus, so the blur it guards is the
+    // very next one: armed with no focus, it would swallow a later blur.
     const skipBlurClose = useRef(false);
+    const skipNextTitleBlur = () => {
+        skipBlurClose.current =
+            document.activeElement === inputReference.current;
+    };
 
     const isSubtask = task.parentId != undefined;
     const parentTask = isSubtask
@@ -119,15 +124,12 @@ export function TaskSubtasksSection({
     );
 
     const formOpen = addOpen || setParentOpen;
-    const subtaskType =
-        pickedType ??
-        boards.find((board) => board.id === task.boardId)?.defaultTaskType ??
-        "task";
 
     const cancelAdd = () => {
         setAddOpen(false);
         setTitle("");
-        setPickedType(undefined);
+        setSubtaskType("task");
+        skipBlurClose.current = false;
     };
 
     const cancelSetParent = () => {
@@ -276,7 +278,6 @@ export function TaskSubtasksSection({
                     <Select
                         onValueChange={(value) => {
                             if (value === "create" || value === "link") {
-                                skipBlurClose.current = true;
                                 setAddMode(value);
                                 if (value === "create") {
                                     queueMicrotask(() => {
@@ -290,9 +291,7 @@ export function TaskSubtasksSection({
                         <SelectTrigger
                             aria-label={t("subtasks.addModeLabel")}
                             className="h-8 w-full font-mono text-code"
-                            onPointerDown={() => {
-                                skipBlurClose.current = true;
-                            }}
+                            onPointerDown={skipNextTitleBlur}
                         >
                             <span>
                                 {addMode === "create"
@@ -318,7 +317,7 @@ export function TaskSubtasksSection({
                                         (item) => item === value
                                     );
                                     if (type) {
-                                        setPickedType(type);
+                                        setSubtaskType(type);
                                         queueMicrotask(() => {
                                             inputReference.current?.focus();
                                         });
@@ -329,9 +328,7 @@ export function TaskSubtasksSection({
                                 <SelectTrigger
                                     aria-label={t("subtasks.typeLabel")}
                                     className="h-8 w-auto shrink-0 font-mono text-code"
-                                    onPointerDown={() => {
-                                        skipBlurClose.current = true;
-                                    }}
+                                    onPointerDown={skipNextTitleBlur}
                                 >
                                     <span className="inline-flex items-center gap-1.5">
                                         <TaskTypeIcon type={subtaskType} />
