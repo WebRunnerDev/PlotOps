@@ -60,4 +60,34 @@ test.describe("Subtask type in the Task drawer (BUG-340)", () => {
             .click();
         await expect(title).toHaveCount(0);
     });
+
+    test("the type picker starts at the Board's default Task type", async ({
+        page,
+    }) => {
+        await enterGuestDemo(page);
+        const boardUrl = page.url();
+        await page.getByRole("link", { exact: true, name: "Settings" }).click();
+        await page.getByRole("button", { name: /^Board\s*Task/ }).click();
+        await page.getByRole("combobox", { name: "Default task type" }).click();
+        await page.getByRole("option", { name: "Bug" }).click();
+        await page
+            .getByRole("button", { exact: true, name: "Save" })
+            .last()
+            .click();
+        await expect(
+            page.getByRole("button", { name: /^Board\s*Bug/ })
+        ).toBeVisible();
+
+        await page.goto(boardUrl);
+        await boardCard(page, GUEST_SEEDED_TASK_KEY).click();
+        const subtasks = page.getByRole("dialog").locator("section", {
+            has: page.getByRole("heading", { exact: true, name: "Subtasks" }),
+        });
+        await subtasks
+            .getByRole("button", { exact: true, name: "Add" })
+            .click();
+        await expect(
+            subtasks.getByRole("combobox", { name: "Subtask type" })
+        ).toContainText("Bug");
+    });
 });

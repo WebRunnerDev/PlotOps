@@ -80,7 +80,9 @@ export function TaskSubtasksSection({
     const [addMode, setAddMode] = useState<AddMode>("create");
     const [setParentOpen, setSetParentOpen] = useState(false);
     const [title, setTitle] = useState("");
-    const [subtaskType, setSubtaskType] = useState<TaskType>("task");
+    // Unset until picked: a new Subtask lands on its Parent's Board and takes
+    // that Board's default Task type, as "+ New Task" does.
+    const [pickedType, setPickedType] = useState<TaskType | undefined>();
     const [isSubmitting, setIsSubmitting] = useState(false);
     const addFormReference = useRef<HTMLDivElement>(null);
     const inputReference = useRef<HTMLInputElement>(null);
@@ -124,11 +126,15 @@ export function TaskSubtasksSection({
     );
 
     const formOpen = addOpen || setParentOpen;
+    const subtaskType =
+        pickedType ??
+        boards.find((board) => board.id === task.boardId)?.defaultTaskType ??
+        "task";
 
     const cancelAdd = () => {
         setAddOpen(false);
         setTitle("");
-        setSubtaskType("task");
+        setPickedType(undefined);
         skipBlurClose.current = false;
     };
 
@@ -317,7 +323,7 @@ export function TaskSubtasksSection({
                                         (item) => item === value
                                     );
                                     if (type) {
-                                        setSubtaskType(type);
+                                        setPickedType(type);
                                         queueMicrotask(() => {
                                             inputReference.current?.focus();
                                         });

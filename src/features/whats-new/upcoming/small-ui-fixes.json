@@ -2,8 +2,8 @@
     "changes": [
         {
             "kind": "fixed",
-            "en": "When you add a Subtask in the Task drawer, you can now pick its Task type (Story, Task or Bug) right away.",
-            "ru": "Добавляя подзадачу в карточке задачи, можно сразу выбрать её тип: «История», «Задача» или «Баг»."
+            "en": "When you add a Subtask in the Task drawer, you can pick its Task type right away; it starts at the Board's default Task type.",
+            "ru": "Добавляя подзадачу в карточке задачи, можно сразу выбрать её тип, а по умолчанию стоит «Тип задачи по умолчанию» доски."
         },
         {
             "kind": "fixed",
