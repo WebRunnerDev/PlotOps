@@ -53,6 +53,8 @@
     /* Lines & focus */
     --border: color-mix(in oklab, #0284c7 22%, #f1f5f9);
     --input: #e2e8f0;
+    /* Unticked Checkbox edge: at least 3:1 on every surface (WCAG 1.4.11) */
+    --control-border: #64748b;
     --ring: #0ea5e9;
 
     /* Charts */
@@ -133,6 +135,7 @@
     --warning-foreground: #08090e;
     --border: #1e2535;
     --input: #1e2535;
+    --control-border: #687080;
     --ring: #3ecfff;
     --chart-1: #3ecfff;
     --chart-2: #2bb8e8;
@@ -206,6 +209,7 @@
     --color-warning-foreground: var(--warning-foreground);
     --color-border: var(--border);
     --color-input: var(--input);
+    --color-control-border: var(--control-border);
     --color-ring: var(--ring);
     --color-grid: var(--grid);
     --color-chart-1: var(--chart-1);
