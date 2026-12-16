@@ -3,7 +3,7 @@ import { useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 
-import type { Task } from "@/entities/task";
+import type { Task, TaskType } from "@/entities/task";
 import type { BoardColumn } from "@/features/boards";
 
 import { columnDisplayName } from "@/entities/board-column";
@@ -16,11 +16,15 @@ import {
     collectSubtaskLinkCandidates,
 } from "@/features/tasks/lib/collect-parent-task-candidates";
 import { PARENT_LINK_ERROR } from "@/features/tasks/lib/task-structure";
-import { TASK_TITLE_MAX_LENGTH } from "@/features/tasks/model/constants";
+import {
+    TASK_TITLE_MAX_LENGTH,
+    WORK_ITEM_TASK_TYPES,
+} from "@/features/tasks/model/constants";
 import { useBoardTasks } from "@/features/tasks/model/use-board-tasks";
 import { useProjectTasks } from "@/features/tasks/model/use-project-tasks";
 import { TaskCandidatesLoad } from "@/features/tasks/ui/task-candidates-load";
 import { TaskSearchPicker } from "@/features/tasks/ui/task-search-picker";
+import { TaskTypeIcon } from "@/features/tasks/ui/task-type-icon";
 import { toQueryLoad } from "@/shared/lib/query-load-view";
 import { Avatar, AvatarFallback, AvatarImage } from "@/shared/shadcn/ui/avatar";
 import { Button } from "@/shared/shadcn/ui/button";
@@ -76,10 +80,19 @@ export function TaskSubtasksSection({
     const [addMode, setAddMode] = useState<AddMode>("create");
     const [setParentOpen, setSetParentOpen] = useState(false);
     const [title, setTitle] = useState("");
+    // Unset until picked: a new Subtask lands on its Parent's Board and takes
+    // that Board's default Task type, as "+ New Task" does.
+    const [pickedType, setPickedType] = useState<TaskType | undefined>();
     const [isSubmitting, setIsSubmitting] = useState(false);
     const addFormReference = useRef<HTMLDivElement>(null);
     const inputReference = useRef<HTMLInputElement>(null);
+    // Set only while the title input has focus, so the blur it guards is the
+    // very next one: armed with no focus, it would swallow a later blur.
     const skipBlurClose = useRef(false);
+    const skipNextTitleBlur = () => {
+        skipBlurClose.current =
+            document.activeElement === inputReference.current;
+    };
 
     const isSubtask = task.parentId != undefined;
     const parentTask = isSubtask
@@ -113,10 +126,16 @@ export function TaskSubtasksSection({
     );
 
     const formOpen = addOpen || setParentOpen;
+    const subtaskType =
+        pickedType ??
+        boards.find((board) => board.id === task.boardId)?.defaultTaskType ??
+        "task";
 
     const cancelAdd = () => {
         setAddOpen(false);
         setTitle("");
+        setPickedType(undefined);
+        skipBlurClose.current = false;
     };
 
     const cancelSetParent = () => {
@@ -133,7 +152,9 @@ export function TaskSubtasksSection({
 
         setIsSubmitting(true);
         try {
-            const created = await createSubtask(task.id, trimmed);
+            const created = await createSubtask(task.id, trimmed, {
+                taskType: subtaskType,
+            });
             toast.success(t("subtasks.created", { key: created.key }));
             cancelAdd();
         } catch (error) {
@@ -263,7 +284,6 @@ export function TaskSubtasksSection({
                     <Select
                         onValueChange={(value) => {
                             if (value === "create" || value === "link") {
-                                skipBlurClose.current = true;
                                 setAddMode(value);
                                 if (value === "create") {
                                     queueMicrotask(() => {
@@ -277,9 +297,7 @@ export function TaskSubtasksSection({
                         <SelectTrigger
                             aria-label={t("subtasks.addModeLabel")}
                             className="h-8 w-full font-mono text-code"
-                            onPointerDown={() => {
-                                skipBlurClose.current = true;
-                            }}
+                            onPointerDown={skipNextTitleBlur}
                         >
                             <span>
                                 {addMode === "create"
@@ -297,47 +315,83 @@ export function TaskSubtasksSection({
                         </SelectContent>
                     </Select>
                     {addMode === "create" ? (
-                        <Input
-                            aria-label={t("subtasks.addPlaceholder")}
-                            className="h-8 bg-background font-mono text-code"
-                            disabled={isSubmitting}
-                            maxLength={TASK_TITLE_MAX_LENGTH}
-                            onBlur={(event) => {
-                                if (skipBlurClose.current) {
-                                    skipBlurClose.current = false;
-                                    return;
-                                }
-                                if (
-                                    isAddFormInteractionTarget(
-                                        event.relatedTarget,
-                                        addFormReference.current
-                                    )
-                                ) {
-                                    return;
-                                }
-                                if (!title.trim()) {
-                                    cancelAdd();
-                                }
-                            }}
-                            onChange={(event) => {
-                                setTitle(event.target.value);
-                            }}
-                            onKeyDown={(event) => {
-                                if (event.key === "Enter") {
-                                    event.preventDefault();
-                                    skipBlurClose.current = true;
-                                    void submit();
-                                }
-                                if (event.key === "Escape") {
-                                    event.preventDefault();
-                                    skipBlurClose.current = true;
-                                    cancelAdd();
-                                }
-                            }}
-                            placeholder={t("subtasks.addPlaceholder")}
-                            ref={inputReference}
-                            value={title}
-                        />
+                        <div className="flex min-w-0 gap-2">
+                            <Select
+                                disabled={isSubmitting}
+                                onValueChange={(value) => {
+                                    const type = WORK_ITEM_TASK_TYPES.find(
+                                        (item) => item === value
+                                    );
+                                    if (type) {
+                                        setPickedType(type);
+                                        queueMicrotask(() => {
+                                            inputReference.current?.focus();
+                                        });
+                                    }
+                                }}
+                                value={subtaskType}
+                            >
+                                <SelectTrigger
+                                    aria-label={t("subtasks.typeLabel")}
+                                    className="h-8 w-auto shrink-0 font-mono text-code"
+                                    onPointerDown={skipNextTitleBlur}
+                                >
+                                    <span className="inline-flex items-center gap-1.5">
+                                        <TaskTypeIcon type={subtaskType} />
+                                        {t(`taskType.${subtaskType}`)}
+                                    </span>
+                                </SelectTrigger>
+                                <SelectContent alignItemWithTrigger={false}>
+                                    {WORK_ITEM_TASK_TYPES.map((type) => (
+                                        <SelectItem key={type} value={type}>
+                                            <TaskTypeIcon type={type} />
+                                            {t(`taskType.${type}`)}
+                                        </SelectItem>
+                                    ))}
+                                </SelectContent>
+                            </Select>
+                            <Input
+                                aria-label={t("subtasks.addPlaceholder")}
+                                className="h-8 min-w-0 flex-1 bg-background font-mono text-code"
+                                disabled={isSubmitting}
+                                maxLength={TASK_TITLE_MAX_LENGTH}
+                                onBlur={(event) => {
+                                    if (skipBlurClose.current) {
+                                        skipBlurClose.current = false;
+                                        return;
+                                    }
+                                    if (
+                                        isAddFormInteractionTarget(
+                                            event.relatedTarget,
+                                            addFormReference.current
+                                        )
+                                    ) {
+                                        return;
+                                    }
+                                    if (!title.trim()) {
+                                        cancelAdd();
+                                    }
+                                }}
+                                onChange={(event) => {
+                                    setTitle(event.target.value);
+                                }}
+                                onKeyDown={(event) => {
+                                    if (event.key === "Enter") {
+                                        event.preventDefault();
+                                        skipBlurClose.current = true;
+                                        void submit();
+                                    }
+                                    if (event.key === "Escape") {
+                                        event.preventDefault();
+                                        skipBlurClose.current = true;
+                                        cancelAdd();
+                                    }
+                                }}
+                                placeholder={t("subtasks.addPlaceholder")}
+                                ref={inputReference}
+                                value={title}
+                            />
+                        </div>
                     ) : (
                         <TaskCandidatesLoad
                             load={projectTasksLoad}

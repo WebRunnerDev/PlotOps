@@ -225,6 +225,7 @@
             "link": "Link existing"
         },
         "addPlaceholder": "Subtask title…",
+        "typeLabel": "Subtask type",
         "linkPlaceholder": "Search Tasks…",
         "linkNoResults": "No matching Tasks.",
         "linked": "Linked {{key}} as Subtask",
@@ -713,7 +714,7 @@
         "isDevelopment": "Development board",
         "isDevelopmentHint": "Enables Base branch and Allowed head patterns for Git PR flow. Turn off for non-dev boards.",
         "defaultTaskType": "Default task type",
-        "defaultTaskTypeHint": "Used when creating tasks from the board (+ New Task). You can still change the type on the task afterward.",
+        "defaultTaskTypeHint": "Used when creating tasks from the board (+ New Task) and Subtasks of its tasks. You can still change the type on the task afterward.",
         "autoAssignToMe": "Auto-assign tasks to me",
         "autoAssignToMeHint": "New tasks on this board are assigned to you. Shown only when you are the only person on the Team.",
         "allowedPatterns": "Allowed head patterns (one per line)",
