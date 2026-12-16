@@ -1,0 +1,19 @@
+{
+    "changes": [
+        {
+            "kind": "fixed",
+            "en": "A new Subtask gets its Task type (Story, Task or Bug) right in the Task drawer, so it no longer has to be reopened to change it.",
+            "ru": "Новой подзадаче можно сразу выбрать тип («История», «Задача» или «Баг») в карточке задачи, не открывая её потом заново."
+        },
+        {
+            "kind": "fixed",
+            "en": "A long Task title in the Backlog is cut short instead of making the Sprint table scroll sideways.",
+            "ru": "Длинное название задачи в «Бэклог» обрезается, а не заставляет таблицу спринта прокручиваться вбок."
+        },
+        {
+            "kind": "fixed",
+            "en": "An unticked checkbox has a clearly visible border in both the dark and the light theme.",
+            "ru": "Рамка неотмеченной галочки хорошо видна и в тёмной, и в светлой теме."
+        }
+    ]
+}
