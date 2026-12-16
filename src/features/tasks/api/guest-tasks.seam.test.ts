@@ -492,6 +492,29 @@ describe("guest tasks provider happy path", () => {
         expect(created.assignee?.id).toBe(GUEST_SEED_ACTOR_ID);
     });
 
+    it("createSubtaskRecord without a type takes the Parent Task's Board default type", async () => {
+        const { getGuestSandbox, startGuestSession, updateGuestSandbox } =
+            await import("@/features/guest-mode");
+
+        startGuestSession();
+        const parent = getGuestSandbox()!.tasks.find((task) => !task.parentId)!;
+        updateGuestSandbox((current) => {
+            const board = current.boards.find(
+                (item) => item.id === parent.boardId
+            );
+            if (board) {
+                board.defaultTaskType = "bug";
+            }
+        });
+
+        const provider = resolveTasksProvider(true);
+        const created = await provider.createSubtaskRecord(
+            parent.id,
+            "Subtask without a type"
+        );
+        expect(created.type).toBe("bug");
+    });
+
     it("restoreTaskRecord joins a Subtask to the Parent Task's live Sprint", async () => {
         const { getGuestSandbox, startGuestSession } =
             await import("@/features/guest-mode");

@@ -733,7 +733,8 @@ export const guestTasksProvider: TasksProvider = {
             }
 
             const status = firstColumnId(board);
-            const resolvedType = taskType ?? "task";
+            const resolvedType =
+                taskType ?? board.defaultTaskType ?? ("task" as const);
             const columnTasks = sandbox.tasks.filter(
                 (task) =>
                     task.boardId === parent.boardId &&
