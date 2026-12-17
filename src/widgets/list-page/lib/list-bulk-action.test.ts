@@ -1,0 +1,389 @@
+import { describe, expect, it } from "vitest";
+
+import type { ListTask } from "@/features/list";
+
+import {
+    type ListBulkAction,
+    type ListBulkChange,
+    type ListBulkContext,
+    type ListBulkStep,
+    planListBulkAction,
+    runListBulkAction,
+} from "@/widgets/list-page/lib/list-bulk-action";
+
+const MAIN = "b-main";
+const SECOND = "b-second";
+
+const CONTEXT: ListBulkContext = {
+    columnsByBoardId: new Map([
+        [
+            MAIN,
+            [
+                { id: "todo", name: "To Do" },
+                { id: "done", name: "Done" },
+            ],
+        ],
+        [
+            SECOND,
+            [
+                { id: "todo", name: "To Do" },
+                { id: "shipped", name: " done " },
+                { id: "qa", name: "QA" },
+            ],
+        ],
+    ]),
+    sprintBoardIds: new Map([
+        ["s-main", MAIN],
+        ["s-second", SECOND],
+    ]),
+};
+
+function describeStep(step: ListBulkStep | undefined) {
+    if (!step) return "none";
+    if (step.kind === "change") return step.change;
+    if (step.kind === "skip") return `skip: ${step.reason}`;
+    return "unchanged";
+}
+
+/** What the plan does with the only Task: its change, or why not. */
+function planOne(action: ListBulkAction, fields: Partial<ListTask> = {}) {
+    const [step] = planListBulkAction(action, [task(fields)], CONTEXT);
+    return describeStep(step);
+}
+
+function task(fields: Partial<ListTask> = {}): ListTask {
+    return {
+        boardId: MAIN,
+        boardName: "Main",
+        createdAt: "2026-12-01T10:00:00.000Z",
+        hasOpenBlocker: false,
+        hasPr: false,
+        id: "t-1",
+        isDone: false,
+        key: "TASK-1",
+        labelIds: [],
+        priority: "medium",
+        prMerged: false,
+        status: "todo",
+        title: "One",
+        type: "task",
+        updatedAt: "2026-12-01T10:00:00.000Z",
+        ...fields,
+    };
+}
+
+const ARCHIVED = { archivedAt: "2026-12-02T10:00:00.000Z" };
+const EPIC = { type: "epic" as const };
+
+describe("planListBulkAction", () => {
+    it.each<[string, ListBulkAction, Partial<ListTask>, unknown]>([
+        [
+            "sets the Assignee",
+            { assigneeId: "u-2", kind: "assignee" },
+            { assignee: { id: "u-1", name: "One" } },
+            { assigneeId: "u-2", kind: "assignee" },
+        ],
+        [
+            "clears the Assignee",
+            { assigneeId: null, kind: "assignee" },
+            { assignee: { id: "u-1", name: "One" } },
+            { assigneeId: null, kind: "assignee" },
+        ],
+        [
+            "leaves the same Assignee",
+            { assigneeId: "u-1", kind: "assignee" },
+            { assignee: { id: "u-1", name: "One" } },
+            "unchanged",
+        ],
+        [
+            "leaves an unassigned Task unassigned",
+            { assigneeId: null, kind: "assignee" },
+            {},
+            "unchanged",
+        ],
+        [
+            "sets the Priority",
+            { kind: "priority", priority: "urgent" },
+            {},
+            { kind: "priority", priority: "urgent" },
+        ],
+        [
+            "leaves the same Priority",
+            { kind: "priority", priority: "medium" },
+            {},
+            "unchanged",
+        ],
+        [
+            "adds a Label to the Task's own",
+            { kind: "addLabel", labelId: "l-2" },
+            { labelIds: ["l-1"] },
+            { kind: "labels", labelIds: ["l-1", "l-2"] },
+        ],
+        [
+            "leaves a Label the Task already has",
+            { kind: "addLabel", labelId: "l-1" },
+            { labelIds: ["l-1"] },
+            "unchanged",
+        ],
+        [
+            "removes a Label and keeps the others",
+            { kind: "removeLabel", labelId: "l-1" },
+            { labelIds: ["l-1", "l-2"] },
+            { kind: "labels", labelIds: ["l-2"] },
+        ],
+        [
+            "leaves a Task without the removed Label",
+            { kind: "removeLabel", labelId: "l-1" },
+            { labelIds: ["l-2"] },
+            "unchanged",
+        ],
+        [
+            "moves to the column of that name on the Task's Board",
+            { columnName: "Done", kind: "column" },
+            {},
+            { kind: "status", status: "done" },
+        ],
+        [
+            "matches the column name by trimmed, any-case text",
+            { columnName: "Done", kind: "column" },
+            { boardId: SECOND },
+            { kind: "status", status: "shipped" },
+        ],
+        [
+            "skips a Task whose Board has no column of that name",
+            { columnName: "QA", kind: "column" },
+            {},
+            "skip: noColumn",
+        ],
+        [
+            "leaves a Task already in that column",
+            { columnName: "to do", kind: "column" },
+            {},
+            "unchanged",
+        ],
+        [
+            "puts the Task in a Sprint of its own Board",
+            { kind: "sprint", sprintId: "s-main" },
+            {},
+            { kind: "sprint", sprintId: "s-main" },
+        ],
+        [
+            "moves the Task to the Backlog",
+            { kind: "sprint", sprintId: null },
+            { sprintId: "s-main" },
+            { kind: "sprint", sprintId: null },
+        ],
+        [
+            "skips a Task on another Board than the Sprint",
+            { kind: "sprint", sprintId: "s-second" },
+            {},
+            "skip: sprintOtherBoard",
+        ],
+        [
+            "skips an Epic for a Sprint",
+            { kind: "sprint", sprintId: "s-main" },
+            EPIC,
+            "skip: epicNoSprint",
+        ],
+        [
+            "leaves a Task already in that Sprint",
+            { kind: "sprint", sprintId: "s-main" },
+            { sprintId: "s-main" },
+            "unchanged",
+        ],
+        [
+            "leaves an Epic in no Sprint when the target is the Backlog",
+            { kind: "sprint", sprintId: null },
+            EPIC,
+            "unchanged",
+        ],
+        [
+            "sets the Estimate",
+            { estimate: 5, kind: "estimate" },
+            { estimate: 3 },
+            { estimate: 5, kind: "estimate" },
+        ],
+        [
+            "clears the Estimate",
+            { estimate: null, kind: "estimate" },
+            { estimate: 3 },
+            { estimate: null, kind: "estimate" },
+        ],
+        [
+            "leaves the same Estimate",
+            { estimate: 3, kind: "estimate" },
+            { estimate: 3 },
+            "unchanged",
+        ],
+        [
+            "skips an Epic for an Estimate",
+            { estimate: 5, kind: "estimate" },
+            EPIC,
+            "skip: epicNoEstimate",
+        ],
+        ["archives the Task", { kind: "archive" }, {}, { kind: "archive" }],
+        [
+            "leaves an archived Task archived",
+            { kind: "archive" },
+            ARCHIVED,
+            "unchanged",
+        ],
+        [
+            "skips an archived Task for an edit",
+            { kind: "priority", priority: "urgent" },
+            ARCHIVED,
+            "skip: archived",
+        ],
+    ])("%s", (_title, action, fields, expected) => {
+        expect(planOne(action, fields)).toEqual(expected);
+    });
+
+    it("plans each selected Task in the order given", () => {
+        const steps = planListBulkAction(
+            { columnName: "QA", kind: "column" },
+            [
+                task({ boardId: SECOND, id: "a" }),
+                task({ id: "b" }),
+                task({ boardId: SECOND, id: "c", status: "qa" }),
+            ],
+            CONTEXT
+        );
+        expect(steps.map((step) => [step.task.id, describeStep(step)])).toEqual(
+            [
+                ["a", { kind: "status", status: "qa" }],
+                ["b", "skip: noColumn"],
+                ["c", "unchanged"],
+            ]
+        );
+    });
+});
+
+const PRIORITY: ListBulkChange = { kind: "priority", priority: "high" };
+
+function changeStep(fields: Partial<ListTask>): ListBulkStep {
+    return { change: PRIORITY, kind: "change", task: task(fields) };
+}
+
+/** Each Task's outcome: "changed", "unchanged" or "skip: <reason>". */
+function outcomes(result: Awaited<ReturnType<typeof runListBulkAction>>) {
+    return {
+        changed: result.changed.map((item) => item.id),
+        skipped: result.skipped.map((item) => `${item.task.id} ${item.reason}`),
+        unchanged: result.unchanged.map((item) => item.id),
+    };
+}
+
+/** A Postgres error as supabase-js throws it. */
+function serverError(message: string, code = "P0001") {
+    return Object.assign(new Error(message), { code });
+}
+
+describe("runListBulkAction", () => {
+    it("changes every Task it can and lists the refused one with its reason", async () => {
+        const result = await runListBulkAction(
+            [
+                changeStep({ id: "a" }),
+                changeStep({ id: "b" }),
+                changeStep({ id: "c" }),
+            ],
+            async (item) => {
+                if (item.id === "b") throw serverError("network down");
+            }
+        );
+        expect(outcomes(result)).toEqual({
+            changed: ["a", "c"],
+            skipped: ["b failed"],
+            unchanged: [],
+        });
+    });
+
+    it.each([
+        [
+            "A Task cannot enter Done while an open blocker exists",
+            "P0001",
+            "openBlocker",
+        ],
+        [
+            "A Parent Task cannot enter Done while Subtasks are not Done",
+            "P0001",
+            "subtasksNotDone",
+        ],
+        [
+            "A Parent Task cannot be archived while Subtasks are still active",
+            "P0001",
+            "subtasksActive",
+        ],
+        ["Task is archived and cannot be modified", "P0001", "archived"],
+        ["Only Manager+ can change Sprint membership", "42501", "forbidden"],
+        ["permission denied for table tasks", "42501", "forbidden"],
+        ["Failed to fetch", "", "failed"],
+    ])("reads «%s» (%s) as %s", async (message, code, reason) => {
+        const result = await runListBulkAction(
+            [changeStep({ id: "a" })],
+            async () => {
+                throw serverError(message, code);
+            }
+        );
+        expect(outcomes(result).skipped).toEqual([`a ${reason}`]);
+    });
+
+    it("tries a Task refused by a Done gate again once another Task went through", async () => {
+        const done = new Set<string>();
+        const result = await runListBulkAction(
+            [changeStep({ id: "blocked" }), changeStep({ id: "blocker" })],
+            async (item) => {
+                if (item.id === "blocked" && !done.has("blocker")) {
+                    throw serverError(
+                        "A Task cannot enter Done while an open blocker exists"
+                    );
+                }
+                done.add(item.id);
+            }
+        );
+        expect(outcomes(result).changed).toEqual(["blocker", "blocked"]);
+    });
+
+    it("sends a Subtask before its Parent Task", async () => {
+        const sent: string[] = [];
+        await runListBulkAction(
+            [
+                changeStep({ id: "parent" }),
+                changeStep({ id: "subtask", parentId: "parent" }),
+            ],
+            async (item) => {
+                sent.push(item.id);
+            }
+        );
+        expect(sent).toEqual(["subtask", "parent"]);
+    });
+
+    it("reports planned skips and unchanged Tasks, skips in the order given", async () => {
+        const result = await runListBulkAction(
+            [
+                changeStep({ id: "a" }),
+                { kind: "skip", reason: "noColumn", task: task({ id: "b" }) },
+                { kind: "unchanged", task: task({ id: "c" }) },
+            ],
+            async () => {
+                throw serverError("Failed to fetch", "");
+            }
+        );
+        expect(outcomes(result)).toEqual({
+            changed: [],
+            skipped: ["a failed", "b noColumn"],
+            unchanged: ["c"],
+        });
+    });
+
+    it("reports how many writes have finished after each one", async () => {
+        const progress: string[] = [];
+        await runListBulkAction(
+            [changeStep({ id: "a" }), changeStep({ id: "b" })],
+            async (item) => {
+                if (item.id === "a") throw serverError("Failed to fetch", "");
+            },
+            (finished, total) => progress.push(`${finished}/${total}`)
+        );
+        expect(progress).toEqual(["1/2", "2/2"]);
+    });
+});
