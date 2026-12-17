@@ -1,5 +1,3 @@
-import { subtasksOf } from "./task-structure";
-
 export type BoardSubtaskNode = {
     id: string;
     isDone: boolean;
@@ -11,19 +9,23 @@ export type SubtaskProgress = {
     total: number;
 };
 
-export function parentSubtaskProgress(
-    parentId: string,
+/**
+ * Done / total Subtasks of every Parent Task on the Board, by its id. One pass
+ * over the Tasks: this runs again on each step of a drag.
+ */
+export function subtaskProgressByParentId(
     tasks: readonly BoardSubtaskNode[]
-): SubtaskProgress | undefined {
-    const children = subtasksOf(parentId, tasks);
-    if (children.length === 0) {
-        return undefined;
+): Map<string, SubtaskProgress> {
+    const progress = new Map<string, SubtaskProgress>();
+    for (const { isDone, parentId } of tasks) {
+        if (parentId === undefined) continue;
+        const { done, total } = progress.get(parentId) ?? { done: 0, total: 0 };
+        progress.set(parentId, {
+            done: isDone ? done + 1 : done,
+            total: total + 1,
+        });
     }
-
-    return {
-        done: children.filter((child) => child.isDone).length,
-        total: children.length,
-    };
+    return progress;
 }
 
 export function visibleBoardTasks<T extends { parentId?: string }>(

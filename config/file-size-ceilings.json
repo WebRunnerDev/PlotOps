@@ -24,7 +24,7 @@
     "src/features/teams/ui/team-members-settings.tsx": 973,
     "src/shared/ui/rich-text-editor/image-node-view.tsx": 645,
     "src/shared/ui/rich-text-editor/rich-text-editor.tsx": 1405,
-    "src/widgets/kanban-board/ui/kanban-board.tsx": 661,
+    "src/widgets/kanban-board/ui/kanban-board.tsx": 658,
     "src/widgets/list-page/ui/list-page.tsx": 998,
     "src/widgets/list-page/ui/list-table.tsx": 652,
     "supabase/functions/github-webhook/sync.ts": 748,
