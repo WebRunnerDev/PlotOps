@@ -14,6 +14,11 @@
  *   once; the text at most once, and only while there is a text.
  * - A change that drops conditions goes through {@link mapListConditions},
  *   which drops them from the grouping too.
+ * - Rule: a reader of a grouping looks a condition up by its index into a
+ *   local and throws when it is missing, never `conditions[item]!`: that the
+ *   index exists was checked in another module (`namesEachOnce`), and a `!`
+ *   turns a broken grouping into a crash far from the cause. The same goes
+ *   for any lookup (`map.get(id)!`, `list[index]!`) another module vouches for.
  */
 
 /** Table columns the viewer can show; each one sorts the List. */
@@ -357,6 +362,29 @@ export function mapListConditions(
 }
 
 /**
+ * Each condition index below `count` once, the text at most once: the
+ * grouping `list_query_tasks` takes, else refuses (22023).
+ */
+export function namesEachOnce(where: ListWhere, count: number): boolean {
+    const indexes: number[] = [];
+    let texts = 0;
+    const visit = (group: ListWhere) => {
+        for (const item of group.items) {
+            if (item === "text") texts += 1;
+            else if (typeof item === "number") indexes.push(item);
+            else visit(item);
+        }
+    };
+    visit(where);
+    const sorted = indexes.toSorted((left, right) => left - right);
+    return (
+        sorted.length === count &&
+        sorted.every((index, at) => index === at) &&
+        texts <= 1
+    );
+}
+
+/**
  * Groups of one item become that item, a group inside a group of the same
  * join merges into it, and a grouping with no OR left is none.
  */
@@ -529,26 +557,6 @@ function hasOr(where: ListWhere): boolean {
  */
 function isListField(field: string): field is ListField {
     return Object.hasOwn(LIST_OPERATORS, field);
-}
-
-/** Each condition index below `count` once, the text at most once. */
-function namesEachOnce(where: ListWhere, count: number): boolean {
-    const indexes: number[] = [];
-    let texts = 0;
-    const visit = (group: ListWhere) => {
-        for (const item of group.items) {
-            if (item === "text") texts += 1;
-            else if (typeof item === "number") indexes.push(item);
-            else visit(item);
-        }
-    };
-    visit(where);
-    const sorted = indexes.toSorted((left, right) => left - right);
-    return (
-        sorted.length === count &&
-        sorted.every((index, at) => index === at) &&
-        texts <= 1
-    );
 }
 
 function parseColumns(raw: string | undefined): ListColumn[] {

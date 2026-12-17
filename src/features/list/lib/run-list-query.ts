@@ -19,7 +19,9 @@
 //   goes through the same `matchesCondition`: no second matcher.
 // - The grouping (`p_where`, 20261218120000_list_query_where.sql) is read by
 //   `matchesWhere` alone: conditions by index, the text where it stands, and
-//   the text joined by AND when the grouping leaves it out.
+//   the text joined by AND when the grouping leaves it out. One that does not
+//   name each condition once (`namesEachOnce`) is refused with the RPC's
+//   22023 and message.
 import type { ListPage, ListTask } from "@/features/list/model/types";
 
 import {
@@ -29,6 +31,7 @@ import {
     type ListQuery,
     type ListRpcCondition,
     type ListWhere,
+    namesEachOnce,
     toListRpcArguments,
     trimSpaces,
 } from "@/features/list/lib/list-query";
@@ -62,6 +65,15 @@ export type ListSearchableTask = {
 };
 
 type RpcArguments = ReturnType<typeof toListRpcArguments>;
+
+/** The RPC's refusal of a grouping that does not name each condition once. */
+class ListWhereError extends Error {
+    readonly code = "22023";
+
+    constructor() {
+        super("List where must name each condition once");
+    }
+}
 
 const PRIORITY_RANK: Record<string, number> = {
     high: 3,
@@ -165,6 +177,12 @@ export function runListQuery(
     }
 ): ListPage {
     const conditions = arguments_.p_conditions;
+    if (
+        arguments_.p_where &&
+        !namesEachOnce(arguments_.p_where, conditions.length)
+    ) {
+        throw new ListWhereError();
+    }
     const includeArchived = conditions.some(
         (condition) => condition.field === "archived"
     );
@@ -450,12 +468,13 @@ function matchesWhere(
 ): boolean {
     if (!where) return conditions.every((meets) => meets()) && text();
     const group = (node: ListWhere): boolean => {
-        const meets = (item: ListWhere["items"][number]) =>
-            item === "text"
-                ? text()
-                : typeof item === "number"
-                  ? conditions[item]!()
-                  : group(item);
+        const meets = (item: ListWhere["items"][number]): boolean => {
+            if (item === "text") return text();
+            if (typeof item === "object") return group(item);
+            const condition = conditions[item];
+            if (!condition) throw new ListWhereError();
+            return condition();
+        };
         return node.join === "and"
             ? node.items.every((item) => meets(item))
             : node.items.some((item) => meets(item));

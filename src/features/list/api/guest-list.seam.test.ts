@@ -782,6 +782,21 @@ describe("Guest List, conditions joined by OR and brackets", () => {
         ).toEqual(["Beta payments", "Gamma release notes"]);
     });
 
+    it("refuses a grouping that names a condition twice", async () => {
+        await expect(
+            titlesWhere(
+                [
+                    { field: "done", op: "isNot" },
+                    { field: "blocked", op: "is" },
+                ],
+                { items: [0, 0, 1], join: "or" }
+            )
+        ).rejects.toMatchObject({
+            code: "22023",
+            message: "List where must name each condition once",
+        });
+    });
+
     it("joins a text the grouping leaves out with it by AND", async () => {
         expect(
             await titlesWhere(

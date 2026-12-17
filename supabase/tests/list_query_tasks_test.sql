@@ -1001,9 +1001,9 @@ select is(
 );
 
 select throws_ok(
-  $$select pg_temp.titles_where('[{"field": "done", "op": "isNot"}, {"field": "blocked", "op": "is"}]', '{"join": "or", "items": [0, 0]}')$$,
+  $$select pg_temp.titles_where('[{"field": "done", "op": "isNot"}, {"field": "blocked", "op": "is"}]', '{"join": "or", "items": [0, 0, 1]}')$$,
   '22023',
-  null,
+  'List where must name each condition once',
   'a grouping that names a condition twice is refused'
 );
 

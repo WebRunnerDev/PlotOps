@@ -310,7 +310,7 @@ describe("the grouping of conditions (`w`)", () => {
     });
 
     it.each([
-        ["names a condition twice", "or(0,0)"],
+        ["names a condition twice", "or(0,0,1)"],
         ["names a condition `c` does not hold", "or(0,2)"],
         ["leaves a condition out", "or(0,t)"],
         ["is not a grouping", "xor(0,1)"],

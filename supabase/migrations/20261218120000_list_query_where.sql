@@ -6,13 +6,14 @@
 -- "items": [...]} with at least two items; an item is a condition's index in
 -- p_conditions (from 0), the string "text" for p_text, or a group.
 -- - Null (every call before this one): every condition and the text joined
---   by AND, as before.
+--   by AND, as before, and checked as before: a row stops at the first
+--   condition it fails.
 -- - It names each condition exactly once and "text" at most once, and only
 --   with a text; a text it leaves out is joined to it by AND. Anything else
 --   is refused (22023), as a malformed condition is.
 -- - list_where_sql turns it into a boolean SQL expression over the row's
 --   condition results (leaf.hits[n], computed once per row by the same CASE
---   as before) and the text match. Only integers it parsed and fixed words go
+--   as before; only a grouping computes them all) and the text match. Only integers it parsed and fixed words go
 --   into that SQL; no text from the caller does.
 -- - Archive and Epics stay out unless a condition asks for them, wherever the
 --   condition stands (the query language keeps `archived = include` out of
@@ -176,6 +177,9 @@ declare
   v_count integer;
   v_where text;
   v_text_sql text;
+  v_hit_sql text;
+  v_values_sql text;
+  v_leaf_sql text := '';
 begin
   if jsonb_typeof(v_conditions) <> 'array' then
     raise exception 'List conditions must be an array'
@@ -362,13 +366,172 @@ begin
         )
       )$text$;
 
+  -- Whether condition c.cond holds for row r; v is its field, op and values.
+  -- Spliced into the query below as a format argument, which format leaves
+  -- as is: its % signs are not doubled.
+  v_hit_sql := $hit$coalesce(
+    case v.field
+      when 'board' then
+        (r.board_id::text = any (v.vals)) = (v.op = 'is')
+      when 'column' then
+        coalesce(
+          lower(btrim(r.column_name)) = any (
+            array(select lower(btrim(x)) from unnest(v.vals) as x)
+          ),
+          false
+        ) = (v.op = 'is')
+      when 'type' then
+        (r.task_type = any (v.vals)) = (v.op = 'is')
+      when 'done' then
+        r.is_done = (v.op = 'is')
+      when 'blocked' then
+        r.has_open_blocker = (v.op = 'is')
+      when 'hasPr' then
+        r.has_pr = (v.op = 'is')
+      when 'prMerged' then
+        r.pr_merged = (v.op = 'is')
+      when 'archived' then
+        true
+      when 'priority' then
+        case v.op
+          when 'isEmpty' then r.priority is null
+          when 'isNotEmpty' then r.priority is not null
+          else coalesce(r.priority = any (v.vals), false) = (v.op = 'is')
+        end
+      when 'assignee' then
+        case v.op
+          when 'isEmpty' then r.assignee_id is null
+          when 'isNotEmpty' then r.assignee_id is not null
+          else (
+            coalesce(r.assignee_id::text = any (v.vals), false)
+            or (r.assignee_id is null and 'none' = any (v.vals))
+          ) = (v.op = 'is')
+        end
+      when 'author' then
+        case v.op
+          when 'isEmpty' then r.author_id is null
+          when 'isNotEmpty' then r.author_id is not null
+          else coalesce(r.author_id::text = any (v.vals), false) = (v.op = 'is')
+        end
+      when 'epic' then
+        case v.op
+          when 'isEmpty' then r.epic_id is null
+          when 'isNotEmpty' then r.epic_id is not null
+          else coalesce(r.epic_id::text = any (v.vals), false) = (v.op = 'is')
+        end
+      when 'parent' then
+        case v.op
+          when 'isEmpty' then r.parent_id is null
+          when 'isNotEmpty' then r.parent_id is not null
+          else coalesce(r.parent_id::text = any (v.vals), false) = (v.op = 'is')
+        end
+      when 'label' then
+        case v.op
+          when 'isEmpty' then cardinality(r.label_ids) = 0
+          when 'isNotEmpty' then cardinality(r.label_ids) > 0
+          else (r.label_ids::text[] && v.vals) = (v.op = 'is')
+        end
+      when 'sprint' then
+        (
+          coalesce(r.sprint_id::text = any (v.vals), false)
+          or (r.sprint_id is null and 'backlog' = any (v.vals))
+        ) = (v.op = 'is')
+      when 'deadline' then
+        case v.op
+          when 'isEmpty' then r.deadline is null
+          when 'isNotEmpty' then r.deadline is not null
+          when 'overdue' then r.deadline < $8 and not r.is_done
+          else
+            r.deadline is not null
+            and (c.cond->>'from' is null or r.deadline >= (c.cond->>'from')::date)
+            and (c.cond->>'to' is null or r.deadline <= (c.cond->>'to')::date)
+        end
+      when 'estimate' then
+        case v.op
+          when 'isEmpty' then r.estimate is null
+          when 'isNotEmpty' then r.estimate is not null
+          else
+            r.estimate is not null
+            and (c.cond->>'from' is null or r.estimate >= (c.cond->>'from')::integer)
+            and (c.cond->>'to' is null or r.estimate <= (c.cond->>'to')::integer)
+        end
+      when 'created' then
+        (c.cond->>'from' is null or r.created_at >= (c.cond->>'from')::timestamptz)
+        and (c.cond->>'to' is null or r.created_at < (c.cond->>'to')::timestamptz)
+      when 'updated' then
+        (c.cond->>'from' is null or r.updated_at >= (c.cond->>'from')::timestamptz)
+        and (c.cond->>'to' is null or r.updated_at < (c.cond->>'to')::timestamptz)
+      when 'custom' then
+        exists (
+          select 1
+          from public.custom_field_definitions as d
+          where d.id = (c.cond->>'field_id')::uuid
+            and r.task_type = any (d.applies_to::text[])
+        )
+        and case v.op
+          when 'contains' then exists (
+            select 1
+            from public.task_custom_field_values as cv
+            where cv.task_id = r.id
+              and cv.field_id = (c.cond->>'field_id')::uuid
+              and cv.value ilike (
+                '%'
+                || replace(replace(replace(btrim(c.cond->>'text'), '\', '\\'), '%', '\%'), '_', '\_')
+                || '%'
+              ) escape '\'
+          )
+          else exists (
+            select 1
+            from public.task_custom_field_values as cv
+            where cv.task_id = r.id
+              and cv.field_id = (c.cond->>'field_id')::uuid
+              and btrim(cv.value) <> ''
+          ) = (v.op = 'isNotEmpty')
+        end
+    end,
+    false
+  )$hit$;
+  v_values_sql := $values$
+    cross join lateral (
+      select
+        c.cond->>'field' as field,
+        c.cond->>'op' as op,
+        coalesce(
+          array(select jsonb_array_elements_text(c.cond->'values')),
+          array[]::text[]
+        ) as vals
+    ) as v$values$;
+
   v_count := jsonb_array_length(v_conditions);
   if p_where is null then
-    v_where := coalesce(
-      (select string_agg(format('leaf.hits[%s]', n), ' and ' order by n) from generate_series(1, v_count) as n),
-      'true'
+    -- Every condition joined by AND, as before p_where: a row stops at the
+    -- first condition it fails.
+    v_where := format(
+      $all$not exists (
+        select 1
+        from jsonb_array_elements($2) as c(cond)
+        %s
+        where not %s
+      )$all$,
+      v_values_sql,
+      v_hit_sql
     );
   else
+    -- Each condition's result for this row, in p_conditions' order: the
+    -- grouping reads them as leaf.hits[n]. Only a grouping pays for all of
+    -- them.
+    v_leaf_sql := format(
+      $leaf$cross join lateral (
+        select array(
+          select %s
+          from jsonb_array_elements($2) with ordinality as c(cond, n)
+          %s
+          order by c.n
+        ) as hits
+      ) as leaf$leaf$,
+      v_hit_sql,
+      v_values_sql
+    );
     v_where := public.list_where_sql(p_where);
     if (
       select coalesce(array_agg(m.hit[1]::integer order by m.hit[1]::integer), array[]::integer[])
@@ -513,145 +676,7 @@ begin
     matched as (
       select r.*
       from rows as r
-      -- Each condition's result for this row, in p_conditions' order: the
-      -- grouping below reads them as leaf.hits[n].
-      cross join lateral (
-        select array(
-          select coalesce(
-          case v.field
-            when 'board' then
-              (r.board_id::text = any (v.vals)) = (v.op = 'is')
-            when 'column' then
-              coalesce(
-                lower(btrim(r.column_name)) = any (
-                  array(select lower(btrim(x)) from unnest(v.vals) as x)
-                ),
-                false
-              ) = (v.op = 'is')
-            when 'type' then
-              (r.task_type = any (v.vals)) = (v.op = 'is')
-            when 'done' then
-              r.is_done = (v.op = 'is')
-            when 'blocked' then
-              r.has_open_blocker = (v.op = 'is')
-            when 'hasPr' then
-              r.has_pr = (v.op = 'is')
-            when 'prMerged' then
-              r.pr_merged = (v.op = 'is')
-            when 'archived' then
-              true
-            when 'priority' then
-              case v.op
-                when 'isEmpty' then r.priority is null
-                when 'isNotEmpty' then r.priority is not null
-                else coalesce(r.priority = any (v.vals), false) = (v.op = 'is')
-              end
-            when 'assignee' then
-              case v.op
-                when 'isEmpty' then r.assignee_id is null
-                when 'isNotEmpty' then r.assignee_id is not null
-                else (
-                  coalesce(r.assignee_id::text = any (v.vals), false)
-                  or (r.assignee_id is null and 'none' = any (v.vals))
-                ) = (v.op = 'is')
-              end
-            when 'author' then
-              case v.op
-                when 'isEmpty' then r.author_id is null
-                when 'isNotEmpty' then r.author_id is not null
-                else coalesce(r.author_id::text = any (v.vals), false) = (v.op = 'is')
-              end
-            when 'epic' then
-              case v.op
-                when 'isEmpty' then r.epic_id is null
-                when 'isNotEmpty' then r.epic_id is not null
-                else coalesce(r.epic_id::text = any (v.vals), false) = (v.op = 'is')
-              end
-            when 'parent' then
-              case v.op
-                when 'isEmpty' then r.parent_id is null
-                when 'isNotEmpty' then r.parent_id is not null
-                else coalesce(r.parent_id::text = any (v.vals), false) = (v.op = 'is')
-              end
-            when 'label' then
-              case v.op
-                when 'isEmpty' then cardinality(r.label_ids) = 0
-                when 'isNotEmpty' then cardinality(r.label_ids) > 0
-                else (r.label_ids::text[] && v.vals) = (v.op = 'is')
-              end
-            when 'sprint' then
-              (
-                coalesce(r.sprint_id::text = any (v.vals), false)
-                or (r.sprint_id is null and 'backlog' = any (v.vals))
-              ) = (v.op = 'is')
-            when 'deadline' then
-              case v.op
-                when 'isEmpty' then r.deadline is null
-                when 'isNotEmpty' then r.deadline is not null
-                when 'overdue' then r.deadline < $8 and not r.is_done
-                else
-                  r.deadline is not null
-                  and (c.cond->>'from' is null or r.deadline >= (c.cond->>'from')::date)
-                  and (c.cond->>'to' is null or r.deadline <= (c.cond->>'to')::date)
-              end
-            when 'estimate' then
-              case v.op
-                when 'isEmpty' then r.estimate is null
-                when 'isNotEmpty' then r.estimate is not null
-                else
-                  r.estimate is not null
-                  and (c.cond->>'from' is null or r.estimate >= (c.cond->>'from')::integer)
-                  and (c.cond->>'to' is null or r.estimate <= (c.cond->>'to')::integer)
-              end
-            when 'created' then
-              (c.cond->>'from' is null or r.created_at >= (c.cond->>'from')::timestamptz)
-              and (c.cond->>'to' is null or r.created_at < (c.cond->>'to')::timestamptz)
-            when 'updated' then
-              (c.cond->>'from' is null or r.updated_at >= (c.cond->>'from')::timestamptz)
-              and (c.cond->>'to' is null or r.updated_at < (c.cond->>'to')::timestamptz)
-            when 'custom' then
-              exists (
-                select 1
-                from public.custom_field_definitions as d
-                where d.id = (c.cond->>'field_id')::uuid
-                  and r.task_type = any (d.applies_to::text[])
-              )
-              and case v.op
-                when 'contains' then exists (
-                  select 1
-                  from public.task_custom_field_values as cv
-                  where cv.task_id = r.id
-                    and cv.field_id = (c.cond->>'field_id')::uuid
-                    and cv.value ilike (
-                      '%%'
-                      || replace(replace(replace(btrim(c.cond->>'text'), '\', '\\'), '%%', '\%%'), '_', '\_')
-                      || '%%'
-                    ) escape '\'
-                )
-                else exists (
-                  select 1
-                  from public.task_custom_field_values as cv
-                  where cv.task_id = r.id
-                    and cv.field_id = (c.cond->>'field_id')::uuid
-                    and btrim(cv.value) <> ''
-                ) = (v.op = 'isNotEmpty')
-              end
-          end,
-            false
-          )
-          from jsonb_array_elements($2) with ordinality as c(cond, n)
-          cross join lateral (
-            select
-              c.cond->>'field' as field,
-              c.cond->>'op' as op,
-              coalesce(
-                array(select jsonb_array_elements_text(c.cond->'values')),
-                array[]::text[]
-              ) as vals
-          ) as v
-          order by c.n
-        ) as hits
-      ) as leaf
+      %3$s
       where %2$s
     ),
     -- What a next page passes back as $13: the matching Tasks found
@@ -780,7 +805,8 @@ begin
     order by p.place
     $query$,
     v_order,
-    v_where
+    v_where,
+    v_leaf_sql
   )
   using
     p_project_id,
