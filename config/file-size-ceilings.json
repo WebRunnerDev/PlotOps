@@ -1,6 +1,5 @@
 {
     "src/features/boards/ui/project-boards-settings.tsx": 839,
-    "src/features/ci-cd/ui/ci-cd-page.tsx": 1103,
     "src/features/command-palette/ui/command-palette.tsx": 867,
     "src/features/custom-fields/ui/project-custom-fields-settings.tsx": 781,
     "src/features/git-integration/api/github-git-api.ts": 835,

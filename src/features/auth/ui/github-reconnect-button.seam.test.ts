@@ -13,7 +13,7 @@ function read(relativePath: string) {
 /** Screens that need the GitHub token and offer a reconnect (TASK-302). */
 const RECONNECT_SCREENS = [
     "src/features/auth/ui/github-integration-settings.tsx",
-    "src/features/ci-cd/ui/ci-cd-page.tsx",
+    "src/features/ci-cd/ui/ci-cd-alerts.tsx",
     "src/features/projects/ui/add-project-dialog.tsx",
     "src/features/projects/ui/connect-project-repository.tsx",
     "src/features/projects/ui/team-projects-page.tsx",
