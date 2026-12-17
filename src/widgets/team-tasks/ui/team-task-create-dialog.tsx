@@ -6,7 +6,11 @@ import { toast } from "sonner";
 
 import { taskKeys, useTasksUiStore } from "@/entities/task";
 import { useBoardColumns, useProjectBoards } from "@/features/boards";
-import { TASK_TITLE_MAX_LENGTH, useBoardTasks } from "@/features/tasks";
+import {
+    TASK_TITLE_MAX_LENGTH,
+    useBoardTasks,
+    useCreateTask,
+} from "@/features/tasks";
 import { Button } from "@/shared/shadcn/ui/button";
 import {
     Dialog,
@@ -66,7 +70,10 @@ export function TeamTaskCreateDialog({
         open ? projectId : "",
         open ? boardId : ""
     );
-    const { createTask } = useBoardTasks(
+    // Not read here: the Board opens right after the create, so its Tasks load
+    // ahead and the new one is already on it.
+    useBoardTasks(open ? projectId : "", open ? boardId : "");
+    const { createTask } = useCreateTask(
         open ? projectId : "",
         open ? boardId : ""
     );

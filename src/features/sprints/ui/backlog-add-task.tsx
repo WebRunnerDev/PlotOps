@@ -24,7 +24,7 @@ import {
     setCreateBacklogTaskDraft,
     TASK_TITLE_MAX_LENGTH,
     toQuickAddDraftMeta,
-    useBoardTasks,
+    useCreateTask,
     useTaskDrawerPreferencesStore,
 } from "@/features/tasks";
 import { TaskQuickAddChips } from "@/features/tasks/ui";
@@ -51,7 +51,7 @@ export function BacklogAddTask({
     const { t } = useTranslation("board");
     const { user } = useAuth();
     const guest = isGuest();
-    const { createTask } = useBoardTasks(projectId, boardId);
+    const { createTask } = useCreateTask(projectId, boardId);
     const { canCreateTasks, isSettled } = useProjectAccess(projectId);
     const canCreate = isSettled && canCreateTasks;
     const selectTask = useTasksUiStore((state) => state.selectTask);

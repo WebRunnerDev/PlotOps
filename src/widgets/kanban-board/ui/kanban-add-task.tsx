@@ -23,7 +23,7 @@ import {
     setCreateTaskDraft,
     TASK_TITLE_MAX_LENGTH,
     toQuickAddDraftMeta,
-    useBoardTasks,
+    useCreateTask,
     useTaskDrawerPreferencesStore,
 } from "@/features/tasks";
 import { TaskQuickAddChips } from "@/features/tasks/ui";
@@ -63,7 +63,7 @@ export function KanbanAddTask({
     const { t } = useTranslation("board");
     const { user } = useAuth();
     const guest = isGuest();
-    const { createTask } = useBoardTasks(projectId, boardId);
+    const { createTask } = useCreateTask(projectId, boardId);
     const { canCreateTasks, isSettled } = useProjectAccess(projectId);
     const canCreate = resolveBoardNewTaskCtaVisible({
         canCreateTasks,

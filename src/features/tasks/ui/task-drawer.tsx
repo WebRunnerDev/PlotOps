@@ -2,14 +2,12 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import {
     Archive,
-    CalendarIcon,
     Check,
     Copy,
     RotateCcw,
     Share2,
     SquareKanban,
     Trash2,
-    XIcon,
 } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -61,10 +59,7 @@ import {
 import { uploadTaskMedia } from "@/features/tasks/api/upload-task-media";
 import { buildTaskShareUrl } from "@/features/tasks/lib/build-task-share-url";
 import { isSharedBranch } from "@/features/tasks/lib/format-branch";
-import {
-    formatDeadlineLong,
-    parseIsoDate,
-} from "@/features/tasks/lib/format-deadline";
+import { formatDeadlineLong } from "@/features/tasks/lib/format-deadline";
 import {
     buildTaskCopySections,
     formatTaskCopyHtml,
@@ -96,16 +91,20 @@ import { loadMoveTargetColumns } from "@/features/tasks/model/load-move-target-c
 import { resolveTaskSwapAnimation } from "@/features/tasks/model/resolve-task-swap-animation";
 import { useTaskDrawerPreferencesStore } from "@/features/tasks/model/task-drawer-preferences-store";
 import { useTaskSprintsPort } from "@/features/tasks/model/task-sprints-port";
+import { useArchiveTasks } from "@/features/tasks/model/use-archive-tasks";
 import { useArchivedTasks } from "@/features/tasks/model/use-archived-tasks";
 import { useBoardTasks } from "@/features/tasks/model/use-board-tasks";
+import { useDeleteTasks } from "@/features/tasks/model/use-delete-tasks";
+import { useMoveTaskToBoard } from "@/features/tasks/model/use-move-task-to-board";
 import { useProjectEpics } from "@/features/tasks/model/use-project-epics";
 import { useProjectTasks } from "@/features/tasks/model/use-project-tasks";
 import { useSyncTaskUrl } from "@/features/tasks/model/use-sync-task-url";
 import { useTaskDetails } from "@/features/tasks/model/use-task-details";
-import { DeadlineCalendar } from "@/features/tasks/ui/deadline-calendar";
+import { useUpdateTask } from "@/features/tasks/model/use-update-task";
 import { GithubTaskMeta } from "@/features/tasks/ui/github-task-meta";
 import { TaskActivitySection } from "@/features/tasks/ui/task-activity-section";
 import { TaskCommentsSection } from "@/features/tasks/ui/task-comments-section";
+import { TaskDeadlineField } from "@/features/tasks/ui/task-deadline-field";
 import { TaskDrawerBottomSnapWheel } from "@/features/tasks/ui/task-drawer-bottom-snap-wheel";
 import { TaskDrawerSideEdgeHandle } from "@/features/tasks/ui/task-drawer-side-edge-handle";
 import {
@@ -150,11 +149,6 @@ import {
 import { Input } from "@/shared/shadcn/ui/input";
 import { Label } from "@/shared/shadcn/ui/label";
 import {
-    Popover,
-    PopoverContent,
-    PopoverTrigger,
-} from "@/shared/shadcn/ui/popover";
-import {
     Select,
     SelectContent,
     SelectItem,
@@ -181,13 +175,6 @@ type MoveBoardTarget = {
     columns: BoardColumn[];
     /** Draft/Active Sprint on the target Board; null → Backlog. */
     sprintId: null | string;
-};
-
-type TaskDeadlineFieldProperties = {
-    disabled?: boolean;
-    id: string;
-    onChange: (deadline: null | string) => void;
-    value?: string;
 };
 
 type TaskDrawerProperties = {
@@ -255,16 +242,17 @@ export function TaskDrawer({
     const sprintsPort = useTaskSprintsPort();
     const { data: boardSprints = [] } = sprintsPort.useBoardSprints(boardId);
     const { labels } = useProjectLabels(projectId);
-    const {
-        archiveTask,
-        deleteTask,
-        isLoading: isBoardTasksLoading,
-        moveTaskToOtherBoard,
-        restoreTask,
-        tasks,
-        updateTaskDetails,
-        updateTaskStatus,
-    } = useBoardTasks(projectId, boardId);
+    const { isLoading: isBoardTasksLoading, tasks } = useBoardTasks(
+        projectId,
+        boardId
+    );
+    const { archiveTask, restoreTask } = useArchiveTasks(projectId, boardId);
+    const { deleteTask } = useDeleteTasks(projectId, boardId);
+    const { moveTaskToOtherBoard } = useMoveTaskToBoard(projectId, boardId);
+    const { updateTaskDetails, updateTaskStatus } = useUpdateTask(
+        projectId,
+        boardId
+    );
     const { data: boards = [] } = useProjectBoards(projectId);
     const navigate = useNavigate();
     const { data: project } = useProject(projectId);
@@ -1711,6 +1699,9 @@ export function TaskDrawer({
                                                         {t("fields.deadline")}
                                                     </Label>
                                                     <TaskDeadlineField
+                                                        className={
+                                                            FIELD_CONTROL_CLASS
+                                                        }
                                                         disabled={!canEdit}
                                                         id="task-deadline"
                                                         onChange={(
@@ -2264,74 +2255,5 @@ export function TaskDrawer({
                 </AlertDialogContent>
             </AlertDialog>
         </>
-    );
-}
-
-function TaskDeadlineField({
-    disabled = false,
-    id,
-    onChange,
-    value,
-}: TaskDeadlineFieldProperties) {
-    const { t } = useTranslation("board");
-    const [open, setOpen] = useState(false);
-    const selected = value ? parseIsoDate(value) : undefined;
-
-    return (
-        <div className="flex gap-1.5">
-            <Popover
-                onOpenChange={(next) => {
-                    if (disabled) return;
-                    setOpen(next);
-                }}
-                open={open}
-            >
-                <PopoverTrigger
-                    render={
-                        <Button
-                            className={cn(
-                                FIELD_CONTROL_CLASS,
-                                "flex-1 justify-start border-input bg-background font-normal dark:bg-background aria-expanded:bg-background dark:aria-expanded:bg-background dark:hover:bg-background",
-                                !selected && "text-muted-foreground"
-                            )}
-                            disabled={disabled}
-                            id={id}
-                            variant="outline"
-                        />
-                    }
-                >
-                    <CalendarIcon data-icon="inline-start" />
-                    <span className="truncate">
-                        {selected && value
-                            ? formatDeadlineLong(value, appLocale())
-                            : t("fields.deadlinePlaceholder")}
-                    </span>
-                </PopoverTrigger>
-                <PopoverContent align="start" className="w-auto p-0">
-                    <DeadlineCalendar
-                        disabled={disabled}
-                        onPick={(deadline) => {
-                            onChange(deadline);
-                            setOpen(false);
-                        }}
-                        value={value}
-                    />
-                </PopoverContent>
-            </Popover>
-            {selected && !disabled ? (
-                <Button
-                    aria-label={t("fields.deadlineClear")}
-                    className="rounded-none"
-                    onClick={() => {
-                        onChange(null);
-                    }}
-                    size="icon"
-                    type="button"
-                    variant="outline"
-                >
-                    <XIcon />
-                </Button>
-            ) : undefined}
-        </div>
     );
 }

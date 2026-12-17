@@ -10,8 +10,8 @@ import {
     PARENT_GATE_TOAST_KEY,
     parentGateRefusalFromError,
 } from "@/features/tasks/lib/task-structure";
+import { useArchiveTasks } from "@/features/tasks/model/use-archive-tasks";
 import { useBoardTaskSelectionStore } from "@/features/tasks/model/use-board-task-selection-store";
-import { useBoardTasks } from "@/features/tasks/model/use-board-tasks";
 import {
     AlertDialog,
     AlertDialogAction,
@@ -42,7 +42,7 @@ export function BoardTaskSelectionBar({
         (state) => state.clearSelection
     );
     const storeBoardId = useBoardTaskSelectionStore((state) => state.boardId);
-    const { archiveTasks } = useBoardTasks(projectId, boardId);
+    const { archiveTasks } = useArchiveTasks(projectId, boardId);
     const { canDeleteTasks, isSettled } = useProjectAccess(projectId);
     const [confirmOpen, setConfirmOpen] = useState(false);
     const [isArchiving, setIsArchiving] = useState(false);

@@ -54,6 +54,7 @@ import {
     useProjectPeople,
 } from "@/features/projects";
 import { todayIsoDate } from "@/features/sprints/api/sprints-api";
+import { sortBySprintPosition } from "@/features/sprints/lib/sort-by-sprint-position";
 import { buildSprintReportSummary } from "@/features/sprints/model/build-sprint-report-summary";
 import { formatSprintDateRange } from "@/features/sprints/model/format-sprint-dates";
 import {
@@ -107,7 +108,9 @@ import {
     useBoardCompletedVisibilityStore,
     useBoardSortStore,
     useBoardTasks,
+    useCreateTask,
     useProjectEpics,
+    useUpdateTask,
     withoutEpics,
 } from "@/features/tasks";
 import { BoardTaskToolbar, TaskDrawer } from "@/features/tasks/ui";
@@ -178,9 +181,10 @@ export function BacklogPage({ boardId, projectId }: BacklogPageProperties) {
     const columnsApi = useBoardColumns(projectId, boardId);
     const tasksApi = useBoardTasks(projectId, boardId);
     const { columns } = columnsApi;
-    const { createTask, tasks: allBoardTasks, updateTaskDetails } = tasksApi;
+    const { createTask } = useCreateTask(projectId, boardId);
+    const { updateTaskDetails } = useUpdateTask(projectId, boardId);
     // Epics are listed in the Epics panel — never as Sprint / Backlog rows.
-    const tasks = useMemo(() => withoutEpics(allBoardTasks), [allBoardTasks]);
+    const tasks = useMemo(() => withoutEpics(tasksApi.tasks), [tasksApi.tasks]);
     const { epics, epicsById } = useProjectEpics(projectId);
     const epicFilterOptions = useMemo(
         () =>
@@ -1210,15 +1214,6 @@ function formatSprintSizeLabel(
         count: summary.taskCount,
         pointsText,
         unestimated: summary.unestimatedCount,
-    });
-}
-
-function sortBySprintPosition(tasks: Task[]) {
-    return tasks.toSorted((left, right) => {
-        const leftPos = left.sprintPosition ?? Number.MAX_SAFE_INTEGER;
-        const rightPos = right.sprintPosition ?? Number.MAX_SAFE_INTEGER;
-        if (leftPos !== rightPos) return leftPos - rightPos;
-        return left.key.localeCompare(right.key);
     });
 }
 
