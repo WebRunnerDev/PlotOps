@@ -5,6 +5,7 @@ import { codeBlockLowlight } from "./code-languages";
 describe("codeBlockLowlight", () => {
     it.each([
         ["bash", "if true; then echo hi; fi"],
+        ["console", "$ npm install"],
         ["css", "a { color: red; }"],
         ["diff", "+ added"],
         ["html", "<b>hi</b>"],
@@ -14,6 +15,7 @@ describe("codeBlockLowlight", () => {
         ["py", "def f(): pass"],
         ["sh", "if true; then echo hi; fi"],
         ["sql", "select 1 from a"],
+        ["toml", "a = 1"],
         ["ts", "const a: string = b;"],
         ["tsx", "const a: string = b;"],
         ["yml", "a: 1"],
