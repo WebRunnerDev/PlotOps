@@ -1,9 +1,25 @@
+import { createInstance } from "i18next";
 import { describe, expect, it } from "vitest";
 
+import { resources } from "@/app/locales/resources";
 import {
-    expandNotificationSearchQuery,
+    expandNotificationSearchQuery as expandWithCopy,
     fuzzyTextMatch,
+    type UiCopyLookup,
 } from "@/features/notifications/lib/expand-notification-search-query";
+
+const i18n = createInstance();
+void i18n.init({ initAsync: false, resources });
+
+const uiCopy: UiCopyLookup = (key) =>
+    (["en", "ru"] as const).flatMap((locale) => {
+        const value: unknown = i18n.getResource(locale, "common", key);
+        return typeof value === "string" ? [value] : [];
+    });
+
+function expandNotificationSearchQuery(query: string) {
+    return expandWithCopy(query, uiCopy);
+}
 
 describe("expandNotificationSearchQuery", () => {
     it("matches Assigned UI copy to assignment kinds", () => {

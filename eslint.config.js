@@ -68,8 +68,9 @@ const sliceLayerZones = [
         target: "./src/entities",
     },
     {
-        from: ["./src/widgets", "./src/routes"],
-        message: "features do not import widgets or routes.",
+        from: ["./src/widgets", "./src/routes", "./src/app"],
+        message:
+            "features do not import widgets, routes or app: take app state through a parameter or i18next (see notification-search-copy.ts).",
         target: "./src/features",
     },
 ];
