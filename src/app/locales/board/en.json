@@ -1882,6 +1882,15 @@
             "undone": "Undone: {{count}}",
             "undoResultTitle": "Undid {{done}} of {{total}}. Skipped: {{skipped}}",
             "undoFailed": "Could not undo the change. Try again."
+        },
+        "cell": {
+            "edit": "Change {{field}} of {{key}}:",
+            "saving": "Saving…",
+            "saveFailed": "Could not save {{field}} of {{key}}; it is back as it was. Try again.",
+            "labelsDone": "Done",
+            "noLongerMatches": "No longer matches the query",
+            "noLongerMatchesHint": "Changed here; it leaves the List when the List refreshes.",
+            "leftQuery": "{{key}} no longer matches the query. The row stays until the List refreshes."
         }
     }
 }

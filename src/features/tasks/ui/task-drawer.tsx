@@ -12,7 +12,6 @@ import {
     XIcon,
 } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { enUS, ru } from "react-day-picker/locale";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 
@@ -65,7 +64,6 @@ import { isSharedBranch } from "@/features/tasks/lib/format-branch";
 import {
     formatDeadlineLong,
     parseIsoDate,
-    toIsoDate,
 } from "@/features/tasks/lib/format-deadline";
 import {
     buildTaskCopySections,
@@ -104,6 +102,7 @@ import { useProjectEpics } from "@/features/tasks/model/use-project-epics";
 import { useProjectTasks } from "@/features/tasks/model/use-project-tasks";
 import { useSyncTaskUrl } from "@/features/tasks/model/use-sync-task-url";
 import { useTaskDetails } from "@/features/tasks/model/use-task-details";
+import { DeadlineCalendar } from "@/features/tasks/ui/deadline-calendar";
 import { GithubTaskMeta } from "@/features/tasks/ui/github-task-meta";
 import { TaskActivitySection } from "@/features/tasks/ui/task-activity-section";
 import { TaskCommentsSection } from "@/features/tasks/ui/task-comments-section";
@@ -133,7 +132,6 @@ import {
     AlertDialogTitle,
 } from "@/shared/shadcn/ui/alert-dialog";
 import { Button } from "@/shared/shadcn/ui/button";
-import { Calendar } from "@/shared/shadcn/ui/calendar";
 import {
     Combobox,
     ComboboxContent,
@@ -183,6 +181,13 @@ type MoveBoardTarget = {
     columns: BoardColumn[];
     /** Draft/Active Sprint on the target Board; null → Backlog. */
     sprintId: null | string;
+};
+
+type TaskDeadlineFieldProperties = {
+    disabled?: boolean;
+    id: string;
+    onChange: (deadline: null | string) => void;
+    value?: string;
 };
 
 type TaskDrawerProperties = {
@@ -2262,16 +2267,6 @@ export function TaskDrawer({
     );
 }
 
-const DEADLINE_START_MONTH = new Date(2000, 0);
-const DEADLINE_END_MONTH = new Date(new Date().getFullYear() + 10, 11);
-
-type TaskDeadlineFieldProperties = {
-    disabled?: boolean;
-    id: string;
-    onChange: (deadline: null | string) => void;
-    value?: string;
-};
-
 function TaskDeadlineField({
     disabled = false,
     id,
@@ -2281,7 +2276,6 @@ function TaskDeadlineField({
     const { t } = useTranslation("board");
     const [open, setOpen] = useState(false);
     const selected = value ? parseIsoDate(value) : undefined;
-    const locale = appLocale() === "ru" ? ru : enUS;
 
     return (
         <div className="flex gap-1.5">
@@ -2314,19 +2308,13 @@ function TaskDeadlineField({
                     </span>
                 </PopoverTrigger>
                 <PopoverContent align="start" className="w-auto p-0">
-                    <Calendar
-                        captionLayout="dropdown"
+                    <DeadlineCalendar
                         disabled={disabled}
-                        endMonth={DEADLINE_END_MONTH}
-                        locale={locale}
-                        mode="single"
-                        onSelect={(date) => {
-                            if (!date) return;
-                            onChange(toIsoDate(date));
+                        onPick={(deadline) => {
+                            onChange(deadline);
                             setOpen(false);
                         }}
-                        selected={selected}
-                        startMonth={DEADLINE_START_MONTH}
+                        value={value}
                     />
                 </PopoverContent>
             </Popover>

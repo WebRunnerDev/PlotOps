@@ -1,4 +1,4 @@
-import type { ListPage } from "@/features/list/model/types";
+import type { ListPage, ListTask } from "@/features/list/model/types";
 
 /** Where a List page starts, and the Comment search it reuses. */
 type ListPageParameter = {
@@ -9,6 +9,22 @@ type ListPageParameter = {
 
 /** The first page searches the Comments itself. */
 export const FIRST_LIST_PAGE: ListPageParameter = { offset: 0 };
+
+/**
+ * The rows of every page loaded, each Task once. Pages are fetched by offset,
+ * so a row that moved further down the sort since an earlier page loaded
+ * (a cell edit leaves the List unrefetched) comes back on a later page.
+ */
+export function listPageRows(pages: readonly ListPage[]): ListTask[] {
+    const seen = new Set<string>();
+    return pages.flatMap((page) =>
+        page.tasks.filter((task) => {
+            if (seen.has(task.id)) return false;
+            seen.add(task.id);
+            return true;
+        })
+    );
+}
 
 /**
  * The page after `pages`, or `undefined` when the List ends: the total, not a

@@ -15,14 +15,17 @@
 //   the twin of `list_comment_snippet`; both count characters, not UTF-16
 //   units, as Postgres does. A row's `commentMatch` is the snippet's Comment
 //   (20261217120000_list_comment_hit_focus.sql): its id, author and date.
+// - A row changed in a List cell is checked by `rowMatchesListQuery`, which
+//   goes through the same `matchesCondition`: no second matcher.
 import type { ListPage, ListTask } from "@/features/list/model/types";
 
 import {
     LIST_BACKLOG_SPRINT,
     LIST_UNASSIGNED,
     type ListColumn,
+    type ListQuery,
     type ListRpcCondition,
-    type toListRpcArguments,
+    toListRpcArguments,
     trimSpaces,
 } from "@/features/list/lib/list-query";
 import { isKeyShaped, wordFormHits } from "@/features/list/lib/word-forms";
@@ -112,6 +115,33 @@ export function commentSnippet(text: string, hit: number): string | undefined {
     }
 
     return `${start > 0 ? "…" : ""}${snippet}${cutEnd ? "…" : ""}`;
+}
+
+/**
+ * Whether a List row still meets the query's conditions, read from the row
+ * alone: after a cell edit, the List checks the row it changed here rather
+ * than asking the server. The text and Custom field conditions are left out:
+ * the row carries no Description, Comments or Custom field values, and a cell
+ * edit cannot change them.
+ */
+export function rowMatchesListQuery(
+    row: ListTask,
+    query: ListQuery,
+    today: string
+): boolean {
+    const task: ListSearchableTask = {
+        applicableFieldIds: new Set(),
+        comments: [],
+        customValues: new Map(),
+        description: "",
+        labelNames: [],
+        row,
+    };
+    return toListRpcArguments(query, today).p_conditions.every(
+        (condition) =>
+            condition.field === "custom" ||
+            matchesCondition(task, condition, today)
+    );
 }
 
 /** Filters, sorts and pages Tasks the way `list_query_tasks` does. */

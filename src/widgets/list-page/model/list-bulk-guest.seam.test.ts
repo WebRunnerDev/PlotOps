@@ -19,8 +19,8 @@ const CONTEXT = {
         [
             BOARD,
             [
-                { id: "todo", name: "To Do" },
-                { id: "done", name: "Done" },
+                { id: "todo", isDone: false, name: "To Do" },
+                { id: "done", isDone: true, name: "Done" },
             ],
         ],
     ]),

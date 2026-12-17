@@ -23,6 +23,7 @@ export type {
     ListSort,
 } from "./lib/list-query";
 export { splitSnippetHits } from "./lib/list-snippet";
+export { listPageRows } from "./lib/next-list-page";
 export {
     findRemovedReferences,
     hasListReferences,
@@ -32,6 +33,7 @@ export type {
     ListLiveReferences,
     RemovedReference,
 } from "./lib/removed-references";
+export { rowMatchesListQuery } from "./lib/run-list-query";
 export {
     resolveListView,
     SAVED_FILTER_NAME_MAX,
@@ -46,6 +48,6 @@ export type {
     SavedFilterPermissions,
     SavedFilterVisibility,
 } from "./lib/saved-filter";
-export type { ListCommentMatch, ListTask } from "./model/types";
+export type { ListCommentMatch, ListPage, ListTask } from "./model/types";
 export { useListTasks, useRefreshList } from "./model/use-list-tasks";
 export { useSavedFilters } from "./model/use-saved-filters";

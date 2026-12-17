@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import type { ListPage, ListTask } from "@/features/list/model/types";
 
-import { nextListPageParameter } from "./next-list-page";
+import { listPageRows, nextListPageParameter } from "./next-list-page";
 
 function page(
     rows: number,
@@ -14,6 +14,10 @@ function page(
         (_, index) => ({ id: `t-${index}` }) as ListTask
     );
     return { commentTaskIds, tasks, total };
+}
+
+function row(id: string): ListTask {
+    return { id } as ListTask;
 }
 
 describe("nextListPageParameter", () => {
@@ -47,5 +51,19 @@ describe("nextListPageParameter", () => {
         ["the last page came back empty", [page(2, 9), page(0, 9)]],
     ])("ends the List when %s", (_case, pages) => {
         expect(nextListPageParameter(pages.at(-1)!, pages)).toBeUndefined();
+    });
+});
+
+describe("listPageRows", () => {
+    it("shows a row a later page brings again once, where it first loaded", () => {
+        const pages: ListPage[] = [
+            { tasks: [row("t-1"), row("t-2")], total: 4 },
+            { tasks: [row("t-2"), row("t-3")], total: 4 },
+        ];
+        expect(listPageRows(pages).map((task) => task.id)).toEqual([
+            "t-1",
+            "t-2",
+            "t-3",
+        ]);
     });
 });

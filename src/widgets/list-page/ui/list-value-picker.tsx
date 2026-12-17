@@ -7,14 +7,63 @@ import type {
 } from "@/widgets/list-page/model/use-list-options";
 
 import { hasFinePointer } from "@/shared/lib/has-fine-pointer";
+import { cn } from "@/shared/lib/utils";
 import { Alert, AlertDescription } from "@/shared/shadcn/ui/alert";
 import { Button } from "@/shared/shadcn/ui/button";
 import { Checkbox } from "@/shared/shadcn/ui/checkbox";
 import { Input } from "@/shared/shadcn/ui/input";
 import { Label } from "@/shared/shadcn/ui/label";
 
-/** Above this many values the picker offers a filter box. */
-const FILTER_THRESHOLD = 8;
+/** Above this many values a picker offers a filter box. */
+export const FILTER_THRESHOLD = 8;
+
+/**
+ * What a picker says while its values load or after they failed (with
+ * Retry); nothing once they are here. Some values may be on hand already
+ * (Backlog, Priorities, Me, Unassigned, no Assignee): it goes above them.
+ */
+export function ListValuesStatus({
+    className,
+    load,
+    onRetry,
+    retryReference,
+}: {
+    className?: string;
+    load: ListOptions["load"];
+    onRetry: () => void;
+    retryReference?: Ref<HTMLButtonElement>;
+}) {
+    const { t } = useTranslation("board");
+    if (load === "error") {
+        return (
+            <Alert className={className} variant="destructive">
+                <AlertDescription className="flex flex-wrap items-center justify-between gap-2">
+                    {t("list.editor.loadFailed")}
+                    <Button
+                        onClick={onRetry}
+                        ref={retryReference}
+                        size="sm"
+                        type="button"
+                        variant="outline"
+                    >
+                        {t("list.retry")}
+                    </Button>
+                </AlertDescription>
+            </Alert>
+        );
+    }
+    if (load === "loading") {
+        return (
+            <p
+                className={cn("text-meta text-muted-foreground", className)}
+                role="status"
+            >
+                {t("list.editor.loading")}
+            </p>
+        );
+    }
+    return;
+}
 
 /**
  * The values of an `is` / `is not` condition as ticks, with a filter box for
@@ -46,38 +95,21 @@ export function ValuePicker({
           )
         : options;
 
-    // Some values may already be here (Backlog, Priorities, Me, Unassigned):
-    // the rest are still on their way or failed, and the editor says so
-    // above them.
-    const status =
-        load === "error" ? (
-            <Alert variant="destructive">
-                <AlertDescription className="flex flex-wrap items-center justify-between gap-2">
-                    {t("list.editor.loadFailed")}
-                    <Button
-                        onClick={onRetry}
-                        ref={retryReference}
-                        size="sm"
-                        type="button"
-                        variant="outline"
-                    >
-                        {t("list.retry")}
-                    </Button>
-                </AlertDescription>
-            </Alert>
-        ) : load === "loading" ? (
-            <p className="text-meta text-muted-foreground" role="status">
-                {t("list.editor.loading")}
-            </p>
-        ) : undefined;
+    const status = (
+        <ListValuesStatus
+            load={load}
+            onRetry={onRetry}
+            retryReference={retryReference}
+        />
+    );
 
     if (options.length === 0) {
-        return (
-            status ?? (
-                <p className="text-meta text-muted-foreground" role="status">
-                    {t("list.editor.noValues")}
-                </p>
-            )
+        return load === "ready" ? (
+            <p className="text-meta text-muted-foreground" role="status">
+                {t("list.editor.noValues")}
+            </p>
+        ) : (
+            status
         );
     }
 

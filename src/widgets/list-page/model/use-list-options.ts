@@ -47,7 +47,10 @@ export type ListOptions = {
     boardColumns: ReadonlyArray<{ isDone: boolean; name: string }>;
     /** Board names by Board id. */
     boardNames: ReadonlyMap<string, string>;
-    /** Each Board's columns by Board id, for a bulk move to a column. */
+    /**
+     * Each Board's columns by Board id, for a bulk move to a column and a
+     * row's column cell.
+     */
     columnsByBoardId: ListBulkColumns;
     customFields: ProjectCustomField[];
     /**

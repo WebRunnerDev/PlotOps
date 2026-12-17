@@ -14,7 +14,7 @@ describe("TaskDrawer move-to-board dialog overflow seam", () => {
 
         const moveDialog = source.slice(
             source.indexOf("open={moveTarget !== null}"),
-            source.indexOf("const DEADLINE_START_MONTH")
+            source.indexOf("function TaskDeadlineField(")
         );
 
         expect(moveDialog).toMatch(

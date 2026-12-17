@@ -23,16 +23,16 @@ const CONTEXT: ListBulkContext = {
         [
             MAIN,
             [
-                { id: "todo", name: "To Do" },
-                { id: "done", name: "Done" },
+                { id: "todo", isDone: false, name: "To Do" },
+                { id: "done", isDone: true, name: "Done" },
             ],
         ],
         [
             SECOND,
             [
-                { id: "todo", name: "To Do" },
-                { id: "shipped", name: " done " },
-                { id: "qa", name: "QA" },
+                { id: "todo", isDone: false, name: "To Do" },
+                { id: "shipped", isDone: true, name: " done " },
+                { id: "qa", isDone: false, name: "QA" },
             ],
         ],
     ]),

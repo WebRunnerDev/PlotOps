@@ -10,6 +10,7 @@ export type {
 } from "./board-task-filters";
 export { BoardTaskSelectionBar } from "./board-task-selection-bar";
 export { BoardTaskToolbar } from "./board-task-toolbar";
+export { DeadlineCalendar } from "./deadline-calendar";
 export { EpicBadge, EpicColorDot } from "./epic-badge";
 export { GithubTaskMeta } from "./github-task-meta";
 export { TaskCard } from "./task-card";

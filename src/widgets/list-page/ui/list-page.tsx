@@ -19,12 +19,14 @@ import {
     LIST_FIXED_COLUMNS,
     type ListColumn,
     type ListCondition,
+    listPageRows,
     type ListPageSearch,
     type ListQuery,
     listResultsKey,
     type ListTask,
     type RemovedReference,
     resolveListView,
+    rowMatchesListQuery,
     type SavedFilter,
     savedFilterPermissions,
     type SavedFilterVisibility,
@@ -36,7 +38,12 @@ import {
     useSavedFilters,
     withoutRemovedReferences,
 } from "@/features/list";
-import { useProject, useProjectAccess } from "@/features/projects";
+import {
+    useProject,
+    useProjectAccess,
+    useProjectPeople,
+} from "@/features/projects";
+import { toIsoDate } from "@/features/tasks";
 import { resolveQueryLoadView } from "@/shared/lib/query-load-view";
 import { Alert, AlertDescription, AlertTitle } from "@/shared/shadcn/ui/alert";
 import { Button } from "@/shared/shadcn/ui/button";
@@ -62,9 +69,15 @@ import {
     type ListBulkResult,
     skippedToSelect,
 } from "@/widgets/list-page/lib/list-bulk-action";
+import {
+    editedListRow,
+    type ListCellEdit,
+    listCellEditable,
+} from "@/widgets/list-page/lib/list-cell-edit";
 import { resolveOpenSavedFilter } from "@/widgets/list-page/lib/open-saved-filter";
 import { savedFilterWriteFailedMessage } from "@/widgets/list-page/lib/saved-filter-messages";
 import { useListBulkActions } from "@/widgets/list-page/model/use-list-bulk-actions";
+import { useListCellEdit } from "@/widgets/list-page/model/use-list-cell-edit";
 import { useListOptions } from "@/widgets/list-page/model/use-list-options";
 
 import { ListBulkBar } from "./list-bulk-bar";
@@ -85,6 +98,7 @@ type ListPageProperties = {
 
 const NO_TASKS: ListTask[] = [];
 const NOTHING_SELECTED: ReadonlySet<string> = new Set();
+const NOTHING_EDITED: ReadonlySet<string> = new Set();
 /** A bulk action's result: a newer one replaces it. */
 const BULK_TOAST_ID = "list-bulk";
 /** An undo's progress, then its result. */
@@ -104,8 +118,11 @@ const DESCENDING_FIRST = new Set<ListColumn>([
 /**
  * List — every Task of one Project across its Boards, filtered by a query
  * held in the URL, or by a Saved filter the URL names. A row opens the Task
- * in the panel; the results stay put. A condition naming something gone is
- * struck on its chip and left out of the query that runs.
+ * in the panel; the results stay put. A cell the viewer's Role may change
+ * opens its picker instead: the row takes the new value at once and, when it
+ * no longer meets the query, stays marked until the List refreshes. A
+ * condition naming something gone is struck on its chip and left out of the
+ * query that runs.
  */
 export function ListPage({ projectId, search }: ListPageProperties) {
     const { t } = useTranslation("board");
@@ -171,7 +188,7 @@ export function ListPage({ projectId, search }: ListPageProperties) {
     );
     const refreshList = useRefreshList(projectId);
     const tasks = useMemo(
-        () => results.data?.pages.flatMap((page) => page.tasks) ?? NO_TASKS,
+        () => (results.data ? listPageRows(results.data.pages) : NO_TASKS),
         [results.data]
     );
     const bulk = useListBulkActions(projectId);
@@ -191,6 +208,32 @@ export function ListPage({ projectId, search }: ListPageProperties) {
     }>();
     const resultsKey = JSON.stringify(listResultsKey(query));
     const shownRun = bulkRun?.resultsKey === resultsKey ? bulkRun : undefined;
+    const cellEdit = useListCellEdit(projectId);
+    const people = useProjectPeople(projectId);
+    // Rows changed in a cell since these results loaded: one that no longer
+    // meets the query stays, marked, until the List refreshes and drops it.
+    const [edited, setEdited] = useState<{
+        ids: ReadonlySet<string>;
+        resultsKey: string;
+    }>();
+    const editedIds =
+        edited?.resultsKey === resultsKey ? edited.ids : NOTHING_EDITED;
+    const today = toIsoDate(new Date());
+    const noLongerMatchingIds = useMemo(
+        () =>
+            new Set(
+                tasks
+                    .filter(
+                        (task) =>
+                            editedIds.has(task.id) &&
+                            !rowMatchesListQuery(task, appliedQuery, today)
+                    )
+                    .map((task) => task.id)
+            ),
+        [appliedQuery, editedIds, tasks, today]
+    );
+    // Said to screen readers: the mark on the row is only seen.
+    const [leftQueryNotice, setLeftQueryNotice] = useState("");
     const bulkResult = shownRun?.result;
     const shownUndo = shownRun?.undo ?? [];
 
@@ -393,13 +436,56 @@ export function ListPage({ projectId, search }: ListPageProperties) {
         setQuery({ ...query, comments });
     };
 
-    const bulkPermissions = {
+    // What the viewer's Role lets them change: bulk actions and cells.
+    const rolePermissions = {
         canArchive: access.isSettled && access.canDeleteTasks,
         canEdit: access.isSettled && access.canEditTasks,
         canEstimate: access.isSettled && access.canEditEstimate,
         canSprint: access.isSettled && access.canManageBoard,
     };
-    const canSelect = Object.values(bulkPermissions).some(Boolean);
+    const canSelect = Object.values(rolePermissions).some(Boolean);
+
+    const editCell = (task: ListTask, edit: ListCellEdit) => {
+        setEdited((current) => ({
+            ids: new Set(
+                current?.resultsKey === resultsKey ? current.ids : []
+            ).add(task.id),
+            resultsKey,
+        }));
+        const after = editedListRow(task, edit, new Date().toISOString());
+        setLeftQueryNotice(
+            rowMatchesListQuery(after, appliedQuery, today)
+                ? ""
+                : t("list.cell.leftQuery", { key: task.key })
+        );
+        void cellEdit.edit(task, edit);
+    };
+    // The next page starts at the count of rows loaded. A cell edit since
+    // they loaded may have moved a row into or out of the pages before it, so
+    // the offset no longer holds: every page loads again first, and the rows
+    // the edits took out of the query leave then.
+    const loadMore = () => {
+        if (editedIds.size === 0) {
+            void results.fetchNextPage();
+            return;
+        }
+        const refreshed = editedIds;
+        void results.refetch().then((next) => {
+            // A failed reload keeps the old pages: their offset still fails.
+            if (next.isError) return;
+            setEdited(
+                (current) =>
+                    current && {
+                        ...current,
+                        ids: new Set(
+                            [...current.ids].filter((id) => !refreshed.has(id))
+                        ),
+                    }
+            );
+            // Past the last page this changes nothing.
+            void results.fetchNextPage();
+        });
+    };
     const selectedTasks = tasks.filter((task) => selectedIds.has(task.id));
     const atLimit = selectedTasks.length >= LIST_BULK_LIMIT;
     // Every row shown is ticked, or as many as one action takes.
@@ -793,8 +879,32 @@ export function ListPage({ projectId, search }: ListPageProperties) {
                         }
                     >
                         <ListTable
+                            cellEdit={
+                                rolePermissions.canEdit ||
+                                rolePermissions.canEstimate
+                                    ? {
+                                          choices: {
+                                              columnsByBoardId:
+                                                  options.columnsByBoardId,
+                                              labels,
+                                              load: options.load,
+                                              onRetry: options.retry,
+                                              people,
+                                          },
+                                          editable: (column, task) =>
+                                              listCellEditable(
+                                                  column,
+                                                  task,
+                                                  rolePermissions
+                                              ),
+                                          isSaving: cellEdit.isSaving,
+                                          onEdit: editCell,
+                                      }
+                                    : undefined
+                            }
                             columns={query.columns}
                             labelsById={labelsById}
+                            noLongerMatchingIds={noLongerMatchingIds}
                             onOpenTask={openTask}
                             onSort={sortBy}
                             openTaskId={selectedTaskId}
@@ -849,13 +959,17 @@ export function ListPage({ projectId, search }: ListPageProperties) {
                                 onClear={() => setSelectedIds(NOTHING_SELECTED)}
                                 onRun={runBulk}
                                 options={options}
-                                permissions={bulkPermissions}
+                                permissions={rolePermissions}
                                 progress={bulk.progress}
                                 selected={selectedTasks}
                             />
                         ) : undefined}
                     </div>
                 ) : undefined}
+
+                <p aria-live="polite" className="sr-only">
+                    {leftQueryNotice}
+                </p>
 
                 {tasks.length > 0 ? (
                     <div className="flex flex-wrap items-center justify-between gap-2">
@@ -867,10 +981,8 @@ export function ListPage({ projectId, search }: ListPageProperties) {
                         </p>
                         {results.hasNextPage ? (
                             <Button
-                                disabled={results.isFetchingNextPage}
-                                onClick={() => {
-                                    void results.fetchNextPage();
-                                }}
+                                disabled={results.isFetching}
+                                onClick={loadMore}
                                 type="button"
                                 variant="outline"
                             >
