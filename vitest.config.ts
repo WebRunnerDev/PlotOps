@@ -7,25 +7,57 @@ import { configDefaults, defineConfig } from "vitest/config";
 // only in a worker that is its own process, hence `pool: "forks"` below.
 process.env.TZ = "UTC";
 
+/**
+ * React hooks rendered with Testing Library's `renderHook`: they need a DOM.
+ * Every other test stays on plain Node, which starts faster.
+ */
+const HOOK_TESTS = "src/**/*.hook.test.ts";
+
 export default defineConfig({
     resolve: {
         alias: {
-            "@": path.resolve(__dirname, "./src"),
+            "@": path.resolve(import.meta.dirname, "./src"),
         },
     },
     test: {
-        environment: "node",
-        // Need a running local Supabase: `npm run test:integration`.
-        exclude: [...configDefaults.exclude, "**/*.integration.test.ts"],
-        include: [
-            "src/**/*.test.ts",
-            "supabase/functions/**/*.test.ts",
-            "config/**/*.test.ts",
-            "scripts/**/*.test.ts",
-            "workers/mcp/src/**/*.test.ts",
-            "workers/web/src/**/*.test.ts",
-        ],
         // See `process.env.TZ` above: a worker thread keeps its first zone.
         pool: "forks",
+        projects: [
+            {
+                extends: true,
+                test: {
+                    environment: "node",
+                    exclude: [
+                        ...configDefaults.exclude,
+                        // Need a running local Supabase:
+                        // `npm run test:integration`.
+                        "**/*.integration.test.ts",
+                        HOOK_TESTS,
+                    ],
+                    include: [
+                        "src/**/*.test.ts",
+                        "supabase/functions/**/*.test.ts",
+                        "config/**/*.test.ts",
+                        "scripts/**/*.test.ts",
+                        "workers/mcp/src/**/*.test.ts",
+                        "workers/web/src/**/*.test.ts",
+                    ],
+                    name: "node",
+                },
+            },
+            {
+                extends: true,
+                test: {
+                    // Never a real project: `.env.local` may name one.
+                    env: {
+                        VITE_SUPABASE_PUBLISHABLE_KEY: "test",
+                        VITE_SUPABASE_URL: "http://supabase.invalid",
+                    },
+                    environment: "happy-dom",
+                    include: [HOOK_TESTS],
+                    name: "hooks",
+                },
+            },
+        ],
     },
 });
