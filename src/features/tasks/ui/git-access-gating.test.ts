@@ -3,6 +3,8 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 
+import { readGithubPanel } from "@/features/tasks/ui/task-github-panel.test-helper";
+
 const dirname = path.dirname(fileURLToPath(import.meta.url));
 
 function readUi(name: string) {
@@ -12,7 +14,7 @@ function readUi(name: string) {
 describe("Git UI Role gating seam", () => {
     it("gates Task Git writes on canEditTasks via Team-backed Project access", () => {
         const drawer = readUi("task-drawer.tsx");
-        const panel = readUi("task-github-panel.tsx");
+        const panel = readGithubPanel();
 
         // Project screens resolve Team Role via useProjectAccess → useTeamAccess.
         expect(drawer).toMatch(/useProjectAccess/);
@@ -31,7 +33,7 @@ describe("Git UI Role gating seam", () => {
     });
 
     it("hides Git write affordances when canEdit is false and keeps viewDiff", () => {
-        const panel = readUi("task-github-panel.tsx");
+        const panel = readGithubPanel();
 
         // Write controls must be Role-gated (not always rendered).
         expect(panel).toMatch(/canEdit\s*&&|canEdit\s*\?/);

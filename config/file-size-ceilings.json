@@ -18,7 +18,6 @@
     "src/features/tasks/model/tasks-realtime-changes.ts": 708,
     "src/features/tasks/ui/task-comments-section.tsx": 916,
     "src/features/tasks/ui/task-drawer.tsx": 2150,
-    "src/features/tasks/ui/task-github-panel.tsx": 1592,
     "src/features/tasks/ui/task-links-section.tsx": 639,
     "src/features/tasks/ui/task-subtasks-section.tsx": 615,
     "src/features/teams/ui/team-members-settings.tsx": 973,
