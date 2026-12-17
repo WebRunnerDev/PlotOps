@@ -17,6 +17,12 @@ export type ListCommentMatch = {
 
 /** One page of the List and the number of every match. */
 export type ListPage = {
+    /**
+     * Every matching Task found through a Comment, by id: set when this page
+     * searched the Comments (no `commentTaskIds` was passed in). The next
+     * pages of the same query pass it back.
+     */
+    commentTaskIds?: string[];
     tasks: ListTask[];
     total: number;
 };

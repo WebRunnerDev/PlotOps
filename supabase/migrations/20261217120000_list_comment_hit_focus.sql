@@ -1,4 +1,5 @@
 -- STORY-336: a List row found by a Comment names that Comment.
+-- TASK-337: the List's next page does not search every Comment again.
 --
 -- list_query_tasks returns, beside comment_snippet, the Comment it was cut
 -- from: comment_id (the panel opens the Task scrolled to it and highlights
@@ -10,7 +11,32 @@
 -- 20261214140000_list_unassigned_value.sql unchanged; the Guest twin
 -- (src/features/list/lib/run-list-query.ts) answers the same way.
 --
--- New columns change the return type, so the old function is dropped first.
+-- TASK-337. Searching Comments reads every Comment of the Project under RLS,
+-- and RLS runs can_view_project on each one: on 20 000 Comments that took
+-- seconds, and it was paid again for every next page. Now the search runs
+-- once per query:
+-- - Called without p_comment_task_ids, the function searches the Comments as
+--   before and returns comment_task_ids on the page's first row (null on the
+--   others): the matching Tasks found through a Comment, by id.
+-- - The client passes that list back as p_comment_task_ids for the next pages
+--   of the same query. Then a Task matches through a Comment when its id is
+--   in the list, and no Comment is searched; comment_task_ids is null.
+-- - The snippet's Comment is looked up per row of the page only, through the
+--   task_comments (task_id, created_at) index, in both cases: at most
+--   p_limit Tasks' Comments, read under the caller's RLS.
+-- - Same results and rights: the list only stands in for "one of its
+--   Comments holds the text". Every condition, the text and the Project are
+--   still checked, and Tasks are read under the caller's RLS, so an id the
+--   caller cannot see, from another Project or made up, finds nothing; a
+--   Task in the list whose Comment changed since keeps its place on that
+--   page and shows no snippet, as offset paging already lets rows shift.
+--   The client drops the list with the query: a new text, condition or
+--   sort, and a refresh (React Query refetches the first page first, then
+--   asks for the next ones with the list that page brought).
+--
+-- New columns and a new parameter change the signature, so the old function
+-- is dropped first: two overloads would make PostgREST's call by name
+-- ambiguous.
 
 drop function if exists public.list_query_tasks(uuid, jsonb, text, text, boolean, date, integer, integer, boolean);
 
@@ -23,7 +49,8 @@ create or replace function public.list_query_tasks(
   p_today date default null,
   p_limit integer default 50,
   p_offset integer default 0,
-  p_search_comments boolean default false
+  p_search_comments boolean default false,
+  p_comment_task_ids uuid[] default null
 )
 returns table (
   id uuid,
@@ -62,7 +89,8 @@ returns table (
   comment_snippet text,
   comment_id uuid,
   comment_author_name text,
-  comment_created_at timestamptz
+  comment_created_at timestamptz,
+  comment_task_ids uuid[]
 )
 language plpgsql
 stable
@@ -332,12 +360,14 @@ begin
         and (t.archived_at is null or $3)
         and (t.task_type <> 'epic' or $4)
     ),
-    -- Comments that hold the text, one row each; empty unless asked for.
-    -- Read once: every Task below looks its id up in this set.
+    -- Tasks with a Comment that holds the text; empty unless asked for and
+    -- no list of them was passed ($13). Read once: every Task below looks
+    -- its id up in this set.
     comment_hits as materialized (
-      select cm.id, cm.task_id, cm.author_id, cm.created_at, cm.search_text as plain_body
+      select distinct cm.task_id
       from public.task_comments as cm
       where $12
+        and $13::uuid[] is null
         and cm.project_id = $1
         and (
           cm.search_text ilike $6 escape '\'
@@ -493,7 +523,10 @@ begin
         or r.plain_description ilike $6 escape '\'
         -- Uncorrelated, so Postgres hashes the set once instead of
         -- scanning it per Task.
-        or ($12 and r.id in (select h.task_id from comment_hits as h))
+        or ($12 and $13::uuid[] is null and r.id in (select h.task_id from comment_hits as h))
+        -- A set, not = any: Postgres hashes it once instead of reading the
+        -- whole array for each Task.
+        or ($12 and r.id in (select unnest($13::uuid[])))
         or (
           not $11
           and (
@@ -507,6 +540,16 @@ begin
           )
         )
       )
+    ),
+    -- What a next page passes back as $13: the matching Tasks found
+    -- through a Comment.
+    found_by_comment as (
+      select array(
+        select m.id
+        from matched as m
+        where m.id in (select h.task_id from comment_hits as h)
+        order by m.id
+      ) as ids
     ),
     -- The page, before its snippets: only these rows read a Comment again.
     page as (
@@ -607,14 +650,23 @@ begin
         nullif(btrim(concat_ws(' ', nullif(btrim(comment_author.first_name), ''), nullif(btrim(comment_author.last_name), ''))), ''),
         nullif(btrim(comment_author.username), '')
       ) as comment_author_name,
-      newest.created_at as comment_created_at
+      newest.created_at as comment_created_at,
+      case
+        when $12 and $13::uuid[] is null and p.place = $10 + 1
+          then (select f.ids from found_by_comment as f)
+      end as comment_task_ids
     from page as p
     left join lateral (
-      select h.id, h.author_id, h.created_at, h.plain_body
-      from comment_hits as h
+      select cm.id, cm.author_id, cm.created_at, cm.search_text as plain_body
+      from public.task_comments as cm
       where $12
-        and h.task_id = p.id
-      order by h.created_at desc, h.id
+        and cm.task_id = p.id
+        and cm.project_id = $1
+        and (
+          cm.search_text ilike $6 escape '\'
+          or (not $11 and cm.search_vector @@ $7)
+        )
+      order by cm.created_at desc, cm.id
       limit 1
     ) as newest on true
     left join public.profiles as comment_author on comment_author.id = newest.author_id
@@ -634,13 +686,14 @@ begin
     v_limit,
     v_offset,
     coalesce(v_q ~* '^[a-z]+-\d+$', false),
-    v_search_comments;
+    v_search_comments,
+    p_comment_task_ids;
 end;
 $$;
 
-comment on function public.list_query_tasks(uuid, jsonb, text, text, boolean, date, integer, integer, boolean) is
-  'List page: the Tasks of one Project matching every condition and the text (in Comments too when asked), sorted and paged; total_count = all matches; comment_snippet = why a Comment matched; comment_id, comment_author_name, comment_created_at = that Comment.';
+comment on function public.list_query_tasks(uuid, jsonb, text, text, boolean, date, integer, integer, boolean, uuid[]) is
+  'List page: the Tasks of one Project matching every condition and the text (in Comments too when asked), sorted and paged; total_count = all matches; comment_snippet = why a Comment matched; comment_id, comment_author_name, comment_created_at = that Comment; comment_task_ids (first row, when Comments were searched) = pass back as p_comment_task_ids for the next pages.';
 
-revoke all on function public.list_query_tasks(uuid, jsonb, text, text, boolean, date, integer, integer, boolean) from public;
-revoke all on function public.list_query_tasks(uuid, jsonb, text, text, boolean, date, integer, integer, boolean) from anon;
-grant execute on function public.list_query_tasks(uuid, jsonb, text, text, boolean, date, integer, integer, boolean) to authenticated;
+revoke all on function public.list_query_tasks(uuid, jsonb, text, text, boolean, date, integer, integer, boolean, uuid[]) from public;
+revoke all on function public.list_query_tasks(uuid, jsonb, text, text, boolean, date, integer, integer, boolean, uuid[]) from anon;
+grant execute on function public.list_query_tasks(uuid, jsonb, text, text, boolean, date, integer, integer, boolean, uuid[]) to authenticated;

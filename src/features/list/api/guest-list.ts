@@ -12,7 +12,14 @@ import {
 
 /** Guest Mode: the List over the sandbox, by the same rules as the RPC. */
 export const guestListProvider: ListProvider = {
-    async fetchListPage({ limit, offset, projectId, query, today }) {
+    async fetchListPage({
+        commentTaskIds,
+        limit,
+        offset,
+        projectId,
+        query,
+        today,
+    }) {
         const sandbox = getGuestSandbox();
         if (!sandbox) {
             throw new Error("No Guest Session");
@@ -20,7 +27,7 @@ export const guestListProvider: ListProvider = {
         return runListQuery(
             toGuestListTasks(sandbox, projectId),
             toListRpcArguments(query, today),
-            { limit, offset }
+            { commentTaskIds, limit, offset }
         );
     },
 };

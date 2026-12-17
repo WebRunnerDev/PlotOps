@@ -3,6 +3,11 @@ import type { ListPage } from "@/features/list/model/types";
 
 /** One page of the List: the query, where the page starts, and its size. */
 export type ListPageRequest = {
+    /**
+     * A next page of a search in Comments: the first page's
+     * {@link ListPage.commentTaskIds}, so the page searches no Comment again.
+     */
+    commentTaskIds?: readonly string[];
     limit: number;
     offset: number;
     projectId: string;

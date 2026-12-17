@@ -118,7 +118,11 @@ export function commentSnippet(text: string, hit: number): string | undefined {
 export function runListQuery(
     tasks: readonly ListSearchableTask[],
     arguments_: RpcArguments,
-    page: { limit: number; offset: number }
+    page: {
+        commentTaskIds?: readonly string[];
+        limit: number;
+        offset: number;
+    }
 ): ListPage {
     const conditions = arguments_.p_conditions;
     const includeArchived = conditions.some(
@@ -132,6 +136,15 @@ export function runListQuery(
     );
     const text = trimSpaces(arguments_.p_text ?? "");
     const searchComments = arguments_.p_search_comments && text !== "";
+    // A next page trusts the first page's list and reads no Comment to match.
+    const givenHits = page.commentTaskIds
+        ? new Set(page.commentTaskIds)
+        : undefined;
+    const foundByComment = (task: ListSearchableTask): boolean =>
+        searchComments &&
+        (givenHits
+            ? givenHits.has(task.row.id)
+            : newestCommentHit(task, text) !== undefined);
 
     const matched = tasks.filter(
         (task) =>
@@ -140,9 +153,7 @@ export function runListQuery(
             conditions.every((condition) =>
                 matchesCondition(task, condition, arguments_.p_today)
             ) &&
-            (!text ||
-                matchesText(task, text) ||
-                (searchComments && newestCommentHit(task, text) !== undefined))
+            (!text || matchesText(task, text) || foundByComment(task))
     );
 
     const sorted = matched.toSorted((left, right) => {
@@ -162,8 +173,18 @@ export function runListQuery(
 
     const limit = Math.min(200, Math.max(1, page.limit));
     const offset = Math.max(0, page.offset);
+    const rows = sorted.slice(offset, offset + limit);
+    // As the RPC's comment_task_ids: on a page with rows that searched.
+    const commentTaskIds =
+        searchComments && !givenHits && rows.length > 0
+            ? matched
+                  .filter((task) => newestCommentHit(task, text) !== undefined)
+                  .map((task) => task.row.id)
+                  .toSorted()
+            : undefined;
     return {
-        tasks: sorted.slice(offset, offset + limit).map((task) => {
+        commentTaskIds,
+        tasks: rows.map((task) => {
             const hit = searchComments
                 ? newestCommentHit(task, text)
                 : undefined;

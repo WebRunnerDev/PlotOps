@@ -24,10 +24,20 @@ const TYPES = new Set<string>(TASK_TYPES);
 
 /** Real accounts: one `list_query_tasks` call per page. */
 export const supabaseListProvider: ListProvider = {
-    async fetchListPage({ limit, offset, projectId, query, today }) {
+    async fetchListPage({
+        commentTaskIds,
+        limit,
+        offset,
+        projectId,
+        query,
+        today,
+    }) {
         const arguments_ = toListRpcArguments(query, today);
         const { data, error } = await supabase.rpc("list_query_tasks", {
             ...arguments_,
+            p_comment_task_ids: commentTaskIds
+                ? [...commentTaskIds]
+                : undefined,
             p_conditions: asJson(arguments_.p_conditions),
             p_limit: limit,
             p_offset: offset,
@@ -37,6 +47,7 @@ export const supabaseListProvider: ListProvider = {
 
         const rows: ListRow[] = data;
         return {
+            commentTaskIds: rows[0]?.comment_task_ids ?? undefined,
             tasks: rows.map((row) => mapListRow(row)),
             total: Number(rows[0]?.total_count ?? 0),
         };
