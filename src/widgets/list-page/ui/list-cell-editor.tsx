@@ -1,6 +1,5 @@
 import { ChevronDown, User } from "lucide-react";
 import { type ReactNode, type RefObject, useRef, useState } from "react";
-import { enUS, ru } from "react-day-picker/locale";
 import { useTranslation } from "react-i18next";
 
 import type { TaskAssignee } from "@/entities/task";
@@ -9,18 +8,11 @@ import type { ListOptions } from "@/widgets/list-page/model/use-list-options";
 
 import { columnDisplayName } from "@/entities/board-column";
 import { TASK_ESTIMATE_VALUES } from "@/entities/task";
-import {
-    parseIsoDate,
-    PRIORITY_DOT_CLASS,
-    TASK_PRIORITIES,
-    toIsoDate,
-} from "@/features/tasks";
-import { appLocale } from "@/shared/lib/app-locale";
+import { PRIORITY_DOT_CLASS, TASK_PRIORITIES } from "@/features/tasks";
+import { DeadlineCalendar } from "@/features/tasks/ui";
 import { hasFinePointer } from "@/shared/lib/has-fine-pointer";
 import { cn } from "@/shared/lib/utils";
-import { Alert, AlertDescription } from "@/shared/shadcn/ui/alert";
 import { Button } from "@/shared/shadcn/ui/button";
-import { Calendar } from "@/shared/shadcn/ui/calendar";
 import {
     Command,
     CommandEmpty,
@@ -36,8 +28,12 @@ import {
 import { Spinner } from "@/shared/shadcn/ui/spinner";
 import {
     type ListCellEdit,
+    type ListEditableColumn,
     listLabelsEdit,
+    listStatusPickerLoad,
 } from "@/widgets/list-page/lib/list-cell-edit";
+
+import { FILTER_THRESHOLD, ListValuesStatus } from "./list-value-picker";
 
 /** What the cell pickers offer, from the List's options. */
 export type ListCellChoices = {
@@ -49,25 +45,18 @@ export type ListCellChoices = {
     people: readonly TaskAssignee[];
 };
 
-/** The columns a List cell edits in place. */
-export type ListEditableColumn = ListCellEdit["kind"];
-
 /** One value of a single-pick cell. */
 type Choice = { icon?: ReactNode; label: string; value: string };
 
-/** Above this many values a picker offers a filter box. */
-const FILTER_THRESHOLD = 8;
 /** The "no value" choice of Assignee, Priority and Estimate. */
 const NONE = "__none__";
-const DEADLINE_START_MONTH = new Date(2000, 0);
-const DEADLINE_END_MONTH = new Date(new Date().getFullYear() + 10, 11);
 
 /**
  * A List cell the viewer can change: a click anywhere in it, or Enter on
  * its button, opens that field's picker instead of the Task panel. Picking
  * a value saves it and closes the picker; Labels save the ticks once the
  * picker closes. While a save is on its way the cell shows a spinner and
- * opens nothing.
+ * opens nothing; a status beside it says so to screen readers.
  */
 export function ListCellEditor({
     children,
@@ -134,7 +123,6 @@ export function ListCellEditor({
                 open={open}
             >
                 <PopoverTrigger
-                    aria-busy={saving || undefined}
                     className="group/cell flex min-h-9 w-full min-w-0 cursor-pointer items-center gap-1.5 px-3 py-2 text-left outline-none hover:bg-primary/8 focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:ring-inset aria-expanded:bg-primary/12"
                     render={<button type="button" />}
                 >
@@ -146,14 +134,18 @@ export function ListCellEditor({
                     </span>
                     <span className="min-w-0 flex-1">{children}</span>
                     {saving ? (
+                        // Said by the status below: a label on the spinner
+                        // is not announced.
                         <Spinner
-                            aria-label={t("list.cell.saving")}
+                            aria-hidden
                             className="size-3.5 shrink-0 text-muted-foreground"
                         />
                     ) : (
+                        // Shown on hover, focus or open; always on a touch
+                        // screen, which has no hover to reveal it.
                         <ChevronDown
                             aria-hidden
-                            className="size-3.5 shrink-0 text-muted-foreground opacity-0 group-hover/cell:opacity-100 group-focus-visible/cell:opacity-100 group-aria-expanded/cell:opacity-100"
+                            className="size-3.5 shrink-0 text-muted-foreground opacity-0 group-hover/cell:opacity-100 group-focus-visible/cell:opacity-100 group-aria-expanded/cell:opacity-100 pointer-coarse:opacity-100"
                         />
                     )}
                 </PopoverTrigger>
@@ -182,6 +174,9 @@ export function ListCellEditor({
                     />
                 </PopoverContent>
             </Popover>
+            <span className="sr-only" role="status">
+                {saving ? t("list.cell.saving") : undefined}
+            </span>
         </td>
     );
 }
@@ -374,9 +369,7 @@ function CellPicker({
                     }))}
                     focusReference={focusReference}
                     label={t("list.columns.status")}
-                    // Columns report no load of their own: until the row's
-                    // Board has some, they are on their way.
-                    load={columns.length === 0 ? "loading" : "ready"}
+                    load={listStatusPickerLoad(choices.load, columns.length)}
                     onPick={(value) => {
                         const target = columns.find(
                             (item) => item.id === value
@@ -453,29 +446,12 @@ function ChoiceList({
                     }}
                 />
             ) : undefined}
-            {load === "error" ? (
-                <Alert className="m-1 w-auto" variant="destructive">
-                    <AlertDescription className="flex flex-wrap items-center justify-between gap-2">
-                        {t("list.editor.loadFailed")}
-                        <Button
-                            onClick={onRetry}
-                            size="sm"
-                            type="button"
-                            variant="outline"
-                        >
-                            {t("list.retry")}
-                        </Button>
-                    </AlertDescription>
-                </Alert>
-            ) : undefined}
-            {load === "loading" && choices.length === 0 ? (
-                <p
-                    className="px-2 py-1.5 text-meta text-muted-foreground"
-                    role="status"
-                >
-                    {t("list.editor.loading")}
-                </p>
-            ) : (
+            <ListValuesStatus
+                className="m-1 w-auto"
+                load={load}
+                onRetry={onRetry}
+            />
+            {choices.length === 0 && load !== "ready" ? undefined : (
                 <CommandList className="max-h-60">
                     <CommandEmpty className="px-2 py-3 text-meta text-muted-foreground">
                         {choices.length === 0
@@ -522,21 +498,10 @@ function DeadlinePicker({
     value?: string;
 }) {
     const { t } = useTranslation("board");
-    const selected = value ? parseIsoDate(value) : undefined;
     return (
         <div className="flex flex-col">
-            <Calendar
-                captionLayout="dropdown"
-                endMonth={DEADLINE_END_MONTH}
-                locale={appLocale() === "ru" ? ru : enUS}
-                mode="single"
-                onSelect={(date) => {
-                    if (date) onPick(toIsoDate(date));
-                }}
-                selected={selected}
-                startMonth={DEADLINE_START_MONTH}
-            />
-            {selected ? (
+            <DeadlineCalendar onPick={onPick} value={value} />
+            {value ? (
                 <div className="flex justify-end border-t border-border p-1.5">
                     <Button
                         onClick={() => onPick(null)}

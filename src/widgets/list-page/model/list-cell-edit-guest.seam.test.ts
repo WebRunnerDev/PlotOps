@@ -1,6 +1,7 @@
 // A List cell edit through the Guest sandbox: the row in the List's cache
 // changes at once, the Task gets the panel's write, and a refused write puts
-// the row back. The List itself is not fetched again.
+// the row back. The List itself is not fetched again for the edit; a List
+// fetch the edit stops runs again once it is saved.
 import { type InfiniteData, QueryClient } from "@tanstack/react-query";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -68,7 +69,7 @@ async function editCell(
             ?.pages.flatMap((item) => item.tasks)
             .find((item) => item.id === taskId);
     return {
-        listRefetched: queryClient.getQueryState(listKey)?.isInvalidated,
+        listInvalidated: queryClient.getQueryState(listKey)?.isInvalidated,
         outcome,
         shown,
         task: (taskId: string) =>
@@ -76,6 +77,45 @@ async function editCell(
                 .getGuestSandbox()
                 ?.tasks.find((item: GuestTask) => item.id === taskId),
     };
+}
+
+/**
+ * A List query of the Project fetched through `fetchPage`, as the page's
+ * `useListTasks` fetches it; `search` tells one query from another.
+ */
+async function listQuery(search: object, fetchPage: () => Promise<ListPage>) {
+    const { taskKeys } = await import("@/entities/task");
+    const { FIRST_LIST_PAGE, nextListPageParameter } =
+        await import("@/features/list/lib/next-list-page");
+    const queryKey = taskKeys.list(PROJECT, search, TODAY);
+    const options = {
+        getNextPageParam: nextListPageParameter,
+        initialPageParam: FIRST_LIST_PAGE,
+        queryFn: fetchPage,
+        queryKey,
+    };
+    return { options, queryKey };
+}
+
+/** A Guest session on the fixture and the List's first page of it. */
+async function startGuestList() {
+    const guestMode = await import("@/features/guest-mode");
+    guestMode.startGuestSession();
+    guestMode.updateGuestSandbox(writeFixture);
+    const { resolveListProvider } =
+        await import("@/features/list/api/resolve-list-provider");
+    const { DEFAULT_LIST_QUERY } = await import("@/features/list");
+    const { editListCell } =
+        await import("@/widgets/list-page/model/use-list-cell-edit");
+    const fetchPage = () =>
+        resolveListProvider(true).fetchListPage({
+            limit: 50,
+            offset: 0,
+            projectId: PROJECT,
+            query: { ...DEFAULT_LIST_QUERY, conditions: [] },
+            today: TODAY,
+        });
+    return { editListCell, fetchPage, firstPage: await fetchPage() };
 }
 
 function stubSessionStorage() {
@@ -161,7 +201,7 @@ describe("List cell edit in Guest Mode", () => {
         expect(result.outcome).toBe("saved");
         expect(result.shown("plain")?.priority).toBe("urgent");
         expect(result.task("plain")?.priority).toBe("urgent");
-        expect(result.listRefetched).toBe(false);
+        expect(result.listInvalidated).toBe(false);
     });
 
     it("moves the row to the Done column", async () => {
@@ -204,5 +244,72 @@ describe("List cell edit in Guest Mode", () => {
         );
         expect(result.outcome).toBe("saved");
         expect(result.task("labelled")?.labelIds).toEqual(["l-late", "l-docs"]);
+    });
+});
+
+describe("List queries under way when a cell is edited", () => {
+    it("lets a List query still loading its first page finish", async () => {
+        const { editListCell, fetchPage, firstPage } = await startGuestList();
+        const queryClient = new QueryClient();
+        const shown = await listQuery({ shown: true }, fetchPage);
+        await queryClient.fetchInfiniteQuery(shown.options);
+        let finishLoading: ((page: ListPage) => void) | undefined;
+        const loading = await listQuery(
+            { next: true },
+            () =>
+                new Promise<ListPage>((resolve) => {
+                    finishLoading = resolve;
+                })
+        );
+        void queryClient.prefetchInfiniteQuery(loading.options);
+
+        const row = firstPage.tasks.find((item) => item.id === "plain");
+        if (!row) throw new Error("No List row plain");
+        await editListCell({
+            edit: { kind: "priority", priority: "urgent" },
+            guest: true,
+            projectId: PROJECT,
+            queryClient,
+            task: row,
+        });
+        finishLoading?.(firstPage);
+
+        await vi.waitFor(() => {
+            expect(queryClient.getQueryState(loading.queryKey)?.status).toBe(
+                "success"
+            );
+        });
+    });
+
+    it("fetches again a List refresh the edit stopped, once the edit is saved", async () => {
+        const { editListCell, fetchPage, firstPage } = await startGuestList();
+        const queryClient = new QueryClient();
+        let fetches = 0;
+        const list = await listQuery({ shown: true }, () => {
+            fetches += 1;
+            // The second fetch, a refresh, hangs until the edit stops it.
+            return fetches === 2
+                ? new Promise<ListPage>(() => {})
+                : fetchPage();
+        });
+        await queryClient.fetchInfiniteQuery(list.options);
+        void queryClient.refetchQueries({ queryKey: list.queryKey });
+        await vi.waitFor(() => {
+            expect(fetches).toBe(2);
+        });
+
+        const row = firstPage.tasks.find((item) => item.id === "plain");
+        if (!row) throw new Error("No List row plain");
+        await editListCell({
+            edit: { kind: "priority", priority: "urgent" },
+            guest: true,
+            projectId: PROJECT,
+            queryClient,
+            task: row,
+        });
+
+        await vi.waitFor(() => {
+            expect(fetches).toBe(3);
+        });
     });
 });

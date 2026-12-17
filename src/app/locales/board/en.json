@@ -1886,7 +1886,7 @@
         "cell": {
             "edit": "Change {{field}} of {{key}}:",
             "saving": "Saving…",
-            "saveFailed": "Could not save {{field}} of {{key}}. The cell shows its previous value again; try once more.",
+            "saveFailed": "Could not save {{field}} of {{key}}; it is back as it was. Try again.",
             "labelsDone": "Done",
             "noLongerMatches": "No longer matches the query",
             "noLongerMatchesHint": "Changed here; it leaves the List when the List refreshes.",

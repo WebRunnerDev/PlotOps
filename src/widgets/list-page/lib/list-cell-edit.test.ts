@@ -6,11 +6,13 @@ import {
     editedListRow,
     listCellEditable,
     listLabelsEdit,
+    listStatusPickerLoad,
     nextLabelIds,
     revertedListRow,
 } from "./list-cell-edit";
 
 const NOW = "2026-12-17T12:00:00.000Z";
+const LATER = "2026-12-17T12:00:05.000Z";
 
 const ROW: ListTask = {
     assignee: { id: "u-ann", name: "Ann" },
@@ -106,12 +108,30 @@ describe("revertedListRow", () => {
             { kind: "priority", priority: "low" },
             NOW
         );
-        expect(revertedListRow(shown, ROW, failed)).toMatchObject({
+        expect(revertedListRow(shown, ROW, failed, NOW)).toMatchObject({
             columnName: "To Do",
             isDone: false,
             priority: "low",
             status: "todo",
         });
+    });
+
+    it("dates the row back to its last change before the refused edit", () => {
+        const failed = { kind: "priority", priority: "low" } as const;
+        const shown = editedListRow(ROW, failed, NOW);
+        expect(revertedListRow(shown, ROW, failed, NOW).updatedAt).toBe(
+            ROW.updatedAt
+        );
+    });
+
+    it("keeps the date of a cell edit made after the refused one", () => {
+        const failed = { kind: "priority", priority: "low" } as const;
+        const shown = editedListRow(
+            editedListRow(ROW, failed, NOW),
+            { deadline: null, kind: "deadline" },
+            LATER
+        );
+        expect(revertedListRow(shown, ROW, failed, NOW).updatedAt).toBe(LATER);
     });
 });
 
@@ -187,28 +207,80 @@ describe("listCellEditable", () => {
         ).toBe(false);
     });
 
-    it("keeps Assignee read-only for a Viewer", () => {
+    it.each<ListColumn>([
+        "assignee",
+        "priority",
+        "status",
+        "deadline",
+        "labels",
+    ])("keeps %s read-only for a Viewer", (column) => {
         expect(
-            listCellEditable("assignee", ROW, {
+            listCellEditable(column, ROW, {
                 canEdit: false,
                 canEstimate: false,
             })
         ).toBe(false);
     });
 
-    it("keeps an Epic's Estimate read-only: it is the sum of its Tasks'", () => {
+    it("keeps an Epic's Estimate read-only: the List shows none for an Epic", () => {
         expect(
             listCellEditable("estimate", { ...ROW, type: "epic" }, EVERY_RIGHT)
         ).toBe(false);
     });
 
-    it("keeps every cell of an archived Task read-only", () => {
+    it.each<ListColumn>([
+        "assignee",
+        "priority",
+        "status",
+        "deadline",
+        "labels",
+        "estimate",
+    ])("keeps %s of an archived Task read-only", (column) => {
         expect(
             listCellEditable(
-                "priority",
+                column,
                 { ...ROW, archivedAt: "2026-12-16T10:00:00.000Z" },
                 EVERY_RIGHT
             )
         ).toBe(false);
     });
+});
+
+describe("listStatusPickerLoad", () => {
+    it.each<{
+        columnCount: number;
+        expected: ReturnType<typeof listStatusPickerLoad>;
+        load: Parameters<typeof listStatusPickerLoad>[0];
+        state: string;
+    }>([
+        {
+            columnCount: 0,
+            expected: "error",
+            load: "error",
+            state: "failed, the row's Board with no columns",
+        },
+        {
+            columnCount: 3,
+            expected: "error",
+            load: "error",
+            state: "failed, the row's Board with columns",
+        },
+        {
+            columnCount: 0,
+            expected: "loading",
+            load: "ready",
+            state: "loaded, the row's Board with no columns yet",
+        },
+        {
+            columnCount: 3,
+            expected: "ready",
+            load: "ready",
+            state: "loaded, the row's Board with columns",
+        },
+    ])(
+        "reads the options $state as $expected",
+        ({ columnCount, expected, load }) => {
+            expect(listStatusPickerLoad(load, columnCount)).toBe(expected);
+        }
+    );
 });

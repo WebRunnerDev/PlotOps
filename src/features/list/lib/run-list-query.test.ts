@@ -104,16 +104,13 @@ describe("rowMatchesListQuery", () => {
         ).toBe(true);
     });
 
-    it("leaves out the text and Custom field conditions a row does not carry", () => {
-        expect(
-            rowMatchesListQuery(
-                ROW,
-                query(
-                    [{ field: "custom", fieldId: "f-1", op: "isNotEmpty" }],
-                    "found only in the Description"
-                ),
-                TODAY
-            )
-        ).toBe(true);
+    it.each<[string, ListQuery]>([
+        [
+            "a Custom field condition",
+            query([{ field: "custom", fieldId: "f-1", op: "isNotEmpty" }]),
+        ],
+        ["the search text", query([], "found only in the Description")],
+    ])("leaves out %s, which a row does not carry", (_, listQuery) => {
+        expect(rowMatchesListQuery(ROW, listQuery, TODAY)).toBe(true);
     });
 });

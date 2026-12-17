@@ -23,6 +23,7 @@ export type {
     ListSort,
 } from "./lib/list-query";
 export { splitSnippetHits } from "./lib/list-snippet";
+export { listPageRows } from "./lib/next-list-page";
 export {
     findRemovedReferences,
     hasListReferences,

@@ -5,6 +5,7 @@
 // List drops it.
 import type { TaskAssignee, TaskEstimate, TaskPriority } from "@/entities/task";
 import type { ListColumn, ListTask } from "@/features/list";
+import type { QueryLoadView } from "@/shared/lib/query-load-view";
 
 /** One field's new value, as a List cell sets it. */
 export type ListCellEdit =
@@ -18,6 +19,9 @@ export type ListCellEdit =
     | { estimate: null | TaskEstimate; kind: "estimate" }
     | { kind: "priority"; priority: null | TaskPriority };
 
+/** The columns a List cell edits in place. */
+export type ListEditableColumn = ListCellEdit["kind"];
+
 /** What the viewer's Role lets them change, as in the Task panel. */
 type ListCellPermissions = {
     /** Contributor+: Assignee, Priority, column, Deadline, Labels. */
@@ -26,9 +30,14 @@ type ListCellPermissions = {
     canEstimate: boolean;
 };
 
-const EDITABLE_COLUMNS: ReadonlySet<ListColumn> = new Set<ListCellEdit["kind"]>(
-    ["assignee", "deadline", "estimate", "labels", "priority", "status"]
-);
+const EDITABLE_COLUMNS: ReadonlySet<ListColumn> = new Set<ListEditableColumn>([
+    "assignee",
+    "deadline",
+    "estimate",
+    "labels",
+    "priority",
+    "status",
+]);
 
 /** The row as it reads once `edit` is saved; `now` is its last change. */
 export function editedListRow(
@@ -67,14 +76,15 @@ export function editedListRow(
 /** Whether a List column is one a cell edits (for some rows and Roles). */
 export function isListEditableColumn(
     column: ListColumn
-): column is ListCellEdit["kind"] {
+): column is ListEditableColumn {
     return EDITABLE_COLUMNS.has(column);
 }
 
 /**
  * Whether the viewer changes this cell in place. The fields and Roles are
- * the Task panel's; an Epic's Estimate is the sum of its Tasks' and an
- * archived Task changes nowhere, so those cells read as before.
+ * the Task panel's. An Epic has no Estimate of its own (a trigger clears it;
+ * the List shows "—") and an archived Task changes nowhere, so those cells
+ * read as before.
  */
 export function listCellEditable(
     column: ListColumn,
@@ -114,6 +124,19 @@ export function listLabelsEdit(
 }
 
 /**
+ * What the Status picker says of its values: a failed load of the List's
+ * options (the Boards among them) offers Retry; until the row's Board has
+ * columns, they are on their way.
+ */
+export function listStatusPickerLoad(
+    load: QueryLoadView<string>["kind"],
+    columnCount: number
+): QueryLoadView<string>["kind"] {
+    if (load === "error") return "error";
+    return columnCount === 0 ? "loading" : "ready";
+}
+
+/**
  * A Task's Labels after a Labels edit, from the ones it has now: a Label
  * someone else added or took off meanwhile stays that way.
  */
@@ -128,32 +151,38 @@ export function nextLabelIds(
 /**
  * The row shown (`current`) with the field `edit` changed put back as it was
  * in `before`: an edit in another cell of the row, saved or on its way,
- * stays.
+ * stays. The row's last change goes back too, unless a later cell edit
+ * (`current.updatedAt` other than this edit's `editedAt`) dated it since.
  */
 export function revertedListRow(
     current: ListTask,
     before: ListTask,
-    edit: ListCellEdit
+    edit: ListCellEdit,
+    editedAt: string
 ): ListTask {
+    const dated =
+        current.updatedAt === editedAt
+            ? { ...current, updatedAt: before.updatedAt }
+            : current;
     switch (edit.kind) {
         case "assignee": {
-            return { ...current, assignee: before.assignee };
+            return { ...dated, assignee: before.assignee };
         }
         case "deadline": {
-            return { ...current, deadline: before.deadline };
+            return { ...dated, deadline: before.deadline };
         }
         case "estimate": {
-            return { ...current, estimate: before.estimate };
+            return { ...dated, estimate: before.estimate };
         }
         case "labels": {
-            return { ...current, labelIds: before.labelIds };
+            return { ...dated, labelIds: before.labelIds };
         }
         case "priority": {
-            return { ...current, priority: before.priority };
+            return { ...dated, priority: before.priority };
         }
         case "status": {
             return {
-                ...current,
+                ...dated,
                 columnName: before.columnName,
                 isDone: before.isDone,
                 status: before.status,

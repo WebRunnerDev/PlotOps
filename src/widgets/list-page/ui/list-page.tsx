@@ -19,6 +19,7 @@ import {
     LIST_FIXED_COLUMNS,
     type ListColumn,
     type ListCondition,
+    listPageRows,
     type ListPageSearch,
     type ListQuery,
     listResultsKey,
@@ -187,7 +188,7 @@ export function ListPage({ projectId, search }: ListPageProperties) {
     );
     const refreshList = useRefreshList(projectId);
     const tasks = useMemo(
-        () => results.data?.pages.flatMap((page) => page.tasks) ?? NO_TASKS,
+        () => (results.data ? listPageRows(results.data.pages) : NO_TASKS),
         [results.data]
     );
     const bulk = useListBulkActions(projectId);
@@ -435,13 +436,14 @@ export function ListPage({ projectId, search }: ListPageProperties) {
         setQuery({ ...query, comments });
     };
 
-    const bulkPermissions = {
+    // What the viewer's Role lets them change: bulk actions and cells.
+    const rolePermissions = {
         canArchive: access.isSettled && access.canDeleteTasks,
         canEdit: access.isSettled && access.canEditTasks,
         canEstimate: access.isSettled && access.canEditEstimate,
         canSprint: access.isSettled && access.canManageBoard,
     };
-    const canSelect = Object.values(bulkPermissions).some(Boolean);
+    const canSelect = Object.values(rolePermissions).some(Boolean);
 
     const editCell = (task: ListTask, edit: ListCellEdit) => {
         setEdited((current) => ({
@@ -457,6 +459,32 @@ export function ListPage({ projectId, search }: ListPageProperties) {
                 : t("list.cell.leftQuery", { key: task.key })
         );
         void cellEdit.edit(task, edit);
+    };
+    // The next page starts at the count of rows loaded. A cell edit since
+    // they loaded may have moved a row into or out of the pages before it, so
+    // the offset no longer holds: every page loads again first, and the rows
+    // the edits took out of the query leave then.
+    const loadMore = () => {
+        if (editedIds.size === 0) {
+            void results.fetchNextPage();
+            return;
+        }
+        const refreshed = editedIds;
+        void results.refetch().then((next) => {
+            // A failed reload keeps the old pages: their offset still fails.
+            if (next.isError) return;
+            setEdited(
+                (current) =>
+                    current && {
+                        ...current,
+                        ids: new Set(
+                            [...current.ids].filter((id) => !refreshed.has(id))
+                        ),
+                    }
+            );
+            // Past the last page this changes nothing.
+            void results.fetchNextPage();
+        });
     };
     const selectedTasks = tasks.filter((task) => selectedIds.has(task.id));
     const atLimit = selectedTasks.length >= LIST_BULK_LIMIT;
@@ -852,8 +880,8 @@ export function ListPage({ projectId, search }: ListPageProperties) {
                     >
                         <ListTable
                             cellEdit={
-                                bulkPermissions.canEdit ||
-                                bulkPermissions.canEstimate
+                                rolePermissions.canEdit ||
+                                rolePermissions.canEstimate
                                     ? {
                                           choices: {
                                               columnsByBoardId:
@@ -867,7 +895,7 @@ export function ListPage({ projectId, search }: ListPageProperties) {
                                               listCellEditable(
                                                   column,
                                                   task,
-                                                  bulkPermissions
+                                                  rolePermissions
                                               ),
                                           isSaving: cellEdit.isSaving,
                                           onEdit: editCell,
@@ -931,7 +959,7 @@ export function ListPage({ projectId, search }: ListPageProperties) {
                                 onClear={() => setSelectedIds(NOTHING_SELECTED)}
                                 onRun={runBulk}
                                 options={options}
-                                permissions={bulkPermissions}
+                                permissions={rolePermissions}
                                 progress={bulk.progress}
                                 selected={selectedTasks}
                             />
@@ -953,10 +981,8 @@ export function ListPage({ projectId, search }: ListPageProperties) {
                         </p>
                         {results.hasNextPage ? (
                             <Button
-                                disabled={results.isFetchingNextPage}
-                                onClick={() => {
-                                    void results.fetchNextPage();
-                                }}
+                                disabled={results.isFetching}
+                                onClick={loadMore}
                                 type="button"
                                 variant="outline"
                             >

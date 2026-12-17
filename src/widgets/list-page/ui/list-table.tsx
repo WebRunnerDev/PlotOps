@@ -42,17 +42,14 @@ import { Checkbox } from "@/shared/shadcn/ui/checkbox";
 import {
     isListEditableColumn,
     type ListCellEdit,
+    type ListEditableColumn,
 } from "@/widgets/list-page/lib/list-cell-edit";
 import {
     formatListDay,
     listInitials,
 } from "@/widgets/list-page/lib/list-cell-format";
 
-import {
-    type ListCellChoices,
-    ListCellEditor,
-    type ListEditableColumn,
-} from "./list-cell-editor";
+import { type ListCellChoices, ListCellEditor } from "./list-cell-editor";
 
 /** What the List's editable cells need. */
 type ListTableCellEdit = {
@@ -258,10 +255,12 @@ export function ListTable({
                                             COLUMN_CLASS[column],
                                             open &&
                                                 "first:shadow-[inset_3px_0_0_0_var(--primary)]",
-                                            // The title keeps its mark legible.
+                                            // Dimmed by colour, not opacity, so
+                                            // the text keeps 4.5:1; the title
+                                            // carries the mark.
                                             noLongerMatches &&
                                                 column !== "title" &&
-                                                "opacity-50"
+                                                "text-muted-foreground"
                                         );
                                         const content = (
                                             <ListCell

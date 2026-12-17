@@ -1,3 +1,9 @@
+// Rule: a key's shape belongs to its factory. Code elsewhere builds a key
+// through it and matches a cached key through a helper here (`isList`),
+// never by spelling the parts out or reading `queryKey[n]` (older code in
+// `tasks-realtime-changes.ts` still reads a Board key's id at index 3).
+import type { QueryKey } from "@tanstack/react-query";
+
 export const taskKeys = {
     all: ["tasks"] as const,
     archived: (projectId: string, boardId: string) =>
@@ -21,6 +27,8 @@ export const taskKeys = {
     /** Project Epics with rollup progress (RPC `project_epics`). */
     epics: (projectId: string) =>
         [...taskKeys.all, "epics", projectId] as const,
+    /** Whether a cached key is a List query's (`list` or `listAll`). */
+    isList: (queryKey: QueryKey) => queryKey[1] === "list",
     /**
      * List pages of a Project for one query (the List page's URL search) on
      * the viewer's day, which "overdue" depends on.

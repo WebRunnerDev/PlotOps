@@ -1,6 +1,12 @@
+// Rule: a fetch cancelled to keep an optimistic edit on screen runs again
+// once the write ends; `cancelQueries` reverts it and nothing else reruns
+// it. Cancel only the queries whose data the edit changes: one with no data
+// yet goes back to pending and never loads.
 import {
+    hashKey,
     type InfiniteData,
     type QueryClient,
+    type QueryKey,
     useQueryClient,
 } from "@tanstack/react-query";
 import { useCallback, useState } from "react";
@@ -24,6 +30,7 @@ import {
 import {
     editedListRow,
     type ListCellEdit,
+    type ListEditableColumn,
     nextLabelIds,
     revertedListRow,
 } from "@/widgets/list-page/lib/list-cell-edit";
@@ -31,10 +38,14 @@ import {
 /**
  * Save one List cell: the row shows the new value at once, in every List
  * query of the Project that holds it, and the Task gets the write the Task
- * panel sends for that field. The List is not fetched again, so the row
- * stays in place even when it no longer meets the query; the Boards, the
- * Task panel and Activity are. A refused or failed write puts the field back
- * on the row, keeping any other cell's edit, and throws.
+ * panel sends for that field. The List is not fetched again for the edit, so
+ * the row stays in place even when it no longer meets the query; the Boards,
+ * the Task panel and Activity are. A refused or failed write puts the field
+ * back on the row, keeping any other cell's edit, and throws.
+ *
+ * A fetch of a List query holding the row would bring the old value back
+ * over the new, so it is stopped and runs again once the write ends; a List
+ * query without the row (one loading its first page) is left alone.
  */
 export async function editListCell({
     edit,
@@ -50,8 +61,12 @@ export async function editListCell({
     /** The row as it read before the edit. */
     task: ListTask;
 }): Promise<void> {
-    // A List fetch on its way would bring the old value back over the new.
-    await queryClient.cancelQueries({ queryKey: taskKeys.listAll(projectId) });
+    const stopped = fetchingListQueriesWithRow(queryClient, projectId, task.id);
+    await Promise.all(
+        stopped.map((queryKey) =>
+            queryClient.cancelQueries({ exact: true, queryKey })
+        )
+    );
     const now = new Date().toISOString();
     setListRow(queryClient, projectId, task.id, (row) =>
         editedListRow(row, edit, now)
@@ -60,12 +75,23 @@ export async function editListCell({
         await writeListCell(guest, task.id, edit);
     } catch (error) {
         setListRow(queryClient, projectId, task.id, (row) =>
-            revertedListRow(row, task, edit)
+            revertedListRow(row, task, edit, now)
         );
         throw error;
     } finally {
+        // Stopped above, or started during the write and so maybe holding
+        // the value from before it.
+        const rerun = new Map(
+            [
+                ...stopped,
+                ...fetchingListQueriesWithRow(queryClient, projectId, task.id),
+            ].map((queryKey) => [hashKey(queryKey), queryKey])
+        );
+        for (const queryKey of rerun.values()) {
+            void queryClient.refetchQueries({ exact: true, queryKey });
+        }
         void queryClient.invalidateQueries({
-            predicate: (query) => query.queryKey[1] !== "list",
+            predicate: (query) => !taskKeys.isList(query.queryKey),
             queryKey: taskKeys.all,
         });
         if (edit.kind === "assignee") {
@@ -129,7 +155,7 @@ export function useListCellEdit(projectId: string) {
     );
 
     const isSaving = useCallback(
-        (taskId: string, kind: ListCellEdit["kind"]) =>
+        (taskId: string, kind: ListEditableColumn) =>
             saving.has(cellKey(taskId, kind)),
         [saving]
     );
@@ -137,11 +163,40 @@ export function useListCellEdit(projectId: string) {
     return { edit, isSaving };
 }
 
-function cellKey(taskId: string, kind: ListCellEdit["kind"]): string {
+function cellKey(taskId: string, kind: ListEditableColumn): string {
     return `${taskId}:${kind}`;
 }
 
-/** Change the row with this id in every cached List query of the Project. */
+/** The keys of the Project's List queries that hold the row and are fetching. */
+function fetchingListQueriesWithRow(
+    queryClient: QueryClient,
+    projectId: string,
+    taskId: string
+): QueryKey[] {
+    return queryClient
+        .getQueriesData<InfiniteData<ListPage>>({
+            fetchStatus: "fetching",
+            queryKey: taskKeys.listAll(projectId),
+        })
+        .filter(([, data]) => holdsRow(data, taskId))
+        .map(([queryKey]) => queryKey);
+}
+
+function holdsRow(
+    data: InfiniteData<ListPage> | undefined,
+    taskId: string
+): boolean {
+    return (
+        data?.pages.some((page) =>
+            page.tasks.some((row) => row.id === taskId)
+        ) ?? false
+    );
+}
+
+/**
+ * Change the row with this id in every cached List query of the Project
+ * that holds it; the others are not touched.
+ */
 function setListRow(
     queryClient: QueryClient,
     projectId: string,
@@ -151,19 +206,17 @@ function setListRow(
     queryClient.setQueriesData<InfiniteData<ListPage>>(
         { queryKey: taskKeys.listAll(projectId) },
         (data) =>
-            data && {
-                ...data,
-                pages: data.pages.map((page) =>
-                    page.tasks.some((row) => row.id === taskId)
-                        ? {
-                              ...page,
-                              tasks: page.tasks.map((row) =>
-                                  row.id === taskId ? change(row) : row
-                              ),
-                          }
-                        : page
-                ),
-            }
+            data && holdsRow(data, taskId)
+                ? {
+                      ...data,
+                      pages: data.pages.map((page) => ({
+                          ...page,
+                          tasks: page.tasks.map((row) =>
+                              row.id === taskId ? change(row) : row
+                          ),
+                      })),
+                  }
+                : undefined
     );
 }
 

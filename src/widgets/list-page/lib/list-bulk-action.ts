@@ -28,7 +28,7 @@ export type ListBulkChange =
 /** Each Board's columns, by Board id. */
 export type ListBulkColumns = ReadonlyMap<
     string,
-    ReadonlyArray<{ id: string; name: string }>
+    ReadonlyArray<{ id: string; isDone: boolean; name: string }>
 >;
 
 /** What a bulk action knows of the Project's Boards. */
