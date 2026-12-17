@@ -37,15 +37,17 @@ describe("formatNotificationRelativeTime", () => {
         expect(relative("2025-10-01T12:00:00.000Z")).toBe("Oct 1, 2025");
     });
 
+    // Each zone's instant falls on a different calendar day there than in
+    // UTC, so a date taken in UTC fails every row but the UTC one.
     it.each([
-        ["UTC", "Oct 1"],
-        ["America/Los_Angeles", "Oct 1"],
-        ["Pacific/Kiritimati", "Oct 2"],
+        ["UTC", "2026-10-01T12:00:00.000Z", "Oct 1"],
+        ["America/Los_Angeles", "2026-10-01T03:00:00.000Z", "Sep 30"],
+        ["Pacific/Kiritimati", "2026-10-01T12:00:00.000Z", "Oct 2"],
     ])(
         "past a week, shows the calendar date in the reader's zone (%s)",
-        (zone, expected) => {
+        (zone, createdAt, expected) => {
             process.env.TZ = zone;
-            expect(relative("2026-10-01T12:00:00.000Z")).toBe(expected);
+            expect(relative(createdAt)).toBe(expected);
         }
     );
 
