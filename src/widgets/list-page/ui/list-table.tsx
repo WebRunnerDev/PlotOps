@@ -15,7 +15,12 @@ import {
 import { useTranslation } from "react-i18next";
 
 import type { ProjectLabel } from "@/features/labels";
-import type { ListColumn, ListSort, ListTask } from "@/features/list";
+import type {
+    ListColumn,
+    ListCommentMatch,
+    ListSort,
+    ListTask,
+} from "@/features/list";
 
 import { columnDisplayName } from "@/entities/board-column";
 import { splitSnippetHits } from "@/features/list";
@@ -26,7 +31,11 @@ import {
     useTaskDrawerPreferencesStore,
 } from "@/features/tasks";
 import { EpicColorDot, TaskTypeIcon } from "@/features/tasks/ui";
-import { appLocale } from "@/shared/lib/app-locale";
+import {
+    appLocale,
+    formatAbsoluteTime,
+    formatRelativeTime,
+} from "@/shared/lib/app-locale";
 import { cn } from "@/shared/lib/utils";
 import { Avatar, AvatarFallback, AvatarImage } from "@/shared/shadcn/ui/avatar";
 import {
@@ -210,33 +219,52 @@ export function ListTable({
     );
 }
 
-/** Why a Comment matched: a label and the Comment's text around the hit. */
+/**
+ * Why a Comment matched: a label, who wrote the Comment and when, and its
+ * text around the hit. Opening the row opens the Task on this Comment.
+ */
 function CommentMatch({
+    match,
     searchText,
-    snippet,
 }: {
+    match: ListCommentMatch;
     searchText: string;
-    snippet: string;
 }) {
     const { t } = useTranslation("board");
+    const locale = appLocale();
     return (
         <span className="flex min-w-0 basis-full flex-col gap-1 text-muted-foreground">
-            <span className="inline-flex items-center gap-1 text-meta">
-                <MessageSquare aria-hidden className="size-3.5 shrink-0" />
-                {t("list.commentMatch")}
+            <span className="flex min-w-0 flex-wrap items-center gap-x-1.5 text-meta">
+                <span className="inline-flex items-center gap-1">
+                    <MessageSquare aria-hidden className="size-3.5 shrink-0" />
+                    {t("list.commentMatch")}
+                </span>
+                <span aria-hidden>·</span>
+                <span className="max-w-48 truncate">
+                    {match.authorName ?? t("members.unknownUser")}
+                </span>
+                <span aria-hidden>·</span>
+                <time
+                    className="whitespace-nowrap"
+                    dateTime={match.createdAt}
+                    title={formatAbsoluteTime(match.createdAt, locale)}
+                >
+                    {formatRelativeTime(match.createdAt, locale)}
+                </time>
             </span>
             <span className="line-clamp-2 text-ui wrap-break-word">
-                {splitSnippetHits(snippet, searchText).map((part, index) =>
-                    part.hit ? (
-                        <mark
-                            className="bg-primary/20 text-foreground"
-                            key={index}
-                        >
-                            {part.text}
-                        </mark>
-                    ) : (
-                        <span key={index}>{part.text}</span>
-                    )
+                {splitSnippetHits(match.snippet, searchText).map(
+                    (part, index) =>
+                        part.hit ? (
+                            <mark
+                                className="bg-primary/20 text-foreground"
+                                key={index}
+                            >
+                                {part.text}
+                            </mark>
+                        ) : (
+                            <span key={index}>{part.text}</span>
+                        )
                 )}
             </span>
         </span>
@@ -439,10 +467,10 @@ function ListCell({
                             {t("list.archived")}
                         </span>
                     ) : undefined}
-                    {task.commentSnippet ? (
+                    {task.commentMatch ? (
                         <CommentMatch
+                            match={task.commentMatch}
                             searchText={searchText}
-                            snippet={task.commentSnippet}
                         />
                     ) : undefined}
                 </span>

@@ -59,7 +59,15 @@ function mapListRow(row: ListRow): ListTask {
         boardId: row.board_id ?? "",
         boardName: row.board_name ?? "",
         columnName: row.column_name ?? undefined,
-        commentSnippet: row.comment_snippet ?? undefined,
+        commentMatch:
+            row.comment_id && row.comment_snippet
+                ? {
+                      authorName: row.comment_author_name ?? undefined,
+                      createdAt: row.comment_created_at ?? "",
+                      id: row.comment_id,
+                      snippet: row.comment_snippet,
+                  }
+                : undefined,
         createdAt: row.created_at ?? "",
         deadline: row.deadline ?? undefined,
         epic:

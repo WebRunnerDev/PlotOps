@@ -1,4 +1,3 @@
-import { formatDistanceToNow } from "date-fns";
 import { type ReactNode, useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
@@ -31,7 +30,8 @@ import {
 import {
     appLocale,
     type AppLocale,
-    dateLocaleFor,
+    formatAbsoluteTime,
+    formatRelativeTime,
 } from "@/shared/lib/app-locale";
 import { cn } from "@/shared/lib/utils";
 import { Avatar, AvatarFallback, AvatarImage } from "@/shared/shadcn/ui/avatar";
@@ -180,7 +180,8 @@ export function TaskCommentsSection({
     }, [guest, profile, t, user]);
 
     useEffect(() => {
-        if (!focusCommentId || isLoading) {
+        // A failed load keeps the focus: Retry may still bring the Comment.
+        if (!focusCommentId || isLoading || isError) {
             return;
         }
 
@@ -197,11 +198,17 @@ export function TaskCommentsSection({
         clearFocusComment();
 
         const frame = globalThis.requestAnimationFrame(() => {
+            const reduceMotion = globalThis.matchMedia(
+                "(prefers-reduced-motion: reduce)"
+            ).matches;
             document
                 .querySelector(
                     `[data-comment-id="${CSS.escape(focusCommentId)}"]`
                 )
-                ?.scrollIntoView({ behavior: "smooth", block: "center" });
+                ?.scrollIntoView({
+                    behavior: reduceMotion ? "auto" : "smooth",
+                    block: "center",
+                });
         });
         const timer = globalThis.setTimeout(() => {
             setHighlightedCommentId(undefined);
@@ -211,7 +218,7 @@ export function TaskCommentsSection({
             globalThis.cancelAnimationFrame(frame);
             globalThis.clearTimeout(timer);
         };
-    }, [clearFocusComment, comments, focusCommentId, isLoading]);
+    }, [clearFocusComment, comments, focusCommentId, isError, isLoading]);
 
     const handleCreate = async () => {
         const next = normalizeEditorContent(draft);
@@ -664,20 +671,6 @@ function CommentComposer({
     );
 }
 
-function formatAbsoluteTimestamp(value: string, locale: AppLocale) {
-    return new Intl.DateTimeFormat(locale, {
-        dateStyle: "medium",
-        timeStyle: "short",
-    }).format(new Date(value));
-}
-
-function formatRelativeTimestamp(value: string, locale: AppLocale) {
-    return formatDistanceToNow(new Date(value), {
-        addSuffix: true,
-        locale: dateLocaleFor(locale),
-    });
-}
-
 function TaskCommentItem({
     canComment,
     canDelete,
@@ -706,7 +699,7 @@ function TaskCommentItem({
         comment.updatedAt === comment.createdAt
             ? undefined
             : t("comments.edited");
-    const absoluteTime = formatAbsoluteTimestamp(comment.createdAt, locale);
+    const absoluteTime = formatAbsoluteTime(comment.createdAt, locale);
 
     const handleSave = async () => {
         const next = normalizeEditorContent(draft);
@@ -774,7 +767,7 @@ function TaskCommentItem({
                         dateTime={comment.createdAt}
                         title={absoluteTime}
                     >
-                        {formatRelativeTimestamp(comment.createdAt, locale)}
+                        {formatRelativeTime(comment.createdAt, locale)}
                     </time>
                     {edited ? (
                         <span className="text-meta text-muted-foreground">

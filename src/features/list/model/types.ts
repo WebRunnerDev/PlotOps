@@ -5,6 +5,16 @@ import type {
     TaskType,
 } from "@/entities/task";
 
+/** The Comment a List row was found by. */
+export type ListCommentMatch = {
+    /** Display name; absent when the author was deleted. */
+    authorName?: string;
+    createdAt: string;
+    id: string;
+    /** Part of the Comment around the hit. */
+    snippet: string;
+};
+
 /** One page of the List and the number of every match. */
 export type ListPage = {
     tasks: ListTask[];
@@ -21,10 +31,10 @@ export type ListTask = {
     /** Name of the Task's column on its own Board; absent when none matches. */
     columnName?: string;
     /**
-     * Why a Comment matched the text: part of the newest matching Comment
-     * around the hit; absent when Comments were not searched or none matched.
+     * Why a Comment matched the text: the newest matching Comment; absent
+     * when Comments were not searched or none matched.
      */
-    commentSnippet?: string;
+    commentMatch?: ListCommentMatch;
     createdAt: string;
     /** ISO calendar date `YYYY-MM-DD`. */
     deadline?: string;

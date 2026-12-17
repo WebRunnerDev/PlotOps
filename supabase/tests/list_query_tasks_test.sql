@@ -6,10 +6,11 @@
 -- why a Comment matched.
 -- STORY-342: Assignee "none" stands for no Assignee, as Sprint "backlog"
 -- stands for no Sprint.
+-- STORY-336: a row found by a Comment names that Comment (id, author, date).
 begin;
 create extension if not exists pgtap with schema extensions;
 
-select plan(70);
+select plan(72);
 
 select set_config('test.owner', 'f3270000-0000-0000-0000-000000000001', true);
 select set_config('test.viewer', 'f3270000-0000-0000-0000-000000000002', true);
@@ -59,7 +60,11 @@ values
   (current_setting('test.viewer')::uuid, 'list-viewer', 'Viktor', 'Viewer'),
   (current_setting('test.outsider')::uuid, 'list-outsider', null, null),
   (current_setting('test.author')::uuid, 'list-author', 'Anna', 'Author')
-on conflict (id) do nothing;
+-- The auth.users trigger already made each profile: write the names over it.
+on conflict (id) do update
+  set username = excluded.username,
+      first_name = excluded.first_name,
+      last_name = excluded.last_name;
 
 insert into public.teams (id, owner_id, name)
 values (
@@ -258,7 +263,7 @@ values
 
 -- Comments. Gamma: a root Comment with entities. Delta: an older root and a
 -- newer reply, both naming the invoice. Alpha: a Comment naming Eta's key.
--- Beta: a long Comment, cut around its hit.
+-- Beta: a long Comment, cut around its hit, whose author was deleted.
 insert into public.task_comments (id, task_id, project_id, author_id, parent_id, body, created_at)
 values
   (
@@ -273,7 +278,7 @@ values
   ),
   (
     'f3270000-0000-0000-0000-000000000204', current_setting('test.beta')::uuid,
-    current_setting('test.project')::uuid, current_setting('test.owner')::uuid, null,
+    current_setting('test.project')::uuid, null, null,
     '<p>' || repeat('lorem ', 20) || 'ledger ' || repeat('ipsum ', 40) || '</p>', '2026-11-06T10:00:00Z'
   );
 
@@ -742,6 +747,30 @@ select is(
   pg_temp.snippets_found('invoice', true),
   array['Delta second board: The invoice is paid'],
   'text in Comments searches replies and shows the newest matching Comment'
+);
+
+select results_eq(
+  $$select r.comment_id, r.comment_author_name, r.comment_created_at
+    from public.list_query_tasks(
+      current_setting('test.project')::uuid, '[]'::jsonb, 'invoice', 'title', false,
+      '2026-12-10'::date, 200, 0, true
+    ) as r$$,
+  $$values (
+    'f3270000-0000-0000-0000-000000000203'::uuid,
+    'Olga Owner'::text,
+    '2026-11-17T10:00:00Z'::timestamptz
+  )$$,
+  'a row found by a Comment names that Comment: its id, its author and when it was written'
+);
+
+select results_eq(
+  $$select r.comment_id, r.comment_author_name
+    from public.list_query_tasks(
+      current_setting('test.project')::uuid, '[]'::jsonb, 'ledger', 'title', false,
+      '2026-12-10'::date, 200, 0, true
+    ) as r$$,
+  $$values ('f3270000-0000-0000-0000-000000000204'::uuid, null::text)$$,
+  'a row found by the Comment of a deleted author names the Comment and no author'
 );
 
 select is(

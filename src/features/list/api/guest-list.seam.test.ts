@@ -60,7 +60,9 @@ async function snippetsFound(
     comments: boolean
 ): Promise<string[]> {
     const rows = await rowsFound([], text, comments);
-    return rows.map((row) => `${row.title}: ${row.commentSnippet ?? "-"}`);
+    return rows.map(
+        (row) => `${row.title}: ${row.commentMatch?.snippet ?? "-"}`
+    );
 }
 
 async function startFixture() {
@@ -281,7 +283,7 @@ function writeFixture(sandbox: GuestSandbox) {
     );
     // Gamma: a root Comment with entities. Delta: an older root and a newer
     // reply, both naming the invoice. Alpha: a Comment naming Eta's key.
-    // Beta: a long Comment, cut around its hit.
+    // Beta: a long Comment, cut around its hit, whose author was deleted.
     const comment = (
         id: string,
         taskId: string,
@@ -289,7 +291,7 @@ function writeFixture(sandbox: GuestSandbox) {
         createdAt: string,
         parentId?: string
     ) => ({
-        author: OWNER,
+        author: taskId === "beta" ? undefined : OWNER,
         body,
         createdAt,
         id,
@@ -545,6 +547,28 @@ describe("Guest List, by the RPC's rules", () => {
         expect(await snippetsFound("invoice", true)).toEqual([
             "Delta second board: The invoice is paid",
         ]);
+    });
+
+    it("a row found by a Comment names that Comment: its id, its author and when it was written", async () => {
+        const rows = await rowsFound([], "invoice", true);
+        expect(rows.map((row) => row.commentMatch)).toEqual([
+            {
+                authorName: "Olga Owner",
+                createdAt: "2026-11-17T10:00:00.000Z",
+                id: "c-delta-reply",
+                snippet: "The invoice is paid",
+            },
+        ]);
+    });
+
+    it("a row found by the Comment of a deleted author names the Comment and no author", async () => {
+        const rows = await rowsFound([], "ledger", true);
+        expect(
+            rows.map((row) => [
+                row.commentMatch?.id,
+                row.commentMatch?.authorName,
+            ])
+        ).toEqual([["c-beta", undefined]]);
     });
 
     it("a long Comment shows a window around the hit, cut at words, with … where text was cut", async () => {
