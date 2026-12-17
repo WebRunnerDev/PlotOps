@@ -9,11 +9,12 @@ export { columnTaskDropId } from "./lib/board-drop-target-id";
 export { resolveCardEpic, withoutEpics } from "./lib/board-epics";
 export type { TaskCardEpic } from "./lib/board-epics";
 export {
-    parentSubtaskProgress,
+    subtaskProgressByParentId,
     visibleBoardTasks,
 } from "./lib/board-subtask-visibility";
 export type { SubtaskProgress } from "./lib/board-subtask-visibility";
 export {
+    BULK_CONFIRM_THRESHOLD,
     isBoardMultiSelectModifier,
     shouldPreventBoardTaskTextSelection,
 } from "./lib/board-task-selection";
@@ -48,6 +49,7 @@ export {
 export {
     formatDeadline,
     isDeadlineOverdue,
+    parseIsoDate,
     toIsoDate,
 } from "./lib/format-deadline";
 export { isWithinColumnDragEnabled } from "./lib/is-within-column-drag-enabled";
@@ -120,6 +122,7 @@ export type {
     TaskLinkRefusal,
     TaskStructureNode,
 } from "./lib/task-structure";
+export { toastTaskDoneRefusal } from "./lib/toast-task-done-refusal";
 export { useBoardCompletedVisibilityStore } from "./model/board-completed-visibility-store";
 export { useBoardSortStore } from "./model/board-sort-store";
 export { useBoardSubtaskVisibilityStore } from "./model/board-subtask-visibility-store";
@@ -156,7 +159,10 @@ export type {
 } from "./model/task-sprints-port";
 export { useBoardTaskSelectionStore } from "./model/use-board-task-selection-store";
 export { useBoardTasks } from "./model/use-board-tasks";
+export { useCreateTask } from "./model/use-create-task";
+export { useMoveTasks } from "./model/use-move-tasks";
 export { useProjectEpics } from "./model/use-project-epics";
 export { useProjectTasks } from "./model/use-project-tasks";
 export { useTaskByKey, useTaskDetails } from "./model/use-task-details";
 export { useTeamTasks } from "./model/use-team-tasks";
+export { useUpdateTask } from "./model/use-update-task";

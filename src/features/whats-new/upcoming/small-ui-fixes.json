@@ -1,0 +1,19 @@
+{
+    "changes": [
+        {
+            "kind": "fixed",
+            "en": "When you add a Subtask in the Task drawer, you can pick its Task type right away; it starts at the Board's default Task type.",
+            "ru": "Добавляя подзадачу в карточке задачи, можно сразу выбрать её тип, а по умолчанию стоит «Тип задачи по умолчанию» доски."
+        },
+        {
+            "kind": "fixed",
+            "en": "A long Task title on the Backlog page is cut short instead of making the table scroll sideways.",
+            "ru": "Длинное название задачи на странице «Бэклог» обрезается, а не заставляет таблицу прокручиваться вбок."
+        },
+        {
+            "kind": "fixed",
+            "en": "An unticked checkbox has a clearly visible border in both the dark and the light theme.",
+            "ru": "Рамка неотмеченной галочки хорошо видна и в тёмной, и в светлой теме."
+        }
+    ]
+}

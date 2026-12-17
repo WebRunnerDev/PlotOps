@@ -3,11 +3,13 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 
+import { readTasksFile } from "@/features/tasks/ui/task-drawer.test-helper";
+
 const dirname = path.dirname(fileURLToPath(import.meta.url));
 const read = (relative: string) =>
     readFileSync(path.join(dirname, relative), "utf8");
 
-const drawer = read("task-drawer.tsx");
+const drawer = readTasksFile("ui/task-drawer.tsx");
 const section = read("../../custom-fields/ui/task-custom-fields-section.tsx");
 const check = read("../../custom-fields/model/use-task-type-change-check.ts");
 
@@ -25,9 +27,16 @@ describe("task drawer: the Task type change check (TASK-334)", () => {
         expect(drawer).toMatch(
             /const canChangeType =\s*canEdit && detailsLoaded && typeChangeCheck\.ready;/
         );
-        expect(slice(drawer, "<TaskTypeField", "/>")).toMatch(
-            /canEdit=\{canChangeType\}/
+        expect(slice(drawer, "<TaskDrawerFields", "/>")).toMatch(
+            /canChangeType=\{canChangeType\}/
         );
+        expect(
+            slice(
+                readTasksFile("ui/task-drawer-fields.tsx"),
+                "<TaskTypeField",
+                "/>"
+            )
+        ).toMatch(/canEdit=\{canChangeType\}/);
         expect(check).toMatch(
             /resolveQueryLoadView\(\{\s*fields: fieldsLoad,\s*values: valuesLoad,?\s*\}\)\.kind === "ready"/
         );
@@ -35,9 +44,15 @@ describe("task drawer: the Task type change check (TASK-334)", () => {
 
     it("checks the Description draft and the Custom field drafts the section reports", () => {
         const request = slice(
-            drawer,
+            readTasksFile("model/use-task-type-change.ts"),
             "const requestTypeChange = (to: TaskType) => {",
             "\n    };"
+        );
+        expect(drawer).toMatch(
+            /const \{ commitDescription, description \} = draft;/
+        );
+        expect(slice(drawer, "useTaskTypeChange({", "}")).toContain(
+            " description,"
         );
         expect(request).toMatch(
             /typeChangeCheck\.hiddenFields\(\{\s*description,/

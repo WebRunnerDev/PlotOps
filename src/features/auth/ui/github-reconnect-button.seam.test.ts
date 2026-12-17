@@ -1,7 +1,9 @@
-import { readFileSync } from "node:fs";
+import { globSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
+
+import { readGithubPanel } from "@/features/tasks/ui/task-github-panel.test-helper";
 
 const dirname = path.dirname(fileURLToPath(import.meta.url));
 const root = path.resolve(dirname, "../../../..");
@@ -13,7 +15,7 @@ function read(relativePath: string) {
 /** Screens that need the GitHub token and offer a reconnect (TASK-302). */
 const RECONNECT_SCREENS = [
     "src/features/auth/ui/github-integration-settings.tsx",
-    "src/features/ci-cd/ui/ci-cd-page.tsx",
+    "src/features/ci-cd/ui/ci-cd-alerts.tsx",
     "src/features/projects/ui/add-project-dialog.tsx",
     "src/features/projects/ui/connect-project-repository.tsx",
     "src/features/projects/ui/team-projects-page.tsx",
@@ -34,6 +36,13 @@ describe("GitHub reconnect seam", () => {
             );
         }
     );
+
+    it("has no part of the GitHub panel sign in on its own", () => {
+        const panel = readGithubPanel();
+
+        expect(panel).toMatch(/GitHubReconnectButton/);
+        expect(panel).not.toMatch(/signInWithGitHub|linkIdentityWithGitHub/);
+    });
 
     it("shows the reconnect notice in the drawer only without a token", () => {
         const panel = read("src/features/tasks/ui/task-github-panel.tsx");
@@ -66,5 +75,17 @@ describe("GitHub reconnect seam", () => {
             expect(auth.githubReconnect.redirecting).toBeTruthy();
             expect(board.github.needsToken).toMatch(/GitHub/);
         }
+    });
+
+    it("has no part of the CI/CD page sign in on its own", () => {
+        const page = globSync("src/features/ci-cd/{lib,model,ui}/*.{ts,tsx}", {
+            cwd: root,
+        })
+            .filter((file) => !file.includes(".test."))
+            .map((file) => read(file))
+            .join("\n");
+
+        expect(page).toMatch(/GitHubReconnectButton/);
+        expect(page).not.toMatch(/signInWithGitHub|linkIdentityWithGitHub/);
     });
 });

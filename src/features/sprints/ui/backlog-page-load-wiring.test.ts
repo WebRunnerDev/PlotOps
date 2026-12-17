@@ -12,6 +12,10 @@ const dirname = path.dirname(fileURLToPath(import.meta.url));
 // Backlog while offline.
 describe("BacklogPage load wiring", () => {
     const source = readFileSync(path.join(dirname, "backlog-page.tsx"), "utf8");
+    const header = readFileSync(
+        path.join(dirname, "backlog-header.tsx"),
+        "utf8"
+    );
 
     it.each([
         ["boards", /\bboards: toQueryLoad\(boardsQuery\),/],
@@ -31,7 +35,8 @@ describe("BacklogPage load wiring", () => {
         expect(source).toMatch(
             /const \{ headingReference, markRetryPressed, retryReference \} =\s*useRetryFocus\(load\.kind\)/
         );
-        expect(source).toMatch(
+        expect(source).toMatch(/headingReference=\{headingReference\}/);
+        expect(header).toMatch(
             /<h1\s[^>]*ref=\{headingReference\}[^>]*tabIndex=\{-1\}/
         );
     });

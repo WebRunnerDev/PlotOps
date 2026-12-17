@@ -733,7 +733,8 @@ export const guestTasksProvider: TasksProvider = {
             }
 
             const status = firstColumnId(board);
-            const resolvedType = taskType ?? "task";
+            const resolvedType =
+                taskType ?? board.defaultTaskType ?? ("task" as const);
             const columnTasks = sandbox.tasks.filter(
                 (task) =>
                     task.boardId === parent.boardId &&
@@ -1112,6 +1113,15 @@ export const guestTasksProvider: TasksProvider = {
         }
         const task = sandbox.tasks.find((item) => item.id === taskId);
         return task ? mapGuestTaskDetails(task, sandbox) : null;
+    },
+
+    async fetchTaskLabelIds(taskId) {
+        const sandbox = getGuestSandbox();
+        if (!sandbox) {
+            throw new Error("No Guest Session");
+        }
+        const task = sandbox.tasks.find((item) => item.id === taskId);
+        return [...(task?.labelIds ?? [])];
     },
 
     async fetchTeamTasks(teamId) {

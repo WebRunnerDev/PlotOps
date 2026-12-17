@@ -13,17 +13,38 @@
 // - Comments (20261212120000_list_comment_search.sql): `commentPlainText`
 //   reads a body as the RPC's `comment_hits` does, and `commentSnippet` is
 //   the twin of `list_comment_snippet`; both count characters, not UTF-16
-//   units, as Postgres does.
+//   units, as Postgres does. A row's `commentMatch` is the snippet's Comment
+//   (20261217120000_list_comment_hit_focus.sql): its id, author and date.
+// - A row changed in a List cell is checked by `rowMatchesListQuery`, which
+//   goes through the same `matchesCondition`: no second matcher.
+// - The grouping (`p_where`, 20261218120000_list_query_where.sql) is read by
+//   `matchesWhere` alone: conditions by index, the text where it stands, and
+//   the text joined by AND when the grouping leaves it out. One that does not
+//   name each condition once (`namesEachOnce`) is refused with the RPC's
+//   22023 and message.
 import type { ListPage, ListTask } from "@/features/list/model/types";
 
 import {
     LIST_BACKLOG_SPRINT,
+    LIST_UNASSIGNED,
     type ListColumn,
+    type ListQuery,
     type ListRpcCondition,
-    type toListRpcArguments,
+    type ListWhere,
+    namesEachOnce,
+    toListRpcArguments,
     trimSpaces,
 } from "@/features/list/lib/list-query";
 import { isKeyShaped, wordFormHits } from "@/features/list/lib/word-forms";
+
+/** A Comment as the List searches it; `text` from {@link commentPlainText}. */
+export type ListSearchableComment = {
+    /** Display name; absent when the author was deleted. */
+    authorName?: string;
+    createdAt: string;
+    id: string;
+    text: string;
+};
 
 /** A List row plus what only filtering reads: Description, Comments, Custom field values, Label names. */
 export type ListSearchableTask = {
@@ -32,8 +53,8 @@ export type ListSearchableTask = {
      * other field is hidden (CONTEXT.md, Custom field), so no condition sees it.
      */
     applicableFieldIds: ReadonlySet<string>;
-    /** Comments, replies included, newest first; `text` from {@link commentPlainText}. */
-    comments: readonly { text: string }[];
+    /** Comments, replies included, newest first. */
+    comments: readonly ListSearchableComment[];
     /** Custom field id → value. */
     customValues: ReadonlyMap<string, string>;
     /** Description as plain text. */
@@ -44,6 +65,15 @@ export type ListSearchableTask = {
 };
 
 type RpcArguments = ReturnType<typeof toListRpcArguments>;
+
+/** The RPC's refusal of a grouping that does not name each condition once. */
+class ListWhereError extends Error {
+    readonly code = "22023";
+
+    constructor() {
+        super("List where must name each condition once");
+    }
+}
 
 const PRIORITY_RANK: Record<string, number> = {
     high: 3,
@@ -103,13 +133,56 @@ export function commentSnippet(text: string, hit: number): string | undefined {
     return `${start > 0 ? "…" : ""}${snippet}${cutEnd ? "…" : ""}`;
 }
 
+/**
+ * Whether a List row still meets the query's conditions, read from the row
+ * alone: after a cell edit, the List checks the row it changed here rather
+ * than asking the server. The text and Custom field conditions are left out:
+ * the row carries no Description, Comments or Custom field values, and a cell
+ * edit cannot change them.
+ */
+export function rowMatchesListQuery(
+    row: ListTask,
+    query: ListQuery,
+    today: string
+): boolean {
+    const task: ListSearchableTask = {
+        applicableFieldIds: new Set(),
+        comments: [],
+        customValues: new Map(),
+        description: "",
+        labelNames: [],
+        row,
+    };
+    const arguments_ = toListRpcArguments(query, today);
+    // What the row cannot tell counts as met, so it is never marked wrongly.
+    return matchesWhere(
+        arguments_.p_where,
+        arguments_.p_conditions.map(
+            (condition) => () =>
+                condition.field === "custom" ||
+                matchesCondition(task, condition, today)
+        ),
+        () => true
+    );
+}
+
 /** Filters, sorts and pages Tasks the way `list_query_tasks` does. */
 export function runListQuery(
     tasks: readonly ListSearchableTask[],
     arguments_: RpcArguments,
-    page: { limit: number; offset: number }
+    page: {
+        commentTaskIds?: readonly string[];
+        limit: number;
+        offset: number;
+    }
 ): ListPage {
     const conditions = arguments_.p_conditions;
+    if (
+        arguments_.p_where &&
+        !namesEachOnce(arguments_.p_where, conditions.length)
+    ) {
+        throw new ListWhereError();
+    }
     const includeArchived = conditions.some(
         (condition) => condition.field === "archived"
     );
@@ -121,17 +194,28 @@ export function runListQuery(
     );
     const text = trimSpaces(arguments_.p_text ?? "");
     const searchComments = arguments_.p_search_comments && text !== "";
+    // A next page trusts the first page's list and reads no Comment to match.
+    const givenHits = page.commentTaskIds
+        ? new Set(page.commentTaskIds)
+        : undefined;
+    const foundByComment = (task: ListSearchableTask): boolean =>
+        searchComments &&
+        (givenHits
+            ? givenHits.has(task.row.id)
+            : newestCommentHit(task, text) !== undefined);
 
     const matched = tasks.filter(
         (task) =>
             (task.row.archivedAt === undefined || includeArchived) &&
             (task.row.type !== "epic" || showEpics) &&
-            conditions.every((condition) =>
-                matchesCondition(task, condition, arguments_.p_today)
-            ) &&
-            (!text ||
-                matchesText(task, text) ||
-                (searchComments && newestCommentHit(task, text) !== undefined))
+            matchesWhere(
+                arguments_.p_where,
+                conditions.map(
+                    (condition) => () =>
+                        matchesCondition(task, condition, arguments_.p_today)
+                ),
+                () => !text || matchesText(task, text) || foundByComment(task)
+            )
     );
 
     const sorted = matched.toSorted((left, right) => {
@@ -151,14 +235,34 @@ export function runListQuery(
 
     const limit = Math.min(200, Math.max(1, page.limit));
     const offset = Math.max(0, page.offset);
+    const rows = sorted.slice(offset, offset + limit);
+    // As the RPC's comment_task_ids: on a page with rows that searched.
+    const commentTaskIds =
+        searchComments && !givenHits && rows.length > 0
+            ? matched
+                  .filter((task) => newestCommentHit(task, text) !== undefined)
+                  .map((task) => task.row.id)
+                  .toSorted()
+            : undefined;
     return {
-        tasks: sorted.slice(offset, offset + limit).map((task) => {
+        commentTaskIds,
+        tasks: rows.map((task) => {
             const hit = searchComments
                 ? newestCommentHit(task, text)
                 : undefined;
-            const snippet = hit ? commentSnippet(hit.text, hit.at) : undefined;
-            return snippet
-                ? { ...task.row, commentSnippet: snippet }
+            const snippet = hit
+                ? commentSnippet(hit.comment.text, hit.at)
+                : undefined;
+            return hit && snippet
+                ? {
+                      ...task.row,
+                      commentMatch: {
+                          authorName: hit.comment.authorName,
+                          createdAt: hit.comment.createdAt,
+                          id: hit.comment.id,
+                          snippet,
+                      },
+                  }
                 : task.row;
         }),
         total: matched.length,
@@ -187,6 +291,13 @@ function compareBySort(
             ? leftValue - rightValue
             : String(leftValue).localeCompare(String(rightValue));
     return descending ? -order : order;
+}
+
+function hasTextItem(where: ListWhere): boolean {
+    return where.items.some(
+        (item) =>
+            item === "text" || (typeof item === "object" && hasTextItem(item))
+    );
 }
 
 /** `from` included, `to` excluded — the RPC's created / updated range. */
@@ -228,7 +339,11 @@ function matchesCondition(
             return true;
         }
         case "assignee": {
-            return person(task.row.assignee?.id);
+            const id = task.row.assignee?.id;
+            if (id === undefined && (op === "is" || op === "isNot")) {
+                return values.includes(LIST_UNASSIGNED) === isOp;
+            }
+            return person(id);
         }
         case "author": {
             return person(task.row.author?.id);
@@ -341,14 +456,40 @@ function matchesText(task: ListSearchableTask, text: string): boolean {
     return wordFormHits(document, query).allFound;
 }
 
+/**
+ * The conditions in their grouping, as the RPC compiles `p_where`: without
+ * one, all of them and the text joined by AND; with one, the text where it
+ * stands in it, else joined to it by AND.
+ */
+function matchesWhere(
+    where: ListWhere | undefined,
+    conditions: ReadonlyArray<() => boolean>,
+    text: () => boolean
+): boolean {
+    if (!where) return conditions.every((meets) => meets()) && text();
+    const group = (node: ListWhere): boolean => {
+        const meets = (item: ListWhere["items"][number]): boolean => {
+            if (item === "text") return text();
+            if (typeof item === "object") return group(item);
+            const condition = conditions[item];
+            if (!condition) throw new ListWhereError();
+            return condition();
+        };
+        return node.join === "and"
+            ? node.items.every((item) => meets(item))
+            : node.items.some((item) => meets(item));
+    };
+    return group(where) && (hasTextItem(where) || text());
+}
+
 /** The newest Comment holding the text, and where (in characters) it hits. */
 function newestCommentHit(
     task: ListSearchableTask,
     text: string
-): undefined | { at: number; text: string } {
+): undefined | { at: number; comment: ListSearchableComment } {
     for (const comment of task.comments) {
         const at = textHit(comment.text, text);
-        if (at !== undefined) return { at, text: comment.text };
+        if (at !== undefined) return { at, comment };
     }
     return undefined;
 }

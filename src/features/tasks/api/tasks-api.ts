@@ -722,6 +722,17 @@ export async function fetchTaskDetails(
     return mapDatabaseTaskDetails(data as unknown as DatabaseTaskDetails);
 }
 
+/** A Task's Labels as they are now: one read of its `task_labels` rows. */
+export async function fetchTaskLabelIds(taskId: string): Promise<string[]> {
+    const { data, error } = await supabase
+        .from("task_labels")
+        .select("label_id")
+        .eq("task_id", taskId);
+
+    if (error) throw error;
+    return (data ?? []).map((row) => row.label_id);
+}
+
 /**
  * Team Tasks: active non-Epic Tasks across every Project of a Team.
  * RLS (`can_view_project`) already scopes rows to Teams the caller belongs to,
@@ -905,7 +916,11 @@ export async function updateTaskDetails(
     if (error) throw error;
 }
 
-/** Row patch only — prefer `updateTaskDetails` when labels may change too. */
+/**
+ * Row patch only — prefer `updateTaskDetails` when labels may change too.
+ * RLS hides a refused row instead of raising: updating no row throws a
+ * permission error (42501), as a refused RPC does.
+ */
 export async function updateTaskRecord(taskId: string, patch: TaskRowPatch) {
     const withTitle =
         patch.title === undefined
@@ -919,9 +934,15 @@ export async function updateTaskRecord(taskId: string, patch: TaskRowPatch) {
                   estimate: parseTaskEstimate(withTitle.estimate),
               };
 
-    const { error } = await supabase
+    const { data, error } = await supabase
         .from("tasks")
         .update(nextPatch)
-        .eq("id", taskId);
+        .eq("id", taskId)
+        .select("id");
     if (error) throw error;
+    if (!data || data.length === 0) {
+        throw Object.assign(new Error("Task not updated: no permission"), {
+            code: "42501",
+        });
+    }
 }

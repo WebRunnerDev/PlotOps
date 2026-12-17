@@ -1,13 +1,24 @@
 /**
- * The List query (CONTEXT.md, List): a set of conditions joined by AND, a
- * text (searched in Comments too when asked), a sort and the table's
- * columns — all held in the URL.
+ * The List query (CONTEXT.md, List): conditions, joined by AND unless a
+ * grouping joins them by OR, a text (searched in Comments too when asked), a
+ * sort and the table's columns — all held in the URL.
  *
- * This module is the one structure behind them: the condition builder edits
- * it, the URL codec reads and writes it, and `toListRpcArguments` hands it to
- * `list_query_tasks`. A JQL-style query language will parse into the same
- * {@link ListCondition} list. The fields and operators each condition may
- * take mirror the RPC's checks (`20261211120000_list_query_tasks.sql`).
+ * This module is the one structure behind them: the condition builder (chips)
+ * and the query language (`list-jql.ts`) edit it, the URL codec reads and
+ * writes it, and `toListRpcArguments` hands it to `list_query_tasks`. The
+ * fields and operators each condition may take mirror the RPC's checks
+ * (`20261211120000_list_query_tasks.sql`); the grouping mirrors `p_where`
+ * (`20261218120000_list_query_where.sql`).
+ * - `where` is set only when the query holds an OR: conditions joined by AND
+ *   alone are the flat list the chips show. Each condition index is in it
+ *   once; the text at most once, and only while there is a text.
+ * - A change that drops conditions goes through {@link mapListConditions},
+ *   which drops them from the grouping too.
+ * - Rule: a reader of a grouping looks a condition up by its index into a
+ *   local and throws when it is missing, never `conditions[item]!`: that the
+ *   index exists was checked in another module (`namesEachOnce`), and a `!`
+ *   turns a broken grouping into a crash far from the cause. The same goes
+ *   for any lookup (`map.get(id)!`, `list[index]!`) another module vouches for.
  */
 
 /** Table columns the viewer can show; each one sorts the List. */
@@ -32,7 +43,8 @@ export type ListColumn =
 /**
  * One condition. Which keys it carries follows from `field` and `op`:
  * - `is` / `isNot` on a value field: `values` (ids, Priorities, Task types,
- *   column names; Sprint takes {@link LIST_BACKLOG_SPRINT} for the Backlog);
+ *   column names; Sprint takes {@link LIST_BACKLOG_SPRINT} for the Backlog,
+ *   Assignee {@link LIST_UNASSIGNED} for no Assignee);
  * - `is` / `isNot` on `done`, `blocked`, `hasPr`, `prMerged`: nothing;
  * - `between`: `from` and / or `to` — `YYYY-MM-DD` days for Deadline, created
  *   and updated (both ends included), whole numbers for Estimate;
@@ -88,6 +100,11 @@ export type ListQuery = {
     conditions: ListCondition[];
     sort: ListSort;
     text: string;
+    /**
+     * How the conditions and the text join when an OR is among them; absent:
+     * every condition and the text joined by AND.
+     */
+    where?: ListWhere;
 };
 
 /**
@@ -116,12 +133,23 @@ export type ListSearch = {
     /** `field.asc` / `field.desc`. */
     sort?: string;
     text?: string;
+    /** The grouping: `or(0,and(1,t))` — condition indexes in `c`, `t` the text. */
+    w?: string;
 };
 
 export type ListSort = {
     direction: "asc" | "desc";
     field: ListColumn;
 };
+
+/** Conditions (by index), the text, and groups, joined by AND or OR. */
+export type ListWhere = {
+    items: ListWhereItem[];
+    join: "and" | "or";
+};
+
+/** A condition's index in `conditions`, the text, or a group in brackets. */
+export type ListWhereItem = "text" | ListWhere | number;
 
 /**
  * Every key of {@link ListSearch}: what the List URL and a Saved filter's
@@ -133,10 +161,14 @@ export const LIST_SEARCH_KEYS = [
     "comments",
     "sort",
     "text",
+    "w",
 ] as const satisfies ReadonlyArray<keyof ListSearch>;
 
 /** Sprint value that stands for the Backlog (no Sprint). */
 export const LIST_BACKLOG_SPRINT = "backlog";
+
+/** Assignee value that stands for no Assignee. */
+export const LIST_UNASSIGNED = "none";
 
 /** Every column, in the order the column picker lists them. */
 export const LIST_COLUMNS: readonly ListColumn[] = [
@@ -234,6 +266,9 @@ const WHOLE_NUMBER = /^\d{1,4}$/;
 const NO_CONDITIONS = "-";
 const COMMENTS_ON = "1";
 const CONDITION_SEPARATOR = ";";
+const WHERE_TEXT = "t";
+/** Deepest grouping the URL is read with, as the RPC's limit. */
+const WHERE_MAX_DEPTH = 16;
 
 /** The conditions as the URL's `c` writes them; `-` for none. */
 export function encodeListConditions(conditions: ListCondition[]): string {
@@ -282,18 +317,108 @@ export function listResultsKey(query: ListQuery): ListSearch {
     });
 }
 
+/**
+ * The query with each condition replaced by what `change` returns for it, or
+ * dropped when it returns `undefined`; the grouping drops it too, and reads
+ * as none once no OR is left in it.
+ */
+export function mapListConditions(
+    query: Omit<ListQuery, "conditions"> & {
+        conditions: ReadonlyArray<ListCondition | undefined>;
+    },
+    change: (
+        condition: ListCondition | undefined,
+        index: number
+    ) => ListCondition | undefined
+): ListQuery {
+    const kept: ListCondition[] = [];
+    const moved = new Map<number, number>();
+    for (const [index, condition] of query.conditions.entries()) {
+        const next = change(condition, index);
+        if (next === undefined) continue;
+        moved.set(index, kept.length);
+        kept.push(next);
+    }
+    const hasText = trimSpaces(query.text) !== "";
+    const where = query.where
+        ? normalizeListWhere(
+              remapWhere(query.where, (item) =>
+                  item === "text"
+                      ? hasText
+                          ? item
+                          : undefined
+                      : moved.get(item)
+              )
+          )
+        : undefined;
+    const next: ListQuery = {
+        columns: query.columns,
+        comments: query.comments,
+        conditions: kept,
+        sort: query.sort,
+        text: query.text,
+    };
+    return where ? { ...next, where } : next;
+}
+
+/**
+ * Each condition index below `count` once, the text at most once: the
+ * grouping `list_query_tasks` takes, else refuses (22023).
+ */
+export function namesEachOnce(where: ListWhere, count: number): boolean {
+    const indexes: number[] = [];
+    let texts = 0;
+    const visit = (group: ListWhere) => {
+        for (const item of group.items) {
+            if (item === "text") texts += 1;
+            else if (typeof item === "number") indexes.push(item);
+            else visit(item);
+        }
+    };
+    visit(where);
+    const sorted = indexes.toSorted((left, right) => left - right);
+    return (
+        sorted.length === count &&
+        sorted.every((index, at) => index === at) &&
+        texts <= 1
+    );
+}
+
+/**
+ * Groups of one item become that item, a group inside a group of the same
+ * join merges into it, and a grouping with no OR left is none.
+ */
+export function normalizeListWhere(
+    where: ListWhere | undefined
+): ListWhere | undefined {
+    if (!where) return undefined;
+    const flat = flattenGroup(where);
+    if (flat === undefined || typeof flat !== "object") return undefined;
+    return hasOr(flat) ? flat : undefined;
+}
+
 /** Reads the List query from the URL; anything it cannot read falls back. */
 export function parseListSearch(search: ListSearch): ListQuery {
-    return {
+    const read =
+        search.c === undefined
+            ? DEFAULT_LIST_QUERY.conditions
+            : parseConditions(search.c);
+    const text = typeof search.text === "string" ? search.text : "";
+    const query: ListQuery = {
         columns: parseColumns(search.cols),
         comments: search.comments === COMMENTS_ON,
-        conditions:
-            search.c === undefined
-                ? DEFAULT_LIST_QUERY.conditions
-                : parseConditions(search.c),
+        conditions: read.filter((condition) => condition !== undefined),
         sort: parseSort(search.sort),
-        text: typeof search.text === "string" ? search.text : "",
+        text,
     };
+    const where =
+        typeof search.w === "string" ? parseWhere(search.w) : undefined;
+    if (!where || !namesEachOnce(where, read.length)) return query;
+    // Indexes as `c` wrote them; a condition it could not read leaves.
+    return mapListConditions(
+        { ...query, conditions: read, where },
+        (condition) => condition
+    );
 }
 
 /**
@@ -311,6 +436,8 @@ export function toListRpcArguments(query: ListQuery, today: string) {
         p_sort: query.sort.field,
         p_text: trimSpaces(query.text) || undefined,
         p_today: today,
+        // A cleared text leaves the grouping, as the URL codec drops it.
+        p_where: mapListConditions(query, (condition) => condition).where,
     };
 }
 
@@ -333,6 +460,8 @@ export function toListSearch(query: ListQuery): ListSearch {
 
     const columns = query.columns.join(",");
     if (columns !== DEFAULT_LIST_QUERY.columns.join(",")) search.cols = columns;
+
+    if (query.where) search.w = encodeWhere(query.where);
 
     return search;
 }
@@ -386,6 +515,40 @@ function encodeCondition(condition: ListCondition): string {
             .join(",")}`;
     }
     return head;
+}
+
+function encodeWhere(where: ListWhere): string {
+    const items = where.items.map((item) =>
+        item === "text"
+            ? WHERE_TEXT
+            : typeof item === "number"
+              ? String(item)
+              : encodeWhere(item)
+    );
+    return `${where.join}(${items.join(",")})`;
+}
+
+function flattenGroup(group: ListWhere): ListWhereItem | undefined {
+    const items: ListWhereItem[] = [];
+    for (const item of group.items) {
+        const next = typeof item === "object" ? flattenGroup(item) : item;
+        if (next === undefined) continue;
+        if (typeof next === "object" && next.join === group.join) {
+            items.push(...next.items);
+        } else {
+            items.push(next);
+        }
+    }
+    if (items.length === 0) return undefined;
+    if (items.length === 1) return items[0];
+    return { items, join: group.join };
+}
+
+function hasOr(where: ListWhere): boolean {
+    return (
+        where.join === "or" ||
+        where.items.some((item) => typeof item === "object" && hasOr(item))
+    );
 }
 
 /**
@@ -451,12 +614,12 @@ function parseConditionParts(
     return { field, op };
 }
 
-function parseConditions(raw: string): ListCondition[] {
+/** Each condition `c` holds, `undefined` where it could not read one. */
+function parseConditions(raw: string): Array<ListCondition | undefined> {
     if (raw === NO_CONDITIONS) return [];
     return raw
         .split(CONDITION_SEPARATOR)
-        .map((encoded) => decodeCondition(encoded))
-        .filter((condition) => condition !== undefined);
+        .map((encoded) => decodeCondition(encoded));
 }
 
 function parseSort(raw: string | undefined): ListSort {
@@ -469,6 +632,62 @@ function parseSort(raw: string | undefined): ListSort {
         return DEFAULT_LIST_QUERY.sort;
     }
     return { direction, field: field as ListColumn };
+}
+
+/** `or(0,and(1,t))`; `undefined` when it is not one. */
+function parseWhere(raw: string): ListWhere | undefined {
+    let at = 0;
+    const group = (depth: number): ListWhere | undefined => {
+        if (depth > WHERE_MAX_DEPTH) return undefined;
+        const join = raw.startsWith("and(", at)
+            ? "and"
+            : raw.startsWith("or(", at)
+              ? "or"
+              : undefined;
+        if (!join) return undefined;
+        at += join.length + 1;
+        const items: ListWhereItem[] = [];
+        for (;;) {
+            const item = whereItem(depth);
+            if (item === undefined) return undefined;
+            items.push(item);
+            if (raw[at] === ",") {
+                at += 1;
+                continue;
+            }
+            if (raw[at] !== ")") return undefined;
+            at += 1;
+            return { items, join };
+        }
+    };
+    const whereItem = (depth: number): ListWhereItem | undefined => {
+        if (raw[at] === WHERE_TEXT) {
+            at += 1;
+            return "text";
+        }
+        const digits = /^\d{1,4}/.exec(raw.slice(at))?.[0];
+        if (digits) {
+            at += digits.length;
+            return Number(digits);
+        }
+        return group(depth + 1);
+    };
+    const where = group(0);
+    return where && at === raw.length ? where : undefined;
+}
+
+function remapWhere(
+    where: ListWhere,
+    item: (leaf: "text" | number) => "text" | number | undefined
+): ListWhere {
+    return {
+        items: where.items.flatMap((child): ListWhereItem[] => {
+            if (typeof child === "object") return [remapWhere(child, item)];
+            const next = item(child);
+            return next === undefined ? [] : [next];
+        }),
+        join: where.join,
+    };
 }
 
 function toRpcCondition(condition: ListCondition): ListRpcCondition {

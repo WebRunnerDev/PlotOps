@@ -13,8 +13,9 @@ import {
     type BulkOutcomeToastKeys,
     toastBulkOutcome,
 } from "@/features/tasks/lib/toast-bulk-outcome";
+import { useArchiveTasks } from "@/features/tasks/model/use-archive-tasks";
 import { useArchivedTasks } from "@/features/tasks/model/use-archived-tasks";
-import { useBoardTasks } from "@/features/tasks/model/use-board-tasks";
+import { useDeleteTasks } from "@/features/tasks/model/use-delete-tasks";
 import { appLocale } from "@/shared/lib/app-locale";
 import { Button } from "@/shared/shadcn/ui/button";
 import { Checkbox } from "@/shared/shadcn/ui/checkbox";
@@ -62,8 +63,8 @@ export function BoardArchiveDialog({
     const [open, setOpen] = useState(false);
     const { canDeleteTasks, isSettled } = useProjectAccess(projectId);
     const canDelete = isSettled && canDeleteTasks;
-    const { deleteTask, deleteTasks, restoreTask, restoreTasks } =
-        useBoardTasks(projectId, boardId);
+    const { restoreTask, restoreTasks } = useArchiveTasks(projectId, boardId);
+    const { deleteTask, deleteTasks } = useDeleteTasks(projectId, boardId);
     const selectTask = useTasksUiStore((state) => state.selectTask);
     const selectedTaskId = useTasksUiStore((state) => state.selectedTaskId);
     const archiveDialogOpenRequestKey = useTasksUiStore(

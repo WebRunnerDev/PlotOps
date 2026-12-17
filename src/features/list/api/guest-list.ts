@@ -5,13 +5,21 @@ import { getGuestSandbox, type GuestSandbox } from "@/features/guest-mode";
 import { toListRpcArguments } from "@/features/list/lib/list-query";
 import {
     commentPlainText,
+    type ListSearchableComment,
     type ListSearchableTask,
     runListQuery,
 } from "@/features/list/lib/run-list-query";
 
 /** Guest Mode: the List over the sandbox, by the same rules as the RPC. */
 export const guestListProvider: ListProvider = {
-    async fetchListPage({ limit, offset, projectId, query, today }) {
+    async fetchListPage({
+        commentTaskIds,
+        limit,
+        offset,
+        projectId,
+        query,
+        today,
+    }) {
         const sandbox = getGuestSandbox();
         if (!sandbox) {
             throw new Error("No Guest Session");
@@ -19,7 +27,7 @@ export const guestListProvider: ListProvider = {
         return runListQuery(
             toGuestListTasks(sandbox, projectId),
             toListRpcArguments(query, today),
-            { limit, offset }
+            { commentTaskIds, limit, offset }
         );
     },
 };
@@ -69,7 +77,7 @@ function toGuestListTasks(
     }
 
     // Newest first, as the RPC picks the snippet's Comment.
-    const commentsByTask = new Map<string, { text: string }[]>();
+    const commentsByTask = new Map<string, ListSearchableComment[]>();
     const comments = sandbox.comments
         .filter((comment) => comment.projectId === projectId)
         .toSorted(
@@ -79,7 +87,12 @@ function toGuestListTasks(
         );
     for (const comment of comments) {
         const list = commentsByTask.get(comment.taskId) ?? [];
-        list.push({ text: commentPlainText(comment.body) });
+        list.push({
+            authorName: comment.author?.name,
+            createdAt: comment.createdAt,
+            id: comment.id,
+            text: commentPlainText(comment.body),
+        });
         commentsByTask.set(comment.taskId, list);
     }
 

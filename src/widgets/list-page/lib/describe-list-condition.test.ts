@@ -10,11 +10,25 @@ import boardRu from "@/app/locales/board/ru.json";
 import { describeListCondition } from "./describe-list-condition";
 
 const OPTIONS: ListOptions = {
+    boardColumns: [],
+    boardNames: new Map(),
+    columnsByBoardId: new Map(),
     customFields: [],
+    jqlNames: {
+        boards: [],
+        columns: [],
+        customFields: [],
+        epics: [],
+        labels: [],
+        parents: [],
+        people: [],
+        sprints: [],
+    },
     live: undefined,
     liveLoad: "ready",
     load: "ready",
     retry: () => {},
+    sprints: [],
     values: {
         assignee: [{ label: "Viktor Viewer", value: "u-viewer" }],
         priority: [

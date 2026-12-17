@@ -4,10 +4,17 @@
 -- read. The caller is a Viewer throughout: the List is visible to every Role.
 -- STORY-333: text search in Comments when asked, and the snippet that shows
 -- why a Comment matched.
+-- STORY-342: Assignee "none" stands for no Assignee, as Sprint "backlog"
+-- stands for no Sprint.
+-- STORY-336: a row found by a Comment names that Comment (id, author, date).
+-- TASK-337: a search in Comments hands back the Tasks it found through a
+-- Comment, and a next page given them reads no other Comments.
+-- STORY-330: conditions and the text joined by OR and grouped in brackets
+-- (p_where); the Guest twin's cases are in guest-list.seam.test.ts.
 begin;
 create extension if not exists pgtap with schema extensions;
 
-select plan(67);
+select plan(90);
 
 select set_config('test.owner', 'f3270000-0000-0000-0000-000000000001', true);
 select set_config('test.viewer', 'f3270000-0000-0000-0000-000000000002', true);
@@ -57,7 +64,11 @@ values
   (current_setting('test.viewer')::uuid, 'list-viewer', 'Viktor', 'Viewer'),
   (current_setting('test.outsider')::uuid, 'list-outsider', null, null),
   (current_setting('test.author')::uuid, 'list-author', 'Anna', 'Author')
-on conflict (id) do nothing;
+-- The auth.users trigger already made each profile: write the names over it.
+on conflict (id) do update
+  set username = excluded.username,
+      first_name = excluded.first_name,
+      last_name = excluded.last_name;
 
 insert into public.teams (id, owner_id, name)
 values (
@@ -256,7 +267,7 @@ values
 
 -- Comments. Gamma: a root Comment with entities. Delta: an older root and a
 -- newer reply, both naming the invoice. Alpha: a Comment naming Eta's key.
--- Beta: a long Comment, cut around its hit.
+-- Beta: a long Comment, cut around its hit, whose author was deleted.
 insert into public.task_comments (id, task_id, project_id, author_id, parent_id, body, created_at)
 values
   (
@@ -271,7 +282,7 @@ values
   ),
   (
     'f3270000-0000-0000-0000-000000000204', current_setting('test.beta')::uuid,
-    current_setting('test.project')::uuid, current_setting('test.owner')::uuid, null,
+    current_setting('test.project')::uuid, null, null,
     '<p>' || repeat('lorem ', 20) || 'ledger ' || repeat('ipsum ', 40) || '</p>', '2026-11-06T10:00:00Z'
   );
 
@@ -289,6 +300,15 @@ values
     (select '<p>Blocked on ' || t.task_key || '</p>' from public.tasks as t where t.id = current_setting('test.eta')::uuid),
     '2026-11-02T10:00:00Z'
   );
+
+-- Eta's key, searched in Comments, finds Alpha through its Comment and
+-- Epsilon and Eta by their own text.
+select set_config(
+  'test.eta_key',
+  (select t.task_key from public.tasks as t where t.id = current_setting('test.eta')::uuid),
+  true
+);
+select set_config('test.found_by_comment', current_setting('test.alpha'), true);
 
 -- Alpha was edited on 5 December: its Activity, not its creation, is "updated".
 insert into public.activity_log (project_id, task_id, action, metadata, created_at)
@@ -385,6 +405,32 @@ as $$
   ) as r;
 $$;
 
+-- Titles found for conditions in a grouping (and a text), A→Z.
+create or replace function pg_temp.titles_where(
+  p_conditions jsonb,
+  p_where jsonb,
+  p_text text default null,
+  p_search_comments boolean default false
+)
+returns text[]
+language sql
+as $$
+  select coalesce(array_agg(r.title order by r.title), '{}'::text[])
+  from public.list_query_tasks(
+    current_setting('test.project')::uuid,
+    p_conditions,
+    p_text,
+    'title',
+    false,
+    '2026-12-10'::date,
+    200,
+    0,
+    p_search_comments,
+    null,
+    p_where
+  ) as r;
+$$;
+
 select pg_temp.as_user(current_setting('test.viewer')::uuid);
 
 -- ---------------------------------------------------------------------------
@@ -478,6 +524,24 @@ select is(
   pg_temp.titles_found('[{"field": "assignee", "op": "isEmpty"}]'),
   array['Beta payments', 'Delta second board', 'Epsilon subtask', 'Eta open review', 'Gamma release notes'],
   'Assignee is empty finds unassigned Tasks'
+);
+
+select is(
+  pg_temp.titles_found('[{"field": "assignee", "op": "is", "values": ["none"]}]'),
+  array['Beta payments', 'Delta second board', 'Epsilon subtask', 'Eta open review', 'Gamma release notes'],
+  'Assignee is no one finds unassigned Tasks'
+);
+
+select is(
+  pg_temp.titles_found(format('[{"field": "assignee", "op": "is", "values": ["%s", "none"]}]', current_setting('test.alpha_assignee'))::jsonb),
+  array['Alpha checkout', 'Beta payments', 'Delta second board', 'Epsilon subtask', 'Eta open review', 'Gamma release notes'],
+  'Assignee is a person or no one finds that person''s Tasks and unassigned ones'
+);
+
+select is(
+  pg_temp.titles_found('[{"field": "assignee", "op": "isNot", "values": ["none"]}]'),
+  array['Alpha checkout'],
+  'Assignee is not no one finds assigned Tasks'
 );
 
 select is(
@@ -724,6 +788,30 @@ select is(
   'text in Comments searches replies and shows the newest matching Comment'
 );
 
+select results_eq(
+  $$select r.comment_id, r.comment_author_name, r.comment_created_at
+    from public.list_query_tasks(
+      current_setting('test.project')::uuid, '[]'::jsonb, 'invoice', 'title', false,
+      '2026-12-10'::date, 200, 0, true
+    ) as r$$,
+  $$values (
+    'f3270000-0000-0000-0000-000000000203'::uuid,
+    'Olga Owner'::text,
+    '2026-11-17T10:00:00Z'::timestamptz
+  )$$,
+  'a row found by a Comment names that Comment: its id, its author and when it was written'
+);
+
+select results_eq(
+  $$select r.comment_id, r.comment_author_name
+    from public.list_query_tasks(
+      current_setting('test.project')::uuid, '[]'::jsonb, 'ledger', 'title', false,
+      '2026-12-10'::date, 200, 0, true
+    ) as r$$,
+  $$values ('f3270000-0000-0000-0000-000000000204'::uuid, null::text)$$,
+  'a row found by the Comment of a deleted author names the Comment and no author'
+);
+
 select is(
   pg_temp.snippets_found('ledger', true),
   array['Beta payments: …lorem lorem lorem lorem lorem lorem ledger ipsum ipsum ipsum ipsum ipsum ipsum ipsum ipsum ipsum ipsum ipsum ipsum ipsum ipsum ipsum ipsum ipsum ipsum ipsum…'],
@@ -752,6 +840,65 @@ select is(
   pg_temp.titles_found('[]', null, true),
   array['Alpha checkout', 'Beta payments', 'Delta second board', 'Epsilon subtask', 'Eta open review', 'Gamma release notes'],
   'searching Comments with no text filters nothing'
+);
+
+-- ---------------------------------------------------------------------------
+-- Next pages of a search in Comments
+-- ---------------------------------------------------------------------------
+
+select results_eq(
+  $$select r.title, r.comment_task_ids
+    from public.list_query_tasks(
+      current_setting('test.project')::uuid, '[]'::jsonb, current_setting('test.eta_key'),
+      'title', false, '2026-12-10'::date, 200, 0, true
+    ) as r$$,
+  $$values
+    ('Alpha checkout'::text, array[current_setting('test.found_by_comment')::uuid]),
+    ('Epsilon subtask'::text, null::uuid[]),
+    ('Eta open review'::text, null::uuid[])$$,
+  'a search in Comments hands back, on the page''s first row only, the Tasks it found through a Comment'
+);
+
+select results_eq(
+  $$select r.title, r.total_count, r.comment_id, r.comment_task_ids
+    from public.list_query_tasks(
+      current_setting('test.project')::uuid, '[]'::jsonb, current_setting('test.eta_key'),
+      'title', false, '2026-12-10'::date, 1, 0, true,
+      array[current_setting('test.found_by_comment')::uuid]
+    ) as r$$,
+  $$values (
+    'Alpha checkout'::text,
+    3::bigint,
+    'f3270000-0000-0000-0000-000000000205'::uuid,
+    null::uuid[]
+  )$$,
+  'a next page given the Tasks found through a Comment returns those Tasks with their Comment and the full total'
+);
+
+select is(
+  (
+    select coalesce(array_agg(r.title order by r.title), '{}'::text[])
+    from public.list_query_tasks(
+      current_setting('test.project')::uuid, '[]'::jsonb, 'юриста',
+      'title', false, '2026-12-10'::date, 200, 0, true,
+      '{}'::uuid[]
+    ) as r
+  ),
+  '{}'::text[],
+  'a next page given no Task found through a Comment reads no Comment to find one'
+);
+
+select is(
+  (
+    select coalesce(array_agg(r.title order by r.title), '{}'::text[])
+    from public.list_query_tasks(
+      current_setting('test.project')::uuid, '[]'::jsonb, 'юриста',
+      'title', false, '2026-12-10'::date, 200, 0, false,
+      array[current_setting('test.gamma')::uuid]
+    ) as r
+  ),
+  '{}'::text[],
+  'Tasks found through a Comment are ignored when Comments are not searched'
 );
 
 -- ---------------------------------------------------------------------------
@@ -793,6 +940,123 @@ select results_eq(
 );
 
 -- ---------------------------------------------------------------------------
+-- STORY-330: OR and brackets (p_where)
+-- ---------------------------------------------------------------------------
+
+select is(
+  pg_temp.titles_where(
+    jsonb_build_array(
+      jsonb_build_object('field', 'priority', 'op', 'is', 'values', jsonb_build_array('urgent')),
+      jsonb_build_object('field', 'assignee', 'op', 'is', 'values', jsonb_build_array(current_setting('test.viewer')))
+    ),
+    '{"join": "or", "items": [0, 1]}'
+  ),
+  array['Alpha checkout', 'Beta payments'],
+  'an OR finds the Tasks that meet either condition'
+);
+
+select is(
+  pg_temp.titles_where(
+    '[{"field": "type", "op": "is", "values": ["bug"]}, {"field": "type", "op": "is", "values": ["story"]}, {"field": "done", "op": "isNot"}]',
+    '{"join": "and", "items": [{"join": "or", "items": [0, 1]}, 2]}'
+  ),
+  array['Beta payments'],
+  'a bracketed OR is joined with the rest by AND'
+);
+
+select is(
+  pg_temp.titles_where(
+    jsonb_build_array(
+      jsonb_build_object('field', 'label', 'op', 'is', 'values', jsonb_build_array(current_setting('test.label')))
+    ),
+    '{"join": "or", "items": ["text", 0]}',
+    'шлюз'
+  ),
+  array['Alpha checkout', 'Beta payments'],
+  'the text inside an OR finds Tasks the condition does not'
+);
+
+select is(
+  pg_temp.titles_where(
+    '[{"field": "priority", "op": "is", "values": ["urgent"]}]',
+    '{"join": "or", "items": ["text", 0]}',
+    'юриста',
+    true
+  ),
+  array['Beta payments', 'Gamma release notes'],
+  'a Comment holding the text inside an OR finds its Task when Comments are searched'
+);
+
+select is(
+  pg_temp.titles_where(
+    jsonb_build_array(
+      jsonb_build_object('field', 'priority', 'op', 'is', 'values', jsonb_build_array('urgent')),
+      jsonb_build_object('field', 'assignee', 'op', 'is', 'values', jsonb_build_array(current_setting('test.viewer')))
+    ),
+    '{"join": "or", "items": [0, 1]}',
+    'Alpha'
+  ),
+  array['Alpha checkout'],
+  'a text the grouping leaves out is joined with it by AND'
+);
+
+select throws_ok(
+  $$select pg_temp.titles_where('[{"field": "done", "op": "isNot"}, {"field": "blocked", "op": "is"}]', '{"join": "or", "items": [0, 0, 1]}')$$,
+  '22023',
+  'List where must name each condition once',
+  'a grouping that names a condition twice is refused'
+);
+
+select throws_ok(
+  $$select pg_temp.titles_where('[{"field": "done", "op": "isNot"}]', '{"join": "or", "items": [0, 1]}')$$,
+  '22023',
+  null,
+  'a grouping that names a condition the query does not hold is refused'
+);
+
+select throws_ok(
+  $$select pg_temp.titles_where('[{"field": "done", "op": "isNot"}, {"field": "blocked", "op": "is"}]', '{"join": "or", "items": [0, "text"]}', 'alpha')$$,
+  '22023',
+  null,
+  'a grouping that leaves a condition out is refused'
+);
+
+select throws_ok(
+  $$select pg_temp.titles_where('[{"field": "done", "op": "isNot"}, {"field": "blocked", "op": "is"}]', '{"join": "xor", "items": [0, 1]}')$$,
+  '22023',
+  null,
+  'a grouping joined by something other than AND or OR is refused'
+);
+
+select throws_ok(
+  $$select pg_temp.titles_where('[{"field": "done", "op": "isNot"}, {"field": "blocked", "op": "is"}]', '{"join": "or", "items": [0, {"join": "and", "items": [1]}]}')$$,
+  '22023',
+  null,
+  'a group of one item is refused'
+);
+
+select throws_ok(
+  $$select pg_temp.titles_where('[{"field": "done", "op": "isNot"}, {"field": "blocked", "op": "is"}]', '{"join": "or", "items": [0, "1"]}')$$,
+  '22023',
+  null,
+  'a grouping item that is no index, text or group is refused'
+);
+
+select throws_ok(
+  $$select pg_temp.titles_where('[{"field": "done", "op": "isNot"}]', '{"join": "or", "items": ["text", 0, "text"]}', 'alpha')$$,
+  '22023',
+  null,
+  'a grouping that names the text twice is refused'
+);
+
+select throws_ok(
+  $$select pg_temp.titles_where('[{"field": "done", "op": "isNot"}]', '{"join": "or", "items": ["text", 0]}')$$,
+  '22023',
+  null,
+  'a grouping that names the text when there is none is refused'
+);
+
+-- ---------------------------------------------------------------------------
 -- Refusals and access
 -- ---------------------------------------------------------------------------
 
@@ -831,12 +1095,25 @@ select is(
   'a user outside the Team finds no Task by a Comment'
 );
 
+select is(
+  (
+    select coalesce(array_agg(r.title order by r.title), '{}'::text[])
+    from public.list_query_tasks(
+      current_setting('test.project')::uuid, '[]'::jsonb, 'юриста',
+      'title', false, '2026-12-10'::date, 200, 0, true,
+      array[current_setting('test.gamma')::uuid]
+    ) as r
+  ),
+  '{}'::text[],
+  'a user outside the Team who names a Task as found through a Comment still gets nothing'
+);
+
 reset role;
 
 select ok(
   not has_function_privilege(
     'anon',
-    'public.list_query_tasks(uuid, jsonb, text, text, boolean, date, integer, integer, boolean)',
+    'public.list_query_tasks(uuid, jsonb, text, text, boolean, date, integer, integer, boolean, uuid[], jsonb)',
     'execute'
   ),
   'anon cannot call list_query_tasks'
@@ -846,7 +1123,7 @@ select ok(
   not (
     select p.prosecdef
     from pg_proc as p
-    where p.oid = 'public.list_query_tasks(uuid, jsonb, text, text, boolean, date, integer, integer, boolean)'::regprocedure
+    where p.oid = 'public.list_query_tasks(uuid, jsonb, text, text, boolean, date, integer, integer, boolean, uuid[], jsonb)'::regprocedure
   ),
   'list_query_tasks runs as the caller, so the caller''s RLS decides which Comments it reads'
 );

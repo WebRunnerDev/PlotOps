@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import {
-    parentSubtaskProgress,
+    subtaskProgressByParentId,
     visibleBoardTasks,
 } from "./board-subtask-visibility";
 
@@ -43,22 +43,27 @@ describe("visibleBoardTasks", () => {
     });
 });
 
-describe("parentSubtaskProgress", () => {
-    it("returns undefined when the Task has no Subtasks", () => {
+describe("subtaskProgressByParentId", () => {
+    it("has no entry for a Task without Subtasks", () => {
         expect(
-            parentSubtaskProgress("parent", [{ id: "parent", isDone: false }])
-        ).toBeUndefined();
+            subtaskProgressByParentId([{ id: "root", isDone: false }])
+        ).toEqual(new Map());
     });
 
-    it("counts Done Subtasks against the total", () => {
+    it("counts each Parent Task's Done Subtasks against its total", () => {
         expect(
-            parentSubtaskProgress("parent", [
+            subtaskProgressByParentId([
                 { id: "parent", isDone: false },
                 { id: "a", isDone: true, parentId: "parent" },
                 { id: "b", isDone: false, parentId: "parent" },
-                { id: "c", isDone: true, parentId: "parent" },
                 { id: "other", isDone: true, parentId: "elsewhere" },
+                { id: "c", isDone: true, parentId: "parent" },
             ])
-        ).toEqual({ done: 2, total: 3 });
+        ).toEqual(
+            new Map([
+                ["elsewhere", { done: 1, total: 1 }],
+                ["parent", { done: 2, total: 3 }],
+            ])
+        );
     });
 });

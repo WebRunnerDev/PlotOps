@@ -23,8 +23,9 @@ import { isLinkPeerDone } from "@/features/tasks/lib/is-link-peer-done";
 import { taskLinkEndpoints } from "@/features/tasks/lib/task-link-endpoints";
 import { TASK_LINK_ERROR } from "@/features/tasks/lib/task-structure";
 import { TASK_TITLE_MAX_LENGTH } from "@/features/tasks/model/constants";
-import { useBoardTasks } from "@/features/tasks/model/use-board-tasks";
+import { useCreateTask } from "@/features/tasks/model/use-create-task";
 import { useProjectTasks } from "@/features/tasks/model/use-project-tasks";
+import { useTaskLinkMutations } from "@/features/tasks/model/use-task-link-mutations";
 import { TaskCandidatesLoad } from "@/features/tasks/ui/task-candidates-load";
 import { TaskSearchPicker } from "@/features/tasks/ui/task-search-picker";
 import { toQueryLoad } from "@/shared/lib/query-load-view";
@@ -68,10 +69,8 @@ export function TaskLinksSection({
     task,
 }: TaskLinksSectionProperties) {
     const { t } = useTranslation("board");
-    const { createTask, createTaskLink, deleteTaskLink } = useBoardTasks(
-        projectId,
-        boardId
-    );
+    const { createTask } = useCreateTask(projectId, boardId);
+    const { createTaskLink, deleteTaskLink } = useTaskLinkMutations(projectId);
     const { columns } = useBoardColumns(projectId, boardId);
     const projectTasksQuery = useProjectTasks(projectId);
     const projectTasksLoad = toQueryLoad(projectTasksQuery);

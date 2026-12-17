@@ -9,6 +9,7 @@ import {
     type GuestNotification,
     updateGuestSandbox,
 } from "@/features/guest-mode";
+import { notificationSearchCopy } from "@/features/notifications/api/notification-search-copy";
 import { expandNotificationSearchQuery } from "@/features/notifications/lib/expand-notification-search-query";
 import { resolveNotificationActor } from "@/features/notifications/lib/resolve-notification-actor";
 
@@ -45,7 +46,10 @@ export function listGuestNotifications(input: {
     }
 
     if (query) {
-        const expansion = expandNotificationSearchQuery(query);
+        const expansion = expandNotificationSearchQuery(
+            query,
+            notificationSearchCopy
+        );
         const matchedKinds = new Set(expansion.matchedKinds);
         rows = rows.filter(
             (row) =>

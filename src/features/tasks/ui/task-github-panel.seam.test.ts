@@ -3,6 +3,8 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 
+import { readGithubPanel } from "@/features/tasks/ui/task-github-panel.test-helper";
+
 const dirname = path.dirname(fileURLToPath(import.meta.url));
 const root = path.resolve(dirname, "../../../..");
 
@@ -12,7 +14,7 @@ function read(relativePath: string) {
 
 describe("TaskGithubPanel Open/Merge/Close/Reopen/Approve seam", () => {
     it("gates writes with canWriteGithubPr and review with canReviewGithubPr", () => {
-        const panel = read("src/features/tasks/ui/task-github-panel.tsx");
+        const panel = readGithubPanel();
 
         expect(panel).toMatch(/canWriteGithubPr/);
         expect(panel).toMatch(/canReviewGithubPr/);
@@ -34,7 +36,7 @@ describe("TaskGithubPanel Open/Merge/Close/Reopen/Approve seam", () => {
     });
 
     it("offers Reopen only for closed (never merged) PRs behind the write gate", () => {
-        const panel = read("src/features/tasks/ui/task-github-panel.tsx");
+        const panel = readGithubPanel();
         const gate = panel.match(/const canReopenPr =[\s\S]*?;/)?.[0];
 
         expect(gate).toBeDefined();
@@ -45,7 +47,7 @@ describe("TaskGithubPanel Open/Merge/Close/Reopen/Approve seam", () => {
     });
 
     it("Reopen success sets local pr state to open", () => {
-        const panel = read("src/features/tasks/ui/task-github-panel.tsx");
+        const panel = readGithubPanel();
         const reopenHandler = panel.match(
             /const handleReopenPr = async \(\) => \{[\s\S]*?\n {4}\};/
         )?.[0];
@@ -58,7 +60,7 @@ describe("TaskGithubPanel Open/Merge/Close/Reopen/Approve seam", () => {
     });
 
     it("Approve success does not call onPrChange", () => {
-        const panel = read("src/features/tasks/ui/task-github-panel.tsx");
+        const panel = readGithubPanel();
         const approveHandler = panel.match(
             /const handleApprovePr = async \(\) => \{[\s\S]*?\n {4}\};/
         )?.[0];
@@ -69,7 +71,7 @@ describe("TaskGithubPanel Open/Merge/Close/Reopen/Approve seam", () => {
     });
 
     it("offers Request review on open PRs behind the review gate, not the write gate", () => {
-        const panel = read("src/features/tasks/ui/task-github-panel.tsx");
+        const panel = readGithubPanel();
         const gate = panel.match(/const canRequestReview =[\s\S]*?;/)?.[0];
 
         expect(gate).toBeDefined();
@@ -83,7 +85,7 @@ describe("TaskGithubPanel Open/Merge/Close/Reopen/Approve seam", () => {
     });
 
     it("Request review success neither approves, merges, nor touches pr state", () => {
-        const panel = read("src/features/tasks/ui/task-github-panel.tsx");
+        const panel = readGithubPanel();
         const handler = panel.match(
             /const handleRequestReview = async \([\s\S]*?\n {4}\};/
         )?.[0];
@@ -111,7 +113,7 @@ describe("TaskGithubPanel Open/Merge/Close/Reopen/Approve seam", () => {
     });
 
     it("shows Diff for guests and authed sessions via canFetchPullRequestFiles", () => {
-        const panel = read("src/features/tasks/ui/task-github-panel.tsx");
+        const panel = readGithubPanel();
 
         expect(panel).toMatch(/canFetchPullRequestFiles/);
         expect(panel).toMatch(/canViewDiff/);
@@ -149,7 +151,7 @@ describe("TaskGithubPanel Open/Merge/Close/Reopen/Approve seam", () => {
 
 describe("TaskGithubPanel live PR state seam", () => {
     it("gates PR actions and the badge on GitHub's live state, not the stored one", () => {
-        const panel = read("src/features/tasks/ui/task-github-panel.tsx");
+        const panel = readGithubPanel();
 
         expect(panel).toMatch(/usePullRequestChecks\(/);
         expect(panel).toMatch(/liveChecks\.data\?\.pr\.state \?\? pr\?\.state/);
@@ -170,7 +172,7 @@ describe("TaskGithubPanel live PR state seam", () => {
     });
 
     it("stores merged only when the PR merged into the Board's Base branch", () => {
-        const panel = read("src/features/tasks/ui/task-github-panel.tsx");
+        const panel = readGithubPanel();
         const handler = panel.match(
             /const handleMergeConfirm = async \(\) => \{[\s\S]*?\n {4}\};/
         )?.[0];

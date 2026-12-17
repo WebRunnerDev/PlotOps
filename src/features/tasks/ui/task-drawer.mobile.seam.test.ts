@@ -3,15 +3,15 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 
+import { readTaskDrawer } from "@/features/tasks/ui/task-drawer.test-helper";
+import { readGithubPanel } from "@/features/tasks/ui/task-github-panel.test-helper";
+
 const tasksUiDirectory = path.dirname(fileURLToPath(import.meta.url));
 const gitUiDirectory = path.join(tasksUiDirectory, "../../git-integration/ui");
 
 describe("TaskDrawer mobile seam", () => {
     it("uses preferred placement with bottom-sheet snap points when side is bottom", () => {
-        const source = readFileSync(
-            path.join(tasksUiDirectory, "task-drawer.tsx"),
-            "utf8"
-        );
+        const source = readTaskDrawer();
 
         expect(source).toMatch(/resolveTaskDrawerPlacement/);
         expect(source).toMatch(/useTaskDrawerPreferencesStore/);
@@ -60,10 +60,7 @@ describe("TaskActivitySection mobile seam", () => {
 
 describe("TaskGithubPanel mobile seam", () => {
     it("stacks branch and PR link rows on narrow viewports", () => {
-        const source = readFileSync(
-            path.join(tasksUiDirectory, "task-github-panel.tsx"),
-            "utf8"
-        );
+        const source = readGithubPanel();
 
         expect(source).toMatch(/flex-col gap-2 sm:flex-row sm:items-center/);
         expect(source).toMatch(/min-w-0/);

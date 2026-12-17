@@ -15,7 +15,12 @@ import {
 import { useTranslation } from "react-i18next";
 
 import type { ProjectLabel } from "@/features/labels";
-import type { ListColumn, ListSort, ListTask } from "@/features/list";
+import type {
+    ListColumn,
+    ListCommentMatch,
+    ListSort,
+    ListTask,
+} from "@/features/list";
 
 import { columnDisplayName } from "@/entities/board-column";
 import { splitSnippetHits } from "@/features/list";
@@ -26,25 +31,71 @@ import {
     useTaskDrawerPreferencesStore,
 } from "@/features/tasks";
 import { EpicColorDot, TaskTypeIcon } from "@/features/tasks/ui";
-import { appLocale } from "@/shared/lib/app-locale";
+import {
+    appLocale,
+    formatAbsoluteTime,
+    formatRelativeTime,
+} from "@/shared/lib/app-locale";
 import { cn } from "@/shared/lib/utils";
 import { Avatar, AvatarFallback, AvatarImage } from "@/shared/shadcn/ui/avatar";
+import { Checkbox } from "@/shared/shadcn/ui/checkbox";
+import {
+    isListEditableColumn,
+    type ListCellEdit,
+    type ListEditableColumn,
+} from "@/widgets/list-page/lib/list-cell-edit";
 import {
     formatListDay,
     listInitials,
 } from "@/widgets/list-page/lib/list-cell-format";
 
+import { type ListCellChoices, ListCellEditor } from "./list-cell-editor";
+
+/** What the List's editable cells need. */
+type ListTableCellEdit = {
+    choices: ListCellChoices;
+    /** Whether the viewer may change this cell of this row. */
+    editable: (column: ListColumn, task: ListTask) => boolean;
+    isSaving: (taskId: string, column: ListEditableColumn) => boolean;
+    onEdit: (task: ListTask, edit: ListCellEdit) => void;
+};
+
 type ListTableProperties = {
+    /** Cells the viewer changes in place; absent when they can change none. */
+    cellEdit?: ListTableCellEdit;
     columns: ListColumn[];
     labelsById: ReadonlyMap<string, ProjectLabel>;
+    /**
+     * Rows a cell edit took out of the query: dimmed and marked, in place,
+     * until the List refreshes.
+     */
+    noLongerMatchingIds: ReadonlySet<string>;
     onOpenTask: (task: ListTask) => void;
     onSort: (column: ListColumn) => void;
     /** The Task open in the panel, highlighted in place. */
     openTaskId?: string;
     /** The search text, marked in Comment snippets. */
     searchText: string;
+    /** Rows to pick for a bulk action; absent when the viewer can change none. */
+    selection?: ListTableSelection;
     sort: ListSort;
     tasks: ListTask[];
+};
+
+/** The ticks of the List's first column. */
+type ListTableSelection = {
+    /** Every row shown is ticked, or as many as one bulk action takes. */
+    allTicked: boolean;
+    /** As many rows are ticked as one bulk action takes. */
+    atLimit: boolean;
+    /** A bulk action runs: no tick changes. */
+    disabled: boolean;
+    /** Most rows one bulk action takes. */
+    limit: number;
+    onToggle: (task: ListTask) => void;
+    /** Tick the rows shown, up to the limit, or untick all. */
+    onToggleShown: () => void;
+    selectedIds: ReadonlySet<string>;
 };
 
 /** Minimum widths keep cells readable; the region scrolls sideways. */
@@ -60,15 +111,19 @@ const COLUMN_CLASS: Partial<Record<ListColumn, string>> = {
 
 /**
  * The List's results. Each column header sorts by it; the key opens the Task
- * in the panel, and so does a click anywhere on the row.
+ * in the panel, and so does a click anywhere on the row but in a cell the
+ * viewer can change: that one opens its field's picker.
  */
 export function ListTable({
+    cellEdit,
     columns,
     labelsById,
+    noLongerMatchingIds,
     onOpenTask,
     onSort,
     openTaskId,
     searchText,
+    selection,
     sort,
     tasks,
 }: ListTableProperties) {
@@ -112,6 +167,9 @@ export function ListTable({
                 <table className="w-full border-collapse text-ui">
                     <thead>
                         <tr className="border-b border-border">
+                            {selection ? (
+                                <SelectShownCell selection={selection} />
+                            ) : undefined}
                             {columns.map((column) => {
                                 const active = sort.field === column;
                                 const ariaSort = active
@@ -159,6 +217,11 @@ export function ListTable({
                     <tbody ref={bodyReference}>
                         {tasks.map((task) => {
                             const open = task.id === openTaskId;
+                            const selected =
+                                selection?.selectedIds.has(task.id) === true;
+                            const noLongerMatches = noLongerMatchingIds.has(
+                                task.id
+                            );
                             return (
                                 <tr
                                     aria-current={open ? "true" : undefined}
@@ -168,31 +231,80 @@ export function ListTable({
                                         // primary bar on the leading edge.
                                         open
                                             ? "bg-primary/15"
-                                            : "hover:bg-primary/8"
+                                            : selected
+                                              ? "bg-primary/8 hover:bg-primary/12"
+                                              : "hover:bg-primary/8"
                                     )}
+                                    data-no-longer-matches={
+                                        noLongerMatches || undefined
+                                    }
                                     data-task-id={task.id}
                                     key={task.id}
                                     onClick={() => onOpenTask(task)}
                                 >
-                                    {columns.map((column) => (
-                                        <td
-                                            className={cn(
-                                                "px-3 py-2 align-middle",
-                                                COLUMN_CLASS[column],
-                                                open &&
-                                                    "first:shadow-[inset_3px_0_0_0_var(--primary)]"
-                                            )}
-                                            key={column}
-                                        >
+                                    {selection ? (
+                                        <SelectRowCell
+                                            open={open}
+                                            selected={selected}
+                                            selection={selection}
+                                            task={task}
+                                        />
+                                    ) : undefined}
+                                    {columns.map((column) => {
+                                        const cellClass = cn(
+                                            COLUMN_CLASS[column],
+                                            open &&
+                                                "first:shadow-[inset_3px_0_0_0_var(--primary)]",
+                                            // Dimmed by colour, not opacity, so
+                                            // the text keeps 4.5:1; the title
+                                            // carries the mark.
+                                            noLongerMatches &&
+                                                column !== "title" &&
+                                                "text-muted-foreground"
+                                        );
+                                        const content = (
                                             <ListCell
                                                 column={column}
                                                 labelsById={labelsById}
+                                                noLongerMatches={
+                                                    noLongerMatches
+                                                }
                                                 onOpenTask={onOpenTask}
                                                 searchText={searchText}
                                                 task={task}
                                             />
-                                        </td>
-                                    ))}
+                                        );
+                                        return cellEdit &&
+                                            isListEditableColumn(column) &&
+                                            cellEdit.editable(column, task) ? (
+                                            <ListCellEditor
+                                                choices={cellEdit.choices}
+                                                className={cellClass}
+                                                column={column}
+                                                key={column}
+                                                onEdit={(edit) =>
+                                                    cellEdit.onEdit(task, edit)
+                                                }
+                                                saving={cellEdit.isSaving(
+                                                    task.id,
+                                                    column
+                                                )}
+                                                task={task}
+                                            >
+                                                {content}
+                                            </ListCellEditor>
+                                        ) : (
+                                            <td
+                                                className={cn(
+                                                    "px-3 py-2 align-middle",
+                                                    cellClass
+                                                )}
+                                                key={column}
+                                            >
+                                                {content}
+                                            </td>
+                                        );
+                                    })}
                                 </tr>
                             );
                         })}
@@ -210,33 +322,57 @@ export function ListTable({
     );
 }
 
-/** Why a Comment matched: a label and the Comment's text around the hit. */
+/**
+ * Why a Comment matched: a label, who wrote the Comment and when, and its
+ * text around the hit. Opening the row opens the Task on this Comment.
+ */
 function CommentMatch({
+    match,
     searchText,
-    snippet,
 }: {
+    match: ListCommentMatch;
     searchText: string;
-    snippet: string;
 }) {
     const { t } = useTranslation("board");
+    const locale = appLocale();
+    const authorName = match.authorName ?? t("members.unknownUser");
     return (
         <span className="flex min-w-0 basis-full flex-col gap-1 text-muted-foreground">
-            <span className="inline-flex items-center gap-1 text-meta">
-                <MessageSquare aria-hidden className="size-3.5 shrink-0" />
-                {t("list.commentMatch")}
+            <span className="flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-0.5 text-meta">
+                <span className="inline-flex items-center gap-1">
+                    <MessageSquare aria-hidden className="size-3.5 shrink-0" />
+                    {t("list.commentMatch")}
+                </span>
+                {/* Each dot goes with what follows it, so a wrap carries it along. */}
+                <span className="inline-flex max-w-48 min-w-0 gap-1.5">
+                    <span aria-hidden>·</span>
+                    <span className="truncate" title={authorName}>
+                        {authorName}
+                    </span>
+                </span>
+                <span className="inline-flex gap-1.5 whitespace-nowrap">
+                    <span aria-hidden>·</span>
+                    <time
+                        dateTime={match.createdAt}
+                        title={formatAbsoluteTime(match.createdAt, locale)}
+                    >
+                        {formatRelativeTime(match.createdAt, locale)}
+                    </time>
+                </span>
             </span>
             <span className="line-clamp-2 text-ui wrap-break-word">
-                {splitSnippetHits(snippet, searchText).map((part, index) =>
-                    part.hit ? (
-                        <mark
-                            className="bg-primary/20 text-foreground"
-                            key={index}
-                        >
-                            {part.text}
-                        </mark>
-                    ) : (
-                        <span key={index}>{part.text}</span>
-                    )
+                {splitSnippetHits(match.snippet, searchText).map(
+                    (part, index) =>
+                        part.hit ? (
+                            <mark
+                                className="bg-primary/20 text-foreground"
+                                key={index}
+                            >
+                                {part.text}
+                            </mark>
+                        ) : (
+                            <span key={index}>{part.text}</span>
+                        )
                 )}
             </span>
         </span>
@@ -254,12 +390,15 @@ function Empty() {
 function ListCell({
     column,
     labelsById,
+    noLongerMatches,
     onOpenTask,
     searchText,
     task,
 }: {
     column: ListColumn;
     labelsById: ReadonlyMap<string, ProjectLabel>;
+    /** A cell edit took the row out of the query: the title says so. */
+    noLongerMatches: boolean;
     onOpenTask: (task: ListTask) => void;
     searchText: string;
     task: ListTask;
@@ -433,16 +572,31 @@ function ListCell({
         case "title": {
             return (
                 <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
-                    <span className="wrap-break-word">{task.title}</span>
+                    <span
+                        className={cn(
+                            "wrap-break-word",
+                            noLongerMatches && "text-muted-foreground"
+                        )}
+                    >
+                        {task.title}
+                    </span>
+                    {noLongerMatches ? (
+                        <span
+                            className="border border-dashed border-border px-1.5 text-meta text-muted-foreground"
+                            title={t("list.cell.noLongerMatchesHint")}
+                        >
+                            {t("list.cell.noLongerMatches")}
+                        </span>
+                    ) : undefined}
                     {task.archivedAt ? (
                         <span className="border border-border px-1.5 text-meta text-muted-foreground">
                             {t("list.archived")}
                         </span>
                     ) : undefined}
-                    {task.commentSnippet ? (
+                    {task.commentMatch ? (
                         <CommentMatch
+                            match={task.commentMatch}
                             searchText={searchText}
-                            snippet={task.commentSnippet}
                         />
                     ) : undefined}
                 </span>
@@ -464,6 +618,71 @@ function ListCell({
             );
         }
     }
+}
+
+/**
+ * A row's tick. The whole cell toggles it, so a near miss does not open the
+ * Task; past the limit, an unticked row cannot be ticked.
+ */
+function SelectRowCell({
+    open,
+    selected,
+    selection,
+    task,
+}: {
+    open: boolean;
+    selected: boolean;
+    selection: ListTableSelection;
+    task: ListTask;
+}) {
+    const { t } = useTranslation("board");
+    const disabled = selection.disabled || (selection.atLimit && !selected);
+    return (
+        <td
+            className={cn(
+                "w-10 cursor-default px-3 py-2 align-middle",
+                open && "shadow-[inset_3px_0_0_0_var(--primary)]"
+            )}
+            onClick={(event) => {
+                event.stopPropagation();
+                if (!disabled) selection.onToggle(task);
+            }}
+        >
+            <Checkbox
+                aria-label={t("list.bulk.selectRow", { key: task.key })}
+                checked={selected}
+                disabled={disabled}
+                onCheckedChange={() => selection.onToggle(task)}
+                onClick={(event) => event.stopPropagation()}
+                title={
+                    selection.atLimit && !selected
+                        ? t("list.bulk.limit", { cap: selection.limit })
+                        : undefined
+                }
+            />
+        </td>
+    );
+}
+
+/** The head of the ticks' column: tick the rows shown, or untick all. */
+function SelectShownCell({ selection }: { selection: ListTableSelection }) {
+    const { t } = useTranslation("board");
+    return (
+        <th className="w-10 px-3 py-0 text-left" scope="col">
+            <Checkbox
+                aria-label={t("list.bulk.selectShown", {
+                    cap: selection.limit,
+                })}
+                checked={selection.allTicked}
+                disabled={selection.disabled}
+                indeterminate={
+                    selection.selectedIds.size > 0 && !selection.allTicked
+                }
+                onCheckedChange={selection.onToggleShown}
+                title={t("list.bulk.selectShown", { cap: selection.limit })}
+            />
+        </th>
+    );
 }
 
 /**

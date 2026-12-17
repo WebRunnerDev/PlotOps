@@ -1,3 +1,7 @@
+// A write that sends a whole value (`updateTaskDetails` with `labelIds`
+// replaces the Task's Label set) sends only what the user changed, built from
+// the Task as it is right before that write (`fetchTaskLabelIds`), never from
+// a list row or cache read earlier: a stale copy undoes a colleague's change.
 import type {
     BoardTasksCache,
     ProjectEpic,
@@ -60,6 +64,8 @@ export type TasksProvider = {
     ): Promise<null | TaskKeyMatch>;
     /** The drawer's Description and Task Link peers; `null` once gone. */
     fetchTaskDetails(taskId: string): Promise<null | TaskDetails>;
+    /** A Task's Labels as they are now; `[]` when it has none or is gone. */
+    fetchTaskLabelIds(taskId: string): Promise<string[]>;
     /** Team Tasks: active non-Epic Tasks across every Project of the Team. */
     fetchTeamTasks(teamId: string): Promise<TeamTask[]>;
     /**

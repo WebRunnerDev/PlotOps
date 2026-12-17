@@ -1,0 +1,9 @@
+{
+    "changes": [
+        {
+            "kind": "improved",
+            "en": "On the List, a Task found by a Comment shows who wrote that Comment and when, and opens scrolled to the Comment, highlighted.",
+            "ru": "На странице «Список» у задачи, найденной по комментарию, видно, кто и когда его написал, а задача открывается прокрученной к этому комментарию, и он подсвечен."
+        }
+    ]
+}

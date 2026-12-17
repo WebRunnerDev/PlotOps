@@ -40,6 +40,10 @@ import {
     DropdownMenuSeparator,
     DropdownMenuTrigger,
 } from "@/shared/shadcn/ui/dropdown-menu";
+import {
+    MENU_TRIGGER_BADGE_CLASS,
+    MENU_TRIGGER_CLASS,
+} from "@/shared/ui/menu-trigger";
 
 export type BoardFilterBoard = {
     id: string;
@@ -471,7 +475,8 @@ function FilterMenu({
         <DropdownMenu modal={modal}>
             <DropdownMenuTrigger
                 className={cn(
-                    "inline-flex h-7 cursor-pointer items-center gap-1.5 rounded-[min(var(--radius-md),12px)] border border-border bg-background px-2.5 text-[0.8rem] font-medium outline-none select-none hover:bg-muted focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 disabled:pointer-events-none disabled:opacity-50 aria-expanded:bg-muted",
+                    MENU_TRIGGER_CLASS,
+                    "disabled:pointer-events-none disabled:opacity-50",
                     activeCount > 0 && "border-primary/40 bg-primary/5"
                 )}
                 disabled={disabled}
@@ -480,7 +485,7 @@ function FilterMenu({
                 {label}
                 {activeCount > 0 ? (
                     <Badge
-                        className="h-4 min-w-4 rounded-sm px-1 font-mono text-[0.625rem]"
+                        className={MENU_TRIGGER_BADGE_CLASS}
                         variant="secondary"
                     >
                         {activeCount}

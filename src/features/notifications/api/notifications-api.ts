@@ -14,6 +14,7 @@ import type {
 } from "@/features/notifications/model/types";
 
 import { formatProfileDisplayName } from "@/features/auth";
+import { notificationSearchCopy } from "@/features/notifications/api/notification-search-copy";
 import { expandNotificationSearchQuery } from "@/features/notifications/lib/expand-notification-search-query";
 import { resolveNotificationActor } from "@/features/notifications/lib/resolve-notification-actor";
 import { getSessionUser } from "@/shared/api/session-user";
@@ -83,7 +84,7 @@ export async function fetchNotificationsList(input: {
     const offset = Math.max(0, input.offset);
     const q = input.q?.trim() || null;
     const expansion = q
-        ? expandNotificationSearchQuery(q)
+        ? expandNotificationSearchQuery(q, notificationSearchCopy)
         : { extraPatterns: [], matchedKinds: [] };
 
     const { data, error } = await supabase.rpc(

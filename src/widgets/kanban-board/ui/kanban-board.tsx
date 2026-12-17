@@ -41,16 +41,16 @@ import {
     filterTasksBySearchQuery,
     hideCompletedBoardTasks,
     isWithinColumnDragEnabled,
-    parentSubtaskProgress,
     resolveCardEpic,
     sortTasksByBoardSort,
-    type SubtaskProgress,
+    subtaskProgressByParentId,
     type TaskCardEpic,
     useBoardCompletedVisibilityStore,
     useBoardSortStore,
     useBoardSubtaskVisibilityStore,
     useBoardTasks,
     useBoardTaskSelectionStore,
+    useMoveTasks,
     useProjectEpics,
     visibleBoardTasks,
     withoutEpics,
@@ -65,6 +65,7 @@ import {
 } from "@/features/tasks/ui";
 import { Alert, AlertDescription } from "@/shared/shadcn/ui/alert";
 import { Button } from "@/shared/shadcn/ui/button";
+import { groupTasksByColumnId } from "@/widgets/kanban-board/lib/group-tasks-by-column-id";
 import { boardCollisionDetection } from "@/widgets/kanban-board/model/board-collision-detection";
 import {
     BoardMouseSensor,
@@ -240,10 +241,9 @@ export function KanbanBoard({
         moveTasksToColumn,
         reorderTaskWithin,
         rollbackTaskDragGesture,
-        tasks: allBoardTasks,
-    } = tasksApi;
+    } = useMoveTasks(projectId, boardId);
     // Epics live in the Backlog Epics panel, never as Kanban cards.
-    const tasks = useMemo(() => withoutEpics(allBoardTasks), [allBoardTasks]);
+    const tasks = useMemo(() => withoutEpics(tasksApi.tasks), [tasksApi.tasks]);
     const epicFilterOptions = useMemo<BoardFilterEpic[]>(
         () =>
             epics
@@ -319,22 +319,22 @@ export function KanbanBoard({
         [boardSort, filteredTasks]
     );
 
-    const subtaskProgressByTaskId = useMemo(() => {
-        const nodes = tasks.map((task) => ({
-            id: task.id,
-            isDone: doneColumnIds.has(task.status),
-            parentId: task.parentId,
-        }));
-        const map = new Map<string, SubtaskProgress>();
-        for (const task of tasks) {
-            if (task.parentId !== undefined) continue;
-            const progress = parentSubtaskProgress(task.id, nodes);
-            if (progress) {
-                map.set(task.id, progress);
-            }
-        }
-        return map;
-    }, [doneColumnIds, tasks]);
+    const tasksByColumnId = useMemo(
+        () => groupTasksByColumnId(displayedTasks),
+        [displayedTasks]
+    );
+
+    const subtaskProgressByTaskId = useMemo(
+        () =>
+            subtaskProgressByParentId(
+                tasks.map((task) => ({
+                    id: task.id,
+                    isDone: doneColumnIds.has(task.status),
+                    parentId: task.parentId,
+                }))
+            ),
+        [doneColumnIds, tasks]
+    );
 
     const boardTaskViewRestricted = isBoardTaskViewRestricted(
         tasks,
@@ -651,9 +651,7 @@ export function KanbanBoard({
                                     subtaskProgressByTaskId={
                                         subtaskProgressByTaskId
                                     }
-                                    tasks={displayedTasks.filter(
-                                        (task) => task.status === column.id
-                                    )}
+                                    tasks={tasksByColumnId.get(column.id)}
                                     withinColumnDragEnabled={
                                         withinColumnDragEnabled
                                     }

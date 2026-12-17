@@ -1,4 +1,8 @@
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+    type QueryClient,
+    useQuery,
+    useQueryClient,
+} from "@tanstack/react-query";
 
 import { taskKeys } from "@/entities/task";
 import { isGuest } from "@/features/guest-mode";
@@ -7,6 +11,13 @@ import { fetchTaskActivity } from "@/features/tasks/api/task-activity-api";
 
 export function activityKey(taskId: string) {
     return [...taskKeys.all, "activity", taskId] as const;
+}
+
+/** The drawer's Activity feeds: the database wrote their rows with the write. */
+export function invalidateAllTaskActivity(queryClient: QueryClient) {
+    void queryClient.invalidateQueries({
+        queryKey: [...taskKeys.all, "activity"],
+    });
 }
 
 export function useInvalidateTaskActivity() {

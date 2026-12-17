@@ -1,8 +1,18 @@
+// Rule: the List names a condition's value through `listValueLabel` wherever
+// it shows one (chips, pinned pickers), not with its own fallback chain
+// (docs/review-patterns.md, "Duplicated code").
 import type { TFunction } from "i18next";
 
-import type { ListOptions } from "@/widgets/list-page/model/use-list-options";
+import type {
+    ListOptions,
+    ListValueOption,
+} from "@/widgets/list-page/model/use-list-options";
 
-import { LIST_FLAG_FIELDS, type ListCondition } from "@/features/list";
+import {
+    LIST_FLAG_FIELDS,
+    type ListCondition,
+    type ListField,
+} from "@/features/list";
 import { formatDeadline } from "@/features/tasks";
 import { appLocale } from "@/shared/lib/app-locale";
 
@@ -62,14 +72,8 @@ export function describeListCondition(
     const values = condition.values ?? [];
     if (values.length === 0) return t("list.chips.incomplete", { field });
     const known = options.values[condition.field] ?? [];
-    const labels = values.map(
-        (value) =>
-            known.find((option) => option.value === value)?.label ??
-            (condition.field === "column"
-                ? value
-                : options.load === "ready"
-                  ? t("list.unknown")
-                  : "…")
+    const labels = values.map((value) =>
+        listValueLabel(condition.field, value, known, options.load, t)
     );
     return t(op === "is" ? "list.chips.values" : "list.chips.notValues", {
         field,
@@ -90,4 +94,26 @@ export function listConditionFieldName(
         );
     }
     return t(`list.fields.${condition.field}`);
+}
+
+/**
+ * A value as a chip or a pinned picker names it: its option's label among
+ * `known`; a column by the name it holds; any other value no option has is
+ * «Unknown» once the options are loaded, «…» while they load or failed.
+ */
+export function listValueLabel(
+    field: ListField,
+    value: string,
+    known: readonly ListValueOption[],
+    load: ListOptions["load"],
+    t: TFunction<"board">
+): string {
+    return (
+        known.find((option) => option.value === value)?.label ??
+        (field === "column"
+            ? value
+            : load === "ready"
+              ? t("list.unknown")
+              : "…")
+    );
 }

@@ -4,7 +4,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 
-select plan(33);
+select plan(34);
 
 select set_config('test.owner', 'e3111111-1111-1111-1111-111111111111', true);
 select set_config('test.manager', 'e3222222-2222-2222-2222-222222222222', true);
@@ -385,6 +385,16 @@ select throws_ok(
   'A query with a key the List does not write is refused'
 );
 
+-- STORY-330: the List URL's grouping by OR (`w`).
+select lives_ok(
+  format(
+    $$insert into public.saved_filters (project_id, name, query)
+      values (%L::uuid, 'Urgent or unassigned', '{"c":"priority:is:urgent;assignee:isEmpty","w":"or(0,1)"}'::jsonb)$$,
+    current_setting('test.project')
+  ),
+  'A query whose conditions are joined by OR (`w`) is stored'
+);
+
 -- The stored query as text: `{"text": "` + n characters + `"}` is n + 12 bytes.
 select lives_ok(
   format(
@@ -410,11 +420,11 @@ select throws_ok(
 -- Cap: 50 personal filters per author per Project
 -- ---------------------------------------------------------------------------
 
--- The Contributor holds 3 personal filters ("Mine", "Sprint review",
--- "Query of 8 KiB").
+-- The Contributor holds 4 personal filters ("Mine", "Sprint review",
+-- "Urgent or unassigned", "Query of 8 KiB").
 insert into public.saved_filters (project_id, name, query)
 select current_setting('test.project')::uuid, 'Personal ' || n, '{}'::jsonb
-from generate_series(1, 47) as n;
+from generate_series(1, 46) as n;
 
 select throws_ok(
   pg_temp.insert_filter_sql('Personal 49', 'personal'),

@@ -22,6 +22,10 @@ import {
     DropdownMenuTrigger,
 } from "@/shared/shadcn/ui/dropdown-menu";
 import {
+    MENU_TRIGGER_BADGE_CLASS,
+    MENU_TRIGGER_CLASS,
+} from "@/shared/ui/menu-trigger";
+import {
     ANY_ASSIGNEE_FILTER,
     ME_ASSIGNEE_FILTER,
     TEAM_TASKS_GROUP_BY,
@@ -49,9 +53,6 @@ type TeamTasksToolbarProperties = {
     preferences: TeamTasksPreferences;
     projects: TeamTasksToolbarProject[];
 };
-
-const MENU_TRIGGER_CLASS =
-    "inline-flex h-7 max-w-full cursor-pointer items-center gap-1.5 rounded-[min(var(--radius-md),12px)] border border-border bg-background px-2.5 text-[0.8rem] font-medium outline-none select-none hover:bg-muted focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 aria-expanded:bg-muted";
 
 const ASSIGNEE_SENTINELS = [
     ME_ASSIGNEE_FILTER,
@@ -253,7 +254,7 @@ function ToolbarMenu({
                 <span className="min-w-0 truncate">{value ?? label}</span>
                 {count > 0 ? (
                     <Badge
-                        className="h-4 min-w-4 rounded-sm px-1 font-mono text-[0.625rem]"
+                        className={MENU_TRIGGER_BADGE_CLASS}
                         variant="secondary"
                     >
                         {count}

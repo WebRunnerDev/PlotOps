@@ -12,3 +12,11 @@ The graph drifted into one cycle of 8 features (`sprints/model/invalidate-sprint
 - **`entities/task`.** `Task` and its types, `BoardTasksCache`, `taskKeys`, Estimates, and the Task selection / Peek stores live below every feature, so `labels`, `projects`, `git-integration`, `notifications` and `sprints` read them without importing `tasks`.
 - **Callbacks instead of back-edges.** `tasks` reaches Sprints through `TaskSprintsPort` (implemented by `sprints`, wired by `app/app-router.tsx`); `teams` refreshes Project caches through `onMembershipChanged` from the Team settings route. Team Role capabilities (`access.ts`) moved to `teams` (ADR 0017); Home and Team Projects pages moved to `projects`.
 - **Public API.** Another slice is imported only through `@/features/x` (model, api, lib — no React UI), `@/features/x/ui` (components) or `@/entities/x`; a slice never imports its own entry points. The split keeps pure code from loading another slice's UI: `build-sprint-kpis` went from 318 transitively imported modules to 6. Tests are exempt from the layer and public-API rules.
+
+## Amendment (TASK-204): reading a Board and writing Tasks are separate hooks
+
+`useBoardTasks` had grown into one hook that loaded the Board, held its Realtime channel and returned every write, so a form that only creates a Task subscribed to all of it.
+
+- **`useBoardTasks` only reads:** the Board's Tasks and the Project's Realtime channel (`useTasksRealtime`, one channel per Project however many mounts). Columns and Labels still come from their own features.
+- **Each write is its own hook:** `useCreateTask`, `useUpdateTask`, `useMoveTasks`, `useMoveTaskToBoard`, `useArchiveTasks`, `useDeleteTasks`, `useSubtaskMutations`, `useTaskLinkMutations`. None of them loads a Board or subscribes; they edit the caches and ask `tasks-realtime-channel` for the refresh, which merges it with the Realtime echo when a channel is live.
+- **A page that needs live Tasks mounts `useBoardTasks` itself.** The command palette does so without reading it: on a Project page without a Board it is the only mount.

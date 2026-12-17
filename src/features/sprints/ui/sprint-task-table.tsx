@@ -299,7 +299,7 @@ export function SprintTaskTable({
                         ? resolveCardEpic(row.original, epicsById)
                         : undefined;
                     return (
-                        <span className="flex min-w-0 max-w-md items-center gap-2">
+                        <span className="flex min-w-0 items-center gap-2">
                             {canOpenTask ? (
                                 // No onClick: the click bubbles to the row, which
                                 // opens the Task and skips the click that ends a
@@ -524,12 +524,18 @@ export function SprintTaskTable({
                                 {headerGroup.headers.map((header) => (
                                     <TableHead
                                         key={header.id}
-                                        style={{
-                                            width:
-                                                header.column.getSize() === 150
-                                                    ? undefined
-                                                    : header.column.getSize(),
-                                        }}
+                                        // minWidth too: the Title cell is
+                                        // w-full, which would squeeze the
+                                        // sized columns to their content.
+                                        style={
+                                            header.column.getSize() === 150
+                                                ? undefined
+                                                : {
+                                                      minWidth:
+                                                          header.column.getSize(),
+                                                      width: header.column.getSize(),
+                                                  }
+                                        }
                                     >
                                         {header.isPlaceholder
                                             ? null
@@ -749,7 +755,13 @@ function DraggableTaskRow({
                 const isSelectColumn = cell.column.id === "select";
                 return (
                     <TableCell
-                        className={cn(isSelectColumn && "cursor-default")}
+                        className={cn(
+                            isSelectColumn && "cursor-default",
+                            // The Title takes the width the other columns
+                            // leave and truncates, so a long Title never
+                            // pushes the table wider than its Sprint card.
+                            cell.column.id === "title" && "w-full max-w-0"
+                        )}
                         data-no-row-activate={isSelectColumn ? true : undefined}
                         key={cell.id}
                         onClick={

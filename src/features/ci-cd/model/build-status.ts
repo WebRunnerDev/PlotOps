@@ -3,6 +3,14 @@ import type { BuildStatus } from "@/features/ci-cd/model/types";
 /** Visual tone for neon success/failure accents on the CI screen. */
 export type BuildStatusTone = "failure" | "neutral" | "pending" | "success";
 
+/** Left edge of a run's row, by status. */
+export const BUILD_STATUS_BORDER: Record<BuildStatus, string> = {
+    failure: "border-l-red-500",
+    queued: "border-l-border",
+    running: "border-l-amber-400",
+    success: "border-l-emerald-500",
+};
+
 /** Row / badge classes — green success, red failure (SPEC Design). */
 export function buildStatusAccentClass(status: BuildStatus): string {
     switch (buildStatusTone(status)) {

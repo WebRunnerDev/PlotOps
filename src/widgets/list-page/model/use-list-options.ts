@@ -2,7 +2,12 @@ import { useQueries, type UseQueryResult } from "@tanstack/react-query";
 import { useCallback, useMemo } from "react";
 import { useTranslation } from "react-i18next";
 
-import type { ListField, ListLiveReferences } from "@/features/list";
+import type {
+    ListField,
+    ListJqlNames,
+    ListLiveReferences,
+} from "@/features/list";
+import type { ListBulkColumns } from "@/widgets/list-page/lib/list-bulk-action";
 
 import { columnDisplayName } from "@/entities/board-column";
 import { useColumnsByBoardId, useProjectBoards } from "@/features/boards";
@@ -12,7 +17,7 @@ import {
 } from "@/features/custom-fields";
 import { isGuest } from "@/features/guest-mode";
 import { useProjectLabels } from "@/features/labels";
-import { LIST_BACKLOG_SPRINT } from "@/features/list";
+import { LIST_BACKLOG_SPRINT, LIST_UNASSIGNED } from "@/features/list";
 import {
     useProject,
     useProjectMembers,
@@ -39,7 +44,21 @@ import {
 
 /** What the condition builder offers for each value field. */
 export type ListOptions = {
+    /**
+     * Every Board's columns, for the empty List to tell when the ticked
+     * columns are Done columns that «Not Done» hides; `[]` while they load.
+     */
+    boardColumns: ReadonlyArray<{ isDone: boolean; name: string }>;
+    /** Board names by Board id. */
+    boardNames: ReadonlyMap<string, string>;
+    /**
+     * Each Board's columns by Board id, for a bulk move to a column and a
+     * row's column cell.
+     */
+    columnsByBoardId: ListBulkColumns;
     customFields: ProjectCustomField[];
+    /** Names the query language reads and prints; the viewer is the page's. */
+    jqlNames: Omit<ListJqlNames, "meId">;
     /**
      * What still exists, for conditions that name a deleted or archived thing
      * or a person who left (`findRemovedReferences`); `undefined` until every
@@ -50,12 +69,14 @@ export type ListOptions = {
     liveLoad: QueryLoadView<string>["kind"];
     /**
      * Whether the values are all here, still on their way or failed: until
-     * `ready`, no "Unknown" and no "nothing to choose". People and columns are
-     * not counted: their hooks report no load yet (TASK-322).
+     * `ready`, no "Unknown" and no "nothing to choose". Columns are not
+     * counted: their hook reports no load yet (TASK-322).
      */
     load: QueryLoadView<string>["kind"];
     /** Asks again for the values that failed. */
     retry: () => void;
+    /** Every Board's Sprints; `[]` while they load. */
+    sprints: readonly Sprint[];
     values: Partial<Record<ListField, ListValueOption[]>>;
 };
 
@@ -159,6 +180,7 @@ export function useListOptions(projectId: string): ListOptions {
         fields: fieldsApi.load,
         labels: labelsApi.load,
         tasks: toQueryLoad(tasksQuery),
+        ...peopleLoads,
         ...sprintResults.loads,
     }).kind;
     // Every query's own refetch: the hooks' objects change on each render.
@@ -168,27 +190,37 @@ export function useListOptions(projectId: string): ListOptions {
     const refetchFields = fieldsApi.refetch;
     const refetchLabels = labelsApi.refetch;
     const refetchSprints = sprintResults.refetchFailed;
+    const refetchMembers = membersQuery.refetch;
+    const refetchOwner = ownerQuery.refetch;
     const boardsFailed = boardsQuery.isError;
     const epicsFailed = epicsQuery.isError;
     const tasksFailed = tasksQuery.isError;
     const fieldsFailed = fieldsApi.load.isError;
     const labelsFailed = labelsApi.load.isError;
+    const membersFailed = membersQuery.isError;
+    const ownerFailed = ownerQuery.isError;
     const retry = useCallback(() => {
         if (boardsFailed) void refetchBoards();
         if (epicsFailed) void refetchEpics();
         if (tasksFailed) void refetchTasks();
         if (fieldsFailed) void refetchFields();
         if (labelsFailed) void refetchLabels();
+        if (membersFailed) void refetchMembers();
+        if (ownerFailed) void refetchOwner();
         refetchSprints();
     }, [
         boardsFailed,
         epicsFailed,
         fieldsFailed,
         labelsFailed,
+        membersFailed,
+        ownerFailed,
         refetchBoards,
         refetchEpics,
         refetchFields,
         refetchLabels,
+        refetchMembers,
+        refetchOwner,
         refetchSprints,
         refetchTasks,
         tasksFailed,
@@ -199,6 +231,9 @@ export function useListOptions(projectId: string): ListOptions {
             boards.map((board) => [board.id, board.name])
         );
         const columnOptions = new Map<string, ListValueOption>();
+        const boardColumns = boards.flatMap(
+            (board) => columnsByBoardId.get(board.id) ?? []
+        );
         for (const board of boards) {
             for (const column of columnsByBoardId.get(board.id) ?? []) {
                 const value = column.name.trim();
@@ -225,8 +260,51 @@ export function useListOptions(projectId: string): ListOptions {
         const liveEpics = epics.filter((epic) => epic.archivedAt === undefined);
         const peopleIds = new Set(people.map((person) => person.id));
 
+        const customFields = fields.filter((field) => !field.systemKey);
+        const parents = (projectTasks ?? []).filter((task) =>
+            parentIds.has(task.id)
+        );
+
         return {
-            customFields: fields.filter((field) => !field.systemKey),
+            boardColumns,
+            boardNames: boardName,
+            columnsByBoardId,
+            customFields,
+            jqlNames: {
+                boards: boards.map((board) => ({
+                    id: board.id,
+                    name: board.name,
+                })),
+                columns: [...columnOptions.values()].map(
+                    (option) => option.value
+                ),
+                customFields: customFields.map((field) => ({
+                    id: field.id,
+                    name: field.name,
+                })),
+                epics: liveEpics.map((epic) => ({
+                    id: epic.id,
+                    key: epic.key,
+                    title: epic.title,
+                })),
+                labels: labels.map((label) => ({
+                    id: label.id,
+                    name: label.name,
+                })),
+                parents: parents.map((task) => ({
+                    id: task.id,
+                    key: task.key,
+                    title: task.title,
+                })),
+                people: people.map((person) => ({
+                    id: person.id,
+                    name: person.name,
+                })),
+                sprints: sprints.map((sprint) => ({
+                    id: sprint.id,
+                    name: sprint.name,
+                })),
+            },
             live:
                 referencesLoad === "ready"
                     ? {
@@ -242,8 +320,12 @@ export function useListOptions(projectId: string): ListOptions {
             liveLoad: referencesLoad,
             load,
             retry,
+            sprints,
             values: {
-                assignee: personOptions,
+                assignee: [
+                    { label: t("fields.memberNone"), value: LIST_UNASSIGNED },
+                    ...personOptions,
+                ],
                 author: personOptions,
                 board: boards.map((board) => ({
                     label: board.name,
@@ -259,12 +341,10 @@ export function useListOptions(projectId: string): ListOptions {
                     label: label.name,
                     value: label.id,
                 })),
-                parent: (projectTasks ?? [])
-                    .filter((task) => parentIds.has(task.id))
-                    .map((task) => ({
-                        label: `${task.key} ${task.title}`,
-                        value: task.id,
-                    })),
+                parent: parents.map((task) => ({
+                    label: `${task.key} ${task.title}`,
+                    value: task.id,
+                })),
                 priority: TASK_PRIORITIES.map((priority) => ({
                     label: t(`priority.${priority}`),
                     value: priority,

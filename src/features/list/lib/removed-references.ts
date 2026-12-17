@@ -7,8 +7,11 @@
  */
 import {
     LIST_BACKLOG_SPRINT,
+    LIST_UNASSIGNED,
     type ListCondition,
     type ListField,
+    type ListQuery,
+    mapListConditions,
 } from "./list-query";
 
 /** The ids that still exist, per field; `custom` holds Custom field ids. */
@@ -56,23 +59,25 @@ export function hasListReferences(
     );
 }
 
-/** The conditions as they apply: removed values and emptied conditions left out. */
+/**
+ * The query as it applies: removed values and emptied conditions left out,
+ * an emptied condition out of its OR group too.
+ */
 export function withoutRemovedReferences(
-    conditions: readonly ListCondition[],
+    query: ListQuery,
     live: ListLiveReferences
-): ListCondition[] {
-    return conditions.flatMap((condition) => {
+): ListQuery {
+    return mapListConditions(query, (condition) => {
+        if (!condition) return;
         const removed = removedIn(condition, live);
-        if (!removed) return [condition];
-        if (removed.whole) return [];
-        return [
-            {
-                ...condition,
-                values: condition.values?.filter(
-                    (value) => !removed.values.includes(value)
-                ),
-            },
-        ];
+        if (!removed) return condition;
+        if (removed.whole) return;
+        return {
+            ...condition,
+            values: condition.values?.filter(
+                (value) => !removed.values.includes(value)
+            ),
+        };
     });
 }
 
@@ -96,7 +101,8 @@ function removedIn(
     const removed = values.filter(
         (value) =>
             !live[field].has(value) &&
-            !(field === "sprint" && value === LIST_BACKLOG_SPRINT)
+            !(field === "sprint" && value === LIST_BACKLOG_SPRINT) &&
+            !(field === "assignee" && value === LIST_UNASSIGNED)
     );
     if (removed.length === 0) return undefined;
     return { values: removed, whole: removed.length === values.length };

@@ -77,6 +77,30 @@ export function editTasksOptimistically(
 }
 
 /**
+ * Hide Tasks from the Board at once (archive, delete); the rollback brings
+ * back only these Tasks, in their places.
+ */
+export function hideTasksOptimistically(
+    queryClient: QueryClient,
+    projectId: string,
+    boardId: string,
+    taskIds: readonly string[]
+): TasksCacheRollback {
+    const idSet = new Set(taskIds);
+    return editTasksOptimistically(
+        queryClient,
+        projectId,
+        boardId,
+        (current) => ({
+            taskPositions: new Map(
+                [...current.taskPositions].filter(([id]) => !idSet.has(id))
+            ),
+            tasks: current.tasks.filter((task) => !idSet.has(task.id)),
+        })
+    );
+}
+
+/**
  * For an edit already shown step by step (a drag gesture's previews): cancel
  * the Board's in-flight fetch so it cannot land on the shown edit, and return
  * a rollback to `since`, where the edit started.

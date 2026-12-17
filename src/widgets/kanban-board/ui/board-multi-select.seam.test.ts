@@ -19,6 +19,10 @@ describe("board multi-select archive seams", () => {
             path.join(dirname, "kanban-column.tsx"),
             "utf8"
         );
+        const columnTasks = fs.readFileSync(
+            path.join(dirname, "kanban-column-tasks.tsx"),
+            "utf8"
+        );
 
         const taskCard = fs.readFileSync(
             path.join(dirname, "../../../features/tasks/ui/task-card.tsx"),
@@ -59,7 +63,7 @@ describe("board multi-select archive seams", () => {
         expect(card).toMatch(/shouldPreventBoardTaskTextSelection/);
         expect(card).toMatch(/select-none/);
         expect(card).toMatch(/onDoubleClick/);
-        expect(column).toMatch(/columnTaskIds=/);
+        expect(columnTasks).toMatch(/columnTaskIds=/);
         expect(column).toMatch(/selectionEnabled=\{canSelectForArchive\}/);
         expect(column).toMatch(/boardId=\{boardId\}/);
     });

@@ -20,14 +20,14 @@ describe("BacklogAddTask create seam", () => {
 
 describe("BacklogPage wires create composers", () => {
     it("renders BacklogAddTask for planning sprints and the backlog section", () => {
-        const source = readFileSync(
-            path.join(dirname, "backlog-page.tsx"),
-            "utf8"
-        );
-
-        expect(source).toMatch(/BacklogAddTask/);
-        expect(source).toMatch(/sprintId=\{sprint\.id\}/);
-        expect(source).toMatch(/sprintId=\{null\}/);
-        expect(source).toMatch(/firstColumnId/);
+        for (const [name, sprintId] of [
+            ["backlog-sprint-section.tsx", "sprint.id"],
+            ["backlog-pool-section.tsx", "null"],
+        ] as const) {
+            const source = readFileSync(path.join(dirname, name), "utf8");
+            expect(source, name).toMatch(/<BacklogAddTask/);
+            expect(source, name).toContain(`sprintId={${sprintId}}`);
+            expect(source, name).toMatch(/status=\{firstColumnId\}/);
+        }
     });
 });

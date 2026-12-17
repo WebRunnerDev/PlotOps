@@ -1,5 +1,5 @@
 import { Plus, RotateCcw, Search } from "lucide-react";
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import type { ListOptions } from "@/widgets/list-page/model/use-list-options";
@@ -7,8 +7,13 @@ import type { ListOptions } from "@/widgets/list-page/model/use-list-options";
 import {
     isCompleteListCondition,
     type ListCondition,
+    type ListJqlQuery,
     type ListQuery,
+    type ListQueryMode,
+    parseListJql,
+    printListJql,
     type RemovedReference,
+    useListQueryModeStore,
 } from "@/features/list";
 import { Button } from "@/shared/shadcn/ui/button";
 import { Checkbox } from "@/shared/shadcn/ui/checkbox";
@@ -31,12 +36,22 @@ import {
     LIST_FIELD_GROUPS,
     LIST_FIELD_MENU,
 } from "@/widgets/list-page/lib/list-field-menu";
+import {
+    basicSwitch,
+    jqlDraftDiffers,
+    syncJqlDraft,
+} from "@/widgets/list-page/lib/list-jql-draft";
+import { pinnedChipIndexes } from "@/widgets/list-page/lib/pinned-filters";
 
 import { ListConditionChip } from "./list-condition-chip";
+import { ListJqlEditor } from "./list-jql-editor";
+import { ListPinnedFilters } from "./list-pinned-filters";
 
 type ListQueryBarProperties = {
     /** True while the query differs from the default, or from the open Saved filter's. */
     canReset: boolean;
+    /** The viewer's id: Me on the pinned Assignee picker. */
+    meId: string | undefined;
     /** Search the text in Comments too, or stop. */
     onCommentsChange: (comments: boolean) => void;
     /** Replace the conditions; `push` adds a history entry (add / remove). */
@@ -44,12 +59,16 @@ type ListQueryBarProperties = {
         conditions: ListCondition[],
         history: "push" | "replace"
     ) => void;
+    /** Run a query the JQL box read: conditions, grouping, text and sort. */
+    onJqlSearch: (next: ListJqlQuery) => void;
     onReset: () => void;
     onTextChange: (text: string) => void;
     options: ListOptions;
     query: ListQuery;
     /** Per condition (same index), what it names that is gone. */
     removed: ReadonlyArray<RemovedReference | undefined>;
+    /** The query as it runs (without what is gone): what the JQL box prints. */
+    runs: ListQuery;
 };
 
 /** Text applies after the person stops typing for this long. */
@@ -64,20 +83,100 @@ type Draft = {
 };
 
 /**
- * The List query: text search with its "in Comments too" box, condition
- * chips, "Add condition", Reset.
+ * The List query, in one of two modes. Basic: text search with its "in
+ * Comments too" box, the pinned pickers, condition chips, "Add condition",
+ * Reset. JQL: the query as text (`list-jql.ts`), the same Comments box and
+ * Reset. A query with OR or brackets shows in JQL only; switching back to
+ * Basic runs an edited text first, and is refused, with the reason, while the
+ * text does not parse or holds an OR.
  */
 export function ListQueryBar({
     canReset,
+    meId,
     onCommentsChange,
     onConditionsChange,
+    onJqlSearch,
     onReset,
     onTextChange,
     options,
     query,
     removed,
+    runs,
 }: ListQueryBarProperties) {
     const { t } = useTranslation("board");
+    const keptMode = useListQueryModeStore((state) => state.mode);
+    const setMode = useListQueryModeStore((state) => state.setMode);
+    // Chips cannot show an OR: such a query is edited as text.
+    const mode: ListQueryMode = query.where ? "jql" : keptMode;
+    const names = useMemo(
+        () => ({ ...options.jqlNames, meId }),
+        [meId, options.jqlNames]
+    );
+    const namesReady = options.load === "ready";
+    const printed = namesReady ? printListJql(runs, names) : undefined;
+    const [jqlText, setJqlText] = useState(printed ?? "");
+    // Set by a search the text failed; the error then follows the text.
+    const [showError, setShowError] = useState(false);
+    const [blocked, setBlocked] = useState<"error" | "or">();
+    const lastPrinted = useRef({ printed, query: runs as ListJqlQuery });
+
+    // The query changed (a header's sort, a chip, Back, Reset): the box says so.
+    useEffect(() => {
+        if (printed === undefined) return;
+        const previous = lastPrinted.current;
+        if (previous.printed === printed) return;
+        lastPrinted.current = { printed, query: runs };
+        setJqlText((current) =>
+            syncJqlDraft({
+                draft: current,
+                names,
+                next: { printed, query: runs },
+                previous,
+            })
+        );
+    }, [names, printed, runs]);
+
+    const parsed = namesReady ? parseListJql(jqlText, names) : undefined;
+    const jqlError =
+        showError && parsed && !parsed.ok ? parsed.error : undefined;
+    const dirty =
+        printed !== undefined && jqlDraftDiffers(jqlText, printed, names);
+
+    const searchJql = () => {
+        if (!parsed) return;
+        if (!parsed.ok) {
+            setShowError(true);
+            return parsed.error;
+        }
+        setShowError(false);
+        setBlocked(undefined);
+        onJqlSearch(parsed.query);
+        return;
+    };
+
+    const changeMode = (next: ListQueryMode) => {
+        if (next === mode) return;
+        if (next === "jql") {
+            setBlocked(undefined);
+            setMode("jql");
+            return;
+        }
+        if (printed === undefined) {
+            // The names are not here: only an unedited query can go.
+            if (!query.where) setMode("basic");
+            return;
+        }
+        const result = basicSwitch(jqlText, printed, names);
+        if (result.kind === "blocked") {
+            setBlocked(result.reason);
+            if (result.reason === "error") setShowError(true);
+            return;
+        }
+        if (result.apply) onJqlSearch(result.apply);
+        setBlocked(undefined);
+        setShowError(false);
+        setMode("basic");
+    };
     const searchId = useId();
     const commentsId = useId();
     const [text, setText] = useState(query.text);
@@ -142,12 +241,100 @@ export function ListQueryBar({
         setDraft({ ...draft, condition: next });
     };
 
+    // A pinned picker shows its own condition: no chip for it.
+    const pinned = pinnedChipIndexes(query.conditions, removed);
+
     const removeAt = (at: number) => {
         onConditionsChange(
             query.conditions.filter((_, index) => index !== at),
             "push"
         );
     };
+
+    const modeSwitch = (
+        <div
+            aria-label={t("list.jql.mode")}
+            className="ml-auto inline-flex shrink-0 rounded-lg border border-border p-0.5"
+            role="group"
+        >
+            {(["basic", "jql"] as const).map((item) => (
+                <Button
+                    aria-pressed={mode === item}
+                    key={item}
+                    onClick={() => changeMode(item)}
+                    size="xs"
+                    type="button"
+                    variant={mode === item ? "secondary" : "ghost"}
+                >
+                    {t(`list.jql.modes.${item}`)}
+                </Button>
+            ))}
+        </div>
+    );
+
+    const commentsBox = (
+        <div className="flex items-center gap-2">
+            <Checkbox
+                checked={query.comments}
+                id={commentsId}
+                onCheckedChange={(checked) => {
+                    onCommentsChange(checked === true);
+                }}
+            />
+            <Label className="cursor-pointer" htmlFor={commentsId}>
+                {t("list.searchComments")}
+            </Label>
+        </div>
+    );
+
+    const resetButton = canReset ? (
+        <Button
+            onClick={() => {
+                setDraft(undefined);
+                setBlocked(undefined);
+                setShowError(false);
+                onReset();
+            }}
+            size="sm"
+            type="button"
+            variant="ghost"
+        >
+            <RotateCcw data-icon="inline-start" />
+            {t("list.reset")}
+        </Button>
+    ) : undefined;
+
+    if (mode === "jql") {
+        return (
+            <div className="flex flex-col gap-3">
+                <div className="flex flex-wrap items-start gap-x-4 gap-y-2">
+                    <ListJqlEditor
+                        dirty={dirty}
+                        draft={jqlText}
+                        error={jqlError}
+                        load={options.load}
+                        names={names}
+                        onDraftChange={(next) => {
+                            setJqlText(next);
+                            setBlocked(undefined);
+                        }}
+                        onRetry={options.retry}
+                        onSearch={searchJql}
+                    />
+                    {modeSwitch}
+                </div>
+                {blocked ? (
+                    <p className="text-sm text-muted-foreground" role="status">
+                        {t(`list.jql.basicBlocked.${blocked}`)}
+                    </p>
+                ) : undefined}
+                <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+                    {commentsBox}
+                    {resetButton}
+                </div>
+            </div>
+        );
+    }
 
     return (
         <div className="flex flex-col gap-3">
@@ -169,19 +356,17 @@ export function ListQueryBar({
                         value={text}
                     />
                 </InputGroup>
-                <div className="flex items-center gap-2">
-                    <Checkbox
-                        checked={query.comments}
-                        id={commentsId}
-                        onCheckedChange={(checked) => {
-                            onCommentsChange(checked === true);
-                        }}
-                    />
-                    <Label className="cursor-pointer" htmlFor={commentsId}>
-                        {t("list.searchComments")}
-                    </Label>
-                </div>
+                {commentsBox}
+                {modeSwitch}
             </div>
+
+            <ListPinnedFilters
+                conditions={query.conditions}
+                meId={meId}
+                onConditionsChange={onConditionsChange}
+                options={options}
+                removed={removed}
+            />
 
             <div
                 aria-label={t("list.conditionsLabel")}
@@ -189,7 +374,7 @@ export function ListQueryBar({
                 role="group"
             >
                 {query.conditions.map((condition, index) =>
-                    draft?.index === index ? undefined : (
+                    draft?.index === index || pinned.has(index) ? undefined : (
                         <ListConditionChip
                             condition={condition}
                             // Place and field name a chip, not its operator or
@@ -298,20 +483,7 @@ export function ListQueryBar({
                     </DropdownMenuContent>
                 </DropdownMenu>
 
-                {canReset ? (
-                    <Button
-                        onClick={() => {
-                            setDraft(undefined);
-                            onReset();
-                        }}
-                        size="sm"
-                        type="button"
-                        variant="ghost"
-                    >
-                        <RotateCcw data-icon="inline-start" />
-                        {t("list.reset")}
-                    </Button>
-                ) : undefined}
+                {resetButton}
             </div>
         </div>
     );

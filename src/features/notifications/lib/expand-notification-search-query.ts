@@ -1,7 +1,11 @@
 import type { NotificationKind } from "@/features/notifications/model/types";
 
-import commonEn from "@/app/locales/common/en.json";
-import commonRu from "@/app/locales/common/ru.json";
+/**
+ * A `common` namespace key (`notifications.kinds.assignment`) to its raw,
+ * uninterpolated string in every UI language that has it. Search matches
+ * the copy of every language, not only the one on screen.
+ */
+export type UiCopyLookup = (key: string) => readonly string[];
 
 const KIND_PHRASE_KEYS = {
     assignee_change: [
@@ -77,7 +81,8 @@ export type NotificationSearchExpansion = {
  * with typo + Russian case tolerance (prefix stem + small edit distance).
  */
 export function expandNotificationSearchQuery(
-    rawQuery: string
+    rawQuery: string,
+    uiCopy: UiCopyLookup
 ): NotificationSearchExpansion {
     const needle = rawQuery.trim().toLowerCase();
     if (!needle) {
@@ -86,10 +91,10 @@ export function expandNotificationSearchQuery(
 
     const matchedKinds = (
         Object.keys(KIND_PHRASE_KEYS) as NotificationKind[]
-    ).filter((kind) => kindMatchesQuery(kind, needle));
+    ).filter((kind) => kindMatchesQuery(kind, needle, uiCopy));
 
     const extraPatterns = PRIORITY_VALUES.filter((value) =>
-        priorityMatchesQuery(value, needle)
+        priorityMatchesQuery(value, needle, uiCopy)
     );
 
     return { extraPatterns: [...extraPatterns], matchedKinds };
@@ -109,7 +114,11 @@ export function fuzzyTextMatch(haystack: string, needle: string): boolean {
     return tokenIncludesFlexible(haystack.replaceAll(/\s+/g, ""), needle);
 }
 
-function kindMatchesQuery(kind: NotificationKind, needle: string): boolean {
+function kindMatchesQuery(
+    kind: NotificationKind,
+    needle: string,
+    uiCopy: UiCopyLookup
+): boolean {
     if (fuzzyTextMatch(kind, needle)) {
         return true;
     }
@@ -121,7 +130,8 @@ function kindMatchesQuery(kind: NotificationKind, needle: string): boolean {
     }
 
     for (const key of KIND_PHRASE_KEYS[kind]) {
-        for (const phrase of phrasesForKindKey(key)) {
+        for (const raw of uiCopy(`notifications.kinds.${key}`)) {
+            const phrase = stripI18nPlaceholders(raw).toLowerCase();
             if (fuzzyTextMatch(phrase, needle)) {
                 return true;
             }
@@ -164,33 +174,18 @@ function maxEditDistance(length: number): number {
     return 3;
 }
 
-function phrasesForKindKey(key: string): string[] {
-    const phrases: string[] = [];
-    for (const locale of [commonEn, commonRu]) {
-        const kinds = locale.notifications.kinds as Record<string, string>;
-        const raw = kinds[key];
-        if (!raw) continue;
-        phrases.push(stripI18nPlaceholders(raw).toLowerCase());
-    }
-    return phrases;
-}
-
 function priorityMatchesQuery(
     value: (typeof PRIORITY_VALUES)[number],
-    needle: string
+    needle: string,
+    uiCopy: UiCopyLookup
 ): boolean {
     if (fuzzyTextMatch(value, needle)) {
         return true;
     }
 
-    for (const locale of [commonEn, commonRu]) {
-        const label = locale.notifications.priority[value]?.toLowerCase();
-        if (label && fuzzyTextMatch(label, needle)) {
-            return true;
-        }
-    }
-
-    return false;
+    return uiCopy(`notifications.priority.${value}`).some((label) =>
+        fuzzyTextMatch(label.toLowerCase(), needle)
+    );
 }
 
 /** Russian cases often share a long prefix (назначен / назначенного / назначили). */

@@ -1,24 +1,25 @@
-import { readFileSync } from "node:fs";
-import path from "node:path";
-import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 
-const dirname = path.dirname(fileURLToPath(import.meta.url));
-
-function readUi(name: string) {
-    return readFileSync(path.join(dirname, name), "utf8");
-}
+import { readTasksFile } from "@/features/tasks/ui/task-drawer.test-helper";
+import { readGithubPanel } from "@/features/tasks/ui/task-github-panel.test-helper";
 
 describe("Git UI Role gating seam", () => {
     it("gates Task Git writes on canEditTasks via Team-backed Project access", () => {
-        const drawer = readUi("task-drawer.tsx");
-        const panel = readUi("task-github-panel.tsx");
+        const drawer = readTasksFile("ui/task-drawer.tsx");
+        const access = readTasksFile("lib/resolve-task-drawer-access.ts");
+        const github = readTasksFile("ui/task-drawer-github.tsx");
+        const panel = readGithubPanel();
 
         // Project screens resolve Team Role via useProjectAccess → useTeamAccess.
         expect(drawer).toMatch(/useProjectAccess/);
-        expect(drawer).toMatch(/canEditTasks/);
-        expect(drawer).toMatch(/TaskGithubPanel[\s\S]*canEdit=\{canEdit\}/);
-        expect(drawer).toMatch(/projectId=\{projectId\}/);
+        expect(drawer).toMatch(/const \{ canEdit, isArchived \} = access;/);
+        expect(access).toMatch(/const canEdit = isSettled && canEditTasks/);
+        expect(drawer).toMatch(
+            /<TaskDrawerGithub[^>]*canEdit=\{canEdit\}[^>]*projectId=\{projectId\}/
+        );
+        expect(github).toMatch(
+            /<TaskGithubPanel[\s\S]*canEdit=\{canEdit\}[\s\S]*projectId=\{projectId\}/
+        );
         expect(panel).toMatch(/canEdit/);
         expect(panel).toMatch(/githubPanelNeedsRepo/);
         expect(panel).toMatch(/github\.connectRepo/);
@@ -31,7 +32,7 @@ describe("Git UI Role gating seam", () => {
     });
 
     it("hides Git write affordances when canEdit is false and keeps viewDiff", () => {
-        const panel = readUi("task-github-panel.tsx");
+        const panel = readGithubPanel();
 
         // Write controls must be Role-gated (not always rendered).
         expect(panel).toMatch(/canEdit\s*&&|canEdit\s*\?/);

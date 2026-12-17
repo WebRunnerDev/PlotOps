@@ -3,6 +3,7 @@ export {
     approvePrErrorKind,
     fetchCommitBySha,
     fetchPullRequest,
+    GitHubApiError,
     gitHubWriteErrorKind,
     isGitHubApiError,
     requestReviewErrorKind,

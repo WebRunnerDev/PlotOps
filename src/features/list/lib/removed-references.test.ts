@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import type { ListCondition } from "./list-query";
-
+import { DEFAULT_LIST_QUERY, type ListCondition } from "./list-query";
 import {
     findRemovedReferences,
     type ListLiveReferences,
@@ -56,6 +55,7 @@ describe("findRemovedReferences", () => {
 
     it.each<[string, ListCondition]>([
         ["the Backlog", { field: "sprint", op: "is", values: ["backlog"] }],
+        ["no Assignee", { field: "assignee", op: "is", values: ["none"] }],
         ["a column name", { field: "column", op: "is", values: ["Review"] }],
         ["no value", { field: "label", op: "isEmpty" }],
         ["a live Label", { field: "label", op: "is", values: ["l-ui"] }],
@@ -68,16 +68,50 @@ describe("withoutRemovedReferences", () => {
     it("drops conditions that name only removed things and removed values from the rest", () => {
         expect(
             withoutRemovedReferences(
-                [
-                    { field: "done", op: "isNot" },
-                    { field: "board", op: "is", values: ["b-gone"] },
-                    { field: "label", op: "is", values: ["l-ui", "l-gone"] },
-                ],
+                {
+                    ...DEFAULT_LIST_QUERY,
+                    conditions: [
+                        { field: "done", op: "isNot" },
+                        { field: "board", op: "is", values: ["b-gone"] },
+                        {
+                            field: "label",
+                            op: "is",
+                            values: ["l-ui", "l-gone"],
+                        },
+                    ],
+                },
                 LIVE
-            )
+            ).conditions
         ).toEqual([
             { field: "done", op: "isNot" },
             { field: "label", op: "is", values: ["l-ui"] },
         ]);
+    });
+
+    it("drops a removed condition from its OR group", () => {
+        const query = withoutRemovedReferences(
+            {
+                ...DEFAULT_LIST_QUERY,
+                conditions: [
+                    { field: "board", op: "is", values: ["b-gone"] },
+                    { field: "label", op: "is", values: ["l-ui"] },
+                    { field: "done", op: "isNot" },
+                    { field: "type", op: "is", values: ["bug"] },
+                ],
+                where: {
+                    items: [
+                        { items: [0, 1], join: "and" },
+                        { items: [2, 3], join: "and" },
+                    ],
+                    join: "or",
+                },
+            },
+            LIVE
+        );
+
+        expect(query.where).toEqual({
+            items: [0, { items: [1, 2], join: "and" }],
+            join: "or",
+        });
     });
 });

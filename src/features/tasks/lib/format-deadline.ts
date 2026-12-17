@@ -1,12 +1,23 @@
+/**
+ * One formatter per locale: building an `Intl.DateTimeFormat` costs far more
+ * than formatting with it, and every card on a Board formats its Deadline.
+ */
+const compactFormatters = new Map<string | undefined, Intl.DateTimeFormat>();
+
 /** Formats ISO `YYYY-MM-DD` for compact card/chip display. */
 export function formatDeadline(isoDate: string, locale?: string): string {
     const date = parseIsoDate(isoDate);
     if (!date) return isoDate;
 
-    return new Intl.DateTimeFormat(locale, {
-        day: "numeric",
-        month: "short",
-    }).format(date);
+    let formatter = compactFormatters.get(locale);
+    if (!formatter) {
+        formatter = new Intl.DateTimeFormat(locale, {
+            day: "numeric",
+            month: "short",
+        });
+        compactFormatters.set(locale, formatter);
+    }
+    return formatter.format(date);
 }
 
 /** Formats ISO `YYYY-MM-DD` with year for form fields. */
