@@ -8,6 +8,7 @@ import {
     canLeaveTeam,
     canRemoveMember,
     canTransferOwnership,
+    invitableRoles,
     type MemberActionActor,
 } from "@/features/teams/model/member-actions";
 
@@ -21,6 +22,17 @@ const contributor: MemberActionActor = {
 const viewer: MemberActionActor = { kind: "member", role: "viewer" };
 
 describe("Team member-action policy", () => {
+    describe("invitableRoles", () => {
+        it.each([
+            ["Owner", owner, ["admin", "manager", "contributor", "viewer"]],
+            ["Admin", admin, ["manager", "contributor", "viewer"]],
+            ["Manager", manager, []],
+            ["no Role", null, []],
+        ])("%s", (_title, actor, expected) => {
+            expect(invitableRoles(actor)).toEqual(expected);
+        });
+    });
+
     describe("canLeaveTeam", () => {
         it("Owner cannot leave", () => {
             expect(canLeaveTeam(owner)).toBe(false);

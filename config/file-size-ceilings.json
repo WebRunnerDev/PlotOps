@@ -21,7 +21,6 @@
     "src/features/tasks/ui/task-github-panel.tsx": 1592,
     "src/features/tasks/ui/task-links-section.tsx": 639,
     "src/features/tasks/ui/task-subtasks-section.tsx": 615,
-    "src/features/teams/ui/team-members-settings.tsx": 973,
     "src/shared/ui/rich-text-editor/image-node-view.tsx": 645,
     "src/shared/ui/rich-text-editor/rich-text-editor.tsx": 1405,
     "src/widgets/kanban-board/ui/kanban-board.tsx": 658,

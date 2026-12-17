@@ -8,7 +8,7 @@ const dirname = path.dirname(fileURLToPath(import.meta.url));
 describe("TeamMembersSettings mobile seam", () => {
     it("allows member rows to reflow using flex-wrap", () => {
         const source = readFileSync(
-            path.join(dirname, "team-members-settings.tsx"),
+            path.join(dirname, "team-members-list.tsx"),
             "utf8"
         );
 
