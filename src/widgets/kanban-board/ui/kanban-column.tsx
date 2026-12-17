@@ -1,14 +1,9 @@
 import { useDroppable } from "@dnd-kit/core";
-import {
-    SortableContext,
-    type SortingStrategy,
-    useSortable,
-    verticalListSortingStrategy,
-} from "@dnd-kit/sortable";
+import { useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import { useQueryClient } from "@tanstack/react-query";
 import { CheckCircle2, GripVertical, Trash2 } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 
@@ -45,11 +40,10 @@ import {
     SelectTrigger,
 } from "@/shared/shadcn/ui/select";
 
-import { DraggableTaskCard } from "./draggable-task-card";
 import { KanbanAddTask } from "./kanban-add-task";
+import { KanbanColumnTasks } from "./kanban-column-tasks";
 
-/** Keeps cards draggable across columns without within-column gap preview. */
-const staticTaskSortingStrategy: SortingStrategy = () => null;
+const NO_TASKS: Task[] = [];
 
 type KanbanColumnProperties = {
     boardId: string;
@@ -65,7 +59,8 @@ type KanbanColumnProperties = {
     startEditing?: boolean;
     status: TaskStatus;
     subtaskProgressByTaskId?: Map<string, SubtaskProgress>;
-    tasks: Task[];
+    /** Absent when the column shows no Tasks. */
+    tasks?: Task[];
     withinColumnDragEnabled?: boolean;
 };
 
@@ -83,7 +78,7 @@ export function KanbanColumn({
     startEditing = false,
     status,
     subtaskProgressByTaskId,
-    tasks,
+    tasks = NO_TASKS,
     withinColumnDragEnabled = true,
 }: KanbanColumnProperties) {
     const { t } = useTranslation("board");
@@ -114,6 +109,16 @@ export function KanbanColumn({
             data: { status, type: "column-tasks" },
             id: columnTaskDropId(status),
         });
+
+    // eslint-disable-next-line unicorn/no-null -- what a ref callback gets
+    const [taskList, setTaskList] = useState<HTMLDivElement | null>(null);
+    const taskListReference = useCallback(
+        (node: HTMLDivElement | null) => {
+            setTaskList(node);
+            setTaskListDropReference(node);
+        },
+        [setTaskListDropReference]
+    );
 
     // Shown everywhere in this column; rename starts from it too, so a default
     // column reads the same in the header and the input (column-display-name.ts).
@@ -156,8 +161,6 @@ export function KanbanColumn({
         if (!deleteOpen) return;
         setMoveTo(columns.find((column) => column.id !== status)?.id);
     }, [columns, deleteOpen, status]);
-
-    const columnTaskIds = tasks.map((columnTask) => columnTask.id);
 
     const commitRename = async () => {
         const nextName = columnRenameTarget(draft, { id: status, name }, t);
@@ -363,39 +366,21 @@ export function KanbanColumn({
 
                 <div
                     className="scrollbar-board flex min-h-0 flex-1 flex-col overflow-y-auto"
-                    ref={setTaskListDropReference}
+                    ref={taskListReference}
                 >
-                    <div className="flex flex-col gap-px p-px">
-                        <SortableContext
-                            items={tasks.map((task) => task.id)}
-                            strategy={
-                                withinColumnDragEnabled
-                                    ? verticalListSortingStrategy
-                                    : staticTaskSortingStrategy
-                            }
-                        >
-                            {tasks.map((task) => (
-                                <DraggableTaskCard
-                                    boardId={boardId}
-                                    canDrag={canEdit}
-                                    columnTaskIds={columnTaskIds}
-                                    epic={epicByTaskId?.get(task.id)}
-                                    key={task.id}
-                                    labels={labelsByTaskId.get(task.id) ?? []}
-                                    selectionEnabled={canSelectForArchive}
-                                    sprintBadge={
-                                        showSprintBadge && task.sprintId
-                                            ? sprintNameById?.get(task.sprintId)
-                                            : undefined
-                                    }
-                                    subtaskProgress={subtaskProgressByTaskId?.get(
-                                        task.id
-                                    )}
-                                    task={task}
-                                />
-                            ))}
-                        </SortableContext>
-                    </div>
+                    <KanbanColumnTasks
+                        boardId={boardId}
+                        canDrag={canEdit}
+                        epicByTaskId={epicByTaskId}
+                        labelsByTaskId={labelsByTaskId}
+                        scrollElement={taskList}
+                        selectionEnabled={canSelectForArchive}
+                        showSprintBadge={showSprintBadge}
+                        sprintNameById={sprintNameById}
+                        subtaskProgressByTaskId={subtaskProgressByTaskId}
+                        tasks={tasks}
+                        withinColumnDragEnabled={withinColumnDragEnabled}
+                    />
                     {tasks.length === 0 ? (
                         <div
                             aria-hidden

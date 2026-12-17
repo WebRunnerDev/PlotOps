@@ -1,0 +1,9 @@
+{
+    "changes": [
+        {
+            "kind": "fixed",
+            "en": "A Board with hundreds of Tasks opens, filters and drags cards without freezing.",
+            "ru": "Доска с сотнями задач открывается, фильтруется и даёт перетаскивать карточки без зависаний."
+        }
+    ]
+}

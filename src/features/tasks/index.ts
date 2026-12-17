@@ -9,7 +9,7 @@ export { columnTaskDropId } from "./lib/board-drop-target-id";
 export { resolveCardEpic, withoutEpics } from "./lib/board-epics";
 export type { TaskCardEpic } from "./lib/board-epics";
 export {
-    parentSubtaskProgress,
+    subtaskProgressByParentId,
     visibleBoardTasks,
 } from "./lib/board-subtask-visibility";
 export type { SubtaskProgress } from "./lib/board-subtask-visibility";
