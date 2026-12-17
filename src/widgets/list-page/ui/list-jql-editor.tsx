@@ -13,6 +13,10 @@ import { Alert, AlertDescription } from "@/shared/shadcn/ui/alert";
 import { Button } from "@/shared/shadcn/ui/button";
 import { Textarea } from "@/shared/shadcn/ui/textarea";
 import { jqlErrorMessage } from "@/widgets/list-page/lib/list-jql-draft";
+import {
+    jqlKeyAction,
+    takeJqlSuggestion,
+} from "@/widgets/list-page/lib/list-jql-keys";
 
 type ListJqlEditorProperties = {
     /** True while the text differs from the query that runs. */
@@ -32,8 +36,8 @@ type ListJqlEditorProperties = {
 /**
  * The query language box: a text that grows with the query, suggestions for
  * fields, operators and values under it, and the parse error, if any. Enter
- * searches; Shift+Enter starts a new line; Tab or Enter on a highlighted
- * suggestion takes it.
+ * searches; Shift+Enter starts a new line; the keys of the suggestion list
+ * are in `list-jql-keys.ts`.
  */
 export function ListJqlEditor({
     dirty,
@@ -54,7 +58,9 @@ export function ListJqlEditor({
     const [caret, setCaret] = useState(draft.length);
     const [open, setOpen] = useState(false);
     const [active, setActive] = useState(-1);
-    // Where the caret goes after the text changed under it.
+    const [byKeyboard, setByKeyboard] = useState(false);
+    // Where the caret goes once a taken suggestion's text has rendered: armed
+    // only when the text changes, so that render is sure to come.
     const pendingCaret = useRef<number | undefined>(undefined);
 
     useLayoutEffect(() => {
@@ -66,8 +72,23 @@ export function ListJqlEditor({
 
     if (load === "loading") {
         return (
-            <div aria-hidden className="min-w-0 grow basis-64">
-                <Skeleton height={64} />
+            <div
+                aria-hidden
+                className="flex min-w-0 grow basis-64 items-start gap-2"
+            >
+                <div className="min-w-0 grow">
+                    <Skeleton height={36} />
+                </div>
+                {/* Keeps the Search button's width: nothing moves on load. */}
+                <Button
+                    className="invisible"
+                    size="sm"
+                    tabIndex={-1}
+                    type="button"
+                >
+                    <Search data-icon="inline-start" />
+                    {t("list.jql.search")}
+                </Button>
             </div>
         );
     }
@@ -79,31 +100,35 @@ export function ListJqlEditor({
     const items = suggestions?.items ?? [];
     const shown = items.length > 0;
 
-    const moveCaret = (at: number) => {
-        pendingCaret.current = at;
+    /** The caret to `at` now: the text under it stays as it is. */
+    const placeCaret = (at: number) => {
+        input.current?.setSelectionRange(at, at);
         setCaret(at);
     };
 
     const take = (index: number) => {
-        const item = items[index];
-        if (!suggestions || !item) return;
-        const next =
-            draft.slice(0, suggestions.from) +
-            item.insert +
-            draft.slice(suggestions.to);
-        onDraftChange(next);
-        moveCaret(suggestions.from + item.insert.length);
+        if (!suggestions) return;
+        const taken = takeJqlSuggestion(draft, suggestions, index);
+        if (!taken) return;
         setActive(-1);
+        if (taken.draft === draft) {
+            placeCaret(taken.caret);
+            return;
+        }
+        pendingCaret.current = taken.caret;
+        setCaret(taken.caret);
+        onDraftChange(taken.draft);
     };
 
     const search = () => {
         setOpen(false);
         setActive(-1);
+        setByKeyboard(false);
         const failed = onSearch();
         // The caret goes to where the text went wrong.
         if (failed && input.current) {
             input.current.focus();
-            moveCaret(failed.at);
+            placeCaret(failed.at);
         }
     };
 
@@ -130,54 +155,62 @@ export function ListJqlEditor({
                         autoCapitalize="off"
                         autoComplete="off"
                         autoCorrect="off"
-                        className="max-h-40 min-h-9 resize-none py-1.5 font-mono text-[0.8125rem] leading-snug md:text-[0.8125rem]"
+                        className="max-h-40 min-h-9 resize-none py-1.5 text-code [font-variant-ligatures:none] md:text-code"
                         id={inputId}
                         onBlur={() => setOpen(false)}
                         onChange={(event) => {
+                            pendingCaret.current = undefined;
                             onDraftChange(event.target.value);
                             setCaret(event.target.selectionStart);
                             setOpen(true);
+                            setByKeyboard(true);
                             setActive(-1);
                         }}
                         onClick={(event) => {
                             setCaret(event.currentTarget.selectionStart);
                             setOpen(true);
+                            setByKeyboard(false);
                         }}
-                        onFocus={() => setOpen(true)}
+                        onFocus={() => {
+                            setOpen(true);
+                            setByKeyboard(false);
+                        }}
                         onKeyDown={(event) => {
-                            if (event.key === "ArrowDown" && shown) {
-                                event.preventDefault();
-                                setActive(
-                                    (index) => (index + 1) % items.length
-                                );
-                                return;
-                            }
-                            if (event.key === "ArrowUp" && shown) {
-                                event.preventDefault();
-                                setActive((index) =>
-                                    index <= 0 ? items.length - 1 : index - 1
-                                );
-                                return;
-                            }
-                            if (event.key === "Escape" && shown) {
-                                event.preventDefault();
-                                setOpen(false);
-                                setActive(-1);
-                                return;
-                            }
-                            if (
-                                event.key === "Tab" &&
-                                shown &&
-                                !event.shiftKey
-                            ) {
-                                event.preventDefault();
-                                take(Math.max(active, 0));
-                                return;
-                            }
-                            if (event.key === "Enter" && !event.shiftKey) {
-                                event.preventDefault();
-                                if (shown && active >= 0) take(active);
-                                else search();
+                            const action = jqlKeyAction(event, {
+                                active,
+                                byKeyboard,
+                                draft,
+                                suggestions: shown ? suggestions : undefined,
+                            });
+                            if (action.kind === "pass") return;
+                            event.preventDefault();
+                            switch (action.kind) {
+                                case "close": {
+                                    setOpen(false);
+                                    setActive(-1);
+                                    setByKeyboard(false);
+                                    break;
+                                }
+                                case "highlight": {
+                                    setActive(action.index);
+                                    break;
+                                }
+                                case "open": {
+                                    setCaret(
+                                        event.currentTarget.selectionStart
+                                    );
+                                    setOpen(true);
+                                    setByKeyboard(true);
+                                    break;
+                                }
+                                case "search": {
+                                    search();
+                                    break;
+                                }
+                                case "take": {
+                                    take(action.index);
+                                    break;
+                                }
                             }
                         }}
                         onSelect={(event) => {
@@ -192,7 +225,7 @@ export function ListJqlEditor({
                     {shown ? (
                         <ul
                             aria-label={t("list.jql.suggestions")}
-                            className="absolute inset-x-0 top-full z-30 mt-1 max-h-64 overflow-y-auto rounded-lg border border-border bg-popover p-1 text-popover-foreground shadow-md"
+                            className="absolute inset-x-0 top-full z-30 mt-1 max-h-64 overflow-y-auto rounded-lg border border-border bg-popover p-1 text-popover-foreground shadow-md [font-variant-ligatures:none]"
                             id={listId}
                             role="listbox"
                         >

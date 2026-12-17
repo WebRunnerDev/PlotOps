@@ -1985,7 +1985,7 @@
             "label": "Запрос",
             "placeholder": "assignee = me AND priority in (high, urgent) AND text ~ \"логин\"",
             "search": "Найти",
-            "hint": "Enter — найти, Shift+Enter — новая строка. Tab берёт подсказку.",
+            "hint": "Enter — найти, Shift+Enter — новая строка. Ctrl+Space — подсказки, Tab берёт подсказку.",
             "suggestions": "Подсказки",
             "namesFailed": "Не удалось загрузить имена для запроса, поэтому текст не прочитать.",
             "basicBlocked": {

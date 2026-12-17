@@ -1901,7 +1901,7 @@
             "label": "Query",
             "placeholder": "assignee = me AND priority in (high, urgent) AND text ~ \"login\"",
             "search": "Search",
-            "hint": "Enter to search, Shift+Enter for a new line. Tab takes a suggestion.",
+            "hint": "Enter to search, Shift+Enter for a new line. Ctrl+Space shows suggestions, Tab takes one.",
             "suggestions": "Suggestions",
             "namesFailed": "Names for the query did not load, so the text cannot be read.",
             "basicBlocked": {
