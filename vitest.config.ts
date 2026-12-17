@@ -3,7 +3,8 @@ import { configDefaults, defineConfig } from "vitest/config";
 
 // Tests run in UTC on every machine and in CI: a test that buckets by
 // calendar day must not pass or fail with the runner's zone. A test about
-// zones sets `process.env.TZ` itself and restores it (Node applies it at once).
+// zones sets `process.env.TZ` itself and restores it: Node applies it at once
+// only in a worker that is its own process, hence `pool: "forks"` below.
 process.env.TZ = "UTC";
 
 export default defineConfig({
@@ -24,5 +25,7 @@ export default defineConfig({
             "workers/mcp/src/**/*.test.ts",
             "workers/web/src/**/*.test.ts",
         ],
+        // See `process.env.TZ` above: a worker thread keeps its first zone.
+        pool: "forks",
     },
 });
