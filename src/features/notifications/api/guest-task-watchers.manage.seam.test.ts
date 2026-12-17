@@ -28,7 +28,7 @@ describe("Guest manage Watchers", () => {
         const { fetchGuestTaskWatchers, setGuestTaskWatch } =
             await import("@/features/notifications/api/guest-task-watchers");
 
-        startGuestSession();
+        await startGuestSession();
         const taskId = "guest-manage-self-task";
 
         setGuestTaskWatch({ taskId, watching: true });
@@ -43,7 +43,7 @@ describe("Guest manage Watchers", () => {
         const { setGuestTaskWatch } =
             await import("@/features/notifications/api/guest-task-watchers");
 
-        startGuestSession();
+        await startGuestSession();
 
         expect(() =>
             setGuestTaskWatch({

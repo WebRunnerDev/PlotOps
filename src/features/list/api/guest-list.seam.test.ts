@@ -90,7 +90,7 @@ async function snippetsFound(
 
 async function startFixture() {
     const guestMode = await import("@/features/guest-mode");
-    guestMode.startGuestSession();
+    await guestMode.startGuestSession();
     guestMode.updateGuestSandbox(writeFixture);
     return resolveListProvider(true);
 }

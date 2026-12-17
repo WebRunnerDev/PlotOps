@@ -1,12 +1,10 @@
 export {
-    cloneGuestDemoSeed,
     GUEST_DEMO_API_REPOSITORY_ID,
     GUEST_DEMO_BOARD_ID,
-    GUEST_DEMO_GITHUB_REPOS,
     GUEST_DEMO_PROJECT_ID,
     GUEST_DEMO_WEB_REPOSITORY_ID,
     GUEST_SEED_ACTOR_ID,
-} from "./lib/guest-demo-seed";
+} from "./lib/guest-demo-ids";
 export {
     getGuestDisplayIdentity,
     getGuestSandbox,
@@ -21,6 +19,7 @@ export {
     writeGuestSandbox,
 } from "./lib/guest-session";
 export type { GuestDisplayIdentity } from "./lib/guest-session";
+export { loadGuestDemoGitHubRepos } from "./lib/load-guest-demo-seed";
 export { hasMainAppAccess } from "./lib/main-app-access";
 export type {
     GuestActivityEvent,

@@ -124,7 +124,7 @@ export function deferred<T>() {
 export async function mountBoardTasks(options: HarnessOptions = {}) {
     const boardId = options.boardId ?? BOARD_ID;
     const projectId = options.projectId ?? PROJECT_ID;
-    if (options.guest) startGuestSession();
+    if (options.guest) await startGuestSession();
     if (options.tasks) serveBoard(options.tasks);
 
     const client = new QueryClient({

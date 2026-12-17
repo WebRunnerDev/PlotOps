@@ -4,6 +4,7 @@ import { boardCard, enterGuestDemo } from "./helpers/guest-watch";
 
 const EDITOR_CHUNK = /\/assets\/rich-text-editor-[^/]+\.js$/;
 const DIFF_CHUNK = /\/assets\/pr-diff-dialog-[^/]+\.js$/;
+const SEED_CHUNK = /\/assets\/guest-demo-seed-[^/]+\.js$/;
 const CICD_CHUNK = /\/assets\/ci-cd-[^/]+\.js$/;
 
 const CHUNK_FAILED_TEXT = "Couldn't load this part of PlotOps";
@@ -116,5 +117,86 @@ test.describe("Lazy editor, diff and route chunks", () => {
             page.getByRole("alert").filter({ hasText: CHUNK_FAILED_TEXT })
         ).toBeVisible({ timeout: 30_000 });
         expect(reloads).toBe(1);
+    });
+
+    test("a failed demo seed chunk shows a reload prompt; the demo starts on the next try", async ({
+        page,
+    }) => {
+        await page.route(SEED_CHUNK, (route) => route.abort());
+        await page.goto("/sign-in");
+        await page.getByTestId("guest-try-demo").click();
+
+        await expect(page.getByRole("alert")).toContainText(CHUNK_FAILED_TEXT);
+        await expect(
+            page.getByRole("button", { name: "Reload page" })
+        ).toBeVisible();
+        await expect(page).toHaveURL(/\/sign-in/);
+
+        await page.unroute(SEED_CHUNK);
+        await page.getByTestId("guest-try-demo").click();
+        await expect(boardCard(page, "FEAT-1")).toBeVisible({
+            timeout: 30_000,
+        });
+    });
+
+    test("leaving sign-in while the demo loads does not start it", async ({
+        page,
+    }) => {
+        const heldRequests: Route[] = [];
+        await page.route(SEED_CHUNK, (route) => {
+            heldRequests.push(route);
+        });
+        await page.goto("/sign-in");
+        await page.getByTestId("guest-try-demo").click();
+        await expect.poll(() => heldRequests.length).toBeGreaterThan(0);
+        await page.getByRole("link", { name: "Create account" }).click();
+        // The URL changes first; the sign-in form leaves with this heading.
+        await expect(
+            page.getByText("Create your PlotOps account").first()
+        ).toBeVisible();
+
+        for (const route of heldRequests) await route.continue();
+        // Long enough for a started demo to leave for its Board.
+        await page.waitForTimeout(1000);
+
+        await expect(page).toHaveURL(/\/sign-up/);
+        expect(
+            await page.evaluate(() =>
+                sessionStorage.getItem("plotops_guest_session")
+            )
+        ).toBeNull();
+    });
+
+    test("Reset demo reports success once the seed has loaded", async ({
+        page,
+    }) => {
+        await enterGuestDemo(page);
+        await page.getByRole("button", { name: "Account menu" }).click();
+        await page.getByRole("menuitem", { name: "Reset demo" }).click();
+
+        await expect(
+            page.getByText("Demo reset to the clean seed.")
+        ).toBeVisible();
+        await expect(boardCard(page, "FEAT-1")).toBeVisible();
+    });
+
+    test("Reset demo says so when the seed cannot be loaded", async ({
+        page,
+    }) => {
+        await enterGuestDemo(page);
+        // A reload drops the seed the demo started from out of memory.
+        await page.route(SEED_CHUNK, (route) => route.abort());
+        await page.reload();
+        await expect(boardCard(page, "FEAT-1")).toBeVisible({
+            timeout: 30_000,
+        });
+        await page.getByRole("button", { name: "Account menu" }).click();
+        await page.getByRole("menuitem", { name: "Reset demo" }).click();
+
+        await expect(page.getByText("Couldn't reset the demo")).toBeVisible();
+        await expect(
+            page.getByRole("button", { name: "Reload page" })
+        ).toBeVisible();
+        await expect(boardCard(page, "FEAT-1")).toBeVisible();
     });
 });

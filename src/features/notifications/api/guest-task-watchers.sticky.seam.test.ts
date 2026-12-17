@@ -33,7 +33,7 @@ describe("Guest sticky Watch enrollment", () => {
         const { getGuestSandbox, GUEST_SEED_ACTOR_ID, startGuestSession } =
             await import("@/features/guest-mode");
 
-        startGuestSession();
+        await startGuestSession();
         const sandbox = getGuestSandbox()!;
         const board = sandbox.boards[0]!;
         const provider = resolveTasksProvider(true);
@@ -63,7 +63,7 @@ describe("Guest sticky Watch enrollment", () => {
         const { getGuestSandbox, GUEST_SEED_ACTOR_ID, startGuestSession } =
             await import("@/features/guest-mode");
 
-        startGuestSession();
+        await startGuestSession();
         const sandbox = getGuestSandbox()!;
         const board = sandbox.boards[0]!;
         const provider = resolveTasksProvider(true);
@@ -110,7 +110,7 @@ describe("Guest sticky Watch enrollment", () => {
         const { getGuestSandbox, GUEST_SEED_ACTOR_ID, startGuestSession } =
             await import("@/features/guest-mode");
 
-        startGuestSession();
+        await startGuestSession();
         const sandbox = getGuestSandbox()!;
         const board = sandbox.boards[0]!;
         const provider = resolveTasksProvider(true);

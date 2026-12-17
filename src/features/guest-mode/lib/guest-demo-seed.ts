@@ -4,9 +4,13 @@ import type {
     GuestSandbox,
 } from "../model/types";
 
-/** Fixed demo actor — chrome identity only; not a Supabase user. */
-export const GUEST_SEED_ACTOR_ID =
-    "a0000000-0000-4000-8000-000000000001" as const;
+import {
+    GUEST_DEMO_API_REPOSITORY_ID,
+    GUEST_DEMO_BOARD_ID,
+    GUEST_DEMO_PROJECT_ID,
+    GUEST_DEMO_WEB_REPOSITORY_ID,
+    GUEST_SEED_ACTOR_ID,
+} from "./guest-demo-ids";
 
 const ACTOR: GuestPerson = {
     id: GUEST_SEED_ACTOR_ID,
@@ -14,19 +18,8 @@ const ACTOR: GuestPerson = {
 };
 
 const TEAM_ID = "b0000000-0000-4000-8000-000000000001";
-/** Seeded multi-repo Project «Web + API» — Try demo lands on this Board. */
-export const GUEST_DEMO_PROJECT_ID =
-    "b0000000-0000-4000-8000-000000000010" as const;
-/** Seeded Board for the «Web + API» demo Project. */
-export const GUEST_DEMO_BOARD_ID =
-    "b0000000-0000-4000-8000-000000000012" as const;
 const PROJ_GIT_ID = GUEST_DEMO_PROJECT_ID;
 const PROJ_PLAIN_ID = "b0000000-0000-4000-8000-000000000011";
-/** «Web + API» Repositories (ADR 0035): the frontend and the backend. */
-export const GUEST_DEMO_WEB_REPOSITORY_ID =
-    "b0000000-0000-4000-8000-000000000050" as const;
-export const GUEST_DEMO_API_REPOSITORY_ID =
-    "b0000000-0000-4000-8000-000000000051" as const;
 const REPO_WEB = {
     defaultBranch: "main",
     fullName: "plotops-demo/web",

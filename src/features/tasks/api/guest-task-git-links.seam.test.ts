@@ -4,7 +4,7 @@ import { resolveTasksProvider } from "@/features/tasks/api/resolve-tasks-provide
 
 async function startGuest() {
     const guestMode = await import("@/features/guest-mode");
-    guestMode.startGuestSession();
+    await guestMode.startGuestSession();
     const sandbox = guestMode.getGuestSandbox()!;
     const task = sandbox.tasks.find((item) => item.key === "TASK-6")!;
     return { guestMode, provider: resolveTasksProvider(true), task };
