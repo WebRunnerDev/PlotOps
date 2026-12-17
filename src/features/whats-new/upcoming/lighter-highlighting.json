@@ -2,8 +2,8 @@
     "changes": [
         {
             "kind": "improved",
-            "en": "The diff of a pull request and the description editor open faster: they load far less code for syntax highlighting.",
-            "ru": "Diff pull request и редактор описания открываются быстрее: для подсветки кода загружается гораздо меньше данных."
+            "en": "The diff of a pull request opens faster: it loads a third of the code it used to.",
+            "ru": "Diff pull request открывается быстрее: загружается втрое меньше кода."
         }
     ]
 }

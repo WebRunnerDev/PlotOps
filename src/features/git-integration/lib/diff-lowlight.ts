@@ -13,6 +13,8 @@ import { common } from "lowlight";
  * (`config/vite-diff-languages.ts`), which asks it for `all` and
  * `createLowlight`. Rule: a language `langFromFilename` maps to is registered
  * here; a file in any other language gets its colours by auto-detection.
+ * The dev server caches this file with the viewer's dependencies: restart it
+ * with `npm run dev -- --force` after an edit.
  */
 export const all = {
     ...common,
