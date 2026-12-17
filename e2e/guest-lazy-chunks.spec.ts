@@ -81,11 +81,19 @@ test.describe("Lazy editor, diff and route chunks", () => {
         ).toBeVisible();
 
         expect(heldRequests.length).toBeGreaterThan(0);
+        // ~325 KB; over 900 KB means all 190 highlight.js grammars are back
+        // (config/vite-diff-languages.ts).
+        const response = await page.request.get(
+            heldRequests[0]!.request().url()
+        );
+        const chunk = await response.body();
+        expect(chunk.byteLength).toBeLessThan(500_000);
         for (const route of heldRequests) await route.continue();
         await page.unroute(DIFF_CHUNK);
         await expect(
             dialog.getByRole("button", { name: "Split view" })
         ).toBeVisible({ timeout: 15_000 });
+        await expect(dialog.locator(".hljs-keyword").first()).toBeVisible();
     });
 
     test("a stale route chunk reloads the page once, then shows a reload prompt", async ({

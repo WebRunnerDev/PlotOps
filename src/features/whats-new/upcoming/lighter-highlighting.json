@@ -1,0 +1,9 @@
+{
+    "changes": [
+        {
+            "kind": "improved",
+            "en": "The diff of a pull request opens faster: it loads a third of the code it used to.",
+            "ru": "Diff pull request открывается быстрее: загружается втрое меньше кода."
+        }
+    ]
+}
