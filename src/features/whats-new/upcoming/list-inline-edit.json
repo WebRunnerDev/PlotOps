@@ -1,9 +1,0 @@
-{
-    "changes": [
-        {
-            "kind": "new",
-            "en": "On the List, click a Status, Assignee, Priority, Deadline, Estimate or Labels cell to change it right in the table, with the same rights as in the Task panel; a Task that no longer matches the query stays dimmed, marked \"No longer matches the query\", until the List refreshes.",
-            "ru": "На странице «Список» ячейки «Статус», «Исполнитель», «Приоритет», «Дедлайн», «Оценка» и «Метки» меняются кликом прямо в таблице, с теми же правами, что в панели задачи; задача, которая больше не подходит под запрос, остаётся приглушённой с пометкой «Больше не подходит под запрос» до обновления списка."
-        }
-    ]
-}

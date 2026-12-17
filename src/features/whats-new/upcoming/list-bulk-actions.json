@@ -1,9 +1,0 @@
-{
-    "changes": [
-        {
-            "kind": "new",
-            "en": "On the List, tick up to 50 Tasks and change them all at once from Change (Assignee, Priority, Add Label, Remove Label, Column, Sprint, Estimate) or Archive them; Tasks that cannot change are listed, each with the reason; a change of 10 Tasks or more asks first, and Undo in its result puts each Task back to its own earlier value unless someone changed it since.",
-            "ru": "На странице «Список» можно отметить до 50 задач и разом изменить их через меню «Изменить» («Исполнитель», «Приоритет», «Добавить метку», «Снять метку», «Колонка», «Спринт», «Оценка») или кнопкой «В архив»; задачи, которые изменить нельзя, показываются списком, у каждой — причина; изменение от 10 задач сначала спрашивает подтверждение, а «Отменить» в его итоге возвращает каждой задаче её прежнее значение, если её с тех пор не изменили."
-        }
-    ]
-}
