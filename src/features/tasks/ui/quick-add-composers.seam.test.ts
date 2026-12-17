@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
@@ -11,10 +11,18 @@ const backlogDirectory = path.resolve(
     path.dirname(fileURLToPath(import.meta.url)),
     "../../sprints/ui"
 );
-const palettePath = path.resolve(
+const paletteDirectory = path.resolve(
     path.dirname(fileURLToPath(import.meta.url)),
-    "../../command-palette/ui/command-palette.tsx"
+    "../../command-palette"
 );
+
+/** Every source file of the palette: the code may sit in any of them. */
+function readPalette() {
+    return readdirSync(paletteDirectory, { encoding: "utf8", recursive: true })
+        .filter((name) => /(?<!\.test)\.tsx?$/.test(name))
+        .map((name) => readFileSync(path.join(paletteDirectory, name), "utf8"))
+        .join("\n");
+}
 
 describe("quick-add composer seams", () => {
     it("wires TaskQuickAddChips into kanban and backlog composers", () => {
@@ -35,8 +43,9 @@ describe("quick-add composer seams", () => {
     });
 
     it("keeps Cmd+K create without quick-add chips", () => {
-        const palette = readFileSync(palettePath, "utf8");
+        const palette = readPalette();
 
+        expect(palette).toMatch(/resolveCreateTaskIntent/);
         expect(palette).not.toMatch(/TaskQuickAddChips/);
     });
 });

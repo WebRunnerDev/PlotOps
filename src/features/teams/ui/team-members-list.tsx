@@ -7,6 +7,7 @@ import type { MemberActionActor } from "@/features/teams/model/member-actions";
 
 import { formatProfileDisplayName, useAuth } from "@/features/auth";
 import { isGuest } from "@/features/guest-mode";
+import { invitableRoles } from "@/features/teams/lib/invitable-roles";
 import { avatarTone, initials } from "@/features/teams/lib/member-avatar";
 import { roleLabel } from "@/features/teams/lib/role-label";
 import {
@@ -14,7 +15,6 @@ import {
     canLeaveTeam,
     canRemoveMember,
     canTransferOwnership,
-    invitableRoles,
 } from "@/features/teams/model/member-actions";
 import {
     useRemoveTeamMember,

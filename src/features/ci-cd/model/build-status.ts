@@ -45,8 +45,3 @@ export function buildStatusTone(status: BuildStatus): BuildStatusTone {
         }
     }
 }
-
-/** Queued or running: the run has no result yet. */
-export function isInFlight(status: BuildStatus): boolean {
-    return status === "running" || status === "queued";
-}

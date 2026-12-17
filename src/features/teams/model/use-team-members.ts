@@ -189,11 +189,11 @@ export function useTeam(teamId: string) {
     });
 }
 
-export function useTeamInvites(teamId: string, enabled = true) {
+export function useTeamInvites(teamId: string) {
     const guest = isGuest();
 
     return useQuery({
-        enabled: Boolean(teamId) && enabled && !guest,
+        enabled: Boolean(teamId) && !guest,
         queryFn: async () => {
             const { data, error } = await fetchTeamInvites(teamId);
             if (error) throw error;

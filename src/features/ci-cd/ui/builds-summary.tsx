@@ -10,7 +10,7 @@ import type {
     ProjectBuild,
 } from "@/features/ci-cd/model/types";
 
-import { isInFlight } from "@/features/ci-cd/model/build-status";
+import { isInFlightStatus } from "@/features/ci-cd/lib/is-in-flight-status";
 import { isOnDefaultBranch } from "@/features/ci-cd/model/project-feed";
 import { BuildStatusBadge } from "@/features/ci-cd/ui/build-status-badge";
 import { cn } from "@/shared/lib/utils";
@@ -48,7 +48,7 @@ export function BuildsSummary({
             builds.filter((build) => build.status === "failure").length;
         const running =
             stats?.running ??
-            builds.filter((build) => isInFlight(build.status)).length;
+            builds.filter((build) => isInFlightStatus(build.status)).length;
         return { failed, onDefault, running };
     }, [builds, repositoriesById, stats]);
 

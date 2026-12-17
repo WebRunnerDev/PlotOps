@@ -10,8 +10,8 @@ import type { RunFilter } from "@/features/ci-cd/ui/run-filter-bar";
 
 import { useAuth } from "@/features/auth";
 import { canFetchProjectBuilds } from "@/features/ci-cd/lib/can-fetch-project-builds";
+import { isInFlightStatus } from "@/features/ci-cd/lib/is-in-flight-status";
 import { pickSignalBuild } from "@/features/ci-cd/lib/pick-signal-build";
-import { isInFlight } from "@/features/ci-cd/model/build-status";
 import {
     ALL_REPOSITORIES,
     filterBuildsByRepository,
@@ -199,7 +199,7 @@ export function CiCdPage({ projectId }: CiCdPageProperties) {
                             })}
                             showRepository={multiRepo}
                             signalLabel={
-                                isInFlight(signalBuild.status)
+                                isInFlightStatus(signalBuild.status)
                                     ? t("cicd.signal.live")
                                     : t("cicd.signal.branch", {
                                           branch: signalBuild.branch,

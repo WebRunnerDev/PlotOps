@@ -4,10 +4,10 @@ import type {
     BuildJob,
     BuildLogLine,
     BuildsRepository,
-    BuildStatus,
 } from "@/features/ci-cd/model/types";
 
 import { resolveBuildsProvider } from "@/features/ci-cd/api/resolve-builds-provider";
+import { isInFlightStatus } from "@/features/ci-cd/lib/is-in-flight-status";
 import { isGuest } from "@/features/guest-mode";
 
 const IN_FLIGHT_POLL_MS = 5000;
@@ -19,10 +19,6 @@ export type JobLogStream = {
     isLoading: boolean;
     lines: BuildLogLine[];
 };
-
-export function isInFlightStatus(status: BuildStatus | undefined): boolean {
-    return status === "queued" || status === "running";
-}
 
 /**
  * Log lines of one job of a run (Actions or mock provider).

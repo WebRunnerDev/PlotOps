@@ -4,7 +4,7 @@ import { useTranslation } from "react-i18next";
 import type { ProjectBuild } from "@/features/ci-cd/model/types";
 import type { RunFilter } from "@/features/ci-cd/ui/run-filter-bar";
 
-import { isInFlight } from "@/features/ci-cd/model/build-status";
+import { isInFlightStatus } from "@/features/ci-cd/lib/is-in-flight-status";
 import { buildKey } from "@/features/ci-cd/model/project-feed";
 import { BuildsLoadMoreSentinel } from "@/features/ci-cd/ui/builds-load-more-sentinel";
 import { EmptyRuns } from "@/features/ci-cd/ui/empty-runs";
@@ -45,7 +45,7 @@ export function BuildsFeed({
         if (filter === "failure") {
             return builds.filter((build) => build.status === "failure");
         }
-        return builds.filter((build) => isInFlight(build.status));
+        return builds.filter((build) => isInFlightStatus(build.status));
     }, [builds, filter]);
 
     const listedBuilds = useMemo(() => {
@@ -58,7 +58,7 @@ export function BuildsFeed({
         const live: ProjectBuild[] = [];
         const history: ProjectBuild[] = [];
         for (const build of listedBuilds) {
-            if (isInFlight(build.status)) live.push(build);
+            if (isInFlightStatus(build.status)) live.push(build);
             else history.push(build);
         }
         return { historyBuilds: history, liveBuilds: live };

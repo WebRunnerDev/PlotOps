@@ -12,8 +12,8 @@ import {
 } from "@/features/ci-cd/api/github-actions-builds";
 import { resolveBuildsProvider } from "@/features/ci-cd/api/resolve-builds-provider";
 import { canFetchProjectBuilds } from "@/features/ci-cd/lib/can-fetch-project-builds";
+import { isInFlightStatus } from "@/features/ci-cd/lib/is-in-flight-status";
 import { ciKeys } from "@/features/ci-cd/model/query-keys";
-import { isInFlightStatus } from "@/features/ci-cd/model/use-job-log-stream";
 import { isGuest } from "@/features/guest-mode";
 
 const IN_FLIGHT_REFETCH_MS = 5000;

@@ -22,12 +22,15 @@ function readPalette() {
 }
 
 function readUi(name: string) {
-    return readFileSync(path.join(dirname, name), "utf8");
+    return readFileSync(path.join(dirname, name), "utf8").replaceAll(
+        "\r\n",
+        "\n"
+    );
 }
 
 describe("Command palette local reset seam", () => {
     it("resets query on close but keeps in-flight create guard", () => {
-        const source = readUi("command-palette.tsx");
+        const source = readPalette();
 
         expect(source).toMatch(/resetCommandPaletteLocalState/);
         expect(source).toMatch(
@@ -215,13 +218,15 @@ describe("Command palette Project Tasks request seam", () => {
         const source = readUi("command-palette.tsx");
         const listStart = source.indexOf("<CommandList");
         const listEnd = source.indexOf("</CommandList>");
+        const groupsStart = source.indexOf("    const groups");
         const groups = source.slice(
-            source.indexOf("const groups"),
-            source.indexOf("return (", source.indexOf("    };\n"))
+            groupsStart,
+            source.indexOf("\n    };\n", groupsStart)
         );
         const beforeList = source.slice(0, listStart);
 
         expect(listStart).toBeGreaterThan(-1);
+        expect(groups).toMatch(/command:navigation[\s\S]*command:recent/);
         expect(beforeList).toMatch(/aria-live/);
         for (const inList of [
             source.slice(listStart, listEnd),

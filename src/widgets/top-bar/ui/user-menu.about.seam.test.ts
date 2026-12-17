@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
@@ -8,6 +8,15 @@ const root = path.resolve(dirname, "../../../..");
 
 function read(relativePath: string) {
     return readFileSync(path.join(root, relativePath), "utf8");
+}
+
+/** Every source file of the palette: the code may sit in any of them. */
+function readPalette() {
+    const directory = path.join(root, "src/features/command-palette");
+    return readdirSync(directory, { encoding: "utf8", recursive: true })
+        .filter((name) => /(?<!\.test)\.tsx?$/.test(name))
+        .map((name) => readFileSync(path.join(directory, name), "utf8"))
+        .join("\n");
 }
 
 describe("account menu About PlotOps seam", () => {
@@ -27,12 +36,11 @@ describe("account menu About PlotOps seam", () => {
 
     it("keeps About out of the TopBar, command palette, and platform settings", () => {
         const topBar = read("src/widgets/top-bar/ui/top-bar.tsx");
-        const palette = read(
-            "src/features/command-palette/ui/command-palette.tsx"
-        );
+        const palette = readPalette();
         const settings = read("src/routes/(main)/settings.tsx");
 
         expect(topBar).not.toMatch(/to:\s*"\/about"/);
+        expect(palette).toMatch(/to:\s*"/);
         expect(palette).not.toMatch(/to:\s*"\/about"/);
         expect(settings).not.toMatch(/to:\s*"\/about"/);
         expect(settings).not.toMatch(/aboutPlotOps/);

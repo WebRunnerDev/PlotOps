@@ -1,7 +1,4 @@
-import {
-    MEMBER_ROLES,
-    type ProjectMemberRole,
-} from "@/features/teams/model/access";
+import type { ProjectMemberRole } from "@/features/teams/model/access";
 
 export type MemberActionActor =
     { kind: "member"; role: ProjectMemberRole } | { kind: "owner" };
@@ -83,12 +80,4 @@ export function canRemoveMember(
 
 export function canTransferOwnership(actor: MemberActionActor): boolean {
     return actor.kind === "owner";
-}
-
-/** The Roles this actor may give, in the order the selects list them. */
-export function invitableRoles(
-    actor: MemberActionActor | null
-): ProjectMemberRole[] {
-    if (!actor) return [];
-    return MEMBER_ROLES.filter((role) => canInviteWithRole(actor, role));
 }

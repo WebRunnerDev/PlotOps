@@ -3,10 +3,8 @@ import { GitBranch } from "lucide-react";
 import type { BuildStatus, ProjectBuild } from "@/features/ci-cd/model/types";
 
 import { formatRelativeOrAbsolute } from "@/features/ci-cd/lib/format-relative-or-absolute";
-import {
-    BUILD_STATUS_BORDER,
-    isInFlight,
-} from "@/features/ci-cd/model/build-status";
+import { isInFlightStatus } from "@/features/ci-cd/lib/is-in-flight-status";
+import { BUILD_STATUS_BORDER } from "@/features/ci-cd/model/build-status";
 import { cn } from "@/shared/lib/utils";
 
 const STATUS_WORD: Record<BuildStatus, string> = {
@@ -37,7 +35,7 @@ export function LiveSignal({
     signalLabel: string;
     statusLabel: string;
 }) {
-    const live = isInFlight(build.status);
+    const live = isInFlightStatus(build.status);
 
     return (
         <button

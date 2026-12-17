@@ -11,9 +11,9 @@ import type { MemberActionActor } from "@/features/teams/model/member-actions";
 
 import { useTurnstileToken } from "@/features/auth/ui";
 import { inviteUrl } from "@/features/teams/api/team-members-api";
+import { invitableRoles } from "@/features/teams/lib/invitable-roles";
 import { roleLabel } from "@/features/teams/lib/role-label";
 import { INVITE_TTL_OPTIONS } from "@/features/teams/model/access";
-import { invitableRoles } from "@/features/teams/model/member-actions";
 import { useCopyInviteLink } from "@/features/teams/model/use-copy-invite-link";
 import { useCreateTeamInvite } from "@/features/teams/model/use-team-members";
 import { Button } from "@/shared/shadcn/ui/button";

@@ -3,10 +3,8 @@ import { GitBranch } from "lucide-react";
 import type { ProjectBuild } from "@/features/ci-cd/model/types";
 
 import { formatRelativeOrAbsolute } from "@/features/ci-cd/lib/format-relative-or-absolute";
-import {
-    BUILD_STATUS_BORDER,
-    isInFlight,
-} from "@/features/ci-cd/model/build-status";
+import { isInFlightStatus } from "@/features/ci-cd/lib/is-in-flight-status";
+import { BUILD_STATUS_BORDER } from "@/features/ci-cd/model/build-status";
 import { BuildStatusBadge } from "@/features/ci-cd/ui/build-status-badge";
 import { cn } from "@/shared/lib/utils";
 
@@ -33,7 +31,7 @@ export function BuildRow({
                 "group flex w-full cursor-pointer flex-col gap-2 border-l-2 bg-card/25 px-3 py-3.5 text-left transition-[background-color,transform] duration-300 ease-(--ease-out-expo)",
                 "hover:bg-muted/35 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:hover:translate-x-0.5",
                 BUILD_STATUS_BORDER[build.status],
-                isInFlight(build.status) && "bg-amber-500/5"
+                isInFlightStatus(build.status) && "bg-amber-500/5"
             )}
             onClick={onSelect}
             type="button"
