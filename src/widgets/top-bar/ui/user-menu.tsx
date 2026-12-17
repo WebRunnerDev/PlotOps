@@ -125,8 +125,14 @@ export function UserMenu() {
         }
     }
 
-    function handleResetDemo() {
-        resetGuestSession();
+    async function handleResetDemo() {
+        try {
+            // Null: the Guest left the demo while its seed was loading.
+            if (!(await resetGuestSession())) return;
+        } catch {
+            toast.error(t("guest.resetDemoFailed"));
+            return;
+        }
         resetCommandPaletteLocalState({ recentOwner: { kind: "guest" } });
         void queryClient.invalidateQueries();
         toast.success(t("guest.resetDemoDone"));
@@ -253,7 +259,7 @@ export function UserMenu() {
                             <DropdownMenuSeparator />
                             <DropdownMenuItem
                                 className="cursor-pointer"
-                                onClick={handleResetDemo}
+                                onClick={() => void handleResetDemo()}
                             >
                                 <RotateCcwIcon />
                                 {t("guest.resetDemo")}

@@ -110,7 +110,7 @@ describe("fixture git API per Repository (Guest «Web + API»)", () => {
     it("answers a seeded branch with its own PR in that Repository", async () => {
         stubSessionStorage();
         const { startGuestSession } = await import("@/features/guest-mode");
-        startGuestSession();
+        await startGuestSession();
 
         const web = await fetchFixtureBranchPullRequests(
             "plotops-demo/web",
@@ -141,7 +141,7 @@ describe("fixture git API per Repository (Guest «Web + API»)", () => {
     it("reports a merged PR's checks as passed", async () => {
         stubSessionStorage();
         const { startGuestSession } = await import("@/features/guest-mode");
-        startGuestSession();
+        await startGuestSession();
 
         const merged = await fetchFixturePullRequestChecks(
             "plotops-demo/api",
@@ -159,7 +159,7 @@ describe("fixture git API per Repository (Guest «Web + API»)", () => {
     it("returns no PR for a seeded branch that has none", async () => {
         stubSessionStorage();
         const { startGuestSession } = await import("@/features/guest-mode");
-        startGuestSession();
+        await startGuestSession();
 
         expect(
             await fetchFixtureBranchPullRequests(

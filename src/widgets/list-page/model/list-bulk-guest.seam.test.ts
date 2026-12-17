@@ -41,7 +41,7 @@ async function bulk(
     beforeRead?: (sandbox: GuestSandbox) => void
 ) {
     const guestMode = await import("@/features/guest-mode");
-    guestMode.startGuestSession();
+    await guestMode.startGuestSession();
     guestMode.updateGuestSandbox(writeFixture);
     if (beforeRead) guestMode.updateGuestSandbox(beforeRead);
     const { resolveListProvider } =

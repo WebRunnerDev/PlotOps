@@ -14,7 +14,7 @@ const BLOCKERS: SavedFilterInput = {
 
 async function start() {
     const guestMode = await import("@/features/guest-mode");
-    guestMode.startGuestSession();
+    await guestMode.startGuestSession();
     const projectId = guestMode.getGuestSandbox()!.projects[0]!.id;
     const { resolveSavedFiltersProvider } =
         await import("@/features/list/api/resolve-saved-filters-provider");

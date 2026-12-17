@@ -3,7 +3,7 @@
     "src/features/custom-fields/ui/project-custom-fields-settings.tsx": 781,
     "src/features/git-integration/api/github-git-api.ts": 835,
     "src/features/git-integration/ui/pr-diff-dialog.tsx": 907,
-    "src/features/guest-mode/lib/guest-demo-seed.ts": 1232,
+    "src/features/guest-mode/lib/guest-demo-seed.ts": 1229,
     "src/features/labels/ui/project-labels-settings.tsx": 844,
     "src/features/list/lib/list-jql.ts": 1275,
     "src/features/projects/ui/add-project-dialog.tsx": 629,

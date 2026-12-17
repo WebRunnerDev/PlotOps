@@ -36,7 +36,7 @@ describe("Guest Session lifecycle facade", () => {
         const { getGuestDisplayIdentity, isGuest, startGuestSession } =
             await import("@/features/guest-mode");
 
-        const identity = startGuestSession();
+        const identity = await startGuestSession();
 
         expect(isGuest()).toBe(true);
         expect(identity.username.length).toBeGreaterThan(0);
@@ -47,7 +47,7 @@ describe("Guest Session lifecycle facade", () => {
 
     it("Guest remains observable after a module reload in the same browser session", async () => {
         const { startGuestSession } = await import("@/features/guest-mode");
-        startGuestSession();
+        await startGuestSession();
 
         vi.resetModules();
         const { getGuestDisplayIdentity, isGuest } =
@@ -65,7 +65,7 @@ describe("Guest Session lifecycle facade", () => {
             startGuestSession,
         } = await import("@/features/guest-mode");
 
-        startGuestSession();
+        await startGuestSession();
         leaveGuestSession();
 
         expect(isGuest()).toBe(false);
@@ -82,7 +82,7 @@ describe("Guest Session lifecycle facade", () => {
             writeGuestSandbox,
         } = await import("@/features/guest-mode");
 
-        const first = startGuestSession();
+        const first = await startGuestSession();
         const polluted = structuredClone(getGuestSandbox()!);
         polluted.teams[0] = {
             ...polluted.teams[0]!,
@@ -90,7 +90,7 @@ describe("Guest Session lifecycle facade", () => {
         };
         writeGuestSandbox(polluted);
 
-        const afterReset = resetGuestSession();
+        const afterReset = await resetGuestSession();
 
         expect(isGuest()).toBe(true);
         expect(afterReset).toEqual(getGuestDisplayIdentity());
@@ -102,14 +102,30 @@ describe("Guest Session lifecycle facade", () => {
         const { isGuest, resetGuestSession } =
             await import("@/features/guest-mode");
 
-        expect(resetGuestSession()).toBeNull();
+        expect(await resetGuestSession()).toBeNull();
+        expect(isGuest()).toBe(false);
+    });
+
+    it("leaving while a reset loads the seed ends the Guest Session", async () => {
+        const {
+            isGuest,
+            leaveGuestSession,
+            resetGuestSession,
+            startGuestSession,
+        } = await import("@/features/guest-mode");
+        await startGuestSession();
+
+        const reset = resetGuestSession();
+        leaveGuestSession();
+
+        expect(await reset).toBeNull();
         expect(isGuest()).toBe(false);
     });
 
     it("leave remains cleared after a module reload", async () => {
         const { leaveGuestSession, startGuestSession } =
             await import("@/features/guest-mode");
-        startGuestSession();
+        await startGuestSession();
         leaveGuestSession();
 
         vi.resetModules();

@@ -35,7 +35,7 @@ describe("hasMainAppAccess", () => {
         const { hasMainAppAccess } =
             await import("@/features/guest-mode/lib/main-app-access");
 
-        startGuestSession();
+        await startGuestSession();
 
         expect(hasMainAppAccess(false)).toBe(true);
         expect(hasMainAppAccess(true)).toBe(true);

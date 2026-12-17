@@ -210,12 +210,12 @@ export function LoginForm({ redirectTo }: LoginFormProperties = {}) {
         }
     };
 
-    const handleGuestLogin = () => {
+    const handleGuestLogin = async () => {
         setError(null);
         setIsGuestLoading(true);
 
         try {
-            startGuestSession();
+            await startGuestSession();
             safeRemoveItem("sessionStorage", "plotops_pending_invite");
             void navigate({
                 params: {
@@ -258,7 +258,7 @@ export function LoginForm({ redirectTo }: LoginFormProperties = {}) {
                         className="w-full"
                         data-testid="guest-try-demo"
                         disabled={isBusy}
-                        onClick={handleGuestLogin}
+                        onClick={() => void handleGuestLogin()}
                         size="lg"
                         type="button"
                         variant="secondary"

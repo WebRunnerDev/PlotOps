@@ -42,7 +42,7 @@ describe("guest tasks provider happy path", () => {
         const { getGuestSandbox, startGuestSession } =
             await import("@/features/guest-mode");
 
-        startGuestSession();
+        await startGuestSession();
         const sandbox = getGuestSandbox()!;
         const board = sandbox.boards[0]!;
         const projectId = board.projectId;
@@ -109,7 +109,7 @@ describe("guest tasks provider happy path", () => {
         const { getGuestSandbox, startGuestSession } =
             await import("@/features/guest-mode");
 
-        startGuestSession();
+        await startGuestSession();
         const sandbox = getGuestSandbox()!;
         const board = sandbox.boards[0]!;
         const boardId = board.id;
@@ -148,7 +148,7 @@ describe("guest tasks provider happy path", () => {
         const { getGuestSandbox, startGuestSession } =
             await import("@/features/guest-mode");
 
-        startGuestSession();
+        await startGuestSession();
         const sandbox = getGuestSandbox()!;
         const board = sandbox.boards[0]!;
         const boardId = board.id;
@@ -225,7 +225,7 @@ describe("guest tasks provider happy path", () => {
         const { getGuestSandbox, startGuestSession } =
             await import("@/features/guest-mode");
 
-        startGuestSession();
+        await startGuestSession();
         const sandbox = getGuestSandbox()!;
         const board = sandbox.boards[0]!;
         const boardId = board.id;
@@ -252,7 +252,7 @@ describe("guest tasks provider happy path", () => {
         const { getGuestSandbox, startGuestSession } =
             await import("@/features/guest-mode");
 
-        startGuestSession();
+        await startGuestSession();
         const sandbox = getGuestSandbox()!;
         const board = sandbox.boards[0]!;
         const boardId = board.id;
@@ -309,7 +309,7 @@ describe("guest tasks provider happy path", () => {
         const { getGuestSandbox, startGuestSession } =
             await import("@/features/guest-mode");
 
-        startGuestSession();
+        await startGuestSession();
         const boardId = getGuestSandbox()!.boards[0]!.id;
         const { tasks } =
             await resolveTasksProvider(true).fetchBoardTasks(boardId);
@@ -328,7 +328,7 @@ describe("guest tasks provider happy path", () => {
         const { getGuestSandbox, startGuestSession } =
             await import("@/features/guest-mode");
 
-        startGuestSession();
+        await startGuestSession();
         const sandbox = getGuestSandbox()!;
         const parent = sandbox.tasks.find((task) => !task.parentId)!;
         const provider = resolveTasksProvider(true);
@@ -381,7 +381,7 @@ describe("guest tasks provider happy path", () => {
         const { getGuestSandbox, startGuestSession } =
             await import("@/features/guest-mode");
 
-        startGuestSession();
+        await startGuestSession();
         const sandbox = getGuestSandbox()!;
         const parent = sandbox.tasks.find(
             (task) => !task.parentId && task.sprintId
@@ -402,7 +402,7 @@ describe("guest tasks provider happy path", () => {
         const { getGuestSandbox, GUEST_SEED_ACTOR_ID, startGuestSession } =
             await import("@/features/guest-mode");
 
-        startGuestSession();
+        await startGuestSession();
         const sandbox = getGuestSandbox()!;
         const board = sandbox.boards[0]!;
         const provider = resolveTasksProvider(true);
@@ -436,7 +436,7 @@ describe("guest tasks provider happy path", () => {
         const { getGuestSandbox, GUEST_SEED_ACTOR_ID, startGuestSession } =
             await import("@/features/guest-mode");
 
-        startGuestSession();
+        await startGuestSession();
         const sandbox = getGuestSandbox()!;
         const board = sandbox.boards[0]!;
         const provider = resolveTasksProvider(true);
@@ -471,7 +471,7 @@ describe("guest tasks provider happy path", () => {
         const { getGuestSandbox, GUEST_SEED_ACTOR_ID, startGuestSession } =
             await import("@/features/guest-mode");
 
-        startGuestSession();
+        await startGuestSession();
         const sandbox = getGuestSandbox()!;
         const parent = sandbox.tasks.find((task) => !task.parentId)!;
         const { updateGuestSandbox } = await import("@/features/guest-mode");
@@ -496,7 +496,7 @@ describe("guest tasks provider happy path", () => {
         const { getGuestSandbox, startGuestSession, updateGuestSandbox } =
             await import("@/features/guest-mode");
 
-        startGuestSession();
+        await startGuestSession();
         const parent = getGuestSandbox()!.tasks.find((task) => !task.parentId)!;
         updateGuestSandbox((current) => {
             const board = current.boards.find(
@@ -519,7 +519,7 @@ describe("guest tasks provider happy path", () => {
         const { getGuestSandbox, startGuestSession } =
             await import("@/features/guest-mode");
 
-        startGuestSession();
+        await startGuestSession();
         const sandbox = getGuestSandbox()!;
         const parent = sandbox.tasks.find(
             (task) =>
@@ -549,7 +549,7 @@ describe("guest tasks provider happy path", () => {
         const { getGuestSandbox, startGuestSession } =
             await import("@/features/guest-mode");
 
-        startGuestSession();
+        await startGuestSession();
         const sandbox = getGuestSandbox()!;
         const provider = resolveTasksProvider(true);
         const parent = sandbox.tasks.find((task) => !task.parentId)!;
@@ -567,7 +567,7 @@ describe("guest tasks provider happy path", () => {
         const { getGuestSandbox, startGuestSession, updateGuestSandbox } =
             await import("@/features/guest-mode");
 
-        startGuestSession();
+        await startGuestSession();
         const sandbox = getGuestSandbox()!;
         const board = sandbox.boards[0]!;
         const secondColumn = board.columns.toSorted(
@@ -613,7 +613,7 @@ describe("guest tasks provider happy path", () => {
         const { getGuestSandbox, startGuestSession, updateGuestSandbox } =
             await import("@/features/guest-mode");
 
-        startGuestSession();
+        await startGuestSession();
         const sandbox = getGuestSandbox()!;
         const board = sandbox.boards[0]!;
         const secondColumn = board.columns.toSorted(
@@ -679,7 +679,7 @@ describe("guest tasks provider happy path", () => {
         const { getGuestSandbox, startGuestSession } =
             await import("@/features/guest-mode");
 
-        startGuestSession();
+        await startGuestSession();
         const sandbox = getGuestSandbox()!;
         const parent = sandbox.tasks.find((task) => !task.parentId)!;
         const provider = resolveTasksProvider(true);
@@ -715,7 +715,7 @@ describe("guest tasks provider happy path", () => {
         const { getGuestSandbox, startGuestSession } =
             await import("@/features/guest-mode");
 
-        startGuestSession();
+        await startGuestSession();
         const sandbox = getGuestSandbox()!;
         const parent = sandbox.tasks.find((task) =>
             sandbox.tasks.some(
@@ -749,7 +749,7 @@ describe("guest tasks provider happy path", () => {
         const { getGuestSandbox, startGuestSession } =
             await import("@/features/guest-mode");
 
-        startGuestSession();
+        await startGuestSession();
         const sandbox = getGuestSandbox()!;
         const parent = sandbox.tasks.find((task) =>
             sandbox.tasks.some(
@@ -773,7 +773,7 @@ describe("guest tasks provider happy path", () => {
         const { getGuestSandbox, startGuestSession } =
             await import("@/features/guest-mode");
 
-        startGuestSession();
+        await startGuestSession();
         const sandbox = getGuestSandbox()!;
         const board = sandbox.boards[0]!;
         const columnIds = board.columns.map((column) => column.id);
@@ -805,7 +805,7 @@ describe("guest tasks provider happy path", () => {
         const { getGuestSandbox, startGuestSession } =
             await import("@/features/guest-mode");
 
-        startGuestSession();
+        await startGuestSession();
         const sandbox = getGuestSandbox()!;
         const board = sandbox.boards[0]!;
         const columnIds = board.columns.map((column) => column.id);
@@ -843,7 +843,7 @@ describe("guest tasks provider happy path", () => {
         const { getGuestSandbox, startGuestSession } =
             await import("@/features/guest-mode");
 
-        startGuestSession();
+        await startGuestSession();
         const sandbox = getGuestSandbox()!;
         const parent = sandbox.tasks.find((task) =>
             sandbox.tasks.some((child) => child.parentId === task.id)
@@ -869,7 +869,7 @@ describe("guest tasks provider happy path", () => {
         const { getGuestSandbox, startGuestSession } =
             await import("@/features/guest-mode");
 
-        startGuestSession();
+        await startGuestSession();
         const sandbox = getGuestSandbox()!;
         const provider = resolveTasksProvider(true);
         const board = sandbox.boards[0]!;
@@ -959,7 +959,7 @@ describe("guest tasks provider happy path", () => {
         const { getGuestSandbox, startGuestSession } =
             await import("@/features/guest-mode");
 
-        startGuestSession();
+        await startGuestSession();
         const sandbox = getGuestSandbox()!;
         const provider = resolveTasksProvider(true);
         const board = sandbox.boards[0]!;
@@ -1009,7 +1009,7 @@ describe("guest tasks provider happy path", () => {
         const { getGuestSandbox, startGuestSession } =
             await import("@/features/guest-mode");
 
-        startGuestSession();
+        await startGuestSession();
         const sandbox = getGuestSandbox()!;
         const provider = resolveTasksProvider(true);
         const gitBoard = sandbox.boards.find(
@@ -1047,7 +1047,7 @@ describe("guest tasks provider happy path", () => {
         const { getGuestSandbox, startGuestSession, updateGuestSandbox } =
             await import("@/features/guest-mode");
 
-        startGuestSession();
+        await startGuestSession();
         const sandbox = getGuestSandbox()!;
         const board = sandbox.boards[0]!;
         const extraBoardId = "b0000000-0000-4000-8000-000000000099";
@@ -1094,7 +1094,7 @@ describe("guest tasks provider happy path", () => {
         const { getGuestSandbox, startGuestSession, updateGuestSandbox } =
             await import("@/features/guest-mode");
 
-        startGuestSession();
+        await startGuestSession();
         const sandbox = getGuestSandbox()!;
         const sourceBoard = sandbox.boards[0]!;
         const targetBoardId = "b0000000-0000-4000-8000-000000000098";
@@ -1151,7 +1151,7 @@ describe("guest tasks provider happy path", () => {
         const { getGuestSandbox, startGuestSession, updateGuestSandbox } =
             await import("@/features/guest-mode");
 
-        startGuestSession();
+        await startGuestSession();
         const sandbox = getGuestSandbox()!;
         const sourceBoard = sandbox.boards[0]!;
         const targetBoardId = "b0000000-0000-4000-8000-000000000097";
@@ -1422,7 +1422,7 @@ describe("guest tasks provider happy path", () => {
         const { getGuestSandbox, startGuestSession, updateGuestSandbox } =
             await import("@/features/guest-mode");
 
-        startGuestSession();
+        await startGuestSession();
         const sandbox = getGuestSandbox()!;
         const sourceBoard = sandbox.boards[0]!;
         const targetBoardId = "b0000000-0000-4000-8000-000000000096";
@@ -1493,7 +1493,7 @@ describe("guest tasks provider happy path", () => {
         const { getGuestSandbox, startGuestSession } =
             await import("@/features/guest-mode");
 
-        startGuestSession();
+        await startGuestSession();
         const sandbox = getGuestSandbox()!;
         const provider = resolveTasksProvider(true);
         const board = sandbox.boards[0]!;
@@ -1542,7 +1542,7 @@ describe("guest tasks provider happy path", () => {
         const { getGuestSandbox, startGuestSession } =
             await import("@/features/guest-mode");
 
-        startGuestSession();
+        await startGuestSession();
         const sandbox = getGuestSandbox()!;
         const provider = resolveTasksProvider(true);
         const blocked = sandbox.tasks.find((task) =>
@@ -1582,7 +1582,7 @@ describe("guest tasks provider renumbered Tasks (#424)", () => {
         const { getGuestSandbox, startGuestSession } =
             await import("@/features/guest-mode");
 
-        startGuestSession();
+        await startGuestSession();
         const sandbox = getGuestSandbox()!;
         const provider = resolveTasksProvider(true);
         const [still, movedAway] = sandbox.tasks.filter(
@@ -1627,7 +1627,7 @@ describe("guest tasks provider Team Tasks", () => {
         const { getGuestSandbox, startGuestSession, updateGuestSandbox } =
             await import("@/features/guest-mode");
 
-        startGuestSession();
+        await startGuestSession();
         const seeded = getGuestSandbox()!;
         const team = seeded.teams[0]!;
         const archived = seeded.tasks.find((task) => task.type !== "epic")!;
@@ -1679,7 +1679,7 @@ describe("guest tasks provider Team Tasks", () => {
     it("returns nothing for a Team outside the sandbox", async () => {
         const { startGuestSession } = await import("@/features/guest-mode");
 
-        startGuestSession();
+        await startGuestSession();
 
         expect(await guestTasksProvider.fetchTeamTasks("other-team")).toEqual(
             []
@@ -1692,7 +1692,7 @@ async function setUpBoardWithSprint(state: "closed" | "draft") {
     const { getGuestSandbox, startGuestSession, updateGuestSandbox } =
         await import("@/features/guest-mode");
 
-    startGuestSession();
+    await startGuestSession();
     const sourceBoard = getGuestSandbox()!.boards[0]!;
     const targetBoardId = "b0000000-0000-4000-8000-000000000095";
     const targetSprintId = "s0000000-0000-4000-8000-000000000095";
@@ -1733,7 +1733,7 @@ describe("guest Task lists and details (#426)", () => {
         const { getGuestSandbox, startGuestSession } =
             await import("@/features/guest-mode");
 
-        startGuestSession();
+        await startGuestSession();
         const sandbox = getGuestSandbox()!;
         const provider = resolveTasksProvider(true);
         const board = sandbox.boards[0]!;
@@ -1767,7 +1767,7 @@ describe("guest Task lists and details (#426)", () => {
         const { getGuestSandbox, startGuestSession } =
             await import("@/features/guest-mode");
 
-        startGuestSession();
+        await startGuestSession();
         const sandbox = getGuestSandbox()!;
         const provider = resolveTasksProvider(true);
         const board = sandbox.boards[0]!;

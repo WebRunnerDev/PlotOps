@@ -22,7 +22,7 @@ function repo(
 
 async function startGuest() {
     const guestMode = await import("@/features/guest-mode");
-    guestMode.startGuestSession();
+    await guestMode.startGuestSession();
     const sandbox = guestMode.getGuestSandbox()!;
     return {
         guestMode,
