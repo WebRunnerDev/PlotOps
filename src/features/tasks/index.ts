@@ -49,6 +49,7 @@ export {
 export {
     formatDeadline,
     isDeadlineOverdue,
+    parseIsoDate,
     toIsoDate,
 } from "./lib/format-deadline";
 export { isWithinColumnDragEnabled } from "./lib/is-within-column-drag-enabled";
@@ -121,6 +122,7 @@ export type {
     TaskLinkRefusal,
     TaskStructureNode,
 } from "./lib/task-structure";
+export { toastTaskDoneRefusal } from "./lib/toast-task-done-refusal";
 export { useBoardCompletedVisibilityStore } from "./model/board-completed-visibility-store";
 export { useBoardSortStore } from "./model/board-sort-store";
 export { useBoardSubtaskVisibilityStore } from "./model/board-subtask-visibility-store";
