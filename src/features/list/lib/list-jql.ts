@@ -9,8 +9,10 @@
  *   Custom field is named by its name (in quotes when it has spaces).
  * - Values are names (people, Boards, columns, Labels, Sprints), keys (Epic,
  *   Parent Task) or the fixed words (Priority, Task type); a quoted value is
- *   always a name, so a Label named "empty" is `label = "empty"`. A name
- *   several things share (two Boards' "Sprint 1") names all of them.
+ *   never a keyword, so a Label named "empty" is `label = "empty"`. A name
+ *   several things share (two Boards' "Sprint 1") names all of them. A
+ *   quoted id, and a quoted column name no Board has now, read as written:
+ *   that is how the printer writes a value it knows no name for.
  * - Keywords: `me` (the viewer, saved as that person, as the pinned picker
  *   does), `empty` (no value; in an Assignee list, Unassigned), `backlog`
  *   (no Sprint), `true` / `false` (yes / no fields), `overdue`, `include`
@@ -242,6 +244,8 @@ const SORT_ALIASES: Readonly<Record<string, ListColumn>> = {
 /** Most suggestions shown at once. */
 const SUGGESTIONS_MAX = 50;
 
+/** The ids of people, Boards, Labels, Sprints, Epics and Tasks. */
+const ID = /^[\da-f]{8}-[\da-f]{4}-[\da-f]{4}-[\da-f]{4}-[\da-f]{12}$/iu;
 const ISO_DAY = /^\d{4}-\d{2}-\d{2}$/;
 const WHOLE_NUMBER = /^\d{1,4}$/;
 const ESTIMATE_MAX = 9999;
@@ -306,7 +310,7 @@ class Parser {
 
     query(): ListJqlQuery {
         let tree: ListWhereItem | undefined;
-        if (this.peek() && !this.isKeyword(this.peek(), "order")) {
+        if (this.peek() && !isKeyword(this.peek(), "order")) {
             tree = this.orExpression();
         }
         const sort = this.orderBy();
@@ -338,7 +342,7 @@ class Parser {
 
     private andExpression(): ListWhereItem {
         const items = [this.unary()];
-        while (this.isKeyword(this.peek(), "and")) {
+        while (isKeyword(this.peek(), "and")) {
             this.position += 1;
             items.push(this.unary());
         }
@@ -426,11 +430,10 @@ class Parser {
 
         if (operator === "is" || operator === "isNot") {
             const empty = this.next("value");
-            if (operator === "is" && this.isKeyword(empty, "not")) {
+            if (operator === "is" && isKeyword(empty, "not")) {
                 return this.clauseValue(spec, "isNot", fieldToken);
             }
-            if (!this.isKeyword(empty, "empty"))
-                this.unexpected(empty, "value");
+            if (!isKeyword(empty, "empty")) this.unexpected(empty, "value");
             return this.add(field, spec, {
                 op: operator === "is" ? "isEmpty" : "isNotEmpty",
             });
@@ -545,10 +548,6 @@ class Parser {
         return !value.quoted && value.text.toLowerCase() === "empty";
     }
 
-    private isKeyword(token: Token | undefined, keyword: string): boolean {
-        return token?.kind === "word" && token.text.toLowerCase() === keyword;
-    }
-
     /** `( value, value… )` */
     private list(): Value[] {
         const open = this.next("list");
@@ -575,11 +574,11 @@ class Parser {
         const token = this.next("operator");
         let operator: Operator | undefined;
         if (token.kind === "op") operator = token.text as Operator;
-        else if (this.isKeyword(token, "in")) operator = "in";
-        else if (this.isKeyword(token, "is")) operator = "is";
-        else if (this.isKeyword(token, "not")) {
+        else if (isKeyword(token, "in")) operator = "in";
+        else if (isKeyword(token, "is")) operator = "is";
+        else if (isKeyword(token, "not")) {
             const next = this.next("operator");
-            if (!this.isKeyword(next, "in")) this.unexpected(next, "operator");
+            if (!isKeyword(next, "in")) this.unexpected(next, "operator");
             operator = "notIn";
         }
         if (!operator) return this.unexpected(token, "operator");
@@ -599,11 +598,10 @@ class Parser {
     private orderBy(): ListSort {
         const order = this.peek();
         if (!order) return DEFAULT_LIST_QUERY.sort;
-        if (!this.isKeyword(order, "order"))
-            return this.unexpected(order, "join");
+        if (!isKeyword(order, "order")) return this.unexpected(order, "join");
         this.position += 1;
         const by = this.next("by");
-        if (!this.isKeyword(by, "by")) this.unexpected(by, "by");
+        if (!isKeyword(by, "by")) this.unexpected(by, "by");
         const fieldToken = this.next("sortField");
         const field = sortColumn(fieldToken.text);
         if (fieldToken.kind !== "word" || !field) {
@@ -612,10 +610,7 @@ class Parser {
             });
         }
         const direction = this.peek();
-        if (
-            this.isKeyword(direction, "asc") ||
-            this.isKeyword(direction, "desc")
-        ) {
+        if (isKeyword(direction, "asc") || isKeyword(direction, "desc")) {
             this.position += 1;
             return {
                 direction:
@@ -628,7 +623,7 @@ class Parser {
 
     private orExpression(): ListWhereItem {
         const items = [this.andExpression()];
-        while (this.isKeyword(this.peek(), "or")) {
+        while (isKeyword(this.peek(), "or")) {
             this.position += 1;
             items.push(this.andExpression());
         }
@@ -724,8 +719,13 @@ class Parser {
                 break;
             }
         }
-        if (found.length === 0) throw unknown();
-        return found;
+        if (found.length > 0) return found;
+        // What the printer writes for a value no name is known for: a column
+        // name no Board has now, or an id.
+        if (value.quoted && (field === "column" || ID.test(value.text))) {
+            return [value.text];
+        }
+        throw unknown();
     }
 
     private unary(): ListWhereItem {
@@ -783,15 +783,23 @@ export function parseListJql(text: string, names: ListJqlNames): ListJqlResult {
 
 /**
  * The query as text: the text first, then the conditions in their grouping,
- * then `ORDER BY`. An id no name is known for prints as the id, which reads
- * back as the same id.
+ * then `ORDER BY`. It reads back as the same query: an id no name is known
+ * for, or one whose name it shares with ids the condition does not hold,
+ * prints as the id; a column name prints as stored, though no Board has it.
  */
 export function printListJql(query: ListJqlQuery, names: ListJqlNames): string {
     const text = trimSpaces(query.text);
-    const leaf = (item: "text" | number): Printed =>
-        item === "text"
-            ? { pair: false, text: `text ~ ${quote(text)}` }
-            : printCondition(query.conditions[item]!, names);
+    const leaf = (item: "text" | number): Printed => {
+        if (item === "text")
+            return { pair: false, text: `text ~ ${quote(text)}` };
+        const condition = query.conditions[item];
+        if (!condition) {
+            throw new RangeError(
+                `List where names condition ${item}, which the query does not hold`
+            );
+        }
+        return printCondition(condition, names);
+    };
     const where: ListWhere = query.where ?? {
         items: [
             ...(text ? (["text"] as const) : []),
@@ -799,9 +807,7 @@ export function printListJql(query: ListJqlQuery, names: ListJqlNames): string {
         ],
         join: "and",
     };
-    const body = printGroup(where, leaf);
-    const order = `ORDER BY ${query.sort.field} ${query.sort.direction.toUpperCase()}`;
-    return body ? `${body} ${order}` : order;
+    return withOrderBy(printGroup(where, leaf), query.sort);
 }
 
 /**
@@ -809,22 +815,22 @@ export function printListJql(query: ListJqlQuery, names: ListJqlNames): string {
  * writes into a text still being edited. Added at the end when there is none.
  */
 export function replaceListJqlOrderBy(text: string, sort: ListSort): string {
-    const order = `ORDER BY ${sort.field} ${sort.direction.toUpperCase()}`;
+    const tokens = tokenize(text, true);
     let depth = 0;
-    for (const token of tokenize(text, true)) {
+    for (const [index, token] of tokens.entries()) {
         if (token.kind === "lparen") depth += 1;
         if (token.kind === "rparen") depth -= 1;
+        // `order` alone may be a value (`sprint = order`); only `order by`
+        // starts the sort.
         if (
             depth <= 0 &&
-            token.kind === "word" &&
-            token.text.toLowerCase() === "order"
+            isKeyword(token, "order") &&
+            isKeyword(tokens[index + 1], "by")
         ) {
-            const before = text.slice(0, token.from).trimEnd();
-            return before ? `${before} ${order}` : order;
+            return withOrderBy(text.slice(0, token.from).trimEnd(), sort);
         }
     }
-    const before = text.trimEnd();
-    return before ? `${before} ${order}` : order;
+    return withOrderBy(text.trimEnd(), sort);
 }
 
 /**
@@ -882,6 +888,10 @@ function dayShift(isoDay: string, days: number): string {
     return new Date(Date.UTC(year!, month! - 1, day! + days))
         .toISOString()
         .slice(0, 10);
+}
+
+function isKeyword(token: Token | undefined, keyword: string): boolean {
+    return token?.kind === "word" && token.text.toLowerCase() === keyword;
 }
 
 function isRealDay(value: string): boolean {
@@ -951,12 +961,12 @@ function printCondition(
     if (condition.values === undefined) {
         return one(`${key} = ${op === "is" ? "true" : "false"}`);
     }
+    const ids = condition.values;
     const values = [
-        ...new Set(
-            condition.values.map((value) => printValue(field, value, names))
-        ),
+        ...new Set(ids.map((value) => printValue(field, value, ids, names))),
     ];
-    if (values.length === 1) {
+    // `= EMPTY` reads as "is empty"; Unassigned as a value stays a list.
+    if (values.length === 1 && values[0] !== "EMPTY") {
         return one(`${key} ${op === "is" ? "=" : "!="} ${values[0]}`);
     }
     return one(
@@ -981,21 +991,37 @@ function printGroup(
     return parts.join(group.join === "and" ? " AND " : " OR ");
 }
 
+/**
+ * One value as text. A name reads back as every id that has it, so a name
+ * several things share prints only when the condition holds all of them;
+ * otherwise the id prints, which reads back as that id alone.
+ */
 function printValue(
     field: ListField,
     value: string,
+    values: readonly string[],
     names: ListJqlNames
 ): string {
+    const named = (items: readonly ListJqlNamed[]) => {
+        const name = nameOf(items, value);
+        if (name === undefined) return quote(value);
+        const sharing = items.filter(
+            (item) => lower(item.name) === lower(name)
+        );
+        return sharing.every((item) => values.includes(item.id))
+            ? quote(name)
+            : quote(value);
+    };
     switch (field) {
         case "assignee":
         case "author": {
             if (value === LIST_UNASSIGNED && field === "assignee")
                 return "EMPTY";
             if (value === names.meId) return "me";
-            return quote(nameOf(names.people, value) ?? value);
+            return named(names.people);
         }
         case "board": {
-            return quote(nameOf(names.boards, value) ?? value);
+            return named(names.boards);
         }
         case "epic": {
             return (
@@ -1004,7 +1030,7 @@ function printValue(
             );
         }
         case "label": {
-            return quote(nameOf(names.labels, value) ?? value);
+            return named(names.labels);
         }
         case "parent": {
             return (
@@ -1014,7 +1040,7 @@ function printValue(
         }
         case "sprint": {
             if (value === LIST_BACKLOG_SPRINT) return "backlog";
-            return quote(nameOf(names.sprints, value) ?? value);
+            return named(names.sprints);
         }
         default: {
             return field === "column" ? quote(value) : value;
@@ -1129,6 +1155,12 @@ function tokenize(text: string, lenient = false): Token[] {
         throw new JqlError(at, "character", { found: char });
     }
     return tokens;
+}
+
+/** A query body followed by its `ORDER BY`; the `ORDER BY` alone without one. */
+function withOrderBy(body: string, sort: ListSort): string {
+    const order = `ORDER BY ${sort.field} ${sort.direction.toUpperCase()}`;
+    return body ? `${body} ${order}` : order;
 }
 
 /** The operators as suggested, in the order the field takes them. */

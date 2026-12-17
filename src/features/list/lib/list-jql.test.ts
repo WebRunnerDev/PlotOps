@@ -292,6 +292,12 @@ describe("parseListJql: errors", () => {
             { field: "label", value: "backend" },
         ],
         ['assignee = "me"', "unknownValue", { field: "assignee", value: "me" }],
+        [
+            'parent = "Paymnts"',
+            "unknownValue",
+            { field: "parent", value: "Paymnts" },
+        ],
+        ["column = Old", "unknownValue", { field: "column", value: "Old" }],
         ["author in (me, empty)", "noEmpty", { field: "author" }],
         ["deadline > 2026-02-30", "date", { value: "2026-02-30" }],
         ["estimate < 0", "number", { value: "0" }],
@@ -445,16 +451,106 @@ describe("printListJql", () => {
             },
         });
     });
+
+    it("refuses a grouping that names a condition the query does not hold", () => {
+        expect(() =>
+            print({
+                conditions: [{ field: "done", op: "isNot" }],
+                where: { items: [0, 1], join: "or" },
+            })
+        ).toThrow(
+            "List where names condition 1, which the query does not hold"
+        );
+    });
+
+    it.each<ListCondition>([
+        { field: "column", op: "is", values: ["Old"] },
+        {
+            field: "parent",
+            op: "is",
+            values: ["9b2f6c1e-1d4a-4f7e-9c3b-2a5d8e7f6a10"],
+        },
+        {
+            field: "epic",
+            op: "isNot",
+            values: ["0c7d5e2f-3b1a-4c9d-8e6f-1a2b3c4d5e6f"],
+        },
+        {
+            field: "label",
+            op: "is",
+            values: ["5e4d3c2b-1a09-4f8e-9d7c-6b5a4f3e2d1c"],
+        },
+    ])("reads %j back though no name is known for it", (condition) => {
+        const query = { ...DEFAULT_LIST_QUERY, conditions: [condition] };
+
+        expect(parseListJql(printListJql(query, NAMES), NAMES)).toEqual({
+            ok: true,
+            query: { conditions: [condition], sort: query.sort, text: "" },
+        });
+    });
+
+    it("reads back the one Sprint of a name two Sprints share", () => {
+        const query = {
+            ...DEFAULT_LIST_QUERY,
+            conditions: [
+                { field: "sprint", op: "is", values: ["s-1"] },
+            ] satisfies ListCondition[],
+        };
+
+        expect(parseListJql(printListJql(query, NAMES), NAMES)).toEqual({
+            ok: true,
+            query: {
+                conditions: [{ field: "sprint", op: "is", values: ["s-1"] }],
+                sort: query.sort,
+                text: "",
+            },
+        });
+    });
+
+    it.each<ListCondition>([
+        { field: "assignee", op: "is", values: ["none"] },
+        { field: "assignee", op: "isNot", values: ["none"] },
+        { field: "assignee", op: "isEmpty" },
+        { field: "assignee", op: "isNotEmpty" },
+    ])("reads %j back unchanged", (condition) => {
+        const query = { ...DEFAULT_LIST_QUERY, conditions: [condition] };
+
+        expect(parseListJql(printListJql(query, NAMES), NAMES)).toEqual({
+            ok: true,
+            query: { conditions: [condition], sort: query.sort, text: "" },
+        });
+    });
 });
 
 describe("suggestListJql", () => {
-    it("offers every field at the start, Custom fields in quotes", () => {
-        const { from, inserts } = suggest("");
-
-        expect(from).toBe(0);
-        expect(inserts).toEqual(
-            expect.arrayContaining(["assignee ", "text ", '"Test plan" '])
-        );
+    it("offers every field at the start, Custom fields in quotes, then ORDER BY", () => {
+        expect(suggest("")).toEqual({
+            from: 0,
+            inserts: [
+                "assignee ",
+                "author ",
+                "board ",
+                "column ",
+                "type ",
+                "priority ",
+                "label ",
+                "epic ",
+                "parent ",
+                "sprint ",
+                "deadline ",
+                "created ",
+                "updated ",
+                "estimate ",
+                "done ",
+                "blocked ",
+                "hasPr ",
+                "prMerged ",
+                "archived ",
+                "text ",
+                '"Test plan" ',
+                "ORDER BY ",
+            ],
+        });
     });
 
     it("offers the fields a typed start matches and replaces it", () => {
@@ -514,8 +610,28 @@ describe("suggestListJql", () => {
         ]);
     });
 
-    it("offers the columns after ORDER BY, then the directions", () => {
-        expect(suggest("ORDER BY ").inserts).toContain("deadline ");
+    it("offers every column after ORDER BY", () => {
+        expect(suggest("ORDER BY ").inserts).toEqual([
+            "key ",
+            "title ",
+            "type ",
+            "status ",
+            "board ",
+            "priority ",
+            "assignee ",
+            "author ",
+            "deadline ",
+            "estimate ",
+            "parent ",
+            "epic ",
+            "sprint ",
+            "labels ",
+            "created ",
+            "updated ",
+        ]);
+    });
+
+    it("offers the directions after an ORDER BY column", () => {
         expect(suggest("ORDER BY deadline ").inserts).toEqual(["ASC", "DESC"]);
     });
 
@@ -536,6 +652,14 @@ describe("replaceListJqlOrderBy", () => {
         ["type = bug   ", "type = bug ORDER BY priority DESC"],
         ["", "ORDER BY priority DESC"],
         ["(type = bug", "(type = bug ORDER BY priority DESC"],
+        [
+            "sprint = order AND type = bug ORDER BY title ASC",
+            "sprint = order AND type = bug ORDER BY priority DESC",
+        ],
+        [
+            'label = "order by" ORDER BY title ASC',
+            'label = "order by" ORDER BY priority DESC',
+        ],
     ])("writes the sort into %j", (text, expected) => {
         expect(replaceListJqlOrderBy(text, byPriority)).toBe(expected);
     });
