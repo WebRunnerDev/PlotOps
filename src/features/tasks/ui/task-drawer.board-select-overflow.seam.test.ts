@@ -1,18 +1,12 @@
-import { readFileSync } from "node:fs";
-import path from "node:path";
-import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 
-const dirname = path.dirname(fileURLToPath(import.meta.url));
+import { readTasksFile } from "@/features/tasks/ui/task-drawer.test-helper";
 
 describe("TaskDrawer board select overflow seam", () => {
     it("truncates long board names inside the field grid", () => {
-        const source = readFileSync(
-            path.join(dirname, "task-drawer.tsx"),
-            "utf8"
-        );
+        const source = readTasksFile("ui/task-drawer-fields.tsx");
 
-        expect(source).toMatch(
+        expect(readTasksFile("ui/task-drawer-classes.ts")).toMatch(
             /FIELD_CONTROL_CLASS\s*=\s*"[^"]*min-w-0[^"]*overflow-hidden[^"]*"/
         );
         expect(source).toMatch(

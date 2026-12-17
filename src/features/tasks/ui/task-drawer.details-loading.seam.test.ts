@@ -3,11 +3,13 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 
+import { readTasksFile } from "@/features/tasks/ui/task-drawer.test-helper";
+
 const dirname = path.dirname(fileURLToPath(import.meta.url));
 const read = (relative: string) =>
     readFileSync(path.join(dirname, relative), "utf8");
 
-const drawer = read("task-drawer.tsx");
+const drawer = readTasksFile("ui/task-drawer.tsx");
 const links = read("task-links-section.tsx");
 const fields = read("../../custom-fields/ui/task-custom-fields-section.tsx");
 const locales = {
@@ -54,13 +56,17 @@ describe("task drawer while the Task's details load (#426)", () => {
 
     it("copies the Task as text only once its details are loaded", () => {
         const copy = slice(
-            drawer,
+            readTasksFile("model/use-task-copy.ts"),
             "const handleCopyTaskText = async () => {",
             "\n    };"
         );
         expect(copy).toMatch(/if \(!task \|\| !detailsLoaded\) return;/);
         expect(
-            elementAround(drawer, "Button", "void handleCopyTaskText();")
+            elementAround(
+                readTasksFile("ui/task-drawer-title.tsx"),
+                "Button",
+                "void handleCopyTaskText();"
+            )
         ).toMatch(/disabled=\{\s*!detailsLoaded\s*\}/);
     });
 

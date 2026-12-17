@@ -3,6 +3,8 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 
+import { readTaskDrawer } from "@/features/tasks/ui/task-drawer.test-helper";
+
 const dirname = path.dirname(fileURLToPath(import.meta.url));
 
 function readUi(name: string) {
@@ -11,7 +13,7 @@ function readUi(name: string) {
 
 describe("Subtask Role gating seam", () => {
     it("gates Add Subtask on canEditTasks, not canCreateTasks", () => {
-        const drawer = readUi("task-drawer.tsx");
+        const drawer = readTaskDrawer();
         const section = readUi("task-subtasks-section.tsx");
 
         expect(drawer).toMatch(/canAddSubtask/);
@@ -27,7 +29,7 @@ describe("Subtask Role gating seam", () => {
     });
 
     it("gates Remove parent on canCreateTasks so Contributors cannot mint a root Task", () => {
-        const drawer = readUi("task-drawer.tsx");
+        const drawer = readTaskDrawer();
         const section = readUi("task-subtasks-section.tsx");
 
         expect(drawer).toMatch(/canCreateTasks/);
@@ -38,7 +40,7 @@ describe("Subtask Role gating seam", () => {
 
 describe("Subtask drawer list seam", () => {
     it("animates drawer content when switching to a Subtask", () => {
-        const drawer = readUi("task-drawer.tsx");
+        const drawer = readTaskDrawer();
         const section = readUi("task-subtasks-section.tsx");
 
         expect(drawer).toMatch(/shouldAnimateTaskSwap/);
@@ -51,7 +53,7 @@ describe("Subtask drawer list seam", () => {
     });
 
     it("shows Parent Task in the Subtasks section when viewing a Subtask", () => {
-        const drawer = readUi("task-drawer.tsx");
+        const drawer = readTaskDrawer();
         const section = readUi("task-subtasks-section.tsx");
 
         expect(drawer).not.toMatch(/subtasks\.parentBadge/);

@@ -22,7 +22,7 @@ describe("TaskGitTab dedupe seam", () => {
 
     it("hides the branch PR list when a task-linked PR is present", () => {
         const tab = read("src/features/git-integration/ui/task-git-tab.tsx");
-        const drawer = read("src/features/tasks/ui/task-drawer.tsx");
+        const drawer = read("src/features/tasks/ui/task-drawer-github.tsx");
 
         expect(tab).toMatch(/linkedPrNumber/);
         expect(tab).toMatch(/showBranchPrs/);
