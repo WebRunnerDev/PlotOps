@@ -3,6 +3,8 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 
+import { readGithubPanel } from "@/features/tasks/ui/task-github-panel.test-helper";
+
 const dirname = path.dirname(fileURLToPath(import.meta.url));
 const root = path.resolve(dirname, "../../../..");
 
@@ -10,7 +12,7 @@ function read(relativePath: string) {
     return readFileSync(path.join(root, relativePath), "utf8");
 }
 
-const panel = read("src/features/tasks/ui/task-github-panel.tsx");
+const panel = readGithubPanel();
 const commits = read("src/features/tasks/ui/task-github-commits.tsx");
 
 /** Every `<Button …>` / `<DropdownMenuTrigger …>` opening tag in a source file. */
