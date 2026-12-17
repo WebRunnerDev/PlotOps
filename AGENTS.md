@@ -51,6 +51,7 @@ users notice, add a bilingual (EN + RU) note file to `src/features/whats-new/upc
 - RPC exception text names Roles as `CONTEXT.md` does (`Contributor+`, `Manager+`).
 - A Role check on a column fires `before insert or update of` it: an RLS INSERT policy and the table-wide INSERT grant never check the column.
 - A test title states exactly the case it asserts; a rule over several inputs gets one case per input (`it.each`).
+- A test case sets up every state it reads and passes in any order (`--sequence.shuffle.tests`): one that needs a module fresh re-imports it after `vi.resetModules()` (`vi.doMock` for a package from `node_modules`), never counts on running first.
 - A flag that skips the next event (a click after a drag, a blur when a picker opens) is armed only when that event is sure to come, and cleared by the same gesture: one left armed swallows a later, real event.
 - A pure function (no React, query client or store) goes in its feature's `lib/`; `model/` holds hooks, stores and query wiring.
 - A check with a named helper (`can_manage_team_members` in SQL, `isWaitingQuery` in TS) is called by that name wherever its sibling check is, not written out inline.

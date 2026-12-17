@@ -102,12 +102,15 @@ describe("sprint burndown series seam", () => {
     });
 
     it.each([
-        ["UTC", [5, 13, 13]],
-        ["America/Los_Angeles", [5, 13, 13]],
-        ["Pacific/Kiritimati", [5, 5, 13]],
+        // 2 March in UTC
+        ["UTC", "2026-03-02T12:00:00.000Z", [5, 13, 13]],
+        // 1 March in Los Angeles (UTC-8), 2 March in UTC
+        ["America/Los_Angeles", "2026-03-02T03:00:00.000Z", [13, 13, 13]],
+        // 3 March in Kiritimati (UTC+14), 2 March in UTC
+        ["Pacific/Kiritimati", "2026-03-02T12:00:00.000Z", [5, 5, 13]],
     ])(
         "puts a scope add on the reader's calendar day (%s)",
-        (zone, expectedScope) => {
+        (zone, createdAt, expectedScope) => {
             process.env.TZ = zone;
             const series = buildSprintBurndownSeries({
                 asOfDate: "2026-03-03",
@@ -117,8 +120,7 @@ describe("sprint burndown series seam", () => {
                 endsOn: "2026-03-03",
                 events: [
                     {
-                        // 2 March in UTC and Los Angeles, 3 March in Kiritimati (UTC+14)
-                        createdAt: "2026-03-02T12:00:00.000Z",
+                        createdAt,
                         eventType: "task_added",
                         taskId: "b",
                     },
