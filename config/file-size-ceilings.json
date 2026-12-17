@@ -1,7 +1,5 @@
 {
     "src/features/boards/ui/project-boards-settings.tsx": 839,
-    "src/features/ci-cd/ui/ci-cd-page.tsx": 1103,
-    "src/features/command-palette/ui/command-palette.tsx": 867,
     "src/features/custom-fields/ui/project-custom-fields-settings.tsx": 781,
     "src/features/git-integration/api/github-git-api.ts": 835,
     "src/features/git-integration/ui/pr-diff-dialog.tsx": 907,
@@ -21,7 +19,6 @@
     "src/features/tasks/ui/task-github-panel.tsx": 1592,
     "src/features/tasks/ui/task-links-section.tsx": 639,
     "src/features/tasks/ui/task-subtasks-section.tsx": 615,
-    "src/features/teams/ui/team-members-settings.tsx": 973,
     "src/shared/ui/rich-text-editor/image-node-view.tsx": 645,
     "src/shared/ui/rich-text-editor/rich-text-editor.tsx": 1405,
     "src/widgets/kanban-board/ui/kanban-board.tsx": 658,

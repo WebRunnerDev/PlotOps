@@ -7,31 +7,36 @@ import { localeTranslator } from "@/app/locales/test-translator";
 
 const dirname = path.dirname(fileURLToPath(import.meta.url));
 
+function read(name: string) {
+    return readFileSync(path.join(dirname, name), "utf8");
+}
+
 describe("Team members show Role names, not Role keys", () => {
-    const source = readFileSync(
-        path.join(dirname, "team-members-settings.tsx"),
-        "utf8"
-    );
+    const badge = read("role-badge.tsx");
+    const invites = read("team-pending-invites.tsx");
+    const sources = [
+        badge,
+        invites,
+        read("team-invite-form.tsx"),
+        read("team-members-list.tsx"),
+    ];
 
     it("names the Role in the member row's select, badge and invite rows", () => {
-        // A select option or trigger that prints the raw key (`admin`).
-        expect(source).not.toMatch(/>\s*\{item\}\s*</);
-        expect(source).not.toMatch(/\?\s*value\s*:\s*null/);
-        expect(source).not.toMatch(/\{invite\.role\}/);
-        expect(source).not.toMatch(/>\s*\{role\}\s*</);
+        for (const source of sources) {
+            // A select option or trigger that prints the raw key (`admin`).
+            expect(source).not.toMatch(/>\s*\{item\}\s*</);
+            expect(source).not.toMatch(/\?\s*value\s*:\s*null/);
+            expect(source).not.toMatch(/\{invite\.role\}/);
+            expect(source).not.toMatch(/>\s*\{role\}\s*</);
+        }
 
-        expect(source).toMatch(/\{roleLabel\(invite\.role, t\)\}/);
-        const badgeStart = source.indexOf("function RoleBadge");
-        const badge = source.slice(
-            badgeStart,
-            source.indexOf("\n}\n", badgeStart)
-        );
+        expect(invites).toMatch(/\{roleLabel\(invite\.role, t\)\}/);
         expect(badge).toMatch(/roleLabel\(role, t\)/);
     });
 
     it("finds a pending invite by the Role name the viewer reads", () => {
-        const start = source.indexOf("const pendingInvites = useMemo");
-        const filter = source.slice(start, source.indexOf("}, [", start));
+        const start = invites.indexOf("const pendingInvites = useMemo");
+        const filter = invites.slice(start, invites.indexOf("}, [", start));
         expect(filter).toMatch(/roleLabel\(invite\.role, t\)/);
     });
 
