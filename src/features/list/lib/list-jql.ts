@@ -49,36 +49,6 @@ export type ListJqlError = {
     params: Record<string, string>;
 };
 
-export type ListJqlErrorCode =
-    | "archivedInOr"
-    | "character"
-    | "date"
-    | "emptyText"
-    | "end"
-    | "flag"
-    | "noEmpty"
-    | "number"
-    | "operator"
-    | "sortField"
-    | "twoTexts"
-    | "unclosedQuote"
-    | "unexpected"
-    | "unknownField"
-    | "unknownValue";
-
-/** What the parser expected where it stopped; `list.jql.expected.*`. */
-export type ListJqlExpected =
-    | "by"
-    | "closeBracket"
-    | "direction"
-    | "field"
-    | "join"
-    | "list"
-    | "listNext"
-    | "operator"
-    | "sortField"
-    | "value";
-
 /** The names values resolve against: what the Project holds now. */
 export type ListJqlNames = {
     boards: readonly ListJqlNamed[];
@@ -100,19 +70,6 @@ export type ListJqlQuery = Pick<
     ListQuery,
     "conditions" | "sort" | "text" | "where"
 >;
-
-export type ListJqlResult =
-    { error: ListJqlError; ok: false } | { ok: true; query: ListJqlQuery };
-
-/** One suggestion: what the list shows, and what replaces the typed start. */
-export type ListJqlSuggestion = { insert: string; label: string };
-
-/** What to offer at the caret, and the range an accepted one replaces. */
-export type ListJqlSuggestions = {
-    from: number;
-    items: ListJqlSuggestion[];
-    to: number;
-};
 
 type FieldKind =
     | "archived"
@@ -136,9 +93,52 @@ type FieldSpec = {
     kind: FieldKind;
 };
 
+type ListJqlErrorCode =
+    | "archivedInOr"
+    | "character"
+    | "date"
+    | "emptyText"
+    | "end"
+    | "flag"
+    | "noEmpty"
+    | "number"
+    | "operator"
+    | "sortField"
+    | "twoTexts"
+    | "unclosedQuote"
+    | "unexpected"
+    | "unknownField"
+    | "unknownValue";
+
+/** What the parser expected where it stopped; `list.jql.expected.*`. */
+type ListJqlExpected =
+    | "by"
+    | "closeBracket"
+    | "direction"
+    | "field"
+    | "join"
+    | "list"
+    | "listNext"
+    | "operator"
+    | "sortField"
+    | "value";
+
 type ListJqlKeyed = { id: string; key: string; title: string };
 
 type ListJqlNamed = { id: string; name: string };
+
+type ListJqlResult =
+    { error: ListJqlError; ok: false } | { ok: true; query: ListJqlQuery };
+
+/** One suggestion: what the list shows, and what replaces the typed start. */
+type ListJqlSuggestion = { insert: string; label: string };
+
+/** What to offer at the caret, and the range an accepted one replaces. */
+type ListJqlSuggestions = {
+    from: number;
+    items: ListJqlSuggestion[];
+    to: number;
+};
 
 type Operator =
     | "!="

@@ -2,7 +2,11 @@ import { useQueries, type UseQueryResult } from "@tanstack/react-query";
 import { useCallback, useMemo } from "react";
 import { useTranslation } from "react-i18next";
 
-import type { ListField, ListLiveReferences } from "@/features/list";
+import type {
+    ListField,
+    ListJqlNames,
+    ListLiveReferences,
+} from "@/features/list";
 import type { ListBulkColumns } from "@/widgets/list-page/lib/list-bulk-action";
 
 import { columnDisplayName } from "@/entities/board-column";
@@ -53,6 +57,8 @@ export type ListOptions = {
      */
     columnsByBoardId: ListBulkColumns;
     customFields: ProjectCustomField[];
+    /** Names the query language reads and prints; the viewer is the page's. */
+    jqlNames: Omit<ListJqlNames, "meId">;
     /**
      * What still exists, for conditions that name a deleted or archived thing
      * or a person who left (`findRemovedReferences`); `undefined` until every
@@ -254,11 +260,51 @@ export function useListOptions(projectId: string): ListOptions {
         const liveEpics = epics.filter((epic) => epic.archivedAt === undefined);
         const peopleIds = new Set(people.map((person) => person.id));
 
+        const customFields = fields.filter((field) => !field.systemKey);
+        const parents = (projectTasks ?? []).filter((task) =>
+            parentIds.has(task.id)
+        );
+
         return {
             boardColumns,
             boardNames: boardName,
             columnsByBoardId,
-            customFields: fields.filter((field) => !field.systemKey),
+            customFields,
+            jqlNames: {
+                boards: boards.map((board) => ({
+                    id: board.id,
+                    name: board.name,
+                })),
+                columns: [...columnOptions.values()].map(
+                    (option) => option.value
+                ),
+                customFields: customFields.map((field) => ({
+                    id: field.id,
+                    name: field.name,
+                })),
+                epics: liveEpics.map((epic) => ({
+                    id: epic.id,
+                    key: epic.key,
+                    title: epic.title,
+                })),
+                labels: labels.map((label) => ({
+                    id: label.id,
+                    name: label.name,
+                })),
+                parents: parents.map((task) => ({
+                    id: task.id,
+                    key: task.key,
+                    title: task.title,
+                })),
+                people: people.map((person) => ({
+                    id: person.id,
+                    name: person.name,
+                })),
+                sprints: sprints.map((sprint) => ({
+                    id: sprint.id,
+                    name: sprint.name,
+                })),
+            },
             live:
                 referencesLoad === "ready"
                     ? {
@@ -295,12 +341,10 @@ export function useListOptions(projectId: string): ListOptions {
                     label: label.name,
                     value: label.id,
                 })),
-                parent: (projectTasks ?? [])
-                    .filter((task) => parentIds.has(task.id))
-                    .map((task) => ({
-                        label: `${task.key} ${task.title}`,
-                        value: task.id,
-                    })),
+                parent: parents.map((task) => ({
+                    label: `${task.key} ${task.title}`,
+                    value: task.id,
+                })),
                 priority: TASK_PRIORITIES.map((priority) => ({
                     label: t(`priority.${priority}`),
                     value: priority,

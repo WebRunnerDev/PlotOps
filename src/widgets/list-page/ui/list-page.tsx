@@ -24,6 +24,7 @@ import {
     type ListQuery,
     listResultsKey,
     type ListTask,
+    mapListConditions,
     type RemovedReference,
     resolveListView,
     rowMatchesListQuery,
@@ -416,12 +417,13 @@ export function ListPage({ projectId, search }: ListPageProperties) {
     };
     const searchText = query.text.trim();
     // Done columns ticked under «Not Done»: the empty List says why.
-    const notDoneConflict = doneColumnConflict(
-        query.conditions,
-        options.boardColumns
-    );
+    // With an OR, «Not Done» need not hold for every row: no conflict to tell.
+    const notDoneConflict = query.where
+        ? undefined
+        : doneColumnConflict(query.conditions, options.boardColumns);
     const clearText = () => {
-        setQuery({ ...query, text: "" });
+        // The text leaves its place in an OR group too.
+        setQuery(mapListConditions({ ...query, text: "" }, (item) => item));
     };
     const setComments = (comments: boolean) => {
         setQuery({ ...query, comments });
@@ -699,11 +701,15 @@ export function ListPage({ projectId, search }: ListPageProperties) {
                     ) => {
                         setQuery({ ...query, conditions }, history);
                     }}
+                    onJqlSearch={(next) => {
+                        setQuery({ ...query, ...next, where: next.where });
+                    }}
                     onReset={reset}
                     onTextChange={onTextChange}
                     options={options}
                     query={query}
                     removed={removed}
+                    runs={appliedQuery}
                 />
             )}
 
