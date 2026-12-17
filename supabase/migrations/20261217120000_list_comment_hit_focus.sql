@@ -360,19 +360,28 @@ begin
         and (t.archived_at is null or $3)
         and (t.task_type <> 'epic' or $4)
     ),
-    -- Tasks with a Comment that holds the text; empty unless asked for and
-    -- no list of them was passed ($13). Read once: every Task below looks
-    -- its id up in this set.
-    comment_hits as materialized (
-      select distinct cm.task_id
+    -- The one definition of "a Comment holds the text", for the search
+    -- below and for the snippet's Comment. Not materialized: each use is
+    -- inlined with its own filter, so the search reads the Project's
+    -- Comments only when asked to, and the snippet reads only the page's
+    -- rows' Comments through the (task_id, created_at) index.
+    matching_comments as not materialized (
+      select cm.id, cm.task_id, cm.author_id, cm.created_at, cm.search_text
       from public.task_comments as cm
       where $12
-        and $13::uuid[] is null
         and cm.project_id = $1
         and (
           cm.search_text ilike $6 escape '\'
           or (not $11 and cm.search_vector @@ $7)
         )
+    ),
+    -- Tasks with a Comment that holds the text; empty unless asked for and
+    -- no list of them was passed ($13). Read once: every Task below looks
+    -- its id up in this set.
+    comment_hits as materialized (
+      select distinct mc.task_id
+      from matching_comments as mc
+      where $13::uuid[] is null
     ),
     matched as (
       select r.*
@@ -657,16 +666,10 @@ begin
       end as comment_task_ids
     from page as p
     left join lateral (
-      select cm.id, cm.author_id, cm.created_at, cm.search_text as plain_body
-      from public.task_comments as cm
-      where $12
-        and cm.task_id = p.id
-        and cm.project_id = $1
-        and (
-          cm.search_text ilike $6 escape '\'
-          or (not $11 and cm.search_vector @@ $7)
-        )
-      order by cm.created_at desc, cm.id
+      select mc.id, mc.author_id, mc.created_at, mc.search_text as plain_body
+      from matching_comments as mc
+      where mc.task_id = p.id
+      order by mc.created_at desc, mc.id
       limit 1
     ) as newest on true
     left join public.profiles as comment_author on comment_author.id = newest.author_id
