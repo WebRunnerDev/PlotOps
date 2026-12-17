@@ -2,6 +2,8 @@ import { safeGetItem, safeSetItem } from "@/shared/lib/safe-storage";
 
 // Messages browsers use when a lazy `import()` cannot be fetched — typically a
 // tab opened before a deploy asking for a chunk hash that no longer exists.
+// Rule: wherever an `import()` can fail, the message offers a page reload;
+// "try again" alone never helps after a deploy.
 const CHUNK_LOAD_ERROR_PATTERNS = [
     /failed to fetch dynamically imported module/i, // Chromium
     /error loading dynamically imported module/i, // Firefox

@@ -40,6 +40,9 @@ const SYNTHETIC_GUEST_IDENTITY: GuestDisplayIdentity = {
 
 const guestSessionListeners = new Set<() => void>();
 
+/** Goes up on every leave, so a start still loading its seed can tell. */
+let leaveCount = 0;
+
 type StoredGuestSession = {
     identity: GuestDisplayIdentity;
     sandbox: GuestSandbox;
@@ -99,6 +102,7 @@ export function isGuest(): boolean {
 }
 
 export function leaveGuestSession(): void {
+    leaveCount += 1;
     safeRemoveItem("sessionStorage", GUEST_SESSION_STORAGE_KEY);
     notifyGuestSessionListeners();
 }
@@ -115,9 +119,18 @@ export async function resetGuestSession(): Promise<GuestDisplayIdentity | null> 
     return isGuest() ? persistSession(SYNTHETIC_GUEST_IDENTITY, sandbox) : null;
 }
 
-/** Rejects when the seed cannot be downloaded; no Guest Session starts then. */
-export async function startGuestSession(): Promise<GuestDisplayIdentity> {
-    return persistSession(SYNTHETIC_GUEST_IDENTITY, await freshGuestSandbox());
+/**
+ * Start a Guest Session once the seed has loaded. Null, and no session, when
+ * meanwhile `signal` aborts or `leaveGuestSession` runs (a real sign-in in
+ * another tab, ADR 0018). Rejects when the seed cannot be downloaded.
+ */
+export async function startGuestSession(
+    signal?: AbortSignal
+): Promise<GuestDisplayIdentity | null> {
+    const leavesBefore = leaveCount;
+    const sandbox = await freshGuestSandbox();
+    if (signal?.aborted || leaveCount !== leavesBefore) return null;
+    return persistSession(SYNTHETIC_GUEST_IDENTITY, sandbox);
 }
 
 /** Subscribe to Guest Session start / leave / reset / sandbox writes. */

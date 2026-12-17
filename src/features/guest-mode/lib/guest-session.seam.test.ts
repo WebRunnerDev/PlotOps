@@ -36,7 +36,7 @@ describe("Guest Session lifecycle facade", () => {
         const { getGuestDisplayIdentity, isGuest, startGuestSession } =
             await import("@/features/guest-mode");
 
-        const identity = await startGuestSession();
+        const identity = (await startGuestSession())!;
 
         expect(isGuest()).toBe(true);
         expect(identity.username.length).toBeGreaterThan(0);
@@ -103,6 +103,29 @@ describe("Guest Session lifecycle facade", () => {
             await import("@/features/guest-mode");
 
         expect(await resetGuestSession()).toBeNull();
+        expect(isGuest()).toBe(false);
+    });
+
+    it("leaving while a start loads the seed starts no Guest Session", async () => {
+        const { isGuest, leaveGuestSession, startGuestSession } =
+            await import("@/features/guest-mode");
+
+        const start = startGuestSession();
+        leaveGuestSession();
+
+        expect(await start).toBeNull();
+        expect(isGuest()).toBe(false);
+    });
+
+    it("aborting while a start loads the seed starts no Guest Session", async () => {
+        const { isGuest, startGuestSession } =
+            await import("@/features/guest-mode");
+        const controller = new AbortController();
+
+        const start = startGuestSession(controller.signal);
+        controller.abort();
+
+        expect(await start).toBeNull();
         expect(isGuest()).toBe(false);
     });
 

@@ -130,7 +130,13 @@ export function UserMenu() {
             // Null: the Guest left the demo while its seed was loading.
             if (!(await resetGuestSession())) return;
         } catch {
-            toast.error(t("guest.resetDemoFailed"));
+            // Usually a new deploy replaced the seed's file: only a reload helps.
+            toast.error(t("guest.resetDemoFailed"), {
+                action: {
+                    label: t("chunkLoad.reload"),
+                    onClick: () => globalThis.location.reload(),
+                },
+            });
             return;
         }
         resetCommandPaletteLocalState({ recentOwner: { kind: "guest" } });

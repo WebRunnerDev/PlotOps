@@ -24,7 +24,7 @@
         "leaveDemoTitle": "Leave demo?",
         "resetDemo": "Reset demo",
         "resetDemoDone": "Demo reset to the clean seed.",
-        "resetDemoFailed": "Couldn't reset the demo. Check your connection and try again."
+        "resetDemoFailed": "Couldn't reset the demo — a new version may have been released, or the connection dropped."
     },
     "nav": {
         "backlog": "Backlog",
