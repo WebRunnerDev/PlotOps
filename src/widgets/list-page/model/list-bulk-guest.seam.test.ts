@@ -3,7 +3,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { GuestSandbox, GuestTask } from "@/features/guest-mode";
-import type { ListBulkAction } from "@/widgets/list-page/lib/list-bulk-action";
+import type {
+    ListBulkAction,
+    ListBulkResult,
+} from "@/widgets/list-page/lib/list-bulk-action";
 
 const PROJECT = "p-bulk";
 const BOARD = "b-main";
@@ -28,27 +31,30 @@ const CONTEXT = {
  * Run `action` on the List rows with these ids; what it did, by key.
  * `meanwhile` changes the sandbox after the List read its rows, as another
  * person's edit would; `afterFirstWrite` does so once the first Task's write
- * has finished.
+ * has finished; `beforeRead` sets up the sandbox before the List reads it.
  */
 async function bulk(
     action: ListBulkAction,
     ids: string[],
     meanwhile?: (sandbox: GuestSandbox) => void,
-    afterFirstWrite?: (sandbox: GuestSandbox) => void
+    afterFirstWrite?: (sandbox: GuestSandbox) => void,
+    beforeRead?: (sandbox: GuestSandbox) => void
 ) {
     const guestMode = await import("@/features/guest-mode");
     guestMode.startGuestSession();
     guestMode.updateGuestSandbox(writeFixture);
+    if (beforeRead) guestMode.updateGuestSandbox(beforeRead);
     const { resolveListProvider } =
         await import("@/features/list/api/resolve-list-provider");
     const { DEFAULT_LIST_QUERY } = await import("@/features/list");
-    const { applyListBulkAction } =
+    const { applyListBulkAction, undoListBulkAction } =
         await import("@/widgets/list-page/model/use-list-bulk-actions");
     const page = await resolveListProvider(true).fetchListPage({
         limit: 50,
         offset: 0,
         projectId: PROJECT,
-        query: DEFAULT_LIST_QUERY,
+        // Done Tasks too: a move out of Done starts from one.
+        query: { ...DEFAULT_LIST_QUERY, conditions: [] },
         today: "2026-12-17",
     });
     if (meanwhile) guestMode.updateGuestSandbox(meanwhile);
@@ -67,14 +73,18 @@ async function bulk(
         projectId: PROJECT,
         tasks: page.tasks.filter((row) => ids.includes(row.id)),
     });
-    const tasks = guestMode.getGuestSandbox()?.tasks ?? [];
     return {
-        changed: result.changed.map((row) => row.key).toSorted(),
-        skipped: result.skipped
-            .map((item) => `${item.task.key} ${item.reason}`)
-            .toSorted(),
-        task: (id: string) => tasks.find((item) => item.id === id),
-        unchanged: result.unchanged.map((row) => row.key).toSorted(),
+        ...outcome(result, guestMode.getGuestSandbox()?.tasks ?? []),
+        /** Undo this run; `meanwhile` changes the sandbox first. */
+        undo: async (meanwhile?: (sandbox: GuestSandbox) => void) => {
+            if (meanwhile) guestMode.updateGuestSandbox(meanwhile);
+            const undone = await undoListBulkAction({
+                guest: true,
+                projectId: PROJECT,
+                reverts: result.undo,
+            });
+            return outcome(undone, guestMode.getGuestSandbox()?.tasks ?? []);
+        },
     };
 }
 
@@ -83,6 +93,18 @@ function edit(id: string, fields: Partial<GuestTask>) {
     return (sandbox: GuestSandbox) => {
         const row = sandbox.tasks.find((item) => item.id === id);
         if (row) Object.assign(row, fields);
+    };
+}
+
+/** What a run did, by key, and the sandbox's Tasks after it. */
+function outcome(result: ListBulkResult, tasks: GuestTask[]) {
+    return {
+        changed: result.changed.map((row) => row.key).toSorted(),
+        skipped: result.skipped
+            .map((item) => `${item.task.key} ${item.reason}`)
+            .toSorted(),
+        task: (id: string) => tasks.find((item) => item.id === id),
+        unchanged: result.unchanged.map((row) => row.key).toSorted(),
     };
 }
 
@@ -304,5 +326,99 @@ describe("List bulk action in Guest Mode", () => {
         ]);
         expect(result.changed).toEqual(["TASK-1", "TASK-2"]);
         expect(result.skipped).toEqual(["TASK-3 subtasksActive"]);
+    });
+});
+
+describe("Undo of a List bulk edit in Guest Mode", () => {
+    it("puts back each Task's own previous Priority", async () => {
+        const run = await bulk(
+            { kind: "priority", priority: "urgent" },
+            ["blocker", "blocked"],
+            undefined,
+            undefined,
+            edit("blocked", { priority: "low" })
+        );
+        const undone = await run.undo();
+        expect(undone.changed).toEqual(["TASK-5", "TASK-6"]);
+        expect(undone.task("blocker")?.priority).toBe("medium");
+        expect(undone.task("blocked")?.priority).toBe("low");
+    });
+
+    it("skips a Task whose Priority someone changed after the run and puts back the rest", async () => {
+        const run = await bulk({ kind: "priority", priority: "urgent" }, [
+            "blocker",
+            "blocked",
+        ]);
+        const undone = await run.undo(edit("blocked", { priority: "high" }));
+        expect(undone.changed).toEqual(["TASK-5"]);
+        expect(undone.skipped).toEqual(["TASK-6 changedSince"]);
+        expect(undone.task("blocked")?.priority).toBe("high");
+    });
+
+    it("takes a Label off only the Tasks the run added it to", async () => {
+        const run = await bulk(
+            { kind: "addLabel", labelId: LABEL },
+            ["blocker", "labelled"],
+            edit("labelled", { labelIds: ["l-own", LABEL] })
+        );
+        const undone = await run.undo();
+        expect(undone.changed).toEqual(["TASK-5"]);
+        expect(undone.task("blocker")?.labelIds ?? []).toEqual([]);
+        expect(undone.task("labelled")?.labelIds).toEqual(["l-own", LABEL]);
+    });
+
+    it("skips a Task whose added Label someone took off after the run", async () => {
+        const run = await bulk({ kind: "addLabel", labelId: LABEL }, [
+            "blocker",
+        ]);
+        const undone = await run.undo(edit("blocker", { labelIds: [] }));
+        expect(undone.skipped).toEqual(["TASK-5 changedSince"]);
+    });
+
+    it("returns a Task moved to the Backlog to its place in its previous Sprint", async () => {
+        const run = await bulk({ kind: "sprint", sprintId: null }, [
+            "in-sprint",
+        ]);
+        expect(run.task("in-sprint")?.sprintId).toBeUndefined();
+        const undone = await run.undo();
+        expect(undone.task("in-sprint")?.sprintId).toBe(SPRINT);
+        expect(undone.task("in-sprint")?.sprintPosition).toBe(4);
+    });
+
+    it("returns a Task put in a Sprint to the Backlog", async () => {
+        const run = await bulk({ kind: "sprint", sprintId: SPRINT }, [
+            "blocker",
+        ]);
+        const undone = await run.undo();
+        expect(undone.changed).toEqual(["TASK-5"]);
+        expect(undone.task("blocker")?.sprintId).toBeUndefined();
+    });
+
+    it("moves a Parent Task and its Subtask back into Done", async () => {
+        const run = await bulk(
+            { columnName: "To Do", kind: "column" },
+            ["parent", "subtask"],
+            undefined,
+            undefined,
+            (sandbox) => {
+                edit("parent", { status: "done" })(sandbox);
+                edit("subtask", { status: "done" })(sandbox);
+            }
+        );
+        expect(run.changed).toEqual(["TASK-1", "TASK-2"]);
+        const undone = await run.undo();
+        expect(undone.skipped).toEqual([]);
+        expect(undone.task("parent")?.status).toBe("done");
+        expect(undone.task("subtask")?.status).toBe("done");
+    });
+
+    it("skips a Task archived after the run", async () => {
+        const run = await bulk({ kind: "priority", priority: "urgent" }, [
+            "blocker",
+        ]);
+        const undone = await run.undo(
+            edit("blocker", { archivedAt: "2026-12-17T09:00:00.000Z" })
+        );
+        expect(undone.skipped).toEqual(["TASK-5 archived"]);
     });
 });

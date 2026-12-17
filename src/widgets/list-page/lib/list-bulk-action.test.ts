@@ -5,6 +5,7 @@ import type { ListTask } from "@/features/list";
 import {
     type ListBulkAction,
     type ListBulkChange,
+    ListBulkChangedSinceError,
     listBulkColumnChoices,
     type ListBulkContext,
     type ListBulkResult,
@@ -335,6 +336,16 @@ describe("runListBulkAction", () => {
             }
         );
         expect(outcomes(result).skipped).toEqual([`a ${reason}`]);
+    });
+
+    it("lists a Task whose undo write finds it changed since as changedSince", async () => {
+        const result = await runListBulkAction(
+            [changeStep({ id: "a" })],
+            async () => {
+                throw new ListBulkChangedSinceError();
+            }
+        );
+        expect(outcomes(result).skipped).toEqual(["a changedSince"]);
     });
 
     it("tries a Task refused by a Done gate again once another Task went through", async () => {

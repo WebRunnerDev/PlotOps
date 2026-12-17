@@ -14,6 +14,7 @@ export {
 } from "./lib/board-subtask-visibility";
 export type { SubtaskProgress } from "./lib/board-subtask-visibility";
 export {
+    BULK_CONFIRM_THRESHOLD,
     isBoardMultiSelectModifier,
     shouldPreventBoardTaskTextSelection,
 } from "./lib/board-task-selection";

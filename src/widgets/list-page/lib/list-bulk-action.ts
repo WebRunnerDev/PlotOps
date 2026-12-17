@@ -66,6 +66,7 @@ type ListBulkFieldChange =
 /** Why a selected Task was left as it was. */
 type ListBulkSkipReason =
     | "archived"
+    | "changedSince"
     | "epicNoEstimate"
     | "epicNoSprint"
     | "failed"
@@ -75,6 +76,17 @@ type ListBulkSkipReason =
     | "sprintOtherBoard"
     | "subtasksActive"
     | "subtasksNotDone";
+
+/**
+ * Thrown by an undo's write that finds the Task holds another value than the
+ * one the bulk action set: someone changed it since, so undo leaves it.
+ */
+export class ListBulkChangedSinceError extends Error {
+    constructor() {
+        super("The Task was changed after the bulk action");
+        this.name = "ListBulkChangedSinceError";
+    }
+}
 
 /**
  * The columns a bulk move offers: those of the selected Tasks' Boards, a
@@ -292,6 +304,7 @@ function skipOf(task: ListTask, reason: ListBulkSkipReason): ListBulkStep {
 
 /** Why the server refused one Task's write. */
 function skipReasonFromError(error: unknown): ListBulkSkipReason {
+    if (error instanceof ListBulkChangedSinceError) return "changedSince";
     const doneReason = taskDoneRefusalFromError(error);
     if (doneReason === "open_blocker") return "openBlocker";
     if (doneReason === "incomplete_subtasks") return "subtasksNotDone";

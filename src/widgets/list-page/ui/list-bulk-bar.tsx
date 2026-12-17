@@ -26,6 +26,11 @@ import {
     type ListBulkAction,
     listBulkColumnChoices,
 } from "@/widgets/list-page/lib/list-bulk-action";
+import {
+    listBulkAsksFirst,
+    listBulkConfirmCopy,
+    type ListBulkPending,
+} from "@/widgets/list-page/lib/list-bulk-confirm";
 
 /** One value in a bulk submenu and the action it runs. */
 type BulkItem = { action: ListBulkAction; key: string; label: string };
@@ -37,7 +42,10 @@ type ListBulkBarProperties = {
     onRun: (action: ListBulkAction) => Promise<void>;
     options: ListOptions;
     permissions: ListBulkPermissions;
-    /** Set while an action runs: the bar shows how far it got. */
+    /**
+     * Set while an action or its undo runs: every button waits, and the bar
+     * shows how far an action got (an undo shows it in its own message).
+     */
     progress?: ListBulkProgress;
     selected: readonly ListTask[];
 };
@@ -57,7 +65,8 @@ type ListBulkPermissions = {
 /**
  * What to do with the selected List rows: change one field on all of them
  * (each submenu lists that field's values), archive them, or let them go.
- * Only the actions the viewer's Role allows are offered.
+ * Only the actions the viewer's Role allows are offered. A large field edit
+ * and every archive ask first (`listBulkAsksFirst`).
  */
 export function ListBulkBar({
     atLimit,
@@ -69,12 +78,23 @@ export function ListBulkBar({
     selected,
 }: ListBulkBarProperties) {
     const { t } = useTranslation("board");
-    const [confirmArchive, setConfirmArchive] = useState(false);
-    const run = (action: ListBulkAction) => {
-        void onRun(action);
-    };
+    // The last action asked about stays after the dialog closes, so its
+    // text does not vanish while the dialog animates out.
+    const [pending, setPending] = useState<ListBulkPending>();
+    const [asking, setAsking] = useState(false);
     const count = selected.length;
     const running = progress !== undefined;
+    const ask = (next: ListBulkPending) => {
+        setPending(next);
+        setAsking(true);
+    };
+    const request = (item: BulkItem, field: string) => {
+        if (listBulkAsksFirst(item.action, count)) {
+            ask({ action: item.action, field, value: item.label });
+        } else {
+            void onRun(item.action);
+        }
+    };
     const loading = options.load === "loading";
 
     const selectedBoardIds = new Set(selected.map((task) => task.boardId));
@@ -119,7 +139,7 @@ export function ListBulkBar({
                 aria-live="polite"
                 className="mr-auto min-w-0 truncate text-ui text-muted-foreground tabular-nums"
             >
-                {progress ? (
+                {progress && !progress.undoing ? (
                     <span className="inline-flex items-center gap-1.5">
                         <Spinner />
                         {t("list.bulk.running", {
@@ -157,7 +177,7 @@ export function ListBulkBar({
                                         kind: "assignee",
                                     }))}
                                     label={t("list.bulk.assignee")}
-                                    onRun={run}
+                                    onRun={request}
                                 />
                                 <BulkSubmenu
                                     empty=""
@@ -167,7 +187,7 @@ export function ListBulkBar({
                                         label: t(`priority.${priority}`),
                                     }))}
                                     label={t("list.bulk.priority")}
-                                    onRun={run}
+                                    onRun={request}
                                 />
                                 <BulkSubmenu
                                     empty={emptyText(t("list.bulk.noLabels"))}
@@ -176,7 +196,7 @@ export function ListBulkBar({
                                         labelId,
                                     }))}
                                     label={t("list.bulk.addLabel")}
-                                    onRun={run}
+                                    onRun={request}
                                 />
                                 <BulkSubmenu
                                     empty={t("list.bulk.noSelectedLabels")}
@@ -189,13 +209,13 @@ export function ListBulkBar({
                                         label: option.label,
                                     }))}
                                     label={t("list.bulk.removeLabel")}
-                                    onRun={run}
+                                    onRun={request}
                                 />
                                 <BulkSubmenu
                                     empty={emptyText(t("list.bulk.noValues"))}
                                     items={columnItems}
                                     label={t("list.bulk.column")}
-                                    onRun={run}
+                                    onRun={request}
                                 />
                             </>
                         ) : undefined}
@@ -218,7 +238,7 @@ export function ListBulkBar({
                                         : sprint.name,
                                 }))}
                                 label={t("list.bulk.sprint")}
-                                onRun={run}
+                                onRun={request}
                             />
                         ) : undefined}
                         {permissions.canEstimate ? (
@@ -243,7 +263,7 @@ export function ListBulkBar({
                                     },
                                 ]}
                                 label={t("list.bulk.estimate")}
-                                onRun={run}
+                                onRun={request}
                             />
                         ) : undefined}
                     </DropdownMenuContent>
@@ -252,7 +272,13 @@ export function ListBulkBar({
             {permissions.canArchive ? (
                 <Button
                     disabled={running}
-                    onClick={() => setConfirmArchive(true)}
+                    onClick={() =>
+                        ask({
+                            action: { kind: "archive" },
+                            field: "",
+                            value: "",
+                        })
+                    }
                     size="sm"
                     type="button"
                     variant="outline"
@@ -275,27 +301,27 @@ export function ListBulkBar({
                 <X data-icon="inline-start" />
                 <span className="max-sm:sr-only">{t("selection.clear")}</span>
             </Button>
-            <ConfirmDialog
-                cancelLabel={t("list.bulk.cancel")}
-                confirmLabel={t("list.bulk.archive")}
-                description={t("list.bulk.archiveDescription")}
-                onCancel={() => setConfirmArchive(false)}
-                onConfirm={() => {
-                    // Open, pending, until every Task has been tried.
-                    void onRun({ kind: "archive" }).finally(() => {
-                        setConfirmArchive(false);
-                    });
-                }}
-                open={confirmArchive}
-                pending={running}
-                title={t("list.bulk.archiveTitle", { count })}
-            />
+            {pending ? (
+                <ConfirmDialog
+                    cancelLabel={t("list.bulk.cancel")}
+                    {...listBulkConfirmCopy(pending, count, t)}
+                    onCancel={() => setAsking(false)}
+                    onConfirm={() => {
+                        // Open, pending, until every Task has been tried.
+                        void onRun(pending.action).finally(() => {
+                            setAsking(false);
+                        });
+                    }}
+                    open={asking}
+                    pending={running}
+                />
+            ) : undefined}
         </div>
     );
 }
 
 /**
- * One field's values as a submenu; picking one runs the action at once.
+ * One field's values as a submenu; picking one runs the action, or asks first.
  * `first` stays on top even when the rest is empty (Backlog over Sprints).
  * Long lists scroll instead of running off the screen.
  */
@@ -311,7 +337,8 @@ function BulkSubmenu({
     first?: BulkItem;
     items: BulkItem[];
     label: string;
-    onRun: (action: ListBulkAction) => void;
+    /** Hears the item picked and the submenu's label, its field. */
+    onRun: (item: BulkItem, field: string) => void;
 }) {
     return (
         <DropdownMenuSub>
@@ -320,7 +347,7 @@ function BulkSubmenu({
                 {[...(first ? [first] : []), ...items].map((item) => (
                     <DropdownMenuItem
                         key={item.key}
-                        onClick={() => onRun(item.action)}
+                        onClick={() => onRun(item, label)}
                     >
                         <span className="max-w-64 truncate" title={item.label}>
                             {item.label}

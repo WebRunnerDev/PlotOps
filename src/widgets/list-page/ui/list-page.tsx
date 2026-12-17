@@ -5,6 +5,8 @@ import { useTranslation } from "react-i18next";
 import Skeleton from "react-loading-skeleton";
 import { toast } from "sonner";
 
+import type { ListBulkRevert } from "@/widgets/list-page/lib/list-bulk-undo";
+
 import { useTaskPeekStore, useTasksUiStore } from "@/entities/task";
 import { useAuth } from "@/features/auth";
 import { GUEST_SEED_ACTOR_ID, isGuest } from "@/features/guest-mode";
@@ -83,6 +85,10 @@ type ListPageProperties = {
 
 const NO_TASKS: ListTask[] = [];
 const NOTHING_SELECTED: ReadonlySet<string> = new Set();
+/** A bulk action's result: a newer one replaces it. */
+const BULK_TOAST_ID = "list-bulk";
+/** An undo's progress, then its result. */
+const UNDO_TOAST_ID = "list-bulk-undo";
 /** Until the List knows what is gone, no condition reads as removed. */
 const NOTHING_REMOVED: ReadonlyArray<RemovedReference | undefined> = [];
 const SKELETON_ROWS = 8;
@@ -169,16 +175,24 @@ export function ListPage({ projectId, search }: ListPageProperties) {
         [results.data]
     );
     const bulk = useListBulkActions(projectId);
+    // Set while an action or an undo runs; an undo is started from a toast
+    // made by an earlier render, whose `bulk.progress` is out of date.
+    const bulkBusy = useRef(false);
     const [selectedIds, setSelectedIds] =
         useState<ReadonlySet<string>>(NOTHING_SELECTED);
     // A bulk result belongs to the results it ran on: another query hides it.
     const [bulkRun, setBulkRun] = useState<{
         result: ListBulkResult;
         resultsKey: string;
+        /** How to put back what the action changed; empty after an undo. */
+        undo: readonly ListBulkRevert[];
+        /** The result of an undo, not of the action. */
+        undone: boolean;
     }>();
     const resultsKey = JSON.stringify(listResultsKey(query));
-    const bulkResult =
-        bulkRun?.resultsKey === resultsKey ? bulkRun.result : undefined;
+    const shownRun = bulkRun?.resultsKey === resultsKey ? bulkRun : undefined;
+    const bulkResult = shownRun?.result;
+    const shownUndo = shownRun?.undo ?? [];
 
     // A selected row the results no longer hold (another query, or the
     // action moved it out of this one) leaves the selection.
@@ -419,20 +433,63 @@ export function ListPage({ projectId, search }: ListPageProperties) {
         ? skippedToSelect(bulkResult, tasks, selectedIds)
         : undefined;
 
-    const runBulk = async (action: ListBulkAction) => {
-        if (bulk.progress) return;
+    // Undo returns each Task this edit changed to its own previous value,
+    // through the same per-Task writes; it cannot itself be undone.
+    const undoBulk = async (reverts: readonly ListBulkRevert[]) => {
+        if (bulkBusy.current) return;
+        bulkBusy.current = true;
         setBulkRun(undefined);
+        const undoing = (done: number) =>
+            toast.loading(
+                t("list.bulk.undoing", { done, total: reverts.length }),
+                { id: UNDO_TOAST_ID }
+            );
+        toast.dismiss(BULK_TOAST_ID);
+        undoing(0);
         try {
-            const result = await bulk.run(action, selectedTasks, {
+            const result = await bulk.undo(reverts, (done) => undoing(done));
+            if (result.skipped.length > 0) {
+                toast.dismiss(UNDO_TOAST_ID);
+                setBulkRun({ result, resultsKey, undo: [], undone: true });
+            } else {
+                toast.success(
+                    t("list.bulk.undone", { count: result.changed.length }),
+                    { id: UNDO_TOAST_ID }
+                );
+            }
+        } catch {
+            // Nothing was written: the Tasks were not read.
+            toast.error(t("list.bulk.undoFailed"), {
+                action: {
+                    label: t("list.bulk.undo"),
+                    onClick: () => void undoBulk(reverts),
+                },
+                id: UNDO_TOAST_ID,
+            });
+        } finally {
+            bulkBusy.current = false;
+        }
+    };
+
+    const runBulk = async (action: ListBulkAction) => {
+        if (bulkBusy.current) return;
+        bulkBusy.current = true;
+        setBulkRun(undefined);
+        toast.dismiss(BULK_TOAST_ID);
+        toast.dismiss(UNDO_TOAST_ID);
+        try {
+            const { undo, ...result } = await bulk.run(action, selectedTasks, {
                 columnsByBoardId: options.columnsByBoardId,
                 sprintBoardIds: new Map(
                     options.sprints.map((sprint) => [sprint.id, sprint.boardId])
                 ),
             });
             if (result.skipped.length > 0) {
-                setBulkRun({ result, resultsKey });
+                setBulkRun({ result, resultsKey, undo, undone: false });
             } else if (result.changed.length === 0) {
-                toast.info(t("list.bulk.nothingToChange"));
+                toast.info(t("list.bulk.nothingToChange"), {
+                    id: BULK_TOAST_ID,
+                });
             } else {
                 toast.success(
                     result.unchanged.length > 0
@@ -442,11 +499,23 @@ export function ListPage({ projectId, search }: ListPageProperties) {
                           })
                         : t("list.bulk.changed", {
                               count: result.changed.length,
-                          })
+                          }),
+                    {
+                        action:
+                            undo.length > 0
+                                ? {
+                                      label: t("list.bulk.undo"),
+                                      onClick: () => void undoBulk(undo),
+                                  }
+                                : undefined,
+                        id: BULK_TOAST_ID,
+                    }
                 );
             }
         } catch {
-            toast.error(t("list.bulk.failed"));
+            toast.error(t("list.bulk.failed"), { id: BULK_TOAST_ID });
+        } finally {
+            bulkBusy.current = false;
         }
     };
 
@@ -765,7 +834,13 @@ export function ListPage({ projectId, search }: ListPageProperties) {
                                           }
                                         : undefined
                                 }
+                                onUndo={
+                                    shownUndo.length > 0
+                                        ? () => void undoBulk(shownUndo)
+                                        : undefined
+                                }
                                 result={bulkResult}
+                                undone={shownRun?.undone}
                             />
                         ) : undefined}
                         {selectedTasks.length > 0 ? (

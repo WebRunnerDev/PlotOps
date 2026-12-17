@@ -15,14 +15,30 @@ import { resolveTasksProvider } from "@/features/tasks";
 import {
     type ListBulkAction,
     type ListBulkChange,
+    ListBulkChangedSinceError,
     type ListBulkContext,
     type ListBulkResult,
     planListBulkAction,
     runListBulkAction,
 } from "@/widgets/list-page/lib/list-bulk-action";
+import {
+    listBulkRevert,
+    type ListBulkRevert,
+    planListBulkUndo,
+} from "@/widgets/list-page/lib/list-bulk-undo";
 
-/** How far a running bulk action has got. */
-export type ListBulkProgress = { finished: number; total: number };
+/** How far a running bulk action, or its undo, has got. */
+export type ListBulkProgress = {
+    finished: number;
+    total: number;
+    undoing: boolean;
+};
+
+/** What a bulk action did, and how to undo the Tasks it changed. */
+export type ListBulkRun = ListBulkResult & {
+    /** Last changed first; empty after an archive. */
+    undo: ListBulkRevert[];
+};
 
 /**
  * Run a bulk action over the selected List rows: each Task gets the request
@@ -31,7 +47,8 @@ export type ListBulkProgress = { finished: number; total: number };
  * its end, as the Backlog's move does, planned from where the Tasks are now,
  * not where the List read them. A Label write sends the Task's whole list:
  * it is read just before that Task's own write, so a Label added meanwhile
- * stays. A write that finds the value already set counts as unchanged.
+ * stays. A write that finds the value already set counts as unchanged. Each
+ * Task written keeps its values from right before its write, for the undo.
  */
 export async function applyListBulkAction({
     action,
@@ -47,12 +64,10 @@ export async function applyListBulkAction({
     onProgress?: (finished: number, total: number) => void;
     projectId: string;
     tasks: readonly ListTask[];
-}): Promise<ListBulkResult> {
-    const tasksProvider = resolveTasksProvider(guest);
-    const sprintsProvider = resolveSprintsProvider(guest);
+}): Promise<ListBulkRun> {
     const projectTasks =
         action.kind === "sprint"
-            ? await tasksProvider.fetchProjectTasks(projectId)
+            ? await resolveTasksProvider(guest).fetchProjectTasks(projectId)
             : [];
     const freshById = new Map(projectTasks.map((task) => [task.id, task]));
     const rows = tasks.map((row) => {
@@ -75,21 +90,201 @@ export async function applyListBulkAction({
         }
     }
 
+    const write = taskWriter(guest);
+    const reverts = new Map<string, ListBulkRevert>();
+    const result = await runListBulkAction(
+        steps,
+        async (task, change) => {
+            const done = await write(task, change, {
+                labels: "skipWhenSet",
+                sprintPosition: sprintPositions.get(task.id),
+            });
+            const revert = done
+                ? listBulkRevert(task, change, {
+                      ...task,
+                      sprintPosition: freshById.get(task.id)?.sprintPosition,
+                  })
+                : undefined;
+            if (revert) reverts.set(task.id, revert);
+            return done;
+        },
+        onProgress
+    );
+    return {
+        ...result,
+        undo: result.changed
+            .toReversed()
+            .flatMap((task) => reverts.get(task.id) ?? []),
+    };
+}
+
+/**
+ * Undo a bulk edit: put back each Task it changed, in the order given,
+ * through the same write as the edit, read from the Tasks as they are now. A
+ * Task changed by someone since (its Labels read just before its write) or
+ * archived since is listed and left as it is.
+ */
+export async function undoListBulkAction({
+    guest,
+    onProgress,
+    projectId,
+    reverts,
+}: {
+    guest: boolean;
+    onProgress?: (finished: number, total: number) => void;
+    projectId: string;
+    reverts: readonly ListBulkRevert[];
+}): Promise<ListBulkResult> {
+    const now = await resolveTasksProvider(guest).fetchProjectTasks(projectId);
+    const steps = planListBulkUndo(
+        reverts,
+        new Map(now.map((task) => [task.id, task]))
+    );
+    const positions = new Map(
+        reverts.map((revert) => [revert.task.id, revert.sprintPosition])
+    );
+    const write = taskWriter(guest);
+    return runListBulkAction(
+        steps,
+        (task, change) =>
+            write(task, change, {
+                labels: "changedSinceWhenSet",
+                sprintPosition: positions.get(task.id),
+            }),
+        onProgress
+    );
+}
+
+/**
+ * The List's bulk actions: `run` applies one to the selected rows, `undo`
+ * puts back what a field edit changed; each refreshes what it may have
+ * changed (the List, Boards, Activity, Sprints, Watchers). `progress` is set
+ * while either runs, and `onProgress` hears it too.
+ */
+export function useListBulkActions(projectId: string) {
+    const queryClient = useQueryClient();
+    const [progress, setProgress] = useState<ListBulkProgress>();
+
+    const track = useCallback(
+        async <T>(
+            /** What the run writes: it picks the queries to refresh. */
+            kind: ListBulkAction["kind"] | ListBulkChange["kind"] | undefined,
+            undoing: boolean,
+            total: number,
+            work: (
+                onProgress: (finished: number, total: number) => void
+            ) => Promise<T>,
+            onProgress?: (finished: number, total: number) => void
+        ) => {
+            setProgress({ finished: 0, total, undoing });
+            try {
+                return await work((finished, all) => {
+                    setProgress({ finished, total: all, undoing });
+                    onProgress?.(finished, all);
+                });
+            } finally {
+                setProgress(undefined);
+                void queryClient.invalidateQueries({ queryKey: taskKeys.all });
+                if (kind === "sprint" || kind === "archive") {
+                    void queryClient.invalidateQueries({
+                        queryKey: sprintKeys.all,
+                    });
+                }
+                if (kind === "assignee") {
+                    // A new Assignee is enrolled as a Watcher.
+                    void queryClient.invalidateQueries({
+                        queryKey: notificationsKeys.all,
+                    });
+                }
+            }
+        },
+        [queryClient]
+    );
+
+    const run = useCallback(
+        (
+            action: ListBulkAction,
+            tasks: readonly ListTask[],
+            context: ListBulkContext
+        ) =>
+            track(action.kind, false, tasks.length, (onProgress) =>
+                applyListBulkAction({
+                    action,
+                    context,
+                    guest: isGuest(),
+                    onProgress,
+                    projectId,
+                    tasks,
+                })
+            ),
+        [projectId, track]
+    );
+
+    const undo = useCallback(
+        (
+            reverts: readonly ListBulkRevert[],
+            onProgress?: (finished: number, total: number) => void
+        ) =>
+            track(
+                reverts[0]?.set.kind,
+                true,
+                reverts.length,
+                (report) =>
+                    undoListBulkAction({
+                        guest: isGuest(),
+                        onProgress: report,
+                        projectId,
+                        reverts,
+                    }),
+                onProgress
+            ),
+        [projectId, track]
+    );
+
+    return { progress, run, undo };
+}
+
+/**
+ * One Task's write, as the Task panel sends it; `false` when a Label write
+ * found the Label as wanted and sent nothing. An undo instead throws
+ * {@link ListBulkChangedSinceError} then: someone changed the Labels since.
+ */
+function taskWriter(guest: boolean) {
+    const tasksProvider = resolveTasksProvider(guest);
+    const sprintsProvider = resolveSprintsProvider(guest);
+
     const writeLabels = async (
         taskId: string,
+        labels: "changedSinceWhenSet" | "skipWhenSet",
         next: (labelIds: string[]) => string[]
     ) => {
         const labelIds = await tasksProvider.fetchTaskLabelIds(taskId);
         const nextIds = next(labelIds);
-        if (nextIds.length === labelIds.length) return false;
+        if (nextIds.length === labelIds.length) {
+            if (labels === "changedSinceWhenSet") {
+                throw new ListBulkChangedSinceError();
+            }
+            return false;
+        }
         await tasksProvider.updateTaskDetails(taskId, {}, nextIds);
         return true;
     };
 
-    const apply = async (task: ListTask, change: ListBulkChange) => {
+    return async (
+        task: ListTask,
+        change: ListBulkChange,
+        {
+            labels,
+            sprintPosition,
+        }: {
+            labels: "changedSinceWhenSet" | "skipWhenSet";
+            /** The Task's place in the Sprint or the Backlog it goes to. */
+            sprintPosition?: number;
+        }
+    ) => {
         switch (change.kind) {
             case "addLabel": {
-                return writeLabels(task.id, (labelIds) =>
+                return writeLabels(task.id, labels, (labelIds) =>
                     labelIds.includes(change.labelId)
                         ? labelIds
                         : [...labelIds, change.labelId]
@@ -119,7 +314,7 @@ export async function applyListBulkAction({
                 return true;
             }
             case "removeLabel": {
-                return writeLabels(task.id, (labelIds) =>
+                return writeLabels(task.id, labels, (labelIds) =>
                     labelIds.filter((id) => id !== change.labelId)
                 );
             }
@@ -127,7 +322,7 @@ export async function applyListBulkAction({
                 await sprintsProvider.assignTasksToSprint([
                     {
                         sprintId: change.sprintId,
-                        sprintPosition: sprintPositions.get(task.id) ?? null,
+                        sprintPosition: sprintPosition ?? null,
                         taskId: task.id,
                     },
                 ]);
@@ -141,55 +336,4 @@ export async function applyListBulkAction({
             }
         }
     };
-
-    return runListBulkAction(steps, apply, onProgress);
-}
-
-/**
- * The List's bulk actions: `run` applies one to the selected rows and
- * refreshes what it may have changed (the List, Boards, Activity, Sprints,
- * Watchers); `progress` is set while one runs.
- */
-export function useListBulkActions(projectId: string) {
-    const queryClient = useQueryClient();
-    const [progress, setProgress] = useState<ListBulkProgress>();
-
-    const run = useCallback(
-        async (
-            action: ListBulkAction,
-            tasks: readonly ListTask[],
-            context: ListBulkContext
-        ) => {
-            setProgress({ finished: 0, total: tasks.length });
-            try {
-                return await applyListBulkAction({
-                    action,
-                    context,
-                    guest: isGuest(),
-                    onProgress: (finished, total) => {
-                        setProgress({ finished, total });
-                    },
-                    projectId,
-                    tasks,
-                });
-            } finally {
-                setProgress(undefined);
-                void queryClient.invalidateQueries({ queryKey: taskKeys.all });
-                if (action.kind === "sprint" || action.kind === "archive") {
-                    void queryClient.invalidateQueries({
-                        queryKey: sprintKeys.all,
-                    });
-                }
-                if (action.kind === "assignee") {
-                    // A new Assignee is enrolled as a Watcher.
-                    void queryClient.invalidateQueries({
-                        queryKey: notificationsKeys.all,
-                    });
-                }
-            }
-        },
-        [projectId, queryClient]
-    );
-
-    return { progress, run };
 }

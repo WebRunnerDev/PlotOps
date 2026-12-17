@@ -8,32 +8,44 @@ import { Alert, AlertDescription, AlertTitle } from "@/shared/shadcn/ui/alert";
 import { Button } from "@/shared/shadcn/ui/button";
 
 /**
- * The Tasks a bulk action skipped, each with why, until the viewer hides the
- * list: a key opens that Task, «Select skipped» selects the ones shown to try
- * again; without `onSelectSkipped` (none shown, or they are the selection)
- * that button is gone.
+ * The Tasks a bulk action, or its undo, skipped, each with why, until the
+ * viewer hides the list: a key opens that Task, «Select skipped» selects the
+ * ones shown to try again; without `onSelectSkipped` (none shown, or they are
+ * the selection) that button is gone. `onUndo` puts back the Tasks the action
+ * changed; an undo's own result has none.
  */
 export function ListBulkResultAlert({
     onHide,
     onOpenTask,
     onSelectSkipped,
+    onUndo,
     result,
+    undone = false,
 }: {
     onHide: () => void;
     onOpenTask: (task: ListTask) => void;
     onSelectSkipped?: () => void;
+    onUndo?: () => void;
     result: ListBulkResult;
+    /** The result of an undo, not of the action. */
+    undone?: boolean;
 }) {
     const { t } = useTranslation("board");
     const { changed, skipped, unchanged } = result;
     return (
         <Alert className="shadow-md">
             <AlertTitle className="pr-8">
-                {t("list.bulk.resultTitle", {
-                    done: changed.length,
-                    skipped: skipped.length,
-                    total: changed.length + skipped.length + unchanged.length,
-                })}
+                {t(
+                    undone
+                        ? "list.bulk.undoResultTitle"
+                        : "list.bulk.resultTitle",
+                    {
+                        done: changed.length,
+                        skipped: skipped.length,
+                        total:
+                            changed.length + skipped.length + unchanged.length,
+                    }
+                )}
             </AlertTitle>
             <Button
                 aria-label={t("list.bulk.resultHide")}
@@ -74,16 +86,31 @@ export function ListBulkResultAlert({
                         </li>
                     ))}
                 </ul>
-                {onSelectSkipped ? (
-                    <Button
-                        className="text-foreground"
-                        onClick={onSelectSkipped}
-                        size="sm"
-                        type="button"
-                        variant="outline"
-                    >
-                        {t("list.bulk.selectSkipped")}
-                    </Button>
+                {onSelectSkipped || onUndo ? (
+                    <div className="flex flex-wrap gap-2">
+                        {onSelectSkipped ? (
+                            <Button
+                                className="text-foreground"
+                                onClick={onSelectSkipped}
+                                size="sm"
+                                type="button"
+                                variant="outline"
+                            >
+                                {t("list.bulk.selectSkipped")}
+                            </Button>
+                        ) : undefined}
+                        {onUndo ? (
+                            <Button
+                                className="text-foreground"
+                                onClick={onUndo}
+                                size="sm"
+                                type="button"
+                                variant="outline"
+                            >
+                                {t("list.bulk.undo")}
+                            </Button>
+                        ) : undefined}
+                    </div>
                 ) : undefined}
             </AlertDescription>
         </Alert>

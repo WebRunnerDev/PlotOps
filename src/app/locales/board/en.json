@@ -1847,6 +1847,14 @@
             "archiveTitle_one": "Archive {{count}} Task?",
             "archiveTitle_other": "Archive {{count}} Tasks?",
             "archiveDescription": "They leave their Boards, their Sprints and this List; a Parent Task goes only after its Subtasks. Each comes back from its Board's Archive, into the Backlog.",
+            "confirmSetTitle_one": "Set {{field}} to “{{value}}” on {{count}} Task?",
+            "confirmSetTitle_other": "Set {{field}} to “{{value}}” on {{count}} Tasks?",
+            "confirmAddLabelTitle_one": "Add Label “{{value}}” to {{count}} Task?",
+            "confirmAddLabelTitle_other": "Add Label “{{value}}” to {{count}} Tasks?",
+            "confirmRemoveLabelTitle_one": "Remove Label “{{value}}” from {{count}} Task?",
+            "confirmRemoveLabelTitle_other": "Remove Label “{{value}}” from {{count}} Tasks?",
+            "confirmDescription": "Each Task gets its own Activity entry and Notifications. Once done, Undo puts each Task back as it was.",
+            "confirmDescriptionAssignee": "Each Task gets its own Activity entry and Notifications, and the new Assignee becomes its Watcher. Once done, Undo puts back each Task's Assignee; the Watcher stays.",
             "cancel": "Cancel",
             "changed": "Changed: {{count}}",
             "changedSomeUnchanged": "Changed: {{count}}. Already set: {{unchanged}}",
@@ -1857,6 +1865,7 @@
             "openSkipped": "Open {{key}}: {{title}}",
             "reasons": {
                 "archived": "the Task is archived",
+                "changedSince": "changed by someone after your edit: left as it is",
                 "epicNoEstimate": "an Epic has no Estimate",
                 "epicNoSprint": "an Epic does not join a Sprint",
                 "failed": "could not save, try again",
@@ -1867,7 +1876,12 @@
                 "subtasksActive": "it has active Subtasks: archive them first",
                 "subtasksNotDone": "its Subtasks are not Done: move them first"
             },
-            "failed": "Could not change the selected Tasks. Try again."
+            "failed": "Could not change the selected Tasks. Try again.",
+            "undo": "Undo",
+            "undoing": "Undoing… {{done}} of {{total}}",
+            "undone": "Undone: {{count}}",
+            "undoResultTitle": "Undid {{done}} of {{total}}. Skipped: {{skipped}}",
+            "undoFailed": "Could not undo the change. Try again."
         }
     }
 }
