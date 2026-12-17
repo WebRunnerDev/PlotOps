@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
 
 import type { AppLocale } from "@/shared/lib/app-locale";
 
@@ -13,6 +13,10 @@ function relative(createdAt: string, locale: AppLocale = "en") {
         now: NOW,
     });
 }
+
+afterEach(() => {
+    process.env.TZ = "UTC";
+});
 
 describe("formatNotificationRelativeTime", () => {
     it("says just now under a minute", () => {
@@ -32,6 +36,18 @@ describe("formatNotificationRelativeTime", () => {
         expect(relative("2026-10-01T12:00:00.000Z")).toBe("Oct 1");
         expect(relative("2025-10-01T12:00:00.000Z")).toBe("Oct 1, 2025");
     });
+
+    it.each([
+        ["UTC", "Oct 1"],
+        ["America/Los_Angeles", "Oct 1"],
+        ["Pacific/Kiritimati", "Oct 2"],
+    ])(
+        "past a week, shows the calendar date in the reader's zone (%s)",
+        (zone, expected) => {
+            process.env.TZ = zone;
+            expect(relative("2026-10-01T12:00:00.000Z")).toBe(expected);
+        }
+    );
 
     it("returns an empty string for an invalid date", () => {
         expect(relative("not-a-date")).toBe("");

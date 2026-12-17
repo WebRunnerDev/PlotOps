@@ -1,9 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import {
-    fetchRepoCollaborators,
-    GitHubApiError,
-} from "@/features/projects/api/github-api";
+import { isGitHubApiError } from "@/features/git-integration";
+import { fetchRepoCollaborators } from "@/features/projects/api/github-api";
 
 afterEach(() => {
     vi.unstubAllGlobals();
@@ -77,7 +75,7 @@ describe("fetchRepoCollaborators", () => {
         ).toBe(false);
     });
 
-    it("throws GitHubApiError when the request fails", async () => {
+    it("throws the shared GitHubApiError with the status when the request fails", async () => {
         vi.stubGlobal(
             "fetch",
             vi.fn(async () => ({
@@ -87,8 +85,11 @@ describe("fetchRepoCollaborators", () => {
             }))
         );
 
-        await expect(
-            fetchRepoCollaborators("acme", "widgets", "tok")
-        ).rejects.toBeInstanceOf(GitHubApiError);
+        const error: unknown = await fetchRepoCollaborators(
+            "acme",
+            "widgets",
+            "tok"
+        ).catch((error_: unknown) => error_);
+        expect(isGitHubApiError(error) && error.status).toBe(403);
     });
 });
