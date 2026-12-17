@@ -82,15 +82,23 @@ test.describe("Board with many Tasks in a column", () => {
     }) => {
         await openLargeBoard(page);
         const card = boardCard(page, FIRST_KEY);
+        const cardBox = page.locator("[data-index]").filter({ has: card });
         const target = page.locator('[data-column-id="in_review"]');
-        // Right of the checkbox, whose hit area never starts a drag.
-        await card.hover({ position: { x: 200, y: 10 } });
-        const from = await card.boundingBox();
+        await card.hover();
+        const from = await cardBox.boundingBox();
         const to = await target.boundingBox();
         if (!from || !to) throw new Error("The card or column has no box");
 
+        // By the card's bottom edge: a press on the title would also focus it,
+        // and a focused card stays mounted for that reason alone.
+        const grab = {
+            x: from.x + from.width / 2,
+            y: from.y + from.height - 4,
+        };
+        await page.mouse.move(grab.x, grab.y);
         await page.mouse.down();
-        await page.mouse.move(from.x + 220, from.y + 30, { steps: 4 });
+        await page.mouse.move(grab.x + 20, grab.y + 20, { steps: 4 });
+        await expect(card).not.toBeFocused();
         await scrollFirstColumnToEnd(page);
         await page.mouse.move(to.x + to.width / 2, to.y + to.height - 120, {
             steps: 8,
