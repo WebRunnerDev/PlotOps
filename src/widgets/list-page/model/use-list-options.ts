@@ -3,7 +3,6 @@ import { useCallback, useMemo } from "react";
 import { useTranslation } from "react-i18next";
 
 import type { ListField, ListLiveReferences } from "@/features/list";
-import type { ListBulkColumns } from "@/widgets/list-page/lib/list-bulk-action";
 
 import { columnDisplayName } from "@/entities/board-column";
 import { useColumnsByBoardId, useProjectBoards } from "@/features/boards";
@@ -47,8 +46,14 @@ export type ListOptions = {
     boardColumns: ReadonlyArray<{ isDone: boolean; name: string }>;
     /** Board names by Board id. */
     boardNames: ReadonlyMap<string, string>;
-    /** Each Board's columns by Board id, for a bulk move to a column. */
-    columnsByBoardId: ListBulkColumns;
+    /**
+     * Each Board's columns by Board id, for a bulk move to a column and a
+     * row's column cell.
+     */
+    columnsByBoardId: ReadonlyMap<
+        string,
+        ReadonlyArray<{ id: string; isDone: boolean; name: string }>
+    >;
     customFields: ProjectCustomField[];
     /**
      * What still exists, for conditions that name a deleted or archived thing
