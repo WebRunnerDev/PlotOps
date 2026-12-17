@@ -1,5 +1,62 @@
 [
     {
+        "id": "v1-9-0",
+        "version": "1.9.0",
+        "date": "2026-12-17",
+        "changes": [
+            {
+                "kind": "fixed",
+                "en": "A Board with hundreds of Tasks opens, filters and drags cards without freezing.",
+                "ru": "Доска с сотнями задач открывается, фильтруется и даёт перетаскивать карточки без зависаний."
+            },
+            {
+                "kind": "new",
+                "en": "On the List, tick up to 50 Tasks and change them all at once from Change (Assignee, Priority, Add Label, Remove Label, Column, Sprint, Estimate) or Archive them; Tasks that cannot change are listed, each with the reason; a change of 10 Tasks or more asks first, and Undo in its result puts each Task back to its own earlier value unless someone changed it since.",
+                "ru": "На странице «Список» можно отметить до 50 задач и разом изменить их через меню «Изменить» («Исполнитель», «Приоритет», «Добавить метку», «Снять метку», «Колонка», «Спринт», «Оценка») или кнопкой «В архив»; задачи, которые изменить нельзя, показываются списком, у каждой — причина; изменение от 10 задач сначала спрашивает подтверждение, а «Отменить» в его итоге возвращает каждой задаче её прежнее значение, если её с тех пор не изменили."
+            },
+            {
+                "kind": "new",
+                "en": "On the List, click a Status, Assignee, Priority, Deadline, Estimate or Labels cell to change it right in the table, with the same rights as in the Task panel; a Task that no longer matches the query stays dimmed, marked \"No longer matches the query\", until the List refreshes.",
+                "ru": "На странице «Список» ячейки «Статус», «Исполнитель», «Приоритет», «Дедлайн», «Оценка» и «Метки» меняются кликом прямо в таблице, с теми же правами, что в панели задачи; задача, которая больше не подходит под запрос, остаётся приглушённой с пометкой «Больше не подходит под запрос» до обновления списка."
+            },
+            {
+                "kind": "new",
+                "en": "Switch the List to JQL to write the query as text, such as assignee = me AND (priority in (high, urgent) OR text ~ \"login\") ORDER BY deadline ASC, with suggestions for fields and values, OR and brackets, and a clear message when the text cannot be read; Basic and JQL show the same query.",
+                "ru": "Переключите «Список» в режим «JQL», чтобы написать запрос текстом, например assignee = me AND (priority in (high, urgent) OR text ~ \"логин\") ORDER BY deadline ASC: с подсказками полей и значений, OR и скобками и понятным сообщением, если текст не прочитать; «Простой» и «JQL» показывают один и тот же запрос."
+            },
+            {
+                "kind": "improved",
+                "en": "On the List, a Task found by a Comment shows who wrote that Comment and when, and opens scrolled to the Comment, highlighted.",
+                "ru": "На странице «Список» у задачи, найденной по комментарию, видно, кто и когда его написал, а задача открывается прокрученной к этому комментарию, и он подсвечен."
+            },
+            {
+                "kind": "improved",
+                "en": "The List keeps Assignee, Column, Task type, Priority and Label pickers on screen under the search, as the Board does: tick values to filter, with Me and Unassigned on Assignee.",
+                "ru": "На странице «Список» под поиском всегда видны списки «Исполнитель», «Колонка», «Тип задачи», «Приоритет» и «Метка», как на доске: отметьте значения, чтобы отфильтровать задачи; в «Исполнителе» есть «Я» и «Не назначен»."
+            },
+            {
+                "kind": "fixed",
+                "en": "When you add a Subtask in the Task drawer, you can pick its Task type right away; it starts at the Board's default Task type.",
+                "ru": "Добавляя подзадачу в карточке задачи, можно сразу выбрать её тип, а по умолчанию стоит «Тип задачи по умолчанию» доски."
+            },
+            {
+                "kind": "fixed",
+                "en": "A long Task title on the Backlog page is cut short instead of making the table scroll sideways.",
+                "ru": "Длинное название задачи на странице «Бэклог» обрезается, а не заставляет таблицу прокручиваться вбок."
+            },
+            {
+                "kind": "fixed",
+                "en": "An unticked checkbox has a clearly visible border in both the dark and the light theme.",
+                "ru": "Рамка неотмеченной галочки хорошо видна и в тёмной, и в светлой теме."
+            },
+            {
+                "kind": "fixed",
+                "en": "A new Subtask without a chosen Task type, from the app or from an AI agent connected over MCP, takes the default Task type of its Parent Task's Board instead of always being a Task.",
+                "ru": "Новая подзадача, для которой не выбран тип, — из приложения или от ИИ-агента, подключённого по MCP, — получает «Тип задачи по умолчанию» доски родительской задачи, а не всегда тип «Задача»."
+            }
+        ]
+    },
+    {
         "id": "v1-8-0",
         "version": "1.8.0",
         "date": "2026-12-14",
