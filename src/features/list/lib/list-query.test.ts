@@ -280,3 +280,123 @@ describe("toListRpcArguments", () => {
         }
     );
 });
+
+describe("the grouping of conditions (`w`)", () => {
+    const urgentOrUnassigned = "priority:is:urgent;assignee:isEmpty";
+
+    it("reads `w` as the conditions joined by OR", () => {
+        expect(
+            parseListSearch({ c: urgentOrUnassigned, w: "or(0,1)" }).where
+        ).toEqual({ items: [0, 1], join: "or" });
+    });
+
+    it("reads brackets and the text inside them", () => {
+        expect(
+            parseListSearch({
+                c: urgentOrUnassigned,
+                text: "шлюз",
+                w: "or(and(0,t),1)",
+            }).where
+        ).toEqual({
+            items: [{ items: [0, "text"], join: "and" }, 1],
+            join: "or",
+        });
+    });
+
+    it("reads a `w` joined only by AND as no grouping: the chips show it", () => {
+        expect(
+            parseListSearch({ c: urgentOrUnassigned, w: "and(0,1)" }).where
+        ).toBeUndefined();
+    });
+
+    it.each([
+        ["names a condition twice", "or(0,0)"],
+        ["names a condition `c` does not hold", "or(0,2)"],
+        ["leaves a condition out", "or(0,t)"],
+        ["is not a grouping", "xor(0,1)"],
+    ])("falls back to AND when `w` %s", (_case, w) => {
+        expect(
+            parseListSearch({ c: urgentOrUnassigned, text: "a", w }).where
+        ).toBeUndefined();
+    });
+
+    it("drops a condition `c` could not read from the grouping", () => {
+        const query = parseListSearch({
+            c: "priority:is:urgent;mood:happy;assignee:isEmpty",
+            w: "or(0,1,2)",
+        });
+
+        expect(query.conditions).toEqual([
+            { field: "priority", op: "is", values: ["urgent"] },
+            { field: "assignee", op: "isEmpty" },
+        ]);
+        expect(query.where).toEqual({ items: [0, 1], join: "or" });
+    });
+
+    it("drops the text from the grouping when the URL holds none", () => {
+        expect(
+            parseListSearch({ c: urgentOrUnassigned, w: "or(t,0,1)" }).where
+        ).toEqual({ items: [0, 1], join: "or" });
+    });
+
+    it("round-trips a grouping through the URL", () => {
+        const query: ListQuery = {
+            ...DEFAULT_LIST_QUERY,
+            conditions: [
+                { field: "priority", op: "is", values: ["urgent"] },
+                { field: "assignee", op: "isEmpty" },
+                { field: "done", op: "isNot" },
+            ],
+            text: "шлюз",
+            where: {
+                items: [
+                    { items: [0, "text"], join: "or" },
+                    { items: [1, 2], join: "or" },
+                ],
+                join: "and",
+            },
+        };
+
+        expect(toListSearch(query).w).toBe("and(or(0,t),or(1,2))");
+        expect(parseListSearch(toListSearch(query))).toEqual(query);
+    });
+
+    it("sends the grouping to the RPC as `p_where`", () => {
+        expect(
+            toListRpcArguments(
+                {
+                    ...DEFAULT_LIST_QUERY,
+                    conditions: [
+                        { field: "priority", op: "is", values: ["urgent"] },
+                        { field: "assignee", op: "isEmpty" },
+                    ],
+                    where: { items: [0, 1], join: "or" },
+                },
+                "2026-01-05"
+            ).p_where
+        ).toEqual({ items: [0, 1], join: "or" });
+    });
+
+    it("sends the grouping without the text once the text is cleared", () => {
+        expect(
+            toListRpcArguments(
+                {
+                    ...DEFAULT_LIST_QUERY,
+                    conditions: [
+                        { field: "priority", op: "is", values: ["urgent"] },
+                        { field: "assignee", op: "isEmpty" },
+                    ],
+                    text: " ",
+                    where: { items: ["text", 0, 1], join: "or" },
+                },
+                "2026-01-05"
+            ).p_where
+        ).toEqual({ items: [0, 1], join: "or" });
+    });
+
+    it("sends no `p_where` for conditions joined by AND", () => {
+        expect(
+            toListRpcArguments(DEFAULT_LIST_QUERY, "2026-01-05").p_where
+        ).toBeUndefined();
+    });
+});

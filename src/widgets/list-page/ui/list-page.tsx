@@ -165,16 +165,7 @@ export function ListPage({ projectId, search }: ListPageProperties) {
     // What runs: the query without what is gone. Until the List knows what
     // is gone, a query naming things waits, so no wrong rows flash by.
     const appliedQuery = useMemo(
-        () =>
-            live
-                ? {
-                      ...query,
-                      conditions: withoutRemovedReferences(
-                          query.conditions,
-                          live
-                      ),
-                  }
-                : query,
+        () => (live ? withoutRemovedReferences(query, live) : query),
         [live, query]
     );
     const waitingForLive =
