@@ -19,6 +19,7 @@ import {
     type ListCondition,
     type ListPageSearch,
     type ListQuery,
+    listResultsKey,
     type ListTask,
     type RemovedReference,
     resolveListView,
@@ -57,6 +58,7 @@ import {
     LIST_BULK_LIMIT,
     type ListBulkAction,
     type ListBulkResult,
+    skippedToSelect,
 } from "@/widgets/list-page/lib/list-bulk-action";
 import { resolveOpenSavedFilter } from "@/widgets/list-page/lib/open-saved-filter";
 import { savedFilterWriteFailedMessage } from "@/widgets/list-page/lib/saved-filter-messages";
@@ -169,7 +171,14 @@ export function ListPage({ projectId, search }: ListPageProperties) {
     const bulk = useListBulkActions(projectId);
     const [selectedIds, setSelectedIds] =
         useState<ReadonlySet<string>>(NOTHING_SELECTED);
-    const [bulkResult, setBulkResult] = useState<ListBulkResult>();
+    // A bulk result belongs to the results it ran on: another query hides it.
+    const [bulkRun, setBulkRun] = useState<{
+        result: ListBulkResult;
+        resultsKey: string;
+    }>();
+    const resultsKey = JSON.stringify(listResultsKey(query));
+    const bulkResult =
+        bulkRun?.resultsKey === resultsKey ? bulkRun.result : undefined;
 
     // A selected row the results no longer hold (another query, or the
     // action moved it out of this one) leaves the selection.
@@ -379,6 +388,10 @@ export function ListPage({ projectId, search }: ListPageProperties) {
     const canSelect = Object.values(bulkPermissions).some(Boolean);
     const selectedTasks = tasks.filter((task) => selectedIds.has(task.id));
     const atLimit = selectedTasks.length >= LIST_BULK_LIMIT;
+    // Every row shown is ticked, or as many as one action takes.
+    const allShownTicked =
+        selectedTasks.length > 0 &&
+        (selectedTasks.length === tasks.length || atLimit);
 
     const toggleSelected = (task: ListTask) => {
         const next = new Set(selectedIds);
@@ -390,10 +403,7 @@ export function ListPage({ projectId, search }: ListPageProperties) {
     // Ticks the rows shown, in order, up to the limit; once that is done,
     // unticks them all.
     const toggleShown = () => {
-        const full =
-            selectedTasks.length > 0 &&
-            (selectedTasks.length === tasks.length || atLimit);
-        if (full) {
+        if (allShownTicked) {
             setSelectedIds(NOTHING_SELECTED);
             return;
         }
@@ -405,9 +415,13 @@ export function ListPage({ projectId, search }: ListPageProperties) {
         setSelectedIds(next);
     };
 
+    const skippedIds = bulkResult
+        ? skippedToSelect(bulkResult, tasks, selectedIds)
+        : undefined;
+
     const runBulk = async (action: ListBulkAction) => {
         if (bulk.progress) return;
-        setBulkResult(undefined);
+        setBulkRun(undefined);
         try {
             const result = await bulk.run(action, selectedTasks, {
                 columnsByBoardId: options.columnsByBoardId,
@@ -416,7 +430,7 @@ export function ListPage({ projectId, search }: ListPageProperties) {
                 ),
             });
             if (result.skipped.length > 0) {
-                setBulkResult(result);
+                setBulkRun({ result, resultsKey });
             } else if (result.changed.length === 0) {
                 toast.info(t("list.bulk.nothingToChange"));
             } else {
@@ -719,6 +733,7 @@ export function ListPage({ projectId, search }: ListPageProperties) {
                             selection={
                                 canSelect
                                     ? {
+                                          allTicked: allShownTicked,
                                           atLimit,
                                           disabled: bulk.progress !== undefined,
                                           limit: LIST_BULK_LIMIT,
@@ -739,17 +754,17 @@ export function ListPage({ projectId, search }: ListPageProperties) {
                     <div className="sticky bottom-3 z-20 flex flex-col gap-2">
                         {bulkResult ? (
                             <ListBulkResultAlert
-                                onHide={() => setBulkResult(undefined)}
+                                onHide={() => setBulkRun(undefined)}
                                 onOpenTask={openTask}
-                                onSelectSkipped={() => {
-                                    setSelectedIds(
-                                        new Set(
-                                            bulkResult.skipped.map(
-                                                (item) => item.task.id
-                                            )
-                                        )
-                                    );
-                                }}
+                                onSelectSkipped={
+                                    skippedIds
+                                        ? () => {
+                                              setSelectedIds(
+                                                  new Set(skippedIds)
+                                              );
+                                          }
+                                        : undefined
+                                }
                                 result={bulkResult}
                             />
                         ) : undefined}

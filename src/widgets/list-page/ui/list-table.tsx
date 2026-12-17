@@ -44,20 +44,6 @@ import {
     listInitials,
 } from "@/widgets/list-page/lib/list-cell-format";
 
-/** The ticks of the List's first column. */
-export type ListTableSelection = {
-    /** As many rows are ticked as one bulk action takes. */
-    atLimit: boolean;
-    /** A bulk action runs: no tick changes. */
-    disabled: boolean;
-    /** Most rows one bulk action takes. */
-    limit: number;
-    onToggle: (task: ListTask) => void;
-    /** Tick the rows shown, up to the limit, or untick all. */
-    onToggleShown: () => void;
-    selectedIds: ReadonlySet<string>;
-};
-
 type ListTableProperties = {
     columns: ListColumn[];
     labelsById: ReadonlyMap<string, ProjectLabel>;
@@ -71,6 +57,22 @@ type ListTableProperties = {
     selection?: ListTableSelection;
     sort: ListSort;
     tasks: ListTask[];
+};
+
+/** The ticks of the List's first column. */
+type ListTableSelection = {
+    /** Every row shown is ticked, or as many as one bulk action takes. */
+    allTicked: boolean;
+    /** As many rows are ticked as one bulk action takes. */
+    atLimit: boolean;
+    /** A bulk action runs: no tick changes. */
+    disabled: boolean;
+    /** Most rows one bulk action takes. */
+    limit: number;
+    onToggle: (task: ListTask) => void;
+    /** Tick the rows shown, up to the limit, or untick all. */
+    onToggleShown: () => void;
+    selectedIds: ReadonlySet<string>;
 };
 
 /** Minimum widths keep cells readable; the region scrolls sideways. */
@@ -140,10 +142,7 @@ export function ListTable({
                     <thead>
                         <tr className="border-b border-border">
                             {selection ? (
-                                <SelectShownCell
-                                    selection={selection}
-                                    tasks={tasks}
-                                />
+                                <SelectShownCell selection={selection} />
                             ) : undefined}
                             {columns.map((column) => {
                                 const active = sort.field === column;
@@ -580,27 +579,19 @@ function SelectRowCell({
 }
 
 /** The head of the ticks' column: tick the rows shown, or untick all. */
-function SelectShownCell({
-    selection,
-    tasks,
-}: {
-    selection: ListTableSelection;
-    tasks: ListTask[];
-}) {
+function SelectShownCell({ selection }: { selection: ListTableSelection }) {
     const { t } = useTranslation("board");
-    const ticked = tasks.filter((task) =>
-        selection.selectedIds.has(task.id)
-    ).length;
-    const full = ticked > 0 && (ticked === tasks.length || selection.atLimit);
     return (
         <th className="w-10 px-3 py-0 text-left" scope="col">
             <Checkbox
                 aria-label={t("list.bulk.selectShown", {
                     cap: selection.limit,
                 })}
-                checked={full}
+                checked={selection.allTicked}
                 disabled={selection.disabled}
-                indeterminate={ticked > 0 && !full}
+                indeterminate={
+                    selection.selectedIds.size > 0 && !selection.allTicked
+                }
                 onCheckedChange={selection.onToggleShown}
                 title={t("list.bulk.selectShown", { cap: selection.limit })}
             />

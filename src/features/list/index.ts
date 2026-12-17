@@ -9,6 +9,7 @@ export {
     LIST_OPERATORS,
     LIST_SEARCH_KEYS,
     LIST_UNASSIGNED,
+    listResultsKey,
     parseListSearch,
     toListSearch,
 } from "./lib/list-query";

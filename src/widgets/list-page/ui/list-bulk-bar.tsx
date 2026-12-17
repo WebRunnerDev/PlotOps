@@ -3,10 +3,10 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import type { ListTask } from "@/features/list";
-import type { ListBulkAction } from "@/widgets/list-page/lib/list-bulk-action";
 import type { ListBulkProgress } from "@/widgets/list-page/model/use-list-bulk-actions";
 import type { ListOptions } from "@/widgets/list-page/model/use-list-options";
 
+import { columnDisplayName } from "@/entities/board-column";
 import { TASK_ESTIMATE_VALUES } from "@/entities/task";
 import { LIST_UNASSIGNED } from "@/features/list";
 import { TASK_PRIORITIES } from "@/features/tasks";
@@ -22,18 +22,10 @@ import {
 } from "@/shared/shadcn/ui/dropdown-menu";
 import { Spinner } from "@/shared/shadcn/ui/spinner";
 import { ConfirmDialog } from "@/shared/ui/confirm-dialog";
-
-/** Which bulk actions the viewer's Role allows, as the Task panel does. */
-export type ListBulkPermissions = {
-    /** Manager+. */
-    canArchive: boolean;
-    /** Contributor+: Assignee, Priority, Labels, column. */
-    canEdit: boolean;
-    /** Manager+. */
-    canEstimate: boolean;
-    /** Manager+. */
-    canSprint: boolean;
-};
+import {
+    type ListBulkAction,
+    listBulkColumnChoices,
+} from "@/widgets/list-page/lib/list-bulk-action";
 
 /** One value in a bulk submenu and the action it runs. */
 type BulkItem = { action: ListBulkAction; key: string; label: string };
@@ -48,6 +40,18 @@ type ListBulkBarProperties = {
     /** Set while an action runs: the bar shows how far it got. */
     progress?: ListBulkProgress;
     selected: readonly ListTask[];
+};
+
+/** Which bulk actions the viewer's Role allows, as the Task panel does. */
+type ListBulkPermissions = {
+    /** Manager+. */
+    canArchive: boolean;
+    /** Contributor+: Assignee, Priority, Labels, column. */
+    canEdit: boolean;
+    /** Manager+. */
+    canEstimate: boolean;
+    /** Manager+. */
+    canSprint: boolean;
 };
 
 /**
@@ -81,34 +85,39 @@ export function ListBulkBar({
     );
     const severalBoards = options.boardNames.size > 1;
     const selectedLabelIds = new Set(selected.flatMap((task) => task.labelIds));
-    const labelOptions = options.values.label ?? [];
-    const removableLabels = labelOptions.filter((option) =>
+    const removableLabels = (options.values.label ?? []).filter((option) =>
         selectedLabelIds.has(option.value)
     );
+    const columnItems = listBulkColumnChoices(
+        selected,
+        options.columnsByBoardId
+    ).map((column) => ({
+        action: { columnName: column.name.trim(), kind: "column" as const },
+        key: column.name.trim().toLowerCase(),
+        label: columnDisplayName(column, t),
+    }));
 
     const emptyText = (text: string) =>
         loading ? t("list.bulk.loading") : text;
     const valueItems = (
-        field: "assignee" | "column" | "label",
+        field: "assignee" | "label",
         action: (value: string) => ListBulkAction
     ): BulkItem[] =>
-        (field === "label" ? labelOptions : (options.values[field] ?? [])).map(
-            (option) => ({
-                action: action(option.value),
-                key: option.value,
-                label: option.label,
-            })
-        );
+        (options.values[field] ?? []).map((option) => ({
+            action: action(option.value),
+            key: option.value,
+            label: option.label,
+        }));
 
     return (
         <div
-            aria-label={t("list.bulk.selected", { count })}
-            className="flex min-w-0 flex-wrap items-center gap-2 border border-primary bg-popover px-3 py-2 shadow-md"
+            aria-label={t("selection.count", { count })}
+            className="flex min-w-0 items-center gap-2 border border-primary bg-popover px-3 py-2 shadow-md"
             role="toolbar"
         >
             <p
                 aria-live="polite"
-                className="mr-auto min-w-0 text-ui text-muted-foreground tabular-nums"
+                className="mr-auto min-w-0 truncate text-ui text-muted-foreground tabular-nums"
             >
                 {progress ? (
                     <span className="inline-flex items-center gap-1.5">
@@ -121,7 +130,7 @@ export function ListBulkBar({
                 ) : atLimit ? (
                     t("list.bulk.selectedAtLimit", { count })
                 ) : (
-                    t("list.bulk.selected", { count })
+                    t("selection.count", { count })
                 )}
             </p>
             {permissions.canEdit ||
@@ -184,13 +193,7 @@ export function ListBulkBar({
                                 />
                                 <BulkSubmenu
                                     empty={emptyText(t("list.bulk.noValues"))}
-                                    items={valueItems(
-                                        "column",
-                                        (columnName) => ({
-                                            columnName,
-                                            kind: "column",
-                                        })
-                                    )}
+                                    items={columnItems}
                                     label={t("list.bulk.column")}
                                     onRun={run}
                                 />
@@ -258,15 +261,19 @@ export function ListBulkBar({
                     {t("list.bulk.archive")}
                 </Button>
             ) : undefined}
+            {/* Only its icon on a phone, so the bar keeps to one row. */}
             <Button
+                aria-label={t("selection.clear")}
+                className="max-sm:px-2"
                 disabled={running}
                 onClick={onClear}
                 size="sm"
+                title={t("selection.clear")}
                 type="button"
                 variant="ghost"
             >
                 <X data-icon="inline-start" />
-                {t("list.bulk.clear")}
+                <span className="max-sm:sr-only">{t("selection.clear")}</span>
             </Button>
             <ConfirmDialog
                 cancelLabel={t("list.bulk.cancel")}

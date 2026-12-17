@@ -77,6 +77,25 @@ type ListBulkSkipReason =
     | "subtasksNotDone";
 
 /**
+ * The columns a bulk move offers: those of the selected Tasks' Boards, a
+ * name they share once (as the List matches it: trimmed, any case), as the
+ * first of those Boards names it.
+ */
+export function listBulkColumnChoices(
+    selected: readonly ListTask[],
+    columnsByBoardId: ListBulkColumns
+): Array<{ id: string; name: string }> {
+    const choices = new Map<string, { id: string; name: string }>();
+    for (const boardId of new Set(selected.map((task) => task.boardId))) {
+        for (const column of columnsByBoardId.get(boardId) ?? []) {
+            const key = columnKey(column.name);
+            if (!choices.has(key)) choices.set(key, column);
+        }
+    }
+    return [...choices.values()];
+}
+
+/**
  * What a bulk action does to each selected Task, in the order given: the
  * write it needs, nothing when the Task already has the value (a Label is
  * checked at the write, against the Task's Labels then), or why it is

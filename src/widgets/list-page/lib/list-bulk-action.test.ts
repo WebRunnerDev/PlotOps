@@ -5,10 +5,13 @@ import type { ListTask } from "@/features/list";
 import {
     type ListBulkAction,
     type ListBulkChange,
+    listBulkColumnChoices,
     type ListBulkContext,
+    type ListBulkResult,
     type ListBulkStep,
     planListBulkAction,
     runListBulkAction,
+    skippedToSelect,
 } from "@/widgets/list-page/lib/list-bulk-action";
 
 const MAIN = "b-main";
@@ -421,5 +424,68 @@ describe("runListBulkAction", () => {
             (finished, total) => progress.push(`${finished}/${total}`)
         );
         expect(progress).toEqual(["2/4", "3/4", "4/4"]);
+    });
+});
+
+describe("listBulkColumnChoices", () => {
+    it.each<[string, string[], string[]]>([
+        [
+            "offers only the columns of the selected Tasks' Board",
+            [MAIN],
+            ["To Do", "Done"],
+        ],
+        [
+            "offers a column name the selected Boards share once, as the first Board names it",
+            [MAIN, SECOND],
+            ["To Do", "Done", "QA"],
+        ],
+        ["offers nothing for a Board without columns", ["b-unknown"], []],
+    ])("%s", (_title, boardIds, expected) => {
+        const selected = boardIds.map((boardId, index) =>
+            task({ boardId, id: `t-${index}` })
+        );
+        expect(
+            listBulkColumnChoices(selected, CONTEXT.columnsByBoardId).map(
+                (column) => column.name.trim()
+            )
+        ).toEqual(expected);
+    });
+});
+
+describe("skippedToSelect", () => {
+    const result: ListBulkResult = {
+        changed: [task({ id: "a" })],
+        skipped: [
+            { reason: "failed", task: task({ id: "b" }) },
+            { reason: "noColumn", task: task({ id: "c" }) },
+        ],
+        unchanged: [],
+    };
+    const shown = ["a", "b", "c"].map((id) => task({ id }));
+
+    it.each<[string, string[], string[], string[] | undefined]>([
+        ["selects the skipped Tasks shown", ["a", "b", "c"], [], ["b", "c"]],
+        ["selects only the skipped Tasks still shown", ["a", "b"], [], ["b"]],
+        ["offers nothing when no skipped Task is shown", ["a"], [], undefined],
+        [
+            "offers nothing when the skipped Tasks shown are already the selection",
+            ["a", "b", "c"],
+            ["c", "b"],
+            undefined,
+        ],
+        [
+            "selects the skipped Tasks shown instead of a larger selection",
+            ["a", "b", "c"],
+            ["a", "b", "c"],
+            ["b", "c"],
+        ],
+    ])("%s", (_title, shownIds, selectedIds, expected) => {
+        expect(
+            skippedToSelect(
+                result,
+                shown.filter((item) => shownIds.includes(item.id)),
+                new Set(selectedIds)
+            )
+        ).toEqual(expected);
     });
 });

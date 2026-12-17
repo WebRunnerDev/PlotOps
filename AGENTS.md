@@ -55,4 +55,5 @@ users notice, add a bilingual (EN + RU) note file to `src/features/whats-new/upc
 - A pure function (no React, query client or store) goes in its feature's `lib/`; `model/` holds hooks, stores and query wiring.
 - A check with a named helper (`can_manage_team_members` in SQL, `isWaitingQuery` in TS) is called by that name wherever its sibling check is, not written out inline.
 - A component reads a lookup once into a local (`const selected = list.find(…)`, `const locale = appLocale()`) and uses that local everywhere in the render.
+- A ternary or `??` chain whose cases one plainer expression already maps is written as that expression: `options.values[field] ?? []`, not `field === "label" ? labels : (options.values[field] ?? [])`.
 - Export only what another file imports (a test counts); a type that only spells out its module's own signature stays local. No lint catches this: `import-x/no-unused-modules` needs an `.eslintrc`.

@@ -9,7 +9,9 @@ import { Button } from "@/shared/shadcn/ui/button";
 
 /**
  * The Tasks a bulk action skipped, each with why, until the viewer hides the
- * list: a key opens that Task, «Select skipped» selects them to try again.
+ * list: a key opens that Task, «Select skipped» selects the ones shown to try
+ * again; without `onSelectSkipped` (none shown, or they are the selection)
+ * that button is gone.
  */
 export function ListBulkResultAlert({
     onHide,
@@ -19,7 +21,7 @@ export function ListBulkResultAlert({
 }: {
     onHide: () => void;
     onOpenTask: (task: ListTask) => void;
-    onSelectSkipped: () => void;
+    onSelectSkipped?: () => void;
     result: ListBulkResult;
 }) {
     const { t } = useTranslation("board");
@@ -45,7 +47,7 @@ export function ListBulkResultAlert({
                 <X />
             </Button>
             <AlertDescription className="flex min-w-0 flex-col items-start gap-2">
-                <ul className="flex max-h-40 w-full min-w-0 flex-col gap-1 overflow-y-auto">
+                <ul className="flex max-h-16 w-full min-w-0 flex-col gap-1 overflow-y-auto sm:max-h-40">
                     {skipped.map(({ reason, task }) => (
                         <li
                             className="flex min-w-0 flex-wrap items-baseline gap-x-2"
@@ -56,7 +58,7 @@ export function ListBulkResultAlert({
                                     key: task.key,
                                     title: task.title,
                                 })}
-                                className="shrink-0 cursor-pointer font-mono text-code text-foreground underline-offset-2 outline-none hover:underline focus-visible:ring-3 focus-visible:ring-ring/50"
+                                className="shrink-0 cursor-pointer font-mono text-code text-primary underline-offset-4 outline-none hover:underline focus-visible:ring-3 focus-visible:ring-ring/50"
                                 onClick={() => onOpenTask(task)}
                                 type="button"
                             >
@@ -72,15 +74,17 @@ export function ListBulkResultAlert({
                         </li>
                     ))}
                 </ul>
-                <Button
-                    className="text-foreground"
-                    onClick={onSelectSkipped}
-                    size="sm"
-                    type="button"
-                    variant="outline"
-                >
-                    {t("list.bulk.selectSkipped")}
-                </Button>
+                {onSelectSkipped ? (
+                    <Button
+                        className="text-foreground"
+                        onClick={onSelectSkipped}
+                        size="sm"
+                        type="button"
+                        variant="outline"
+                    >
+                        {t("list.bulk.selectSkipped")}
+                    </Button>
+                ) : undefined}
             </AlertDescription>
         </Alert>
     );
