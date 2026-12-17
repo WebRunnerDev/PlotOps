@@ -232,6 +232,7 @@ function CommentMatch({
 }) {
     const { t } = useTranslation("board");
     const locale = appLocale();
+    const authorName = match.authorName ?? t("members.unknownUser");
     return (
         <span className="flex min-w-0 basis-full flex-col gap-1 text-muted-foreground">
             <span className="flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-0.5 text-meta">
@@ -242,8 +243,8 @@ function CommentMatch({
                 {/* Each dot goes with what follows it, so a wrap carries it along. */}
                 <span className="inline-flex max-w-48 min-w-0 gap-1.5">
                     <span aria-hidden>·</span>
-                    <span className="truncate">
-                        {match.authorName ?? t("members.unknownUser")}
+                    <span className="truncate" title={authorName}>
+                        {authorName}
                     </span>
                 </span>
                 <span className="inline-flex gap-1.5 whitespace-nowrap">
