@@ -9,6 +9,7 @@ import {
     DEFAULT_LIST_QUERY,
     type ListCondition,
     type ListQuery,
+    type ListWhere,
 } from "@/features/list/lib/list-query";
 import { commentPlainText } from "@/features/list/lib/run-list-query";
 
@@ -130,6 +131,31 @@ async function titlesFound(
 ): Promise<string[]> {
     const rows = await rowsFound(conditions, text, comments);
     return rows.map((row) => row.title);
+}
+
+/** Titles found for conditions in a grouping (and a text), A→Z. */
+async function titlesWhere(
+    conditions: ListCondition[],
+    where: ListWhere,
+    text = "",
+    comments = false
+): Promise<string[]> {
+    const provider = await startFixture();
+    const page = await provider.fetchListPage({
+        limit: 200,
+        offset: 0,
+        projectId: PROJECT,
+        query: {
+            ...DEFAULT_LIST_QUERY,
+            comments,
+            conditions,
+            sort: { direction: "asc", field: "title" },
+            text,
+            where,
+        },
+        today: TODAY,
+    });
+    return page.tasks.map((row) => row.title);
 }
 
 function writeFixture(sandbox: GuestSandbox) {
@@ -703,5 +729,84 @@ describe("Guest List, by the RPC's rules", () => {
             "Gamma release notes",
         ]);
         expect(page.total).toBe(6);
+    });
+});
+
+describe("Guest List, conditions joined by OR and brackets", () => {
+    it("finds the Tasks that meet either condition of an OR", async () => {
+        expect(
+            await titlesWhere(
+                [
+                    { field: "priority", op: "is", values: ["urgent"] },
+                    { field: "assignee", op: "is", values: [VIEWER.id] },
+                ],
+                { items: [0, 1], join: "or" }
+            )
+        ).toEqual(["Alpha checkout", "Beta payments"]);
+    });
+
+    it("joins a bracketed OR with the rest by AND", async () => {
+        expect(
+            await titlesWhere(
+                [
+                    { field: "type", op: "is", values: ["bug"] },
+                    { field: "type", op: "is", values: ["story"] },
+                    { field: "done", op: "isNot" },
+                ],
+                {
+                    items: [{ items: [0, 1], join: "or" }, 2],
+                    join: "and",
+                }
+            )
+        ).toEqual(["Beta payments"]);
+    });
+
+    it("finds by the text inside an OR", async () => {
+        expect(
+            await titlesWhere(
+                [{ field: "label", op: "is", values: [LABEL] }],
+                { items: ["text", 0], join: "or" },
+                "шлюз"
+            )
+        ).toEqual(["Alpha checkout", "Beta payments"]);
+    });
+
+    it("finds by a Comment inside an OR when Comments are searched", async () => {
+        expect(
+            await titlesWhere(
+                [{ field: "priority", op: "is", values: ["urgent"] }],
+                { items: ["text", 0], join: "or" },
+                "юриста",
+                true
+            )
+        ).toEqual(["Beta payments", "Gamma release notes"]);
+    });
+
+    it("refuses a grouping that names a condition twice", async () => {
+        await expect(
+            titlesWhere(
+                [
+                    { field: "done", op: "isNot" },
+                    { field: "blocked", op: "is" },
+                ],
+                { items: [0, 0, 1], join: "or" }
+            )
+        ).rejects.toMatchObject({
+            code: "22023",
+            message: "List where must name each condition once",
+        });
+    });
+
+    it("joins a text the grouping leaves out with it by AND", async () => {
+        expect(
+            await titlesWhere(
+                [
+                    { field: "priority", op: "is", values: ["urgent"] },
+                    { field: "assignee", op: "is", values: [VIEWER.id] },
+                ],
+                { items: [0, 1], join: "or" },
+                "Alpha"
+            )
+        ).toEqual(["Alpha checkout"]);
     });
 });

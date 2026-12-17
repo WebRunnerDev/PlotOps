@@ -9,10 +9,12 @@
 -- STORY-336: a row found by a Comment names that Comment (id, author, date).
 -- TASK-337: a search in Comments hands back the Tasks it found through a
 -- Comment, and a next page given them reads no other Comments.
+-- STORY-330: conditions and the text joined by OR and grouped in brackets
+-- (p_where); the Guest twin's cases are in guest-list.seam.test.ts.
 begin;
 create extension if not exists pgtap with schema extensions;
 
-select plan(77);
+select plan(90);
 
 select set_config('test.owner', 'f3270000-0000-0000-0000-000000000001', true);
 select set_config('test.viewer', 'f3270000-0000-0000-0000-000000000002', true);
@@ -400,6 +402,32 @@ as $$
     '2026-12-10'::date,
     200,
     0
+  ) as r;
+$$;
+
+-- Titles found for conditions in a grouping (and a text), A→Z.
+create or replace function pg_temp.titles_where(
+  p_conditions jsonb,
+  p_where jsonb,
+  p_text text default null,
+  p_search_comments boolean default false
+)
+returns text[]
+language sql
+as $$
+  select coalesce(array_agg(r.title order by r.title), '{}'::text[])
+  from public.list_query_tasks(
+    current_setting('test.project')::uuid,
+    p_conditions,
+    p_text,
+    'title',
+    false,
+    '2026-12-10'::date,
+    200,
+    0,
+    p_search_comments,
+    null,
+    p_where
   ) as r;
 $$;
 
@@ -912,6 +940,123 @@ select results_eq(
 );
 
 -- ---------------------------------------------------------------------------
+-- STORY-330: OR and brackets (p_where)
+-- ---------------------------------------------------------------------------
+
+select is(
+  pg_temp.titles_where(
+    jsonb_build_array(
+      jsonb_build_object('field', 'priority', 'op', 'is', 'values', jsonb_build_array('urgent')),
+      jsonb_build_object('field', 'assignee', 'op', 'is', 'values', jsonb_build_array(current_setting('test.viewer')))
+    ),
+    '{"join": "or", "items": [0, 1]}'
+  ),
+  array['Alpha checkout', 'Beta payments'],
+  'an OR finds the Tasks that meet either condition'
+);
+
+select is(
+  pg_temp.titles_where(
+    '[{"field": "type", "op": "is", "values": ["bug"]}, {"field": "type", "op": "is", "values": ["story"]}, {"field": "done", "op": "isNot"}]',
+    '{"join": "and", "items": [{"join": "or", "items": [0, 1]}, 2]}'
+  ),
+  array['Beta payments'],
+  'a bracketed OR is joined with the rest by AND'
+);
+
+select is(
+  pg_temp.titles_where(
+    jsonb_build_array(
+      jsonb_build_object('field', 'label', 'op', 'is', 'values', jsonb_build_array(current_setting('test.label')))
+    ),
+    '{"join": "or", "items": ["text", 0]}',
+    'шлюз'
+  ),
+  array['Alpha checkout', 'Beta payments'],
+  'the text inside an OR finds Tasks the condition does not'
+);
+
+select is(
+  pg_temp.titles_where(
+    '[{"field": "priority", "op": "is", "values": ["urgent"]}]',
+    '{"join": "or", "items": ["text", 0]}',
+    'юриста',
+    true
+  ),
+  array['Beta payments', 'Gamma release notes'],
+  'a Comment holding the text inside an OR finds its Task when Comments are searched'
+);
+
+select is(
+  pg_temp.titles_where(
+    jsonb_build_array(
+      jsonb_build_object('field', 'priority', 'op', 'is', 'values', jsonb_build_array('urgent')),
+      jsonb_build_object('field', 'assignee', 'op', 'is', 'values', jsonb_build_array(current_setting('test.viewer')))
+    ),
+    '{"join": "or", "items": [0, 1]}',
+    'Alpha'
+  ),
+  array['Alpha checkout'],
+  'a text the grouping leaves out is joined with it by AND'
+);
+
+select throws_ok(
+  $$select pg_temp.titles_where('[{"field": "done", "op": "isNot"}, {"field": "blocked", "op": "is"}]', '{"join": "or", "items": [0, 0, 1]}')$$,
+  '22023',
+  'List where must name each condition once',
+  'a grouping that names a condition twice is refused'
+);
+
+select throws_ok(
+  $$select pg_temp.titles_where('[{"field": "done", "op": "isNot"}]', '{"join": "or", "items": [0, 1]}')$$,
+  '22023',
+  null,
+  'a grouping that names a condition the query does not hold is refused'
+);
+
+select throws_ok(
+  $$select pg_temp.titles_where('[{"field": "done", "op": "isNot"}, {"field": "blocked", "op": "is"}]', '{"join": "or", "items": [0, "text"]}', 'alpha')$$,
+  '22023',
+  null,
+  'a grouping that leaves a condition out is refused'
+);
+
+select throws_ok(
+  $$select pg_temp.titles_where('[{"field": "done", "op": "isNot"}, {"field": "blocked", "op": "is"}]', '{"join": "xor", "items": [0, 1]}')$$,
+  '22023',
+  null,
+  'a grouping joined by something other than AND or OR is refused'
+);
+
+select throws_ok(
+  $$select pg_temp.titles_where('[{"field": "done", "op": "isNot"}, {"field": "blocked", "op": "is"}]', '{"join": "or", "items": [0, {"join": "and", "items": [1]}]}')$$,
+  '22023',
+  null,
+  'a group of one item is refused'
+);
+
+select throws_ok(
+  $$select pg_temp.titles_where('[{"field": "done", "op": "isNot"}, {"field": "blocked", "op": "is"}]', '{"join": "or", "items": [0, "1"]}')$$,
+  '22023',
+  null,
+  'a grouping item that is no index, text or group is refused'
+);
+
+select throws_ok(
+  $$select pg_temp.titles_where('[{"field": "done", "op": "isNot"}]', '{"join": "or", "items": ["text", 0, "text"]}', 'alpha')$$,
+  '22023',
+  null,
+  'a grouping that names the text twice is refused'
+);
+
+select throws_ok(
+  $$select pg_temp.titles_where('[{"field": "done", "op": "isNot"}]', '{"join": "or", "items": ["text", 0]}')$$,
+  '22023',
+  null,
+  'a grouping that names the text when there is none is refused'
+);
+
+-- ---------------------------------------------------------------------------
 -- Refusals and access
 -- ---------------------------------------------------------------------------
 
@@ -968,7 +1113,7 @@ reset role;
 select ok(
   not has_function_privilege(
     'anon',
-    'public.list_query_tasks(uuid, jsonb, text, text, boolean, date, integer, integer, boolean, uuid[])',
+    'public.list_query_tasks(uuid, jsonb, text, text, boolean, date, integer, integer, boolean, uuid[], jsonb)',
     'execute'
   ),
   'anon cannot call list_query_tasks'
@@ -978,7 +1123,7 @@ select ok(
   not (
     select p.prosecdef
     from pg_proc as p
-    where p.oid = 'public.list_query_tasks(uuid, jsonb, text, text, boolean, date, integer, integer, boolean, uuid[])'::regprocedure
+    where p.oid = 'public.list_query_tasks(uuid, jsonb, text, text, boolean, date, integer, integer, boolean, uuid[], jsonb)'::regprocedure
   ),
   'list_query_tasks runs as the caller, so the caller''s RLS decides which Comments it reads'
 );

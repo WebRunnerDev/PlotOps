@@ -128,6 +128,21 @@ describe("guest Saved filters", () => {
         ).rejects.toMatchObject({ code: "23514" });
     });
 
+    it("stores a query whose conditions are joined by OR (`w`)", async () => {
+        const { projectId, provider } = await start();
+        const search = {
+            c: "priority:is:urgent;assignee:isEmpty",
+            w: "or(0,1)",
+        };
+
+        const created = await provider.createSavedFilter(projectId, {
+            ...BLOCKERS,
+            search,
+        });
+
+        expect(created.search).toEqual(search);
+    });
+
     it("refuses to change a deleted filter as the table refuses a hidden one", async () => {
         const { projectId, provider } = await start();
         const created = await provider.createSavedFilter(projectId, BLOCKERS);

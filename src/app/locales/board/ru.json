@@ -1975,6 +1975,52 @@
             "noLongerMatches": "Больше не подходит под запрос",
             "noLongerMatchesHint": "Изменена здесь; уйдёт из списка, когда список обновится.",
             "leftQuery": "{{key}} больше не подходит под запрос. Строка останется до обновления списка."
+        },
+        "jql": {
+            "mode": "Режим запроса",
+            "modes": {
+                "basic": "Простой",
+                "jql": "JQL"
+            },
+            "label": "Запрос",
+            "placeholder": "assignee = me AND priority in (high, urgent) AND text ~ \"логин\"",
+            "search": "Найти",
+            "hint": "Enter — найти, Shift+Enter — новая строка. Ctrl+Space — подсказки, Tab берёт подсказку.",
+            "suggestions": "Подсказки",
+            "namesFailed": "Не удалось загрузить имена для запроса, поэтому текст не прочитать.",
+            "basicBlocked": {
+                "or": "Простой режим не показывает OR и скобки. Уберите их, чтобы переключиться.",
+                "error": "Исправьте запрос, чтобы переключиться в простой режим."
+            },
+            "expected": {
+                "by": "BY",
+                "closeBracket": "закрывающая скобка",
+                "direction": "ASC или DESC",
+                "field": "поле",
+                "join": "AND, OR или ORDER BY",
+                "list": "список в скобках",
+                "listNext": "запятая или закрывающая скобка",
+                "operator": "оператор",
+                "sortField": "колонка для сортировки",
+                "value": "значение"
+            },
+            "errors": {
+                "archivedInOr": "«archived = include» соединяется только через AND, не внутри OR.",
+                "character": "«{{found}}» не часть запроса. Соединяйте условия через AND или OR.",
+                "date": "«{{value}}» — не дата. Пишите её как ГГГГ-ММ-ДД.",
+                "emptyText": "Напишите текст в кавычках.",
+                "end": "Запрос оборвался: нужно {{expected}}.",
+                "flag": "{{field}} принимает true или false, а не «{{value}}».",
+                "noEmpty": "{{field}} не может быть EMPTY.",
+                "number": "«{{value}}» не подходит: оценка — целое число от 0 до 9999.",
+                "operator": "{{field}} не принимает {{operator}}. Можно: {{allowed}}.",
+                "sortField": "Список не сортируется по «{{value}}».",
+                "twoTexts": "В запросе может быть только один text ~.",
+                "unclosedQuote": "Кавычка не закрыта.",
+                "unexpected": "«{{found}}» там, где нужно {{expected}}.",
+                "unknownField": "Поля «{{field}}» нет.",
+                "unknownValue": "Для {{field}} нет значения «{{value}}» в этом проекте."
+            }
         }
     }
 }

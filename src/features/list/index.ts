@@ -1,5 +1,12 @@
 export type { SavedFilterInput } from "./api/saved-filters-provider";
 export {
+    parseListJql,
+    printListJql,
+    replaceListJqlOrderBy,
+    suggestListJql,
+} from "./lib/list-jql";
+export type { ListJqlError, ListJqlNames, ListJqlQuery } from "./lib/list-jql";
+export {
     DEFAULT_LIST_QUERY,
     isCompleteListCondition,
     LIST_BACKLOG_SPRINT,
@@ -10,6 +17,7 @@ export {
     LIST_SEARCH_KEYS,
     LIST_UNASSIGNED,
     listResultsKey,
+    mapListConditions,
     parseListSearch,
     toListSearch,
 } from "./lib/list-query";
@@ -48,6 +56,10 @@ export type {
     SavedFilterPermissions,
     SavedFilterVisibility,
 } from "./lib/saved-filter";
+export {
+    type ListQueryMode,
+    useListQueryModeStore,
+} from "./model/list-query-mode-store";
 export type { ListCommentMatch, ListPage, ListTask } from "./model/types";
 export { useListTasks, useRefreshList } from "./model/use-list-tasks";
 export { useSavedFilters } from "./model/use-saved-filters";

@@ -1133,9 +1133,12 @@ isOneToOne: false
             }[]
                            },
 "list_query_tasks":
-{ Args: { "p_comment_task_ids"?: (string)[],"p_conditions"?: Json,"p_descending"?: boolean,"p_limit"?: number,"p_offset"?: number,"p_project_id": string,"p_search_comments"?: boolean,"p_sort"?: string,"p_text"?: string,"p_today"?: string }; Returns: {
+{ Args: { "p_comment_task_ids"?: (string)[],"p_conditions"?: Json,"p_descending"?: boolean,"p_limit"?: number,"p_offset"?: number,"p_project_id": string,"p_search_comments"?: boolean,"p_sort"?: string,"p_text"?: string,"p_today"?: string,"p_where"?: Json }; Returns: {
               "archived_at": string,"assignee_avatar_url": string,"assignee_id": string,"assignee_name": string,"author_id": string,"author_name": string,"board_id": string,"board_name": string,"column_name": string,"comment_author_name": string,"comment_created_at": string,"comment_id": string,"comment_snippet": string,"comment_task_ids": (string)[],"created_at": string,"deadline": string,"epic_color": string,"epic_id": string,"epic_key": string,"epic_title": string,"estimate": number,"has_open_blocker": boolean,"has_pr": boolean,"id": string,"is_done": boolean,"label_ids": (string)[],"parent_id": string,"parent_key": string,"pr_merged": boolean,"priority": string,"sprint_id": string,"sprint_name": string,"status": string,"task_key": string,"task_type": string,"title": string,"total_count": number,"updated_at": string
             }[]
+                           },
+"list_where_sql":
+{ Args: { "p_depth"?: number,"p_node": Json }; Returns: string
                            },
 "lock_sprint_for_task_membership":
 { Args: { "p_sprint_id": string }; Returns: undefined

@@ -1891,6 +1891,52 @@
             "noLongerMatches": "No longer matches the query",
             "noLongerMatchesHint": "Changed here; it leaves the List when the List refreshes.",
             "leftQuery": "{{key}} no longer matches the query. The row stays until the List refreshes."
+        },
+        "jql": {
+            "mode": "Query mode",
+            "modes": {
+                "basic": "Basic",
+                "jql": "JQL"
+            },
+            "label": "Query",
+            "placeholder": "assignee = me AND priority in (high, urgent) AND text ~ \"login\"",
+            "search": "Search",
+            "hint": "Enter to search, Shift+Enter for a new line. Ctrl+Space shows suggestions, Tab takes one.",
+            "suggestions": "Suggestions",
+            "namesFailed": "Names for the query did not load, so the text cannot be read.",
+            "basicBlocked": {
+                "or": "Basic cannot show OR or brackets. Remove them to switch.",
+                "error": "Fix the query to switch to Basic."
+            },
+            "expected": {
+                "by": "BY",
+                "closeBracket": "a closing bracket",
+                "direction": "ASC or DESC",
+                "field": "a field",
+                "join": "AND, OR or ORDER BY",
+                "list": "a list in brackets",
+                "listNext": "a comma or a closing bracket",
+                "operator": "an operator",
+                "sortField": "a column to sort by",
+                "value": "a value"
+            },
+            "errors": {
+                "archivedInOr": "“archived = include” can only be joined by AND, not inside an OR.",
+                "character": "“{{found}}” is not part of a query. Join clauses with AND or OR.",
+                "date": "“{{value}}” is not a date. Write it as YYYY-MM-DD.",
+                "emptyText": "Put some text in the quotes.",
+                "end": "The query ends too early: {{expected}} expected.",
+                "flag": "{{field}} takes true or false, not “{{value}}”.",
+                "noEmpty": "{{field}} cannot be EMPTY.",
+                "number": "“{{value}}” does not fit: an Estimate is a whole number from 0 to 9999.",
+                "operator": "{{field}} does not take {{operator}}. Use {{allowed}}.",
+                "sortField": "The List cannot sort by “{{value}}”.",
+                "twoTexts": "A query takes one text ~.",
+                "unclosedQuote": "A quote is not closed.",
+                "unexpected": "“{{found}}” where {{expected}} should be.",
+                "unknownField": "There is no field “{{field}}”.",
+                "unknownValue": "No {{field}} “{{value}}” in this Project."
+            }
         }
     }
 }

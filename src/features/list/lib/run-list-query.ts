@@ -17,6 +17,11 @@
 //   (20261217120000_list_comment_hit_focus.sql): its id, author and date.
 // - A row changed in a List cell is checked by `rowMatchesListQuery`, which
 //   goes through the same `matchesCondition`: no second matcher.
+// - The grouping (`p_where`, 20261218120000_list_query_where.sql) is read by
+//   `matchesWhere` alone: conditions by index, the text where it stands, and
+//   the text joined by AND when the grouping leaves it out. One that does not
+//   name each condition once (`namesEachOnce`) is refused with the RPC's
+//   22023 and message.
 import type { ListPage, ListTask } from "@/features/list/model/types";
 
 import {
@@ -25,6 +30,8 @@ import {
     type ListColumn,
     type ListQuery,
     type ListRpcCondition,
+    type ListWhere,
+    namesEachOnce,
     toListRpcArguments,
     trimSpaces,
 } from "@/features/list/lib/list-query";
@@ -58,6 +65,15 @@ export type ListSearchableTask = {
 };
 
 type RpcArguments = ReturnType<typeof toListRpcArguments>;
+
+/** The RPC's refusal of a grouping that does not name each condition once. */
+class ListWhereError extends Error {
+    readonly code = "22023";
+
+    constructor() {
+        super("List where must name each condition once");
+    }
+}
 
 const PRIORITY_RANK: Record<string, number> = {
     high: 3,
@@ -137,10 +153,16 @@ export function rowMatchesListQuery(
         labelNames: [],
         row,
     };
-    return toListRpcArguments(query, today).p_conditions.every(
-        (condition) =>
-            condition.field === "custom" ||
-            matchesCondition(task, condition, today)
+    const arguments_ = toListRpcArguments(query, today);
+    // What the row cannot tell counts as met, so it is never marked wrongly.
+    return matchesWhere(
+        arguments_.p_where,
+        arguments_.p_conditions.map(
+            (condition) => () =>
+                condition.field === "custom" ||
+                matchesCondition(task, condition, today)
+        ),
+        () => true
     );
 }
 
@@ -155,6 +177,12 @@ export function runListQuery(
     }
 ): ListPage {
     const conditions = arguments_.p_conditions;
+    if (
+        arguments_.p_where &&
+        !namesEachOnce(arguments_.p_where, conditions.length)
+    ) {
+        throw new ListWhereError();
+    }
     const includeArchived = conditions.some(
         (condition) => condition.field === "archived"
     );
@@ -180,10 +208,14 @@ export function runListQuery(
         (task) =>
             (task.row.archivedAt === undefined || includeArchived) &&
             (task.row.type !== "epic" || showEpics) &&
-            conditions.every((condition) =>
-                matchesCondition(task, condition, arguments_.p_today)
-            ) &&
-            (!text || matchesText(task, text) || foundByComment(task))
+            matchesWhere(
+                arguments_.p_where,
+                conditions.map(
+                    (condition) => () =>
+                        matchesCondition(task, condition, arguments_.p_today)
+                ),
+                () => !text || matchesText(task, text) || foundByComment(task)
+            )
     );
 
     const sorted = matched.toSorted((left, right) => {
@@ -259,6 +291,13 @@ function compareBySort(
             ? leftValue - rightValue
             : String(leftValue).localeCompare(String(rightValue));
     return descending ? -order : order;
+}
+
+function hasTextItem(where: ListWhere): boolean {
+    return where.items.some(
+        (item) =>
+            item === "text" || (typeof item === "object" && hasTextItem(item))
+    );
 }
 
 /** `from` included, `to` excluded — the RPC's created / updated range. */
@@ -415,6 +454,32 @@ function matchesText(task: ListSearchableTask, text: string): boolean {
         `${task.row.key} ${task.row.title} ${task.description}`.toLowerCase();
     if (document.includes(query)) return true;
     return wordFormHits(document, query).allFound;
+}
+
+/**
+ * The conditions in their grouping, as the RPC compiles `p_where`: without
+ * one, all of them and the text joined by AND; with one, the text where it
+ * stands in it, else joined to it by AND.
+ */
+function matchesWhere(
+    where: ListWhere | undefined,
+    conditions: ReadonlyArray<() => boolean>,
+    text: () => boolean
+): boolean {
+    if (!where) return conditions.every((meets) => meets()) && text();
+    const group = (node: ListWhere): boolean => {
+        const meets = (item: ListWhere["items"][number]): boolean => {
+            if (item === "text") return text();
+            if (typeof item === "object") return group(item);
+            const condition = conditions[item];
+            if (!condition) throw new ListWhereError();
+            return condition();
+        };
+        return node.join === "and"
+            ? node.items.every((item) => meets(item))
+            : node.items.some((item) => meets(item));
+    };
+    return group(where) && (hasTextItem(where) || text());
 }
 
 /** The newest Comment holding the text, and where (in characters) it hits. */
