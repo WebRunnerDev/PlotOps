@@ -722,6 +722,17 @@ export async function fetchTaskDetails(
     return mapDatabaseTaskDetails(data as unknown as DatabaseTaskDetails);
 }
 
+/** A Task's Labels as they are now: one read of its `task_labels` rows. */
+export async function fetchTaskLabelIds(taskId: string): Promise<string[]> {
+    const { data, error } = await supabase
+        .from("task_labels")
+        .select("label_id")
+        .eq("task_id", taskId);
+
+    if (error) throw error;
+    return (data ?? []).map((row) => row.label_id);
+}
+
 /**
  * Team Tasks: active non-Epic Tasks across every Project of a Team.
  * RLS (`can_view_project`) already scopes rows to Teams the caller belongs to,

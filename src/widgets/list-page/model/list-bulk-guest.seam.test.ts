@@ -27,12 +27,14 @@ const CONTEXT = {
 /**
  * Run `action` on the List rows with these ids; what it did, by key.
  * `meanwhile` changes the sandbox after the List read its rows, as another
- * person's edit would.
+ * person's edit would; `afterFirstWrite` does so once the first Task's write
+ * has finished.
  */
 async function bulk(
     action: ListBulkAction,
     ids: string[],
-    meanwhile?: (sandbox: GuestSandbox) => void
+    meanwhile?: (sandbox: GuestSandbox) => void,
+    afterFirstWrite?: (sandbox: GuestSandbox) => void
 ) {
     const guestMode = await import("@/features/guest-mode");
     guestMode.startGuestSession();
@@ -50,10 +52,18 @@ async function bulk(
         today: "2026-12-17",
     });
     if (meanwhile) guestMode.updateGuestSandbox(meanwhile);
+    let reports = 0;
     const result = await applyListBulkAction({
         action,
         context: CONTEXT,
         guest: true,
+        // The first report comes before any write, the second after one.
+        onProgress: () => {
+            reports += 1;
+            if (reports === 2 && afterFirstWrite) {
+                guestMode.updateGuestSandbox(afterFirstWrite);
+            }
+        },
         projectId: PROJECT,
         tasks: page.tasks.filter((row) => ids.includes(row.id)),
     });
@@ -64,6 +74,15 @@ async function bulk(
             .map((item) => `${item.task.key} ${item.reason}`)
             .toSorted(),
         task: (id: string) => tasks.find((item) => item.id === id),
+        unchanged: result.unchanged.map((row) => row.key).toSorted(),
+    };
+}
+
+/** Set a Task's fields in the sandbox, as another person's edit would. */
+function edit(id: string, fields: Partial<GuestTask>) {
+    return (sandbox: GuestSandbox) => {
+        const row = sandbox.tasks.find((item) => item.id === id);
+        if (row) Object.assign(row, fields);
     };
 }
 
@@ -204,14 +223,43 @@ describe("List bulk action in Guest Mode", () => {
         const result = await bulk(
             { kind: "removeLabel", labelId: "l-own" },
             ["labelled"],
-            (sandbox) => {
-                const row = sandbox.tasks.find(
-                    (item) => item.id === "labelled"
-                );
-                if (row) row.labelIds = ["l-own", "l-late"];
-            }
+            edit("labelled", { labelIds: ["l-own", "l-late"] })
         );
         expect(result.task("labelled")?.labelIds).toEqual(["l-late"]);
+    });
+
+    it("keeps a Label added to a later Task while the action runs", async () => {
+        const result = await bulk(
+            { kind: "addLabel", labelId: LABEL },
+            ["blocker", "labelled"],
+            undefined,
+            edit("labelled", { labelIds: ["l-own", "l-late"] })
+        );
+        expect(result.task("labelled")?.labelIds).toEqual([
+            "l-own",
+            "l-late",
+            LABEL,
+        ]);
+    });
+
+    it("counts a Task that got the Label after the List read it as already set", async () => {
+        const result = await bulk(
+            { kind: "addLabel", labelId: LABEL },
+            ["labelled"],
+            edit("labelled", { labelIds: ["l-own", LABEL] })
+        );
+        expect(result.unchanged).toEqual(["TASK-8"]);
+        expect(result.changed).toEqual([]);
+    });
+
+    it("counts a Task that lost the Label after the List read it as already set", async () => {
+        const result = await bulk(
+            { kind: "removeLabel", labelId: "l-own" },
+            ["labelled"],
+            edit("labelled", { labelIds: [] })
+        );
+        expect(result.unchanged).toEqual(["TASK-8"]);
+        expect(result.changed).toEqual([]);
     });
 
     it("puts Tasks at the end of the Sprint", async () => {
@@ -225,6 +273,27 @@ describe("List bulk action in Guest Mode", () => {
         expect(rows.map((row) => row?.sprintPosition).toSorted()).toEqual([
             5, 6,
         ]);
+    });
+
+    it("leaves a Task put in the Sprint after the List read it at its place", async () => {
+        const result = await bulk(
+            { kind: "sprint", sprintId: SPRINT },
+            ["blocker", "blocked"],
+            edit("blocker", { sprintId: SPRINT, sprintPosition: 2 })
+        );
+        expect(result.unchanged).toEqual(["TASK-5"]);
+        expect(result.task("blocker")?.sprintPosition).toBe(2);
+        expect(result.task("blocked")?.sprintPosition).toBe(5);
+    });
+
+    it("counts a Task archived after the List read it as already archived", async () => {
+        const result = await bulk(
+            { kind: "archive" },
+            ["blocker", "blocked"],
+            edit("blocker", { archivedAt: "2026-12-17T09:00:00.000Z" })
+        );
+        expect(result.changed).toEqual(["TASK-6"]);
+        expect(result.unchanged).toEqual(["TASK-5"]);
     });
 
     it("archives a Parent Task after its selected Subtask", async () => {

@@ -28,8 +28,10 @@ export type ListBulkProgress = { finished: number; total: number };
  * Run a bulk action over the selected List rows: each Task gets the request
  * a single edit in the Task panel sends, so the database writes its Activity
  * and Notifications as for that edit (ADR 0039). A Sprint takes the Tasks at
- * its end, as the Backlog's move does. Labels are planned from the Tasks as
- * they are now, not as the List read them.
+ * its end, as the Backlog's move does, planned from where the Tasks are now,
+ * not where the List read them. A Label write sends the Task's whole list:
+ * it is read just before that Task's own write, so a Label added meanwhile
+ * stays. A write that finds the value already set counts as unchanged.
  */
 export async function applyListBulkAction({
     action,
@@ -48,20 +50,14 @@ export async function applyListBulkAction({
 }): Promise<ListBulkResult> {
     const tasksProvider = resolveTasksProvider(guest);
     const sprintsProvider = resolveSprintsProvider(guest);
-    // A Labels write sends the whole list: read each Task's Labels now, not
-    // as the List row had them, or a Label added since would be dropped.
-    // A Sprint takes the Tasks after the ones it holds now.
-    const needsFresh =
-        action.kind === "addLabel" ||
-        action.kind === "removeLabel" ||
-        action.kind === "sprint";
-    const projectTasks = needsFresh
-        ? await tasksProvider.fetchProjectTasks(projectId)
-        : [];
+    const projectTasks =
+        action.kind === "sprint"
+            ? await tasksProvider.fetchProjectTasks(projectId)
+            : [];
     const freshById = new Map(projectTasks.map((task) => [task.id, task]));
     const rows = tasks.map((row) => {
         const fresh = freshById.get(row.id);
-        return fresh ? { ...row, labelIds: fresh.labelIds ?? [] } : row;
+        return fresh ? { ...row, sprintId: fresh.sprintId } : row;
     });
     const steps = planListBulkAction(action, rows, context);
     const sprintPositions = new Map<string, number>();
@@ -79,46 +75,69 @@ export async function applyListBulkAction({
         }
     }
 
-    const apply = (task: ListTask, change: ListBulkChange) => {
+    const writeLabels = async (
+        taskId: string,
+        next: (labelIds: string[]) => string[]
+    ) => {
+        const labelIds = await tasksProvider.fetchTaskLabelIds(taskId);
+        const nextIds = next(labelIds);
+        if (nextIds.length === labelIds.length) return false;
+        await tasksProvider.updateTaskDetails(taskId, {}, nextIds);
+        return true;
+    };
+
+    const apply = async (task: ListTask, change: ListBulkChange) => {
         switch (change.kind) {
-            case "archive": {
-                return tasksProvider.archiveTaskRecord(task.id);
-            }
-            case "assignee": {
-                return tasksProvider.updateTaskDetails(task.id, {
-                    assignee_id: change.assigneeId,
-                });
-            }
-            case "estimate": {
-                return tasksProvider.updateTaskDetails(task.id, {
-                    estimate: change.estimate,
-                });
-            }
-            case "labels": {
-                return tasksProvider.updateTaskDetails(
-                    task.id,
-                    {},
-                    change.labelIds
+            case "addLabel": {
+                return writeLabels(task.id, (labelIds) =>
+                    labelIds.includes(change.labelId)
+                        ? labelIds
+                        : [...labelIds, change.labelId]
                 );
             }
+            case "archive": {
+                const { archivedCount } =
+                    await tasksProvider.archiveTaskRecords([task.id]);
+                return archivedCount > 0;
+            }
+            case "assignee": {
+                await tasksProvider.updateTaskDetails(task.id, {
+                    assignee_id: change.assigneeId,
+                });
+                return true;
+            }
+            case "estimate": {
+                await tasksProvider.updateTaskDetails(task.id, {
+                    estimate: change.estimate,
+                });
+                return true;
+            }
             case "priority": {
-                return tasksProvider.updateTaskDetails(task.id, {
+                await tasksProvider.updateTaskDetails(task.id, {
                     priority: change.priority,
                 });
+                return true;
+            }
+            case "removeLabel": {
+                return writeLabels(task.id, (labelIds) =>
+                    labelIds.filter((id) => id !== change.labelId)
+                );
             }
             case "sprint": {
-                return sprintsProvider.assignTasksToSprint([
+                await sprintsProvider.assignTasksToSprint([
                     {
                         sprintId: change.sprintId,
                         sprintPosition: sprintPositions.get(task.id) ?? null,
                         taskId: task.id,
                     },
                 ]);
+                return true;
             }
             case "status": {
-                return tasksProvider.updateTaskRecord(task.id, {
+                await tasksProvider.updateTaskRecord(task.id, {
                     status: change.status,
                 });
+                return true;
             }
         }
     };

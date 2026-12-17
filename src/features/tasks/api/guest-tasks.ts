@@ -1115,6 +1115,15 @@ export const guestTasksProvider: TasksProvider = {
         return task ? mapGuestTaskDetails(task, sandbox) : null;
     },
 
+    async fetchTaskLabelIds(taskId) {
+        const sandbox = getGuestSandbox();
+        if (!sandbox) {
+            throw new Error("No Guest Session");
+        }
+        const task = sandbox.tasks.find((item) => item.id === taskId);
+        return [...(task?.labelIds ?? [])];
+    },
+
     async fetchTeamTasks(teamId) {
         const sandbox = getGuestSandbox();
         if (!sandbox) {

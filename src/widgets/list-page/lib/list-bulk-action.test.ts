@@ -114,28 +114,22 @@ describe("planListBulkAction", () => {
             "unchanged",
         ],
         [
-            "adds a Label to the Task's own",
-            { kind: "addLabel", labelId: "l-2" },
-            { labelIds: ["l-1"] },
-            { kind: "labels", labelIds: ["l-1", "l-2"] },
-        ],
-        [
-            "leaves a Label the Task already has",
+            "plans a Label add for the write even when the row shows that Label",
             { kind: "addLabel", labelId: "l-1" },
             { labelIds: ["l-1"] },
-            "unchanged",
+            { kind: "addLabel", labelId: "l-1" },
         ],
         [
-            "removes a Label and keeps the others",
-            { kind: "removeLabel", labelId: "l-1" },
-            { labelIds: ["l-1", "l-2"] },
-            { kind: "labels", labelIds: ["l-2"] },
-        ],
-        [
-            "leaves a Task without the removed Label",
+            "plans a Label removal for the write even when the row lacks that Label",
             { kind: "removeLabel", labelId: "l-1" },
             { labelIds: ["l-2"] },
-            "unchanged",
+            { kind: "removeLabel", labelId: "l-1" },
+        ],
+        [
+            "skips an archived Task for a Label",
+            { kind: "addLabel", labelId: "l-1" },
+            ARCHIVED,
+            "skip: archived",
         ],
         [
             "moves to the column of that name on the Task's Board",
@@ -288,12 +282,25 @@ describe("runListBulkAction", () => {
             ],
             async (item) => {
                 if (item.id === "b") throw serverError("network down");
+                return true;
             }
         );
         expect(outcomes(result)).toEqual({
             changed: ["a", "c"],
             skipped: ["b failed"],
             unchanged: [],
+        });
+    });
+
+    it("lists a Task as unchanged when its write finds the value already set", async () => {
+        const result = await runListBulkAction(
+            [changeStep({ id: "a" }), changeStep({ id: "b" })],
+            async (item) => item.id === "a"
+        );
+        expect(outcomes(result)).toEqual({
+            changed: ["a"],
+            skipped: [],
+            unchanged: ["b"],
         });
     });
 
@@ -338,9 +345,31 @@ describe("runListBulkAction", () => {
                     );
                 }
                 done.add(item.id);
+                return true;
             }
         );
         expect(outcomes(result).changed).toEqual(["blocker", "blocked"]);
+    });
+
+    it("does not try a gated Task again when the only other Task of the pass was refused", async () => {
+        const sent: string[] = [];
+        const result = await runListBulkAction(
+            [changeStep({ id: "parent" }), changeStep({ id: "other" })],
+            async (item) => {
+                sent.push(item.id);
+                if (item.id === "parent") {
+                    throw serverError(
+                        "A Parent Task cannot enter Done while Subtasks are not Done"
+                    );
+                }
+                throw serverError("permission denied for table tasks", "42501");
+            }
+        );
+        expect(sent).toEqual(["parent", "other"]);
+        expect(outcomes(result).skipped).toEqual([
+            "parent subtasksNotDone",
+            "other forbidden",
+        ]);
     });
 
     it("sends a Subtask before its Parent Task", async () => {
@@ -352,6 +381,7 @@ describe("runListBulkAction", () => {
             ],
             async (item) => {
                 sent.push(item.id);
+                return true;
             }
         );
         expect(sent).toEqual(["subtask", "parent"]);
@@ -375,15 +405,21 @@ describe("runListBulkAction", () => {
         });
     });
 
-    it("reports how many writes have finished after each one", async () => {
+    it("reports progress out of every selected Task, the planned skips and unchanged ones finished before the first write", async () => {
         const progress: string[] = [];
         await runListBulkAction(
-            [changeStep({ id: "a" }), changeStep({ id: "b" })],
+            [
+                changeStep({ id: "a" }),
+                { kind: "skip", reason: "noColumn", task: task({ id: "b" }) },
+                { kind: "unchanged", task: task({ id: "c" }) },
+                changeStep({ id: "d" }),
+            ],
             async (item) => {
                 if (item.id === "a") throw serverError("Failed to fetch", "");
+                return true;
             },
             (finished, total) => progress.push(`${finished}/${total}`)
         );
-        expect(progress).toEqual(["1/2", "2/2"]);
+        expect(progress).toEqual(["2/4", "3/4", "4/4"]);
     });
 });

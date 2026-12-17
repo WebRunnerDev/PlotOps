@@ -6,6 +6,7 @@ import type { TaskEstimate, TaskPriority, TaskStatus } from "@/entities/task";
 import type { ListTask } from "@/features/list";
 
 import {
+    epicRefusalFromError,
     parentGateRefusalFromError,
     taskDoneRefusalFromError,
 } from "@/features/tasks";
@@ -15,32 +16,25 @@ export const LIST_BULK_LIMIT = 50;
 
 /** What a bulk action does to every selected Task. */
 export type ListBulkAction =
-    | { assigneeId: null | string; kind: "assignee" }
-    | { columnName: string; kind: "column" }
-    | { estimate: null | TaskEstimate; kind: "estimate" }
-    | { kind: "addLabel"; labelId: string }
-    | { kind: "archive" }
-    | { kind: "priority"; priority: TaskPriority }
-    | { kind: "removeLabel"; labelId: string }
-    | { kind: "sprint"; sprintId: null | string };
+    ListBulkFieldChange | { columnName: string; kind: "column" };
 
-/** The write one Task gets: its own values, as the Task panel sends them. */
+/**
+ * The write one Task gets, as the Task panel sends it: a column becomes that
+ * Task's Board's own column.
+ */
 export type ListBulkChange =
-    | { assigneeId: null | string; kind: "assignee" }
-    | { estimate: null | TaskEstimate; kind: "estimate" }
-    | { kind: "archive" }
-    | { kind: "labels"; labelIds: string[] }
-    | { kind: "priority"; priority: TaskPriority }
-    | { kind: "sprint"; sprintId: null | string }
-    | { kind: "status"; status: TaskStatus };
+    ListBulkFieldChange | { kind: "status"; status: TaskStatus };
+
+/** Each Board's columns, by Board id. */
+export type ListBulkColumns = ReadonlyMap<
+    string,
+    ReadonlyArray<{ id: string; name: string }>
+>;
 
 /** What a bulk action knows of the Project's Boards. */
 export type ListBulkContext = {
     /** Each Board's columns, by Board id. */
-    columnsByBoardId: ReadonlyMap<
-        string,
-        ReadonlyArray<{ id: string; name: string }>
-    >;
+    columnsByBoardId: ListBulkColumns;
     /** The Board of each Sprint, by Sprint id. */
     sprintBoardIds: ReadonlyMap<string, string>;
 };
@@ -50,12 +44,27 @@ export type ListBulkResult = {
     changed: ListTask[];
     /** In the order the Tasks were given. */
     skipped: Array<{ reason: ListBulkSkipReason; task: ListTask }>;
-    /** Already had the value: nothing was sent for them. */
+    /** Already had the value: nothing was written for them. */
     unchanged: ListTask[];
 };
 
+export type ListBulkStep =
+    | { change: ListBulkChange; kind: "change"; task: ListTask }
+    | { kind: "skip"; reason: ListBulkSkipReason; task: ListTask }
+    | { kind: "unchanged"; task: ListTask };
+
+/** A change every selected Task gets as it is, and its write sends. */
+type ListBulkFieldChange =
+    | { assigneeId: null | string; kind: "assignee" }
+    | { estimate: null | TaskEstimate; kind: "estimate" }
+    | { kind: "addLabel"; labelId: string }
+    | { kind: "archive" }
+    | { kind: "priority"; priority: TaskPriority }
+    | { kind: "removeLabel"; labelId: string }
+    | { kind: "sprint"; sprintId: null | string };
+
 /** Why a selected Task was left as it was. */
-export type ListBulkSkipReason =
+type ListBulkSkipReason =
     | "archived"
     | "epicNoEstimate"
     | "epicNoSprint"
@@ -67,14 +76,10 @@ export type ListBulkSkipReason =
     | "subtasksActive"
     | "subtasksNotDone";
 
-export type ListBulkStep =
-    | { change: ListBulkChange; kind: "change"; task: ListTask }
-    | { kind: "skip"; reason: ListBulkSkipReason; task: ListTask }
-    | { kind: "unchanged"; task: ListTask };
-
 /**
  * What a bulk action does to each selected Task, in the order given: the
- * write it needs, nothing when the Task already has the value, or why it is
+ * write it needs, nothing when the Task already has the value (a Label is
+ * checked at the write, against the Task's Labels then), or why it is
  * skipped before any request (an archived Task, an Epic for a Sprint or an
  * Estimate, a Sprint or a column its Board does not have).
  */
@@ -91,12 +96,14 @@ export function planListBulkAction(
  * Task the server refuses is listed with the reason read from the error.
  * Subtasks go before Parent Tasks. A Task a Done or archive gate refused is
  * tried again after a pass in which another Task went through: its Subtask or
- * blocker may have been in the same batch. `onProgress` hears how many writes
- * have finished, refused ones included, out of all planned.
+ * blocker may have been in the same batch. `onProgress` hears how many Tasks
+ * are done with, out of all given: first the ones planned as skipped or
+ * unchanged, then once after each write, refused ones included.
  */
 export async function runListBulkAction(
     steps: readonly ListBulkStep[],
-    apply: (task: ListTask, change: ListBulkChange) => Promise<unknown>,
+    /** Sends one write; `false` when the Task had the value and none was sent. */
+    apply: (task: ListTask, change: ListBulkChange) => Promise<boolean>,
     onProgress?: (finished: number, total: number) => void
 ): Promise<ListBulkResult> {
     const order = new Map(steps.map((step, index) => [step.task.id, index]));
@@ -110,8 +117,9 @@ export async function runListBulkAction(
         else unchanged.push(step.task);
     }
 
-    const total = writes.length;
-    let finished = 0;
+    const total = steps.length;
+    let finished = skipped.length + unchanged.length;
+    onProgress?.(finished, total);
     let pending = [
         ...writes.filter((write) => write.task.parentId !== undefined),
         ...writes.filter((write) => write.task.parentId === undefined),
@@ -121,10 +129,15 @@ export async function runListBulkAction(
             reason: ListBulkSkipReason;
             write: (typeof writes)[number];
         }> = [];
+        let wentThrough = 0;
         for (const write of pending) {
             try {
-                await apply(write.task, write.change);
-                changed.push(write.task);
+                if (await apply(write.task, write.change)) {
+                    changed.push(write.task);
+                    wentThrough += 1;
+                } else {
+                    unchanged.push(write.task);
+                }
                 finished += 1;
                 onProgress?.(finished, total);
             } catch (error) {
@@ -139,7 +152,7 @@ export async function runListBulkAction(
             }
         }
         // No Task went through in this pass: the gates stay shut.
-        if (gated.length === pending.length || gated.length === 0) {
+        if (wentThrough === 0 || gated.length === 0) {
             for (const item of gated) {
                 skipped.push({ reason: item.reason, task: item.write.task });
                 finished += 1;
@@ -157,14 +170,32 @@ export async function runListBulkAction(
     return { changed, skipped, unchanged };
 }
 
+/**
+ * The skipped Tasks to select for another try: only those the List shows.
+ * `undefined` when none is shown or they already are the selection.
+ */
+export function skippedToSelect(
+    result: ListBulkResult,
+    shown: readonly ListTask[],
+    selectedIds: ReadonlySet<string>
+): string[] | undefined {
+    const shownIds = new Set(shown.map((task) => task.id));
+    const ids = result.skipped.flatMap(({ task }) =>
+        shownIds.has(task.id) ? [task.id] : []
+    );
+    if (ids.length === 0) return undefined;
+    const same =
+        ids.length === selectedIds.size &&
+        ids.every((id) => selectedIds.has(id));
+    return same ? undefined : ids;
+}
+
 /** Refusals another Task of the same batch may lift. */
 const GATE_REASONS = new Set<ListBulkSkipReason>([
     "openBlocker",
     "subtasksActive",
     "subtasksNotDone",
 ]);
-
-const ARCHIVED_ERROR = "Task is archived and cannot be modified";
 
 /** Postgres `insufficient_privilege`: RLS or a Role check refused. */
 const FORBIDDEN_CODE = "42501";
@@ -190,13 +221,11 @@ function planOne(
     if (task.archivedAt) return skipOf(task, "archived");
 
     switch (action.kind) {
-        case "addLabel": {
-            return task.labelIds.includes(action.labelId)
-                ? unchanged
-                : changeOf(task, {
-                      kind: "labels",
-                      labelIds: [...task.labelIds, action.labelId],
-                  });
+        // The Task's Labels are read at its write: `apply` tells whether it
+        // already had the Label.
+        case "addLabel":
+        case "removeLabel": {
+            return changeOf(task, action);
         }
         case "assignee": {
             return (task.assignee?.id ?? null) === action.assigneeId
@@ -224,16 +253,6 @@ function planOne(
                 ? unchanged
                 : changeOf(task, action);
         }
-        case "removeLabel": {
-            return task.labelIds.includes(action.labelId)
-                ? changeOf(task, {
-                      kind: "labels",
-                      labelIds: task.labelIds.filter(
-                          (id) => id !== action.labelId
-                      ),
-                  })
-                : unchanged;
-        }
         case "sprint": {
             if ((task.sprintId ?? null) === action.sprintId) return unchanged;
             if (task.type === "epic") return skipOf(task, "epicNoSprint");
@@ -260,8 +279,7 @@ function skipReasonFromError(error: unknown): ListBulkSkipReason {
     if (parentGateRefusalFromError(error) === "active_subtasks") {
         return "subtasksActive";
     }
-    const message = error instanceof Error ? error.message : "";
-    if (message.includes(ARCHIVED_ERROR)) return "archived";
+    if (epicRefusalFromError(error) === "archived_task") return "archived";
     const code =
         typeof error === "object" && error !== null && "code" in error
             ? error.code
