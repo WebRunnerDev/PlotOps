@@ -19,6 +19,10 @@ import {
     buildCommentThreads,
     resolveReplyParentId,
 } from "@/features/tasks/lib/build-comment-threads";
+import {
+    type CommentFocusFetch,
+    resolveCommentFocus,
+} from "@/features/tasks/lib/resolve-comment-focus";
 import { TASK_COMMENT_MAX_LENGTH } from "@/features/tasks/model/constants";
 import { useProjectTasks } from "@/features/tasks/model/use-project-tasks";
 import {
@@ -155,6 +159,7 @@ export function TaskCommentsSection({
     // A new object on each focus, so focusing the same Comment again
     // scrolls to it again.
     const [highlighted, setHighlighted] = useState<{ id: string }>();
+    const [freshFetch, setFreshFetch] = useState<CommentFocusFetch>();
 
     const canComment = access.isSettled && access.canEditTasks && !readOnly;
     const canModerateDelete =
@@ -179,20 +184,56 @@ export function TaskCommentsSection({
         };
     }, [guest, profile, t, user]);
 
-    // Takes the focus the store asks for, once the Comments are here. Kept
-    // apart from the scroll below: clearing the focus re-renders, and that
-    // must not cancel the scroll or the highlight's end.
+    // Takes the focus the store asks for, once the Comments are here; a
+    // Comment the cached list lacks is looked for in a fresh fetch first
+    // (resolveCommentFocus). Kept apart from the scroll below: clearing the
+    // focus re-renders, and that must not cancel the scroll or the
+    // highlight's end.
     useEffect(() => {
-        // A failed load keeps the focus: Retry may still bring the Comment.
-        if (!focusCommentId || isLoading || isError) {
-            return;
+        const next = resolveCommentFocus({
+            comments,
+            focusCommentId,
+            freshFetch,
+            isError,
+            isLoading,
+        });
+        switch (next.step) {
+            case "drop": {
+                setFreshFetch(undefined);
+                clearFocusComment();
+                break;
+            }
+            case "highlight": {
+                setHighlighted({ id: next.commentId });
+                setFreshFetch(undefined);
+                clearFocusComment();
+                break;
+            }
+            case "refetch": {
+                const { commentId } = next;
+                setFreshFetch({ commentId, settled: false });
+                void refetch().then(() => {
+                    setFreshFetch((current) =>
+                        current?.commentId === commentId
+                            ? { commentId, settled: true }
+                            : current
+                    );
+                });
+                break;
+            }
+            case "wait": {
+                break;
+            }
         }
-        // Missing/deleted Comment: still leave Task open; drop focus quietly.
-        if (comments.some((comment) => comment.id === focusCommentId)) {
-            setHighlighted({ id: focusCommentId });
-        }
-        clearFocusComment();
-    }, [clearFocusComment, comments, focusCommentId, isError, isLoading]);
+    }, [
+        clearFocusComment,
+        comments,
+        focusCommentId,
+        freshFetch,
+        isError,
+        isLoading,
+        refetch,
+    ]);
 
     useEffect(() => {
         if (!highlighted) return;
