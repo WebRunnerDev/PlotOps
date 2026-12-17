@@ -1,6 +1,10 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
 
 import { buildSprintBurndownSeries } from "./build-sprint-burndown-series";
+
+afterEach(() => {
+    process.env.TZ = "UTC";
+});
 
 describe("sprint burndown series seam", () => {
     it("builds daily ideal and remaining points from commitment and Done proxy", () => {
@@ -96,6 +100,40 @@ describe("sprint burndown series seam", () => {
             0, 0, 0, 0,
         ]);
     });
+
+    it.each([
+        ["UTC", [5, 13, 13]],
+        ["America/Los_Angeles", [5, 13, 13]],
+        ["Pacific/Kiritimati", [5, 5, 13]],
+    ])(
+        "puts a scope add on the reader's calendar day (%s)",
+        (zone, expectedScope) => {
+            process.env.TZ = zone;
+            const series = buildSprintBurndownSeries({
+                asOfDate: "2026-03-03",
+                committedTaskIds: ["a"],
+                completedTaskIds: [],
+                doneColumnIds: new Set(["done"]),
+                endsOn: "2026-03-03",
+                events: [
+                    {
+                        // 2 March in UTC and Los Angeles, 3 March in Kiritimati (UTC+14)
+                        createdAt: "2026-03-02T12:00:00.000Z",
+                        eventType: "task_added",
+                        taskId: "b",
+                    },
+                ],
+                startsOn: "2026-03-01",
+                state: "active",
+                tasks: [
+                    { estimate: 5, id: "a", status: "todo" },
+                    { estimate: 8, id: "b", status: "todo" },
+                ],
+            });
+
+            expect(series.days.map((day) => day.scope)).toEqual(expectedScope);
+        }
+    );
 
     it("for Closed sprints, keeps remaining open until closedOn then drops completed", () => {
         const series = buildSprintBurndownSeries({
