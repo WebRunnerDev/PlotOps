@@ -4,6 +4,7 @@ import react from "@vitejs/plugin-react";
 import path from "node:path";
 import { defineConfig } from "vite";
 
+import { diffLanguages } from "./config/vite-diff-languages.ts";
 import { securityHeaders } from "./config/vite-security-headers.ts";
 
 // https://vite.dev/config/
@@ -27,6 +28,7 @@ export default defineConfig({
         }),
         react(),
         tailwindcss(),
+        diffLanguages(),
         securityHeaders(),
     ],
     resolve: {

@@ -86,6 +86,8 @@ test.describe("Lazy editor, diff and route chunks", () => {
         await expect(
             dialog.getByRole("button", { name: "Split view" })
         ).toBeVisible({ timeout: 15_000 });
+        // The build swaps the viewer's grammars (config/vite-diff-languages.ts).
+        await expect(dialog.locator(".hljs-keyword").first()).toBeVisible();
     });
 
     test("a stale route chunk reloads the page once, then shows a reload prompt", async ({
