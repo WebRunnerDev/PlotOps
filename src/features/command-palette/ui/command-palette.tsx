@@ -1,52 +1,39 @@
-import { useNavigate, useParams } from "@tanstack/react-router";
-import {
-    ArchiveIcon,
-    BanIcon,
-    BookmarkIcon,
-    BugIcon,
-    CornerUpLeftIcon,
-    FolderIcon,
-    LoaderCircleIcon,
-    MoonIcon,
-    PlusIcon,
-    RotateCwIcon,
-    SquareCheckBigIcon,
-    SunIcon,
-    UsersIcon,
-    ZapIcon,
-} from "lucide-react";
-import { Fragment, type ReactNode, useEffect, useState } from "react";
+import type { ReactNode } from "react";
+
+import { useParams } from "@tanstack/react-router";
+import { Fragment, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { toast } from "sonner";
+
+import type { CommandPaletteGroup } from "@/features/command-palette/model/navigation";
+import type {
+    CommandPaletteIntent,
+    CommandPaletteTaskType,
+} from "@/features/command-palette/model/rules";
+import type {
+    Destination,
+    DestinationContext,
+} from "@/shared/lib/destinations";
 
 import { useTasksUiStore } from "@/entities/task";
-import { formatProfileDisplayName, useAuth } from "@/features/auth";
-import { useBoardColumns } from "@/features/boards";
-import { createTaskLabelKey } from "@/features/command-palette/lib/create-task-label-key";
+import { useAuth } from "@/features/auth";
+import { buildPaletteMembers } from "@/features/command-palette/lib/build-palette-members";
+import {
+    matchesArchiveQuery,
+    matchesJumpQuery,
+} from "@/features/command-palette/lib/match-action-query";
 import { resolveCommandPaletteTasksView } from "@/features/command-palette/lib/resolve-command-palette-tasks-view";
 import { isCommandPaletteShortcut } from "@/features/command-palette/model/command-palette-shortcut";
 import {
-    type CommandPaletteGroup,
     destinationSearchTerms,
-    formatDestinationPath,
     matchDestinations,
     resolveCommandPaletteGroupOrder,
 } from "@/features/command-palette/model/navigation";
 import {
-    type CommandPaletteRecentItem,
-    readCommandPaletteRecent,
-    recordCommandPaletteRecent,
     resolveCommandPaletteRecent,
-    resolveCommandPaletteRecentOwner,
     sameDestinationParameters,
 } from "@/features/command-palette/model/recent";
 import { resetCommandPaletteLocalState } from "@/features/command-palette/model/reset-command-palette-local-state";
-import { resolveCreateTaskColumnGate } from "@/features/command-palette/model/resolve-create-task-column-gate";
 import {
-    type CommandPaletteIntent,
-    type CommandPaletteMember,
-    type CommandPaletteTaskType,
-    openMemberSettingsIntent,
     resolveCommandPaletteMemberHits,
     resolveCommandPaletteTaskHits,
     resolveCommandPaletteVisibility,
@@ -54,25 +41,22 @@ import {
     resolveJumpTaskIntents,
     resolveOpenArchiveIntent,
     selectTaskIntent,
-    shouldRemindGuestCreateTask,
-    switchProjectIntent,
 } from "@/features/command-palette/model/rules";
 import { useCommandPaletteStore } from "@/features/command-palette/model/use-command-palette-store";
+import { usePaletteCreateTask } from "@/features/command-palette/model/use-palette-create-task";
+import { usePaletteNavigation } from "@/features/command-palette/model/use-palette-navigation";
+import { usePaletteRecent } from "@/features/command-palette/model/use-palette-recent";
+import { PaletteActionsGroup } from "@/features/command-palette/ui/palette-actions-group";
+import {
+    PaletteDestinationItem,
+    PaletteProjectItem,
+    PaletteTaskItem,
+} from "@/features/command-palette/ui/palette-items";
+import { PaletteMembersGroup } from "@/features/command-palette/ui/palette-members-group";
+import { PaletteTasksGroup } from "@/features/command-palette/ui/palette-tasks-group";
 import { isGuest } from "@/features/guest-mode";
 import { useProject, useProjectAccess, useProjects } from "@/features/projects";
-import {
-    resolveActiveSprintFilterIds,
-    resolveCreateTaskSprint,
-    useBoardSprints,
-    useSprintsUiStore,
-} from "@/features/sprints";
-import {
-    maybeSelectCreatedTask,
-    useBoardTasks,
-    useCreateTask,
-    useProjectTasks,
-    useTaskDrawerPreferencesStore,
-} from "@/features/tasks";
+import { useBoardTasks, useProjectTasks } from "@/features/tasks";
 import {
     useTeam,
     useTeamAccess,
@@ -80,8 +64,6 @@ import {
     useTeamOwnerProfile,
 } from "@/features/teams";
 import {
-    type Destination,
-    type DestinationContext,
     resolveDestinationAddress,
     resolveVisibleDestinations,
 } from "@/shared/lib/destinations";
@@ -94,7 +76,6 @@ import {
     CommandEmpty,
     CommandGroup,
     CommandInput,
-    CommandItem,
     CommandList,
 } from "@/shared/shadcn/ui/command";
 import { Label } from "@/shared/shadcn/ui/label";
@@ -106,9 +87,12 @@ const CREATE_TASK_TYPES: CommandPaletteTaskType[] = [
     "epic",
 ];
 
+/**
+ * Ctrl+K palette. Always mounted, its list only while open, so requests and
+ * state that must survive a close are held here; the groups only render.
+ */
 export function CommandPalette() {
     const { i18n, t } = useTranslation(["command", "common"]);
-    const navigate = useNavigate();
     const parameters = useParams({ strict: false });
     const guest = isGuest();
     const { user } = useAuth();
@@ -130,37 +114,10 @@ export function CommandPalette() {
     const { data: team } = useTeam(teamId ?? "");
     const { data: teamMembers = [] } = useTeamMembers(teamId ?? "");
     const { data: ownerProfile } = useTeamOwnerProfile(team?.owner_id);
-    const { columns, columnsError, columnsReady } = useBoardColumns(
-        projectId ?? "",
-        boardId ?? ""
-    );
     // Not read here, yet mounted: the palette is on every page, so this keeps
     // the Project's Tasks live where nothing else does (the List page), and
     // on a Board's page loads its Tasks while the Project is still loading.
     useBoardTasks(projectId ?? "", boardId ?? "");
-    const { createTask } = useCreateTask(projectId ?? "", boardId ?? "");
-    const { data: sprints = [] } = useBoardSprints(boardId ?? "");
-    const boardSprintScope = useSprintsUiStore(
-        (state) => state.boardSprintScope
-    );
-    const selectedActiveSprintIds = useSprintsUiStore(
-        (state) => state.selectedActiveSprintIds
-    );
-    const activeSprintIds = sprints
-        .filter((sprint) => sprint.state === "active")
-        .map((sprint) => sprint.id);
-    const filteredActiveSprintIds = resolveActiveSprintFilterIds({
-        activeSprintIds,
-        selectedIds: selectedActiveSprintIds,
-    });
-    const createTaskSprint = resolveCreateTaskSprint({
-        boardSprintScope,
-        selectedActiveSprintIds: filteredActiveSprintIds,
-    });
-    const createSprintId =
-        createTaskSprint.mode === "sprint"
-            ? createTaskSprint.sprintId
-            : undefined;
     const [includeArchived, setIncludeArchived] = useState(false);
     const isOpen = useCommandPaletteStore((state) => state.isOpen);
     // The palette is always mounted: Tasks load only once it opens, in one
@@ -169,22 +126,19 @@ export function CommandPalette() {
         includeArchived: true,
     });
     const projectTasks = tasksQuery.data ?? [];
-    const selectTask = useTasksUiStore((state) => state.selectTask);
-    const openAfterCreate = useTaskDrawerPreferencesStore(
-        (state) => state.openAfterCreate
-    );
-    const requestOpenArchiveDialog = useTasksUiStore(
-        (state) => state.requestOpenArchiveDialog
-    );
     const selectedTaskId = useTasksUiStore((state) => state.selectedTaskId);
     const close = useCommandPaletteStore((state) => state.close);
     const open = useCommandPaletteStore((state) => state.open);
     const toggle = useCommandPaletteStore((state) => state.toggle);
     const [query, setQuery] = useState("");
-    const [recentItems, setRecentItems] = useState<CommandPaletteRecentItem[]>(
-        []
-    );
-    const [isCreating, setIsCreating] = useState(false);
+    const { createDisabled, runCreateTask } = usePaletteCreateTask({
+        boardId,
+        projectId,
+    });
+    const { recentItems, rememberRecent } = usePaletteRecent({
+        isOpen,
+        userId,
+    });
     const isDark = theme === "dark";
     const themeLabel = isDark ? t("common:themeLight") : t("common:themeDark");
     const normalizedQuery = query.trim().toLowerCase();
@@ -221,6 +175,18 @@ export function CommandPalette() {
         projectId,
         teamId,
     };
+    const {
+        runDestination,
+        runOpenArchive,
+        runOpenMember,
+        runSelectTask,
+        runSwitchProject,
+    } = usePaletteNavigation({
+        destinationContext,
+        projectId,
+        rememberRecent,
+        teamId,
+    });
     const searchTranslators = [
         i18n.getFixedT("en", "command"),
         i18n.getFixedT("ru", "command"),
@@ -342,11 +308,6 @@ export function CommandPalette() {
               })
             : [];
     const groupOrder = resolveCommandPaletteGroupOrder(query);
-    const createColumnGate = resolveCreateTaskColumnGate(
-        columnsReady,
-        columns[0]?.id,
-        columnsError
-    );
 
     useEffect(() => {
         function onKeyDown(event: KeyboardEvent) {
@@ -363,132 +324,10 @@ export function CommandPalette() {
     }, [toggle]);
 
     useEffect(() => {
-        if (!isOpen) return;
-        const owner = resolveCommandPaletteRecentOwner(guest, userId);
-        setRecentItems(owner ? readCommandPaletteRecent(owner) : []);
-    }, [guest, isOpen, userId]);
-
-    useEffect(() => {
         if (isOpen) return;
         const reset = resetCommandPaletteLocalState();
         setQuery(reset.query);
     }, [isOpen]);
-
-    function runCreateTask(
-        intent: Extract<CommandPaletteIntent, { type: "create-task" }>
-    ) {
-        if (isCreating || !projectId) return;
-        if (createColumnGate === "loading") {
-            toast.message(t("command:columnsLoading"));
-            return;
-        }
-        if (createColumnGate === "error") {
-            toast.error(t("command:columnsLoadFailed"));
-            return;
-        }
-        if (createColumnGate === "empty") {
-            toast.error(t("command:createTaskFailed"));
-            return;
-        }
-
-        // Epics never join a Sprint — skip the Active Sprint scope for them.
-        const isEpic = intent.taskType === "epic";
-        if (!isEpic && createTaskSprint.mode === "pick") {
-            toast.error(t("board:sprints.createPickRequired"));
-            return;
-        }
-
-        const firstColumn = columns[0];
-        if (!firstColumn) {
-            toast.error(t("command:createTaskFailed"));
-            return;
-        }
-
-        setIsCreating(true);
-        void createTask(firstColumn.id, intent.title, {
-            sprintId: isEpic ? undefined : createSprintId,
-            taskType: intent.taskType,
-        })
-            .then((task) => {
-                if (shouldRemindGuestCreateTask(guest)) {
-                    toast.message(t("command:guestCreateReminder"));
-                }
-                maybeSelectCreatedTask(task.id, {
-                    openAfterCreate,
-                    selectTask,
-                });
-                close();
-            })
-            .catch(() => {
-                toast.error(t("command:createTaskFailed"));
-            })
-            .finally(() => {
-                setIsCreating(false);
-            });
-    }
-
-    function rememberRecent(item: CommandPaletteRecentItem) {
-        const owner = resolveCommandPaletteRecentOwner(guest, userId);
-        if (owner) recordCommandPaletteRecent(owner, item);
-    }
-
-    function runSelectTask(
-        intent: Extract<CommandPaletteIntent, { type: "select-task" }>
-    ) {
-        if (!projectId) return;
-        rememberRecent({ kind: "task", projectId, taskId: intent.taskId });
-        selectTask(intent.taskId);
-        void navigate({
-            params: {
-                boardId: intent.boardId,
-                projectId,
-            },
-            search: { task: intent.taskKey },
-            to: "/projects/$projectId/boards/$boardId",
-        });
-        close();
-    }
-
-    function runDestination(destination: Destination) {
-        const address = resolveDestinationAddress(
-            destination,
-            destinationContext
-        );
-        if (!address) return;
-        rememberRecent({
-            id: destination.id,
-            kind: "destination",
-            params: address.params,
-        });
-        void navigate(address);
-        close();
-    }
-
-    function runSwitchProject(targetProjectId: string) {
-        const intent = switchProjectIntent(targetProjectId);
-        rememberRecent({ kind: "project", projectId: intent.projectId });
-        void navigate({
-            params: {
-                projectId: intent.projectId,
-            },
-            to: "/projects/$projectId",
-        });
-        close();
-    }
-
-    function runOpenArchive(
-        intent: Extract<CommandPaletteIntent, { type: "open-archive" }>
-    ) {
-        requestOpenArchiveDialog();
-        void navigate({
-            params: {
-                boardId: intent.boardId,
-                projectId: intent.projectId,
-            },
-            to: "/projects/$projectId/boards/$boardId",
-        });
-        close();
-    }
 
     function destinationScope(destination: Destination): null | string {
         if (destination.group === "project") return project?.name ?? null;
@@ -496,198 +335,59 @@ export function CommandPalette() {
         return null;
     }
 
-    function renderDestinationItem(destination: Destination, prefix: string) {
-        const title = t(destination.titleKey);
-        const path = formatDestinationPath({
-            parent:
-                "parentKey" in destination ? t(destination.parentKey) : null,
-            scope: destinationScope(destination),
-            title,
-        });
-        const Icon = destination.icon;
-        return (
-            <CommandItem
-                key={`${prefix}destination-${destination.id}`}
-                onSelect={() => {
-                    runDestination(destination);
-                }}
-                value={`${prefix}destination-${destination.id}`}
-            >
-                <Icon />
-                <span className="min-w-0 truncate">{title}</span>
-                {path ? (
-                    <span className="ml-auto min-w-0 shrink truncate text-xs text-muted-foreground">
-                        {path}
-                    </span>
-                ) : null}
-            </CommandItem>
-        );
-    }
-
-    function renderTaskItem(
-        task: {
-            archivedAt?: null | string;
-            boardId: string;
-            id: string;
-            key: string;
-            title: string;
-        },
-        prefix: string
-    ) {
-        return (
-            <CommandItem
-                key={`${prefix}task-${task.id}`}
-                onSelect={() => {
-                    runSelectTask(selectTaskIntent(task));
-                }}
-                value={`${prefix}task-${task.id}`}
-            >
-                <SquareCheckBigIcon />
-                <span className="font-mono text-xs text-muted-foreground">
-                    {task.key}
-                </span>
-                <span className="min-w-0 truncate">{task.title}</span>
-                {task.archivedAt ? (
-                    <span className="shrink-0 text-xs text-muted-foreground">
-                        {t("command:archivedBadge")}
-                    </span>
-                ) : null}
-            </CommandItem>
-        );
-    }
-
-    function renderProjectItem(
-        projectItem: { id: string; name: string },
-        prefix: string
-    ) {
-        return (
-            <CommandItem
-                key={`${prefix}project-${projectItem.id}`}
-                onSelect={() => {
-                    runSwitchProject(projectItem.id);
-                }}
-                value={`${prefix}project-${projectItem.id}`}
-            >
-                <FolderIcon />
-                <span>{projectItem.name}</span>
-            </CommandItem>
-        );
-    }
-
     const groups: Record<CommandPaletteGroup, ReactNode> = {
         actions: showActions ? (
-            <CommandGroup heading={t("command:actions")}>
-                {showTheme ? (
-                    <CommandItem
-                        onSelect={() => {
-                            toggleTheme();
-                            close();
-                        }}
-                        value={themeLabel}
-                    >
-                        {isDark ? <SunIcon /> : <MoonIcon />}
-                        <span>{themeLabel}</span>
-                    </CommandItem>
-                ) : null}
-                {archiveIntent ? (
-                    <CommandItem
-                        onSelect={() => {
-                            runOpenArchive(archiveIntent);
-                        }}
-                        value="open-archive"
-                    >
-                        <ArchiveIcon />
-                        <span>{archiveLabel}</span>
-                    </CommandItem>
-                ) : null}
-                {visibleJumpIntents.map((jump) => (
-                    <CommandItem
-                        key={`${jump.kind}-${jump.intent.taskId}`}
-                        onSelect={() => {
-                            runSelectTask(jump.intent);
-                        }}
-                        value={`jump-${jump.kind}-${jump.intent.taskId}`}
-                    >
-                        {jump.kind === "parent" ? (
-                            <CornerUpLeftIcon />
-                        ) : (
-                            <BanIcon />
-                        )}
-                        <span>
-                            {jump.kind === "parent"
-                                ? t("command:goToParent")
-                                : t("command:goToBlockingTask", {
-                                      key: jump.targetKey,
-                                  })}
-                        </span>
-                    </CommandItem>
-                ))}
-                {createIntents.map((intent) => (
-                    <CommandItem
-                        disabled={isCreating || createColumnGate === "loading"}
-                        key={intent.taskType}
-                        onSelect={() => {
-                            runCreateTask(intent);
-                        }}
-                        value={`create-${intent.taskType}-${intent.title}`}
-                    >
-                        {createTaskTypeIcon(intent.taskType)}
-                        <span>
-                            {t(createTaskLabelKey(intent.taskType), {
-                                title: intent.title,
-                            })}
-                        </span>
-                    </CommandItem>
-                ))}
-            </CommandGroup>
+            <PaletteActionsGroup
+                archiveIntent={archiveIntent}
+                createDisabled={createDisabled}
+                createIntents={createIntents}
+                isDark={isDark}
+                jumpIntents={visibleJumpIntents}
+                onCreateTask={runCreateTask}
+                onOpenArchive={runOpenArchive}
+                onSelectTask={runSelectTask}
+                onToggleTheme={() => {
+                    toggleTheme();
+                    close();
+                }}
+                showTheme={showTheme}
+                themeLabel={themeLabel}
+            />
         ) : null,
         members:
             visibility.searchMembers && memberHits.length > 0 ? (
-                <CommandGroup heading={t("command:members")}>
-                    {memberHits.map((member) => (
-                        <CommandItem
-                            key={member.userId}
-                            onSelect={() => {
-                                if (!teamId) return;
-                                const intent = openMemberSettingsIntent(
-                                    teamId,
-                                    member.userId
-                                );
-                                void navigate({
-                                    params: { teamId: intent.teamId },
-                                    to: "/teams/$teamId/settings",
-                                });
-                                close();
-                            }}
-                            value={`member-${member.userId}`}
-                        >
-                            <UsersIcon />
-                            <span className="min-w-0 truncate">
-                                {member.displayName}
-                            </span>
-                            {member.username ? (
-                                <span className="shrink-0 font-mono text-xs text-muted-foreground">
-                                    @{member.username}
-                                </span>
-                            ) : null}
-                        </CommandItem>
-                    ))}
-                </CommandGroup>
+                <PaletteMembersGroup
+                    members={memberHits}
+                    onSelect={runOpenMember}
+                />
             ) : null,
         navigation:
             destinationHits.length > 0 ? (
                 <CommandGroup heading={t("command:navigation")}>
-                    {destinationHits.map((destination) =>
-                        renderDestinationItem(destination, "")
-                    )}
+                    {destinationHits.map((destination) => (
+                        <PaletteDestinationItem
+                            destination={destination}
+                            key={destination.id}
+                            onSelect={() => {
+                                runDestination(destination);
+                            }}
+                            scope={destinationScope(destination)}
+                        />
+                    ))}
                 </CommandGroup>
             ) : null,
         projects:
             visibility.switchProject && projectHits.length > 0 ? (
                 <CommandGroup heading={t("command:projects")}>
-                    {projectHits.map((projectItem) =>
-                        renderProjectItem(projectItem, "")
-                    )}
+                    {projectHits.map((projectItem) => (
+                        <PaletteProjectItem
+                            key={projectItem.id}
+                            onSelect={() => {
+                                runSwitchProject(projectItem.id);
+                            }}
+                            project={projectItem}
+                        />
+                    ))}
                 </CommandGroup>
             ) : null,
         recent:
@@ -695,53 +395,56 @@ export function CommandPalette() {
                 <CommandGroup heading={t("command:recent")}>
                     {recentHits.map((hit) => {
                         if (hit.kind === "destination") {
-                            return renderDestinationItem(hit.item, "recent-");
+                            return (
+                                <PaletteDestinationItem
+                                    destination={hit.item}
+                                    key={`destination-${hit.item.id}`}
+                                    onSelect={() => {
+                                        runDestination(hit.item);
+                                    }}
+                                    prefix="recent-"
+                                    scope={destinationScope(hit.item)}
+                                />
+                            );
                         }
                         if (hit.kind === "task") {
-                            return renderTaskItem(hit.item, "recent-");
+                            return (
+                                <PaletteTaskItem
+                                    key={`task-${hit.item.id}`}
+                                    onSelect={() => {
+                                        runSelectTask(
+                                            selectTaskIntent(hit.item)
+                                        );
+                                    }}
+                                    prefix="recent-"
+                                    task={hit.item}
+                                />
+                            );
                         }
-                        return renderProjectItem(hit.item, "recent-");
+                        return (
+                            <PaletteProjectItem
+                                key={`project-${hit.item.id}`}
+                                onSelect={() => {
+                                    runSwitchProject(hit.item.id);
+                                }}
+                                prefix="recent-"
+                                project={hit.item}
+                            />
+                        );
                     })}
                 </CommandGroup>
             ) : null,
         tasks:
-            tasksView === "loading" ? (
-                <CommandGroup heading={t("command:tasks")}>
-                    {/* Shown here, announced by the live region outside the list. */}
-                    <div
-                        aria-hidden
-                        className="flex items-center gap-2 px-2 py-1.5 text-sm text-muted-foreground"
-                    >
-                        <LoaderCircleIcon
-                            aria-hidden
-                            className="size-4 shrink-0 motion-safe:animate-spin"
-                        />
-                        <span>{t("command:tasksLoading")}</span>
-                    </div>
-                </CommandGroup>
-            ) : tasksView === "error" ? (
-                <CommandGroup heading={t("command:tasks")}>
-                    <p
-                        aria-hidden
-                        className="px-2 py-1.5 text-sm text-destructive"
-                    >
-                        {t("command:tasksLoadFailed")}
-                    </p>
-                    <CommandItem
-                        onSelect={() => {
-                            void tasksQuery.refetch();
-                        }}
-                        value="retry-tasks"
-                    >
-                        <RotateCwIcon />
-                        <span>{t("command:tasksRetry")}</span>
-                    </CommandItem>
-                </CommandGroup>
-            ) : tasksView === "hits" && taskHits.length > 0 ? (
-                <CommandGroup heading={t("command:tasks")}>
-                    {taskHits.map((task) => renderTaskItem(task, ""))}
-                </CommandGroup>
-            ) : null,
+            tasksView === "none" ? null : (
+                <PaletteTasksGroup
+                    onRetry={() => {
+                        void tasksQuery.refetch();
+                    }}
+                    onSelectTask={runSelectTask}
+                    tasks={taskHits}
+                    view={tasksView}
+                />
+            ),
     };
 
     return (
@@ -817,101 +520,5 @@ export function CommandPalette() {
                 </CommandList>
             </Command>
         </CommandDialog>
-    );
-}
-
-function buildPaletteMembers(
-    ownerProfile:
-        | null
-        | undefined
-        | {
-              first_name: null | string;
-              id: string;
-              last_name: null | string;
-              username: null | string;
-          },
-    teamMembers: readonly {
-        profile: null | {
-            first_name: null | string;
-            last_name: null | string;
-            username: null | string;
-        };
-        user_id: string;
-    }[],
-    unknownLabel: string
-): CommandPaletteMember[] {
-    const byId = new Map<string, CommandPaletteMember>();
-
-    if (ownerProfile) {
-        byId.set(ownerProfile.id, {
-            displayName: formatProfileDisplayName(ownerProfile) || unknownLabel,
-            userId: ownerProfile.id,
-            username: ownerProfile.username,
-        });
-    }
-
-    for (const member of teamMembers) {
-        if (!member.profile) continue;
-        byId.set(member.user_id, {
-            displayName:
-                formatProfileDisplayName(member.profile) || unknownLabel,
-            userId: member.user_id,
-            username: member.profile.username,
-        });
-    }
-
-    return [...byId.values()];
-}
-
-function createTaskTypeIcon(taskType: CommandPaletteTaskType) {
-    if (taskType === "bug") return <BugIcon />;
-    if (taskType === "story") return <BookmarkIcon />;
-    if (taskType === "epic") return <ZapIcon />;
-    return <PlusIcon />;
-}
-
-function matchesArchiveQuery(label: string, normalizedQuery: string) {
-    if (normalizedQuery.length === 0) {
-        return true;
-    }
-    return [label.toLowerCase(), "archive", "archived", "архив"].some(
-        (keyword) =>
-            keyword.includes(normalizedQuery) ||
-            normalizedQuery.includes(keyword)
-    );
-}
-
-function matchesJumpQuery(
-    kind: "blocker" | "parent",
-    targetKey: string,
-    normalizedQuery: string,
-    translate: (key: string, options?: Record<string, string>) => string
-): boolean {
-    if (normalizedQuery.length === 0) {
-        return true;
-    }
-
-    const label =
-        kind === "parent"
-            ? translate("command:goToParent").toLowerCase()
-            : translate("command:goToBlockingTask", {
-                  key: targetKey,
-              }).toLowerCase();
-    if (
-        label.includes(normalizedQuery) ||
-        targetKey.toLowerCase().includes(normalizedQuery)
-    ) {
-        return true;
-    }
-
-    const keywords =
-        kind === "parent"
-            ? ["parent", "родитель", "subtask"]
-            : ["block", "blocker", "blocking", "блокер", "блокир"];
-
-    return keywords.some(
-        (keyword) =>
-            keyword.includes(normalizedQuery) ||
-            normalizedQuery.includes(keyword)
     );
 }

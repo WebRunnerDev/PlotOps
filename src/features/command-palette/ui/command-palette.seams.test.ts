@@ -5,6 +5,22 @@ import { describe, expect, it } from "vitest";
 
 const dirname = path.dirname(fileURLToPath(import.meta.url));
 
+/** The palette and the files it is split into: a rule may sit in any of them. */
+const PALETTE_FILES = [
+    "command-palette.tsx",
+    "palette-actions-group.tsx",
+    "palette-items.tsx",
+    "palette-members-group.tsx",
+    "palette-tasks-group.tsx",
+    "../model/use-palette-create-task.ts",
+    "../model/use-palette-navigation.ts",
+    "../model/use-palette-recent.ts",
+];
+
+function readPalette() {
+    return PALETTE_FILES.map((name) => readUi(name)).join("\n");
+}
+
 function readUi(name: string) {
     return readFileSync(path.join(dirname, name), "utf8");
 }
@@ -24,7 +40,7 @@ describe("Command palette local reset seam", () => {
 
 describe("Command palette create-task columnsReady seam", () => {
     it("gates create on columnsReady via resolveCreateTaskColumnGate", () => {
-        const source = readUi("command-palette.tsx");
+        const source = readPalette();
 
         expect(source).toMatch(/columnsReady/);
         expect(source).toMatch(/columnsError/);
@@ -38,7 +54,7 @@ describe("Command palette create-task columnsReady seam", () => {
 
 describe("Command palette active sprint create seam", () => {
     it("resolves create Sprint via resolveCreateTaskSprint and blocks pick mode", () => {
-        const source = readUi("command-palette.tsx");
+        const source = readPalette();
 
         expect(source).toMatch(/resolveCreateTaskSprint/);
         expect(source).toMatch(/resolveActiveSprintFilterIds/);
@@ -52,7 +68,7 @@ describe("Command palette active sprint create seam", () => {
 
 describe("Command palette Navigation + typed create seam", () => {
     it("builds Navigation from the Destinations registry in fixed group order", () => {
-        const source = readUi("command-palette.tsx");
+        const source = readPalette();
 
         expect(source).toMatch(
             /resolveVisibleDestinations\(destinationContext\)/
@@ -70,7 +86,7 @@ describe("Command palette Navigation + typed create seam", () => {
     });
 
     it("keeps Archive as an Action that opens the Archive dialog", () => {
-        const source = readUi("command-palette.tsx");
+        const source = readPalette();
 
         expect(source).toMatch(/resolveOpenArchiveIntent/);
         expect(source).toMatch(/requestOpenArchiveDialog/);
@@ -78,7 +94,7 @@ describe("Command palette Navigation + typed create seam", () => {
     });
 
     it("threads create-task taskType into createTask options", () => {
-        const source = readUi("command-palette.tsx");
+        const source = readPalette();
 
         expect(source).toMatch(
             /resolveCreateTaskIntent\(routeContext,\s*query,\s*taskType\)/
@@ -90,7 +106,7 @@ describe("Command palette Navigation + typed create seam", () => {
 
 describe("Command palette Recent seam", () => {
     it("records picks per owner and shows Recent only on an empty query", () => {
-        const source = readUi("command-palette.tsx");
+        const source = readPalette();
 
         expect(source).toMatch(
             /resolveCommandPaletteRecentOwner\(guest,\s*userId\)/
@@ -122,7 +138,7 @@ describe("Command palette Recent seam", () => {
 
 describe("Command palette include-archived search seam", () => {
     it("opts into archived Task search via the toggle, which filters the loaded Tasks", () => {
-        const source = readUi("command-palette.tsx");
+        const source = readPalette();
 
         expect(source).toMatch(/command:includeArchived/);
         expect(source).toMatch(/setIncludeArchived\(/);
@@ -134,7 +150,7 @@ describe("Command palette include-archived search seam", () => {
 
 describe("Command palette Search Members seam", () => {
     it("queries Team membership and navigates to Team member settings", () => {
-        const source = readUi("command-palette.tsx");
+        const source = readPalette();
 
         expect(source).toMatch(/useTeamMembers/);
         expect(source).toMatch(/useTeamOwnerProfile/);
@@ -148,7 +164,7 @@ describe("Command palette Search Members seam", () => {
 
 describe("Command palette keyboard shortcut seam", () => {
     it("opens via layout-independent KeyK helper (Ctrl+K / Ctrl+Л)", () => {
-        const source = readUi("command-palette.tsx");
+        const source = readPalette();
 
         expect(source).toMatch(/isCommandPaletteShortcut/);
         expect(source).not.toMatch(/event\.key\.toLowerCase\(\)\s*===\s*"k"/);
@@ -157,7 +173,7 @@ describe("Command palette keyboard shortcut seam", () => {
 
 describe("Command palette jump Parent and blockers seam", () => {
     it("wires resolveJumpTaskIntents to select-task for the focused Task", () => {
-        const source = readUi("command-palette.tsx");
+        const source = readPalette();
 
         expect(source).toMatch(/resolveJumpTaskIntents/);
         expect(source).toMatch(/selectedTaskId/);
@@ -175,7 +191,7 @@ describe("Command palette jump Parent and blockers seam", () => {
 // and with archive) on every Project page, opened or not (TASK-200).
 describe("Command palette Project Tasks request seam", () => {
     it("requests Project Tasks once, archive included, only while open", () => {
-        const source = readUi("command-palette.tsx");
+        const source = readPalette();
 
         expect(source.match(/useProjectTasks\(/g)).toHaveLength(1);
         expect(source).toMatch(
@@ -186,7 +202,7 @@ describe("Command palette Project Tasks request seam", () => {
     // Which view shows loading, an error or hits is unit-tested in
     // `resolve-command-palette-tasks-view.test.ts`.
     it("reads the Tasks view from the shared load of the Tasks query", () => {
-        const source = readUi("command-palette.tsx");
+        const source = readPalette();
 
         expect(source).toMatch(/resolveCommandPaletteTasksView/);
         expect(source).toMatch(/toQueryLoad\(tasksQuery\)/);
@@ -201,13 +217,19 @@ describe("Command palette Project Tasks request seam", () => {
         const listEnd = source.indexOf("</CommandList>");
         const groups = source.slice(
             source.indexOf("const groups"),
-            source.indexOf("return (", source.indexOf("const groups"))
+            source.indexOf("return (", source.indexOf("    };\n"))
         );
         const beforeList = source.slice(0, listStart);
 
         expect(listStart).toBeGreaterThan(-1);
         expect(beforeList).toMatch(/aria-live/);
-        for (const inList of [source.slice(listStart, listEnd), groups]) {
+        for (const inList of [
+            source.slice(listStart, listEnd),
+            groups,
+            ...PALETTE_FILES.filter((name) => name.startsWith("palette-")).map(
+                (name) => readUi(name)
+            ),
+        ]) {
             expect(inList).not.toMatch(/role="(?:status|alert)"/);
             expect(inList).not.toMatch(/aria-live/);
         }

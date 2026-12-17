@@ -1,6 +1,5 @@
 {
     "src/features/boards/ui/project-boards-settings.tsx": 839,
-    "src/features/command-palette/ui/command-palette.tsx": 867,
     "src/features/custom-fields/ui/project-custom-fields-settings.tsx": 781,
     "src/features/git-integration/api/github-git-api.ts": 835,
     "src/features/git-integration/ui/pr-diff-dialog.tsx": 907,
