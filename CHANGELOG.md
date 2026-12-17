@@ -4,6 +4,57 @@ Technical log of every release, written by release-please from Conventional
 Commits. The user-facing story lives on the **What's new** page
 (`/whats-new`, notes in `src/features/whats-new/`).
 
+## [1.9.0](https://github.com/WebRunnerDev/PlotOps/compare/v1.8.0...v1.9.0) (2026-12-17)
+
+
+### Features
+
+* a Basic / JQL switch on the List query bar: the query as text with suggestions for fields, operators and values, parse errors in words, ORDER BY kept in step with the column headers, and Basic refused with the reason while the text holds an OR or does not parse (STORY-330) ([f1beddd](https://github.com/WebRunnerDev/PlotOps/commit/f1bedddd58a443ba939d5246da2b7c9163e73c72))
+* a List bulk action changes every selected Task it can, the way a single edit does, and lists the rest with a reason (STORY-331) ([443608c](https://github.com/WebRunnerDev/PlotOps/commit/443608cbb588c6cfd1389e3628c5724e3b992a68))
+* a List bulk edit of 10 Tasks or more asks first, as the Board's archive does, and its result offers Undo, which puts each changed Task back to its own previous value and skips one changed since (STORY-331) ([85fb22a](https://github.com/WebRunnerDev/PlotOps/commit/85fb22a5673b05e4bf37abad1884b7d40b7de70f))
+* a List cell edit saves one field the way the Task panel does, shows it on the row at once and puts it back when refused (STORY-332) ([8940a06](https://github.com/WebRunnerDev/PlotOps/commit/8940a06bf1b1efded36956caa72764bd0171e7bf))
+* a List row found by a Comment names its author and date and opens the Task on that Comment (STORY-336) ([8b82d02](https://github.com/WebRunnerDev/PlotOps/commit/8b82d02ac12d9ce6b653168185c151280a4ae391))
+* click an Assignee, Priority, column, Deadline, Estimate or Labels cell on the List to change it there; a row that leaves the query stays dimmed and marked until the List refreshes (STORY-332) ([9a2e1f5](https://github.com/WebRunnerDev/PlotOps/commit/9a2e1f50a4e71ba0f1849f2ecd39a1a3eeffa324))
+* on the List, tick up to 50 rows and change their Assignee, Priority, Labels, column, Sprint or Estimate, or archive them, at once (STORY-331) ([c34b056](https://github.com/WebRunnerDev/PlotOps/commit/c34b0568e1f2cf691034ad507ddba1964e087df3))
+* the List query joins conditions by OR and in brackets — in the URL (w), Saved filters, list_query_tasks (p_where) and Guest Mode — and reads and prints as a JQL-style text (STORY-330) ([a2350d8](https://github.com/WebRunnerDev/PlotOps/commit/a2350d8102fe463a2913768947b8d56e608c26cd))
+
+
+### Bug Fixes
+
+* a Board column mounts only the cards near its visible part (BUG-349) ([81ca318](https://github.com/WebRunnerDev/PlotOps/commit/81ca318747cf8905cb168c4471d8f20d7a90f079))
+* a guest Subtask made without a type takes its Parent's Board default (BUG-345) ([10dc6d5](https://github.com/WebRunnerDev/PlotOps/commit/10dc6d500b35b4132a0e58539496d724e4ffa4b3))
+* a List bulk action reads each Task's Labels just before its write, plans a Sprint from where the Tasks are now, counts an archive or Label that was already set as unchanged, keeps one progress total and stops retrying gates after a pass where nothing went through (STORY-331) ([c7930af](https://github.com/WebRunnerDev/PlotOps/commit/c7930af7f23203f6a6617461c580f680d3c62e18))
+* a List cell edit stops and reruns only the fetches that hold its row, Load more reloads the pages after an edit and shows each Task once, a refused edit restores the row's Updated date, and the cell pickers show load errors and loading (STORY-332) ([2f187da](https://github.com/WebRunnerDev/PlotOps/commit/2f187da0e5e30f874ae57403f23f458dda3401bc))
+* a List row's truncated Comment author shows the full name on hover (STORY-336) ([33004a0](https://github.com/WebRunnerDev/PlotOps/commit/33004a0d801154d5ec80f8b5e171d28da905e5eb))
+* a long Title no longer makes the Backlog table scroll sideways (BUG-343) ([b92400b](https://github.com/WebRunnerDev/PlotOps/commit/b92400ba4f32be352e1d7a795f05239cdbf764ee))
+* a new Subtask starts at its Board's default Task type (BUG-340) ([a2967f8](https://github.com/WebRunnerDev/PlotOps/commit/a2967f84760a85398cffd77fb0cfe43e330a1379))
+* a partly ticked checkbox shows a dash instead of a tick (STORY-331) ([25886f2](https://github.com/WebRunnerDev/PlotOps/commit/25886f2d3f7b73fd0908e37f135ad2d3331bbc86))
+* a pinned picker names its values through the chips' label rule (STORY-342) ([e13fbe9](https://github.com/WebRunnerDev/PlotOps/commit/e13fbe9b6c48ef7b02c40976d778081471941319))
+* a Subtask made without a type takes its Parent's Board default in create_subtask and create_task (BUG-345) ([2c392c8](https://github.com/WebRunnerDev/PlotOps/commit/2c392c87c196659a3ab0d9a90a5f8c7b9514b250))
+* a Task status write that RLS lets no row through throws a permission error instead of passing as saved, on the List bulk column move and the Board drag (STORY-331) ([6a4db53](https://github.com/WebRunnerDev/PlotOps/commit/6a4db53bf0599353910d715689a9ca00571b3ee6))
+* an empty List says when ticked Done columns clash with Not Done and offers to remove it (STORY-342) ([413095c](https://github.com/WebRunnerDev/PlotOps/commit/413095cd2d17760d029dccd2b1e6fb7796b45745))
+* an empty Subtask form closes on a click away after a pick (BUG-340) ([a678d7c](https://github.com/WebRunnerDev/PlotOps/commit/a678d7c73a55cc5034d4dad71e8336d7beb15b1c))
+* Backlog columns keep their width beside the flexible Title (BUG-343) ([95cefab](https://github.com/WebRunnerDev/PlotOps/commit/95cefaba30edd94bbbbaebadb1e97cd7e6d67961))
+* Board, List and Team Tasks menu triggers share one trigger and count class (STORY-342) ([4b2e6e5](https://github.com/WebRunnerDev/PlotOps/commit/4b2e6e5b62af3965e7d67d0c6db23a1eb83cd34f))
+* List pickers wait for the people and offer Retry when they fail to load (STORY-342) ([7184473](https://github.com/WebRunnerDev/PlotOps/commit/71844731a283dc78a9a061fc1abc360d1c869d3a))
+* list_query_tasks without a grouping stops at the first failed condition again, and the Guest List refuses a grouping that does not name each condition once, as the RPC does (STORY-330) ([dc7de95](https://github.com/WebRunnerDev/PlotOps/commit/dc7de95485f4b5991bab865a38ff630f091fbf32))
+* pick the Subtask type when creating it in the Task drawer (BUG-340) ([b1e1162](https://github.com/WebRunnerDev/PlotOps/commit/b1e11621f7fcd57a3de9a5828fb28f371e0113b8))
+* pinned pickers name their fields as Add condition and the chips do (STORY-342) ([3407100](https://github.com/WebRunnerDev/PlotOps/commit/34071004dbab48754ed6f9c3e8505f88a119c4d0))
+* source tests read the files the split moved code to; one in-flight predicate (TASK-205) ([35c3e8b](https://github.com/WebRunnerDev/PlotOps/commit/35c3e8bc197385f5de302f8da971443fe99dc4b4))
+* the Comments seam test checks the relative time by its output, not by the date-fns call it used to name (STORY-336) ([750909e](https://github.com/WebRunnerDev/PlotOps/commit/750909ed6a19a4c3ace9752d0ea766f577c16b50))
+* the JQL box is no keyboard trap: arrows and Tab work the suggestions only after typing or Ctrl+Space, the caret is not snapped back, and &gt;= != &lt;= show without ligatures (STORY-330) ([adc315a](https://github.com/WebRunnerDev/PlotOps/commit/adc315aa25de2eef3e3a192c9a1ee049451e19b0))
+* the JQL text reads back as the query it prints: a shared name prints as the id, a gone column or id reads as written, Unassigned stays a value, and a header click cuts only at ORDER BY (STORY-330) ([f8c4d4e](https://github.com/WebRunnerDev/PlotOps/commit/f8c4d4e79150a25d3946f1fe54af729be9e6055b))
+* the List bulk bar names its count and clear button as the Board's selection bar does, offers only the selected Tasks' Boards' columns, keeps to one row on a phone, and its result hides on another query, links each key and offers «Select skipped» only when it changes the selection (STORY-331) ([a4ba32a](https://github.com/WebRunnerDev/PlotOps/commit/a4ba32a1d2862eacaf7c9394c1af7bfaeacf2aa7))
+* the Task panel fetches the Comments again before it gives up on a Comment the cached list lacks (STORY-336) ([a32cae8](https://github.com/WebRunnerDev/PlotOps/commit/a32cae8a2a55f7017217930dce8b1eaf21a95582))
+* the Task panel lands on the focused Comment and keeps it in view while the panel settles (STORY-336) ([9ac8b28](https://github.com/WebRunnerDev/PlotOps/commit/9ac8b282dc928a8e6c33b9a92e45d2720968b205))
+* the value filter box focuses itself only with a mouse or trackpad (STORY-342) ([129e138](https://github.com/WebRunnerDev/PlotOps/commit/129e1385bf06876fa4027ff6c0e8ac9e993653cf))
+* unticked Checkbox border reaches 3:1 in both themes (BUG-335) ([40cb054](https://github.com/WebRunnerDev/PlotOps/commit/40cb054f6d061c21afec2aee685bf834897adfd0))
+
+
+### Performance Improvements
+
+* a List next page reuses the first page's Comment search instead of reading every Comment again (TASK-337) ([9fce0ae](https://github.com/WebRunnerDev/PlotOps/commit/9fce0aeb365cacdacbf7ea5404b4d769d6824fb6))
+
 ## [1.8.0](https://github.com/WebRunnerDev/PlotOps/compare/v1.7.0...v1.8.0) (2026-12-14)
 
 
