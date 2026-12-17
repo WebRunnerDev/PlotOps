@@ -1,9 +1,0 @@
-{
-    "changes": [
-        {
-            "kind": "new",
-            "en": "Switch the List to JQL to write the query as text, such as assignee = me AND (priority in (high, urgent) OR text ~ \"login\") ORDER BY deadline ASC, with suggestions for fields and values, OR and brackets, and a clear message when the text cannot be read; Basic and JQL show the same query.",
-            "ru": "Переключите «Список» в режим «JQL», чтобы написать запрос текстом, например assignee = me AND (priority in (high, urgent) OR text ~ \"логин\") ORDER BY deadline ASC: с подсказками полей и значений, OR и скобками и понятным сообщением, если текст не прочитать; «Простой» и «JQL» показывают один и тот же запрос."
-        }
-    ]
-}

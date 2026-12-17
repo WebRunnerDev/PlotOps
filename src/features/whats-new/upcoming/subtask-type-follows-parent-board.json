@@ -1,9 +1,0 @@
-{
-    "changes": [
-        {
-            "kind": "fixed",
-            "en": "A new Subtask without a chosen Task type, from the app or from an AI agent connected over MCP, takes the default Task type of its Parent Task's Board instead of always being a Task.",
-            "ru": "Новая подзадача, для которой не выбран тип, — из приложения или от ИИ-агента, подключённого по MCP, — получает «Тип задачи по умолчанию» доски родительской задачи, а не всегда тип «Задача»."
-        }
-    ]
-}
