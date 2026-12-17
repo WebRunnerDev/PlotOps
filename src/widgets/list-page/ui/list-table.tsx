@@ -234,23 +234,27 @@ function CommentMatch({
     const locale = appLocale();
     return (
         <span className="flex min-w-0 basis-full flex-col gap-1 text-muted-foreground">
-            <span className="flex min-w-0 flex-wrap items-center gap-x-1.5 text-meta">
+            <span className="flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-0.5 text-meta">
                 <span className="inline-flex items-center gap-1">
                     <MessageSquare aria-hidden className="size-3.5 shrink-0" />
                     {t("list.commentMatch")}
                 </span>
-                <span aria-hidden>·</span>
-                <span className="max-w-48 truncate">
-                    {match.authorName ?? t("members.unknownUser")}
+                {/* Each dot goes with what follows it, so a wrap carries it along. */}
+                <span className="inline-flex max-w-48 min-w-0 gap-1.5">
+                    <span aria-hidden>·</span>
+                    <span className="truncate">
+                        {match.authorName ?? t("members.unknownUser")}
+                    </span>
                 </span>
-                <span aria-hidden>·</span>
-                <time
-                    className="whitespace-nowrap"
-                    dateTime={match.createdAt}
-                    title={formatAbsoluteTime(match.createdAt, locale)}
-                >
-                    {formatRelativeTime(match.createdAt, locale)}
-                </time>
+                <span className="inline-flex gap-1.5 whitespace-nowrap">
+                    <span aria-hidden>·</span>
+                    <time
+                        dateTime={match.createdAt}
+                        title={formatAbsoluteTime(match.createdAt, locale)}
+                    >
+                        {formatRelativeTime(match.createdAt, locale)}
+                    </time>
+                </span>
             </span>
             <span className="line-clamp-2 text-ui wrap-break-word">
                 {splitSnippetHits(match.snippet, searchText).map(

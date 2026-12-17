@@ -152,9 +152,9 @@ export function TaskCommentsSection({
     // Kept after close so the dialog's text doesn't blank during its exit animation.
     const [deleteTarget, setDeleteTarget] = useState<CommentDeleteTarget>();
     const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false);
-    const [highlightedCommentId, setHighlightedCommentId] = useState<
-        string | undefined
-    >();
+    // A new object on each focus, so focusing the same Comment again
+    // scrolls to it again.
+    const [highlighted, setHighlighted] = useState<{ id: string }>();
 
     const canComment = access.isSettled && access.canEditTasks && !readOnly;
     const canModerateDelete =
@@ -179,46 +179,42 @@ export function TaskCommentsSection({
         };
     }, [guest, profile, t, user]);
 
+    // Takes the focus the store asks for, once the Comments are here. Kept
+    // apart from the scroll below: clearing the focus re-renders, and that
+    // must not cancel the scroll or the highlight's end.
     useEffect(() => {
         // A failed load keeps the focus: Retry may still bring the Comment.
         if (!focusCommentId || isLoading || isError) {
             return;
         }
-
-        const target = comments.find(
-            (comment) => comment.id === focusCommentId
-        );
         // Missing/deleted Comment: still leave Task open; drop focus quietly.
-        if (!target) {
-            clearFocusComment();
-            return;
+        if (comments.some((comment) => comment.id === focusCommentId)) {
+            setHighlighted({ id: focusCommentId });
         }
-
-        setHighlightedCommentId(focusCommentId);
         clearFocusComment();
+    }, [clearFocusComment, comments, focusCommentId, isError, isLoading]);
 
+    useEffect(() => {
+        if (!highlighted) return;
+        let stopKeeping = () => {};
         const frame = globalThis.requestAnimationFrame(() => {
-            const reduceMotion = globalThis.matchMedia(
-                "(prefers-reduced-motion: reduce)"
-            ).matches;
-            document
-                .querySelector(
-                    `[data-comment-id="${CSS.escape(focusCommentId)}"]`
-                )
-                ?.scrollIntoView({
-                    behavior: reduceMotion ? "auto" : "smooth",
-                    block: "center",
-                });
+            const element = document.querySelector<HTMLElement>(
+                `[data-comment-id="${CSS.escape(highlighted.id)}"]`
+            );
+            if (element) {
+                stopKeeping = keepInView(element, COMMENT_HIGHLIGHT_MS);
+            }
         });
         const timer = globalThis.setTimeout(() => {
-            setHighlightedCommentId(undefined);
+            setHighlighted(undefined);
         }, COMMENT_HIGHLIGHT_MS);
 
         return () => {
             globalThis.cancelAnimationFrame(frame);
             globalThis.clearTimeout(timer);
+            stopKeeping();
         };
-    }, [clearFocusComment, comments, focusCommentId, isError, isLoading]);
+    }, [highlighted]);
 
     const handleCreate = async () => {
         const next = normalizeEditorContent(draft);
@@ -396,7 +392,7 @@ export function TaskCommentsSection({
                                     canEdit={canEdit}
                                     comment={thread.root}
                                     highlighted={
-                                        highlightedCommentId === thread.root.id
+                                        highlighted?.id === thread.root.id
                                     }
                                     locale={appLocale()}
                                     mentionCandidates={mentionCandidates}
@@ -444,7 +440,7 @@ export function TaskCommentsSection({
                                                                 }
                                                                 comment={reply}
                                                                 highlighted={
-                                                                    highlightedCommentId ===
+                                                                    highlighted?.id ===
                                                                     reply.id
                                                                 }
                                                                 isReply
@@ -669,6 +665,53 @@ function CommentComposer({
             </div>
         </div>
     );
+}
+
+/**
+ * Centres `element` in its scroll container and keeps it there for
+ * `durationMs` while the panel settles: the drawer opens with an animation,
+ * and sections above the Comments may finish loading after them and push the
+ * Comment down. The viewer's first scroll gesture (wheel, touch, key, pointer)
+ * hands the scroll back to them. Returns the stop.
+ */
+function keepInView(element: HTMLElement, durationMs: number): () => void {
+    const center = () => {
+        element.scrollIntoView({ behavior: "auto", block: "center" });
+    };
+    center();
+
+    const scroller = scrollParent(element);
+    const observer = new ResizeObserver(center);
+    if (scroller) {
+        observer.observe(scroller);
+        for (const child of scroller.children) observer.observe(child);
+    }
+
+    const gestures = ["wheel", "touchstart", "keydown", "pointerdown"] as const;
+    const stop = () => {
+        observer.disconnect();
+        globalThis.clearTimeout(timer);
+        for (const gesture of gestures) {
+            globalThis.removeEventListener(gesture, stop, true);
+        }
+    };
+    const timer = globalThis.setTimeout(stop, durationMs);
+    for (const gesture of gestures) {
+        globalThis.addEventListener(gesture, stop, {
+            capture: true,
+            passive: true,
+        });
+    }
+    return stop;
+}
+
+/** The nearest ancestor that scrolls vertically. */
+function scrollParent(element: HTMLElement): HTMLElement | undefined {
+    for (let node = element.parentElement; node; node = node.parentElement) {
+        const { overflowY } = getComputedStyle(node);
+        if (overflowY === "auto" || overflowY === "scroll") return node;
+    }
+    return undefined;
 }
 
 function TaskCommentItem({
