@@ -9,9 +9,27 @@ function readUi(name: string) {
     return readFileSync(path.join(dirname, name), "utf8");
 }
 
+/** The page and the files its sections live in. */
+const BACKLOG_FILES = [
+    "active-sprint-jump-nav.tsx",
+    "backlog-drag-overlay.tsx",
+    "backlog-filter-bar.tsx",
+    "backlog-header.tsx",
+    "backlog-page.tsx",
+    "backlog-planner.tsx",
+    "backlog-pool-section.tsx",
+    "backlog-section-shell.tsx",
+    "backlog-selection-bar.tsx",
+    "backlog-sprint-section.tsx",
+];
+
+function readBacklog() {
+    return BACKLOG_FILES.map((name) => readUi(name)).join("\n");
+}
+
 describe("Backlog skin seam (ADR 0007 craft)", () => {
     it("keeps a compact planning header that links to the Sprints page", () => {
-        const page = readUi("backlog-page.tsx");
+        const page = readBacklog();
 
         expect(page).toMatch(/bg-auth-atmosphere/);
         expect(page).not.toMatch(/PlanningPulseStat/);
@@ -30,7 +48,7 @@ describe("Backlog skin seam (ADR 0007 craft)", () => {
     });
 
     it("opens the Sprint report on its own page and filters unestimated work", () => {
-        const page = readUi("backlog-page.tsx");
+        const page = readBacklog();
         const live = readUi("active-sprint-live-strip.tsx");
 
         expect(page).toMatch(
@@ -46,7 +64,7 @@ describe("Backlog skin seam (ADR 0007 craft)", () => {
     });
 
     it("skins sprint sections with state rails, badges, and magnetic Start", () => {
-        const page = readUi("backlog-page.tsx");
+        const page = readBacklog();
         const insights = readUi("sprint-insights-panel.tsx");
         const live = readUi("active-sprint-live-strip.tsx");
         const table = readUi("sprint-task-table.tsx");
@@ -66,7 +84,7 @@ describe("Backlog skin seam (ADR 0007 craft)", () => {
     });
 
     it("pairs each Active Sprint strip with a named task section", () => {
-        const page = readUi("backlog-page.tsx");
+        const page = readBacklog();
         const live = readUi("active-sprint-live-strip.tsx");
 
         expect(page).not.toMatch(/sr-only">\{sprint\.name\}/);

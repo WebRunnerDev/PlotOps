@@ -9,7 +9,6 @@
     "src/features/labels/ui/project-labels-settings.tsx": 844,
     "src/features/list/lib/list-jql.ts": 1275,
     "src/features/projects/ui/add-project-dialog.tsx": 629,
-    "src/features/sprints/ui/backlog-page.tsx": 1432,
     "src/features/sprints/ui/sprint-lifecycle-dialogs.tsx": 633,
     "src/features/sprints/ui/sprint-task-table.tsx": 789,
     "src/features/sprints/ui/sprints-page.tsx": 773,

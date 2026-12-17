@@ -26,7 +26,7 @@ describe("BoardSwitcher create dialog Base branch", () => {
     it("callers pass the Project's Repositories, gated on a linked repo", () => {
         for (const caller of [
             "widgets/kanban-board/ui/board-page.tsx",
-            "features/sprints/ui/backlog-page.tsx",
+            "features/sprints/ui/backlog-header.tsx",
         ]) {
             const source = read(caller);
             expect(source, caller).toMatch(

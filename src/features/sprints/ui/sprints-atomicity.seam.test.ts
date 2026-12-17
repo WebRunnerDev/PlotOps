@@ -20,7 +20,7 @@ describe("sprint close carryover compensation seam", () => {
 describe("backlog move serialization seam", () => {
     it("routes backlog moves through serialized sprint membership planning", () => {
         const backlogSource = readFileSync(
-            path.join(dirname, "backlog-page.tsx"),
+            path.join(dirname, "..", "model", "use-backlog-moves.ts"),
             "utf8"
         );
         const hookSource = readFileSync(
