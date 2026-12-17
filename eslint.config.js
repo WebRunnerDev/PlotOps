@@ -7,6 +7,12 @@ import globals from "globals";
 import { readdirSync } from "node:fs";
 import { config, configs as tseslintConfigs } from "typescript-eslint";
 
+import {
+    MAX_CODE_LINES,
+    maxCodeLines,
+} from "./config/eslint-max-code-lines.ts";
+import fileSizeCeilings from "./config/file-size-ceilings.json" with { type: "json" };
+
 /**
  * ADR 0009: features form a DAG. A feature imports only features on a LOWER
  * layer — never one on its own layer or above. To add a dependency, move the
@@ -264,6 +270,29 @@ export default config(
         rules: {
             // Cloudflare Workers call the bindings bag `env`
             "unicorn/prevent-abbreviations": "off",
+        },
+    },
+    {
+        // TASK-347: a new file stays under MAX_CODE_LINES lines of code; a bigger one
+        // has a ceiling that only goes down (config/eslint-max-code-lines.ts)
+        files: [
+            "src/**/*.{ts,tsx}",
+            "workers/**/*.ts",
+            "supabase/functions/**/*.ts",
+            "scripts/**/*.ts",
+        ],
+        ignores: [
+            ...TEST_FILES,
+            "workers/**/*.test.ts",
+            "supabase/functions/**/*.test.ts",
+            "scripts/**/*.test.ts",
+        ],
+        plugins: { local: { rules: { "max-code-lines": maxCodeLines } } },
+        rules: {
+            "local/max-code-lines": [
+                "error",
+                { ceilings: fileSizeCeilings, max: MAX_CODE_LINES, slack: 50 },
+            ],
         },
     },
     // The only `no-restricted-syntax` configs, on disjoint files: a later one
