@@ -69,7 +69,7 @@ export const OTHER_BOARD_ID = "board-2";
 /** Past the Realtime controller's debounce and its upper bound. */
 export const REFRESH_MS = 1100;
 
-export const COLUMNS: BoardColumn[] = [
+const COLUMNS: BoardColumn[] = [
     { id: "todo", isDone: false, name: "To Do" },
     { id: "doing", isDone: false, name: "Doing" },
     { id: "done", isDone: true, name: "Done" },
@@ -225,11 +225,6 @@ export function receive(
     });
 }
 
-/** What the Board's next fetches answer. */
-export function serveBoard(tasks: readonly Task[]) {
-    provider.fetchBoardTasks.mockResolvedValue(boardCacheOf(tasks));
-}
-
 /** Let requests answer and React render; `ms` also moves the clock. */
 export async function settle(ms = 0) {
     await act(async () => {
@@ -343,6 +338,11 @@ function freshProvider(): typeof provider {
         updateTaskDetails: vi.fn(() => Promise.resolve()),
         updateTaskRecord: vi.fn(() => Promise.resolve()),
     };
+}
+
+/** What the Board's next fetches answer. */
+function serveBoard(tasks: readonly Task[]) {
+    provider.fetchBoardTasks.mockResolvedValue(boardCacheOf(tasks));
 }
 
 /** Every Board Tasks hook together, under one name per action. */
