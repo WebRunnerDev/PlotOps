@@ -35,7 +35,9 @@ type ConfirmDialogProperties = {
  * Asks before an irreversible action (remove, delete, hand over). Reversible
  * actions run at once and offer Undo in their toast instead, unless their
  * effect is easy to misread as a loss (a Task type change hiding filled
- * Custom fields): then they ask with `confirmVariant="default"`.
+ * Custom fields) or a misclick changes many Tasks at once (a List bulk edit
+ * of `BULK_CONFIRM_THRESHOLD` Tasks or more): then they ask with
+ * `confirmVariant="default"`, and the bulk edit still offers Undo.
  */
 export function ConfirmDialog({
     cancelLabel,

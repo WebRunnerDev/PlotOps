@@ -5,6 +5,7 @@ import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 
 import { useProjectAccess } from "@/features/projects";
+import { BULK_CONFIRM_THRESHOLD } from "@/features/tasks/lib/board-task-selection";
 import {
     PARENT_GATE_TOAST_KEY,
     parentGateRefusalFromError,
@@ -23,8 +24,6 @@ import {
 } from "@/shared/shadcn/ui/alert-dialog";
 import { Button } from "@/shared/shadcn/ui/button";
 import { Spinner } from "@/shared/shadcn/ui/spinner";
-
-const CONFIRM_THRESHOLD = 10;
 
 type BoardTaskSelectionBarProperties = {
     boardId: string;
@@ -78,7 +77,7 @@ export function BoardTaskSelectionBar({
     };
 
     const onArchiveClick = () => {
-        if (taskIds.length >= CONFIRM_THRESHOLD) {
+        if (taskIds.length >= BULK_CONFIRM_THRESHOLD) {
             setConfirmOpen(true);
             return;
         }

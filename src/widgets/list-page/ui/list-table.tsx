@@ -38,6 +38,7 @@ import {
 } from "@/shared/lib/app-locale";
 import { cn } from "@/shared/lib/utils";
 import { Avatar, AvatarFallback, AvatarImage } from "@/shared/shadcn/ui/avatar";
+import { Checkbox } from "@/shared/shadcn/ui/checkbox";
 import {
     formatListDay,
     listInitials,
@@ -52,8 +53,26 @@ type ListTableProperties = {
     openTaskId?: string;
     /** The search text, marked in Comment snippets. */
     searchText: string;
+    /** Rows to pick for a bulk action; absent when the viewer can change none. */
+    selection?: ListTableSelection;
     sort: ListSort;
     tasks: ListTask[];
+};
+
+/** The ticks of the List's first column. */
+type ListTableSelection = {
+    /** Every row shown is ticked, or as many as one bulk action takes. */
+    allTicked: boolean;
+    /** As many rows are ticked as one bulk action takes. */
+    atLimit: boolean;
+    /** A bulk action runs: no tick changes. */
+    disabled: boolean;
+    /** Most rows one bulk action takes. */
+    limit: number;
+    onToggle: (task: ListTask) => void;
+    /** Tick the rows shown, up to the limit, or untick all. */
+    onToggleShown: () => void;
+    selectedIds: ReadonlySet<string>;
 };
 
 /** Minimum widths keep cells readable; the region scrolls sideways. */
@@ -78,6 +97,7 @@ export function ListTable({
     onSort,
     openTaskId,
     searchText,
+    selection,
     sort,
     tasks,
 }: ListTableProperties) {
@@ -121,6 +141,9 @@ export function ListTable({
                 <table className="w-full border-collapse text-ui">
                     <thead>
                         <tr className="border-b border-border">
+                            {selection ? (
+                                <SelectShownCell selection={selection} />
+                            ) : undefined}
                             {columns.map((column) => {
                                 const active = sort.field === column;
                                 const ariaSort = active
@@ -168,6 +191,8 @@ export function ListTable({
                     <tbody ref={bodyReference}>
                         {tasks.map((task) => {
                             const open = task.id === openTaskId;
+                            const selected =
+                                selection?.selectedIds.has(task.id) === true;
                             return (
                                 <tr
                                     aria-current={open ? "true" : undefined}
@@ -177,12 +202,22 @@ export function ListTable({
                                         // primary bar on the leading edge.
                                         open
                                             ? "bg-primary/15"
-                                            : "hover:bg-primary/8"
+                                            : selected
+                                              ? "bg-primary/8 hover:bg-primary/12"
+                                              : "hover:bg-primary/8"
                                     )}
                                     data-task-id={task.id}
                                     key={task.id}
                                     onClick={() => onOpenTask(task)}
                                 >
+                                    {selection ? (
+                                        <SelectRowCell
+                                            open={open}
+                                            selected={selected}
+                                            selection={selection}
+                                            task={task}
+                                        />
+                                    ) : undefined}
                                     {columns.map((column) => (
                                         <td
                                             className={cn(
@@ -497,6 +532,71 @@ function ListCell({
             );
         }
     }
+}
+
+/**
+ * A row's tick. The whole cell toggles it, so a near miss does not open the
+ * Task; past the limit, an unticked row cannot be ticked.
+ */
+function SelectRowCell({
+    open,
+    selected,
+    selection,
+    task,
+}: {
+    open: boolean;
+    selected: boolean;
+    selection: ListTableSelection;
+    task: ListTask;
+}) {
+    const { t } = useTranslation("board");
+    const disabled = selection.disabled || (selection.atLimit && !selected);
+    return (
+        <td
+            className={cn(
+                "w-10 cursor-default px-3 py-2 align-middle",
+                open && "shadow-[inset_3px_0_0_0_var(--primary)]"
+            )}
+            onClick={(event) => {
+                event.stopPropagation();
+                if (!disabled) selection.onToggle(task);
+            }}
+        >
+            <Checkbox
+                aria-label={t("list.bulk.selectRow", { key: task.key })}
+                checked={selected}
+                disabled={disabled}
+                onCheckedChange={() => selection.onToggle(task)}
+                onClick={(event) => event.stopPropagation()}
+                title={
+                    selection.atLimit && !selected
+                        ? t("list.bulk.limit", { cap: selection.limit })
+                        : undefined
+                }
+            />
+        </td>
+    );
+}
+
+/** The head of the ticks' column: tick the rows shown, or untick all. */
+function SelectShownCell({ selection }: { selection: ListTableSelection }) {
+    const { t } = useTranslation("board");
+    return (
+        <th className="w-10 px-3 py-0 text-left" scope="col">
+            <Checkbox
+                aria-label={t("list.bulk.selectShown", {
+                    cap: selection.limit,
+                })}
+                checked={selection.allTicked}
+                disabled={selection.disabled}
+                indeterminate={
+                    selection.selectedIds.size > 0 && !selection.allTicked
+                }
+                onCheckedChange={selection.onToggleShown}
+                title={t("list.bulk.selectShown", { cap: selection.limit })}
+            />
+        </th>
+    );
 }
 
 /**

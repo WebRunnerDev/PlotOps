@@ -3,6 +3,7 @@ import { useCallback, useMemo } from "react";
 import { useTranslation } from "react-i18next";
 
 import type { ListField, ListLiveReferences } from "@/features/list";
+import type { ListBulkColumns } from "@/widgets/list-page/lib/list-bulk-action";
 
 import { columnDisplayName } from "@/entities/board-column";
 import { useColumnsByBoardId, useProjectBoards } from "@/features/boards";
@@ -44,6 +45,10 @@ export type ListOptions = {
      * columns are Done columns that «Not Done» hides; `[]` while they load.
      */
     boardColumns: ReadonlyArray<{ isDone: boolean; name: string }>;
+    /** Board names by Board id. */
+    boardNames: ReadonlyMap<string, string>;
+    /** Each Board's columns by Board id, for a bulk move to a column. */
+    columnsByBoardId: ListBulkColumns;
     customFields: ProjectCustomField[];
     /**
      * What still exists, for conditions that name a deleted or archived thing
@@ -61,6 +66,8 @@ export type ListOptions = {
     load: QueryLoadView<string>["kind"];
     /** Asks again for the values that failed. */
     retry: () => void;
+    /** Every Board's Sprints; `[]` while they load. */
+    sprints: readonly Sprint[];
     values: Partial<Record<ListField, ListValueOption[]>>;
 };
 
@@ -246,6 +253,8 @@ export function useListOptions(projectId: string): ListOptions {
 
         return {
             boardColumns,
+            boardNames: boardName,
+            columnsByBoardId,
             customFields: fields.filter((field) => !field.systemKey),
             live:
                 referencesLoad === "ready"
@@ -262,6 +271,7 @@ export function useListOptions(projectId: string): ListOptions {
             liveLoad: referencesLoad,
             load,
             retry,
+            sprints,
             values: {
                 assignee: [
                     { label: t("fields.memberNone"), value: LIST_UNASSIGNED },
