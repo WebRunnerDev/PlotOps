@@ -1,6 +1,7 @@
 import { RuleTester } from "eslint";
 import { existsSync } from "node:fs";
 import path from "node:path";
+import { parser } from "typescript-eslint";
 import { describe, expect, it } from "vitest";
 
 import { MAX_CODE_LINES, maxCodeLines } from "./eslint-max-code-lines.ts";
@@ -9,13 +10,16 @@ import ceilings from "./file-size-ceilings.json" with { type: "json" };
 RuleTester.describe = describe;
 RuleTester.it = it;
 
-// RuleTester runs the rule with `context.cwd` = `process.cwd()`.
-const cwd = process.cwd();
-const filename = path.join(cwd, "src", "big.ts");
+// The rule keys ceilings by the repo root, whatever directory ESLint runs from.
+const root = path.resolve(import.meta.dirname, "..");
+const filename = path.join(root, "src", "big.ts");
 const tester = new RuleTester();
+const jsxTester = new RuleTester({
+    languageOptions: { parser, parserOptions: { ecmaFeatures: { jsx: true } } },
+});
+const jsxFilename = path.join(root, "src", "big.tsx");
 
 const max = 3;
-const slack = 1;
 
 /** `count` statements, one per line. */
 function codeLines(count: number): string {
@@ -26,7 +30,7 @@ function codeLines(count: number): string {
 }
 
 function options(ceilings: Record<string, number> = {}) {
-    return [{ ceilings, max, slack }];
+    return [{ ceilings, max }];
 }
 
 tester.run("max-code-lines", maxCodeLines, {
@@ -49,8 +53,8 @@ tester.run("max-code-lines", maxCodeLines, {
             code: codeLines(4),
             errors: [{ messageId: "lowerCeiling" }],
             filename,
-            name: "a file more than slack under its ceiling",
-            options: options({ "src/big.ts": 6 }),
+            name: "a file one line under its ceiling",
+            options: options({ "src/big.ts": 5 }),
         },
         {
             code: codeLines(3),
@@ -87,16 +91,62 @@ tester.run("max-code-lines", maxCodeLines, {
             options: options({ "src/big.ts": 5 }),
         },
         {
-            code: codeLines(5),
-            filename,
-            name: "a file within slack under its ceiling",
-            options: options({ "src/big.ts": 6 }),
+            code: codeLines(6),
+            filename: path.join(root, "src", "other.ts"),
+            name: "another file's ceiling does not apply",
+            options: [{ ceilings: { "src/big.ts": 6 }, max: 6 }],
+        },
+    ],
+});
+
+jsxTester.run("max-code-lines in JSX", maxCodeLines, {
+    invalid: [
+        {
+            code: "const a = (\n    <div>\n        <p />\n    </div>\n);",
+            errors: [{ messageId: "tooLong" }],
+            filename: jsxFilename,
+            name: "JSX tags count one line each",
+            options: [{ ceilings: {}, max: 4 }],
         },
         {
-            code: codeLines(6),
-            filename: path.join(cwd, "src", "other.ts"),
-            name: "another file's ceiling does not apply",
-            options: [{ ceilings: { "src/big.ts": 6 }, max: 6, slack }],
+            code: "const a = (\n    <div>\n        {/* a */} <p />\n    </div>\n);",
+            errors: [{ messageId: "tooLong" }],
+            filename: jsxFilename,
+            name: "a line with a JSX comment and a tag counts",
+            options: [{ ceilings: {}, max: 4 }],
+        },
+        {
+            code: "const a = (\n    <div>\n        text\n    </div>\n);",
+            errors: [{ messageId: "tooLong" }],
+            filename: jsxFilename,
+            name: "a line of JSX text counts",
+            options: [{ ceilings: {}, max: 4 }],
+        },
+    ],
+    valid: [
+        {
+            code: "const a = (\n    <div>\n\n        <p />\n\n    </div>\n);",
+            filename: jsxFilename,
+            name: "blank lines between JSX children don't count",
+            options: [{ ceilings: {}, max: 5 }],
+        },
+        {
+            code: "const a = (\n    <div>\n        {/* a comment */}\n        <p />\n    </div>\n);",
+            filename: jsxFilename,
+            name: "a JSX comment on its own line doesn't count",
+            options: [{ ceilings: {}, max: 5 }],
+        },
+        {
+            code: "const a = (\n    <div>\n        {/*\n            a block\n        */}\n        <p />\n    </div>\n);",
+            filename: jsxFilename,
+            name: "a JSX comment over several lines doesn't count",
+            options: [{ ceilings: {}, max: 5 }],
+        },
+        {
+            code: "const a = (\n    <p>\n        one\n\n        two\n    </p>\n);",
+            filename: jsxFilename,
+            name: "a blank line inside JSX text doesn't count",
+            options: [{ ceilings: {}, max: 6 }],
         },
     ],
 });

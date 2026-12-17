@@ -1,31 +1,46 @@
 // A ratchet on file size. Agents append to the file they have open, so files
-// only grow (TASK-347): new files stay under `max` lines of code, and a file
+// only grow (TASK-347): a new file has at most `max` lines of code, and a file
 // already over it has a ceiling in file-size-ceilings.json at its size then.
-// A ceiling never goes up; once a split shrinks the file, it comes down.
-import type { Rule } from "eslint";
+// Never raise a ceiling: split the file instead; a raised value shows in the
+// PR diff. Once the file shrinks at all, its ceiling comes down to the new size.
+import type { AST, Rule } from "eslint";
 
 import path from "node:path";
-
-type Loc = { end: { line: number }; start: { line: number } };
 
 type Options = {
     /** Path from the repo root (forward slashes) to the file's ceiling. */
     ceilings: Record<string, number>;
     max: number;
-    /** How far under its ceiling a file may sit before the ceiling must drop. */
-    slack: number;
 };
 
-/** The size a new file stays under; eslint.config.js passes it as `max`. */
+/** The most lines of code a new file has; eslint.config.js passes it as `max`. */
 export const MAX_CODE_LINES = 600;
+
+/** Ceilings are keyed from here, so ESLint run from any directory finds them. */
+const ROOT = path.resolve(import.meta.dirname, "..");
 
 const SPLIT_HINT =
     "Split it: pure functions to the feature's lib/, a component section or dialog to its own file in ui/, hooks to model/, a group of MCP tools or webhook handlers to their own module.";
 
-/** Lines holding a token, so blank lines and comment-only lines don't count. */
-export function countCodeLines(tokens: readonly { loc: Loc }[]): number {
+/**
+ * Lines holding a token, so blank lines and comment-only lines don't count.
+ * JSX text counts only on its non-blank lines, and `skipped` (the braces of
+ * a `{/* … *\/}` comment) count on no line.
+ */
+function countCodeLines(
+    tokens: readonly AST.Token[],
+    skipped: ReadonlySet<number>
+): number {
     const lines = new Set<number>();
     for (const token of tokens) {
+        if (skipped.has(token.range[0])) continue;
+        if (token.type === "JSXText") {
+            for (const [offset, text] of token.value.split("\n").entries()) {
+                if (text.trim() !== "")
+                    lines.add(token.loc.start.line + offset);
+            }
+            continue;
+        }
         for (
             let line = token.loc.start.line;
             line <= token.loc.end.line;
@@ -41,13 +56,25 @@ export const maxCodeLines: Rule.RuleModule = {
     create(context) {
         const [options] = context.options as [Options];
         const file = path
-            .relative(context.cwd, context.filename)
+            .relative(ROOT, context.filename)
             .split(path.sep)
             .join("/");
+        const { sourceCode } = context;
+        const skipped = new Set<number>();
 
         return {
+            'JSXExpressionContainer[expression.type="JSXEmptyExpression"]'(
+                node: Rule.Node
+            ) {
+                for (const brace of [
+                    sourceCode.getFirstToken(node),
+                    sourceCode.getLastToken(node),
+                ]) {
+                    if (brace) skipped.add(brace.range[0]);
+                }
+            },
             "Program:exit"() {
-                const lines = countCodeLines(context.sourceCode.ast.tokens);
+                const lines = countCodeLines(sourceCode.ast.tokens, skipped);
                 const ceiling = options.ceilings[file];
                 const loc = { column: 0, line: 1 };
 
@@ -82,7 +109,7 @@ export const maxCodeLines: Rule.RuleModule = {
                         loc,
                         messageId: "dropCeiling",
                     });
-                } else if (lines < ceiling - options.slack) {
+                } else if (lines < ceiling) {
                     context.report({
                         data: { file, lines: String(lines) },
                         loc,
@@ -111,9 +138,8 @@ export const maxCodeLines: Rule.RuleModule = {
                         type: "object",
                     },
                     max: { type: "integer" },
-                    slack: { type: "integer" },
                 },
-                required: ["ceilings", "max", "slack"],
+                required: ["ceilings", "max"],
                 type: "object",
             },
         ],

@@ -273,7 +273,7 @@ export default config(
         },
     },
     {
-        // TASK-347: a new file stays under MAX_CODE_LINES lines of code; a bigger one
+        // TASK-347: a new file has at most MAX_CODE_LINES lines of code; a bigger one
         // has a ceiling that only goes down (config/eslint-max-code-lines.ts)
         files: [
             "src/**/*.{ts,tsx}",
@@ -281,17 +281,12 @@ export default config(
             "supabase/functions/**/*.ts",
             "scripts/**/*.ts",
         ],
-        ignores: [
-            ...TEST_FILES,
-            "workers/**/*.test.ts",
-            "supabase/functions/**/*.test.ts",
-            "scripts/**/*.test.ts",
-        ],
+        ignores: ["**/*.{test,spec}.{ts,tsx}"],
         plugins: { local: { rules: { "max-code-lines": maxCodeLines } } },
         rules: {
             "local/max-code-lines": [
                 "error",
-                { ceilings: fileSizeCeilings, max: MAX_CODE_LINES, slack: 50 },
+                { ceilings: fileSizeCeilings, max: MAX_CODE_LINES },
             ],
         },
     },
