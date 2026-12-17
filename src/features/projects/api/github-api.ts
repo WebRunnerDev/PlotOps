@@ -3,6 +3,8 @@ import type {
     RepoCollaborator,
 } from "@/features/projects/model/types";
 
+import { GitHubApiError } from "@/features/git-integration";
+
 const GITHUB_API = "https://api.github.com";
 
 type RawCollaborator = {
@@ -22,16 +24,6 @@ const REPO_QUERY = new URLSearchParams({
     sort: "updated",
     visibility: "all",
 });
-
-export class GitHubApiError extends Error {
-    status: number;
-
-    constructor(message: string, status: number) {
-        super(message);
-        this.name = "GitHubApiError";
-        this.status = status;
-    }
-}
 
 export class GitHubMissingRepoScopeError extends Error {
     constructor() {
@@ -65,8 +57,8 @@ export async function fetchRepoCollaborators(
 
         if (!response.ok) {
             throw new GitHubApiError(
-                `GitHub API error: ${response.statusText}`,
-                response.status
+                response.status,
+                `/repos/${owner}/${repo}/collaborators`
             );
         }
 
@@ -122,10 +114,7 @@ export async function fetchUserRepos(
         );
 
         if (!response.ok) {
-            throw new GitHubApiError(
-                `GitHub API error: ${response.statusText}`,
-                response.status
-            );
+            throw new GitHubApiError(response.status, "/user/repos");
         }
 
         if (page === 1) {
