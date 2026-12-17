@@ -14,7 +14,6 @@ describe("task comments section seam", () => {
         expect(source).toMatch(/data-task-comments/);
         expect(source).toMatch(/data-comment-composer/);
         expect(source).toMatch(/min-w-0 flex-1/);
-        expect(source).toMatch(/formatDistanceToNow/);
         expect(source).toMatch(/onModEnter/);
     });
 

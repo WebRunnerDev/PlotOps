@@ -13,7 +13,8 @@
 // - Comments (20261212120000_list_comment_search.sql): `commentPlainText`
 //   reads a body as the RPC's `comment_hits` does, and `commentSnippet` is
 //   the twin of `list_comment_snippet`; both count characters, not UTF-16
-//   units, as Postgres does.
+//   units, as Postgres does. A row's `commentMatch` is the snippet's Comment
+//   (20261217120000_list_comment_hit_focus.sql): its id, author and date.
 import type { ListPage, ListTask } from "@/features/list/model/types";
 
 import {
@@ -26,6 +27,15 @@ import {
 } from "@/features/list/lib/list-query";
 import { isKeyShaped, wordFormHits } from "@/features/list/lib/word-forms";
 
+/** A Comment as the List searches it; `text` from {@link commentPlainText}. */
+export type ListSearchableComment = {
+    /** Display name; absent when the author was deleted. */
+    authorName?: string;
+    createdAt: string;
+    id: string;
+    text: string;
+};
+
 /** A List row plus what only filtering reads: Description, Comments, Custom field values, Label names. */
 export type ListSearchableTask = {
     /**
@@ -33,8 +43,8 @@ export type ListSearchableTask = {
      * other field is hidden (CONTEXT.md, Custom field), so no condition sees it.
      */
     applicableFieldIds: ReadonlySet<string>;
-    /** Comments, replies included, newest first; `text` from {@link commentPlainText}. */
-    comments: readonly { text: string }[];
+    /** Comments, replies included, newest first. */
+    comments: readonly ListSearchableComment[];
     /** Custom field id → value. */
     customValues: ReadonlyMap<string, string>;
     /** Description as plain text. */
@@ -108,7 +118,11 @@ export function commentSnippet(text: string, hit: number): string | undefined {
 export function runListQuery(
     tasks: readonly ListSearchableTask[],
     arguments_: RpcArguments,
-    page: { limit: number; offset: number }
+    page: {
+        commentTaskIds?: readonly string[];
+        limit: number;
+        offset: number;
+    }
 ): ListPage {
     const conditions = arguments_.p_conditions;
     const includeArchived = conditions.some(
@@ -122,6 +136,15 @@ export function runListQuery(
     );
     const text = trimSpaces(arguments_.p_text ?? "");
     const searchComments = arguments_.p_search_comments && text !== "";
+    // A next page trusts the first page's list and reads no Comment to match.
+    const givenHits = page.commentTaskIds
+        ? new Set(page.commentTaskIds)
+        : undefined;
+    const foundByComment = (task: ListSearchableTask): boolean =>
+        searchComments &&
+        (givenHits
+            ? givenHits.has(task.row.id)
+            : newestCommentHit(task, text) !== undefined);
 
     const matched = tasks.filter(
         (task) =>
@@ -130,9 +153,7 @@ export function runListQuery(
             conditions.every((condition) =>
                 matchesCondition(task, condition, arguments_.p_today)
             ) &&
-            (!text ||
-                matchesText(task, text) ||
-                (searchComments && newestCommentHit(task, text) !== undefined))
+            (!text || matchesText(task, text) || foundByComment(task))
     );
 
     const sorted = matched.toSorted((left, right) => {
@@ -152,14 +173,34 @@ export function runListQuery(
 
     const limit = Math.min(200, Math.max(1, page.limit));
     const offset = Math.max(0, page.offset);
+    const rows = sorted.slice(offset, offset + limit);
+    // As the RPC's comment_task_ids: on a page with rows that searched.
+    const commentTaskIds =
+        searchComments && !givenHits && rows.length > 0
+            ? matched
+                  .filter((task) => newestCommentHit(task, text) !== undefined)
+                  .map((task) => task.row.id)
+                  .toSorted()
+            : undefined;
     return {
-        tasks: sorted.slice(offset, offset + limit).map((task) => {
+        commentTaskIds,
+        tasks: rows.map((task) => {
             const hit = searchComments
                 ? newestCommentHit(task, text)
                 : undefined;
-            const snippet = hit ? commentSnippet(hit.text, hit.at) : undefined;
-            return snippet
-                ? { ...task.row, commentSnippet: snippet }
+            const snippet = hit
+                ? commentSnippet(hit.comment.text, hit.at)
+                : undefined;
+            return hit && snippet
+                ? {
+                      ...task.row,
+                      commentMatch: {
+                          authorName: hit.comment.authorName,
+                          createdAt: hit.comment.createdAt,
+                          id: hit.comment.id,
+                          snippet,
+                      },
+                  }
                 : task.row;
         }),
         total: matched.length,
@@ -350,10 +391,10 @@ function matchesText(task: ListSearchableTask, text: string): boolean {
 function newestCommentHit(
     task: ListSearchableTask,
     text: string
-): undefined | { at: number; text: string } {
+): undefined | { at: number; comment: ListSearchableComment } {
     for (const comment of task.comments) {
         const at = textHit(comment.text, text);
-        if (at !== undefined) return { at, text: comment.text };
+        if (at !== undefined) return { at, comment };
     }
     return undefined;
 }

@@ -290,7 +290,8 @@ export function ListPage({ projectId, search }: ListPageProperties) {
     const openTask = (task: ListTask) => {
         openedFromList.current = true;
         setPeekTarget({ boardId: task.boardId, projectId });
-        selectTask(task.id);
+        // Found by a Comment: the panel scrolls to it and highlights it.
+        selectTask(task.id, { focusCommentId: task.commentMatch?.id });
     };
 
     const sortBy = (column: ListColumn) => {

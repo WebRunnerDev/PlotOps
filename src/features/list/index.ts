@@ -45,6 +45,6 @@ export type {
     SavedFilterPermissions,
     SavedFilterVisibility,
 } from "./lib/saved-filter";
-export type { ListTask } from "./model/types";
+export type { ListCommentMatch, ListTask } from "./model/types";
 export { useListTasks, useRefreshList } from "./model/use-list-tasks";
 export { useSavedFilters } from "./model/use-saved-filters";

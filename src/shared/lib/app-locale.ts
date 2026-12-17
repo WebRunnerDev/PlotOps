@@ -9,6 +9,7 @@
 
 import type { Locale } from "date-fns";
 
+import { formatDistanceToNow } from "date-fns";
 import { enUS, ru } from "date-fns/locale";
 import i18n from "i18next";
 
@@ -34,6 +35,22 @@ export function appLocale(): AppLocale {
 /** date-fns locale for a given UI language. */
 export function dateLocaleFor(locale: AppLocale): Locale {
     return DATE_LOCALES[locale];
+}
+
+/** An instant as date and time, e.g. «17 Dec 2026, 10:00»: the title over a relative time. */
+export function formatAbsoluteTime(iso: string, locale: AppLocale): string {
+    return new Intl.DateTimeFormat(locale, {
+        dateStyle: "medium",
+        timeStyle: "short",
+    }).format(new Date(iso));
+}
+
+/** An instant relative to now, e.g. «2 days ago». */
+export function formatRelativeTime(iso: string, locale: AppLocale): string {
+    return formatDistanceToNow(new Date(iso), {
+        addSuffix: true,
+        locale: dateLocaleFor(locale),
+    });
 }
 
 function toAppLocale(language: string | undefined): AppLocale {

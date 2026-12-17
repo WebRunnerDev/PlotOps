@@ -6,10 +6,13 @@
 -- why a Comment matched.
 -- STORY-342: Assignee "none" stands for no Assignee, as Sprint "backlog"
 -- stands for no Sprint.
+-- STORY-336: a row found by a Comment names that Comment (id, author, date).
+-- TASK-337: a search in Comments hands back the Tasks it found through a
+-- Comment, and a next page given them reads no other Comments.
 begin;
 create extension if not exists pgtap with schema extensions;
 
-select plan(70);
+select plan(77);
 
 select set_config('test.owner', 'f3270000-0000-0000-0000-000000000001', true);
 select set_config('test.viewer', 'f3270000-0000-0000-0000-000000000002', true);
@@ -59,7 +62,11 @@ values
   (current_setting('test.viewer')::uuid, 'list-viewer', 'Viktor', 'Viewer'),
   (current_setting('test.outsider')::uuid, 'list-outsider', null, null),
   (current_setting('test.author')::uuid, 'list-author', 'Anna', 'Author')
-on conflict (id) do nothing;
+-- The auth.users trigger already made each profile: write the names over it.
+on conflict (id) do update
+  set username = excluded.username,
+      first_name = excluded.first_name,
+      last_name = excluded.last_name;
 
 insert into public.teams (id, owner_id, name)
 values (
@@ -258,7 +265,7 @@ values
 
 -- Comments. Gamma: a root Comment with entities. Delta: an older root and a
 -- newer reply, both naming the invoice. Alpha: a Comment naming Eta's key.
--- Beta: a long Comment, cut around its hit.
+-- Beta: a long Comment, cut around its hit, whose author was deleted.
 insert into public.task_comments (id, task_id, project_id, author_id, parent_id, body, created_at)
 values
   (
@@ -273,7 +280,7 @@ values
   ),
   (
     'f3270000-0000-0000-0000-000000000204', current_setting('test.beta')::uuid,
-    current_setting('test.project')::uuid, current_setting('test.owner')::uuid, null,
+    current_setting('test.project')::uuid, null, null,
     '<p>' || repeat('lorem ', 20) || 'ledger ' || repeat('ipsum ', 40) || '</p>', '2026-11-06T10:00:00Z'
   );
 
@@ -291,6 +298,15 @@ values
     (select '<p>Blocked on ' || t.task_key || '</p>' from public.tasks as t where t.id = current_setting('test.eta')::uuid),
     '2026-11-02T10:00:00Z'
   );
+
+-- Eta's key, searched in Comments, finds Alpha through its Comment and
+-- Epsilon and Eta by their own text.
+select set_config(
+  'test.eta_key',
+  (select t.task_key from public.tasks as t where t.id = current_setting('test.eta')::uuid),
+  true
+);
+select set_config('test.found_by_comment', current_setting('test.alpha'), true);
 
 -- Alpha was edited on 5 December: its Activity, not its creation, is "updated".
 insert into public.activity_log (project_id, task_id, action, metadata, created_at)
@@ -744,6 +760,30 @@ select is(
   'text in Comments searches replies and shows the newest matching Comment'
 );
 
+select results_eq(
+  $$select r.comment_id, r.comment_author_name, r.comment_created_at
+    from public.list_query_tasks(
+      current_setting('test.project')::uuid, '[]'::jsonb, 'invoice', 'title', false,
+      '2026-12-10'::date, 200, 0, true
+    ) as r$$,
+  $$values (
+    'f3270000-0000-0000-0000-000000000203'::uuid,
+    'Olga Owner'::text,
+    '2026-11-17T10:00:00Z'::timestamptz
+  )$$,
+  'a row found by a Comment names that Comment: its id, its author and when it was written'
+);
+
+select results_eq(
+  $$select r.comment_id, r.comment_author_name
+    from public.list_query_tasks(
+      current_setting('test.project')::uuid, '[]'::jsonb, 'ledger', 'title', false,
+      '2026-12-10'::date, 200, 0, true
+    ) as r$$,
+  $$values ('f3270000-0000-0000-0000-000000000204'::uuid, null::text)$$,
+  'a row found by the Comment of a deleted author names the Comment and no author'
+);
+
 select is(
   pg_temp.snippets_found('ledger', true),
   array['Beta payments: …lorem lorem lorem lorem lorem lorem ledger ipsum ipsum ipsum ipsum ipsum ipsum ipsum ipsum ipsum ipsum ipsum ipsum ipsum ipsum ipsum ipsum ipsum ipsum ipsum…'],
@@ -772,6 +812,65 @@ select is(
   pg_temp.titles_found('[]', null, true),
   array['Alpha checkout', 'Beta payments', 'Delta second board', 'Epsilon subtask', 'Eta open review', 'Gamma release notes'],
   'searching Comments with no text filters nothing'
+);
+
+-- ---------------------------------------------------------------------------
+-- Next pages of a search in Comments
+-- ---------------------------------------------------------------------------
+
+select results_eq(
+  $$select r.title, r.comment_task_ids
+    from public.list_query_tasks(
+      current_setting('test.project')::uuid, '[]'::jsonb, current_setting('test.eta_key'),
+      'title', false, '2026-12-10'::date, 200, 0, true
+    ) as r$$,
+  $$values
+    ('Alpha checkout'::text, array[current_setting('test.found_by_comment')::uuid]),
+    ('Epsilon subtask'::text, null::uuid[]),
+    ('Eta open review'::text, null::uuid[])$$,
+  'a search in Comments hands back, on the page''s first row only, the Tasks it found through a Comment'
+);
+
+select results_eq(
+  $$select r.title, r.total_count, r.comment_id, r.comment_task_ids
+    from public.list_query_tasks(
+      current_setting('test.project')::uuid, '[]'::jsonb, current_setting('test.eta_key'),
+      'title', false, '2026-12-10'::date, 1, 0, true,
+      array[current_setting('test.found_by_comment')::uuid]
+    ) as r$$,
+  $$values (
+    'Alpha checkout'::text,
+    3::bigint,
+    'f3270000-0000-0000-0000-000000000205'::uuid,
+    null::uuid[]
+  )$$,
+  'a next page given the Tasks found through a Comment returns those Tasks with their Comment and the full total'
+);
+
+select is(
+  (
+    select coalesce(array_agg(r.title order by r.title), '{}'::text[])
+    from public.list_query_tasks(
+      current_setting('test.project')::uuid, '[]'::jsonb, 'юриста',
+      'title', false, '2026-12-10'::date, 200, 0, true,
+      '{}'::uuid[]
+    ) as r
+  ),
+  '{}'::text[],
+  'a next page given no Task found through a Comment reads no Comment to find one'
+);
+
+select is(
+  (
+    select coalesce(array_agg(r.title order by r.title), '{}'::text[])
+    from public.list_query_tasks(
+      current_setting('test.project')::uuid, '[]'::jsonb, 'юриста',
+      'title', false, '2026-12-10'::date, 200, 0, false,
+      array[current_setting('test.gamma')::uuid]
+    ) as r
+  ),
+  '{}'::text[],
+  'Tasks found through a Comment are ignored when Comments are not searched'
 );
 
 -- ---------------------------------------------------------------------------
@@ -851,12 +950,25 @@ select is(
   'a user outside the Team finds no Task by a Comment'
 );
 
+select is(
+  (
+    select coalesce(array_agg(r.title order by r.title), '{}'::text[])
+    from public.list_query_tasks(
+      current_setting('test.project')::uuid, '[]'::jsonb, 'юриста',
+      'title', false, '2026-12-10'::date, 200, 0, true,
+      array[current_setting('test.gamma')::uuid]
+    ) as r
+  ),
+  '{}'::text[],
+  'a user outside the Team who names a Task as found through a Comment still gets nothing'
+);
+
 reset role;
 
 select ok(
   not has_function_privilege(
     'anon',
-    'public.list_query_tasks(uuid, jsonb, text, text, boolean, date, integer, integer, boolean)',
+    'public.list_query_tasks(uuid, jsonb, text, text, boolean, date, integer, integer, boolean, uuid[])',
     'execute'
   ),
   'anon cannot call list_query_tasks'
@@ -866,7 +978,7 @@ select ok(
   not (
     select p.prosecdef
     from pg_proc as p
-    where p.oid = 'public.list_query_tasks(uuid, jsonb, text, text, boolean, date, integer, integer, boolean)'::regprocedure
+    where p.oid = 'public.list_query_tasks(uuid, jsonb, text, text, boolean, date, integer, integer, boolean, uuid[])'::regprocedure
   ),
   'list_query_tasks runs as the caller, so the caller''s RLS decides which Comments it reads'
 );

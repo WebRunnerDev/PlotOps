@@ -22,6 +22,8 @@ const OWNER = { id: "u-owner", name: "Olga Owner" };
 const AUTHOR = { id: "u-author", name: "Anna Author" };
 const VIEWER = { id: "u-viewer", name: "Viktor Viewer" };
 const TODAY = "2026-12-10";
+/** The Task "TASK-7" finds through its Comment, as the pgTAP alias. */
+const FOUND_BY_COMMENT = "alpha";
 
 const ALL_OPEN = [
     "Alpha checkout",
@@ -31,6 +33,26 @@ const ALL_OPEN = [
     "Eta open review",
     "Gamma release notes",
 ];
+
+/** A page of a text search sorted by title A→Z, as a next page asks for it. */
+async function pageFound(
+    text: string,
+    comments: boolean,
+    page: { commentTaskIds?: string[]; limit: number; offset: number }
+) {
+    const provider = await startFixture();
+    return provider.fetchListPage({
+        ...page,
+        projectId: PROJECT,
+        query: {
+            ...DEFAULT_LIST_QUERY,
+            comments,
+            sort: { direction: "asc", field: "title" },
+            text,
+        },
+        today: TODAY,
+    });
+}
 
 async function rowsFound(
     conditions: ListCondition[],
@@ -60,7 +82,9 @@ async function snippetsFound(
     comments: boolean
 ): Promise<string[]> {
     const rows = await rowsFound([], text, comments);
-    return rows.map((row) => `${row.title}: ${row.commentSnippet ?? "-"}`);
+    return rows.map(
+        (row) => `${row.title}: ${row.commentMatch?.snippet ?? "-"}`
+    );
 }
 
 async function startFixture() {
@@ -281,7 +305,7 @@ function writeFixture(sandbox: GuestSandbox) {
     );
     // Gamma: a root Comment with entities. Delta: an older root and a newer
     // reply, both naming the invoice. Alpha: a Comment naming Eta's key.
-    // Beta: a long Comment, cut around its hit.
+    // Beta: a long Comment, cut around its hit, whose author was deleted.
     const comment = (
         id: string,
         taskId: string,
@@ -289,7 +313,7 @@ function writeFixture(sandbox: GuestSandbox) {
         createdAt: string,
         parentId?: string
     ) => ({
-        author: OWNER,
+        author: taskId === "beta" ? undefined : OWNER,
         body,
         createdAt,
         id,
@@ -547,6 +571,28 @@ describe("Guest List, by the RPC's rules", () => {
         ]);
     });
 
+    it("a row found by a Comment names that Comment: its id, its author and when it was written", async () => {
+        const rows = await rowsFound([], "invoice", true);
+        expect(rows.map((row) => row.commentMatch)).toEqual([
+            {
+                authorName: "Olga Owner",
+                createdAt: "2026-11-17T10:00:00.000Z",
+                id: "c-delta-reply",
+                snippet: "The invoice is paid",
+            },
+        ]);
+    });
+
+    it("a row found by the Comment of a deleted author names the Comment and no author", async () => {
+        const rows = await rowsFound([], "ledger", true);
+        expect(
+            rows.map((row) => [
+                row.commentMatch?.id,
+                row.commentMatch?.authorName,
+            ])
+        ).toEqual([["c-beta", undefined]]);
+    });
+
     it("a long Comment shows a window around the hit, cut at words, with … where text was cut", async () => {
         expect(await snippetsFound("ledger", true)).toEqual([
             "Beta payments: …lorem lorem lorem lorem lorem lorem ledger ipsum ipsum ipsum ipsum ipsum ipsum ipsum ipsum ipsum ipsum ipsum ipsum ipsum ipsum ipsum ipsum ipsum ipsum ipsum…",
@@ -575,6 +621,47 @@ describe("Guest List, by the RPC's rules", () => {
 
     it("searching Comments with no text filters nothing", async () => {
         expect(await titlesFound([], "", true)).toEqual(ALL_OPEN);
+    });
+
+    it("a search in Comments hands back, on the page's first row only, the Tasks it found through a Comment", async () => {
+        const page = await pageFound("TASK-7", true, { limit: 200, offset: 0 });
+        expect(page.tasks.map((row) => row.title)).toEqual([
+            "Alpha checkout",
+            "Epsilon subtask",
+            "Eta open review",
+        ]);
+        expect(page.commentTaskIds).toEqual([FOUND_BY_COMMENT]);
+    });
+
+    it("a next page given the Tasks found through a Comment returns those Tasks with their Comment and the full total", async () => {
+        const page = await pageFound("TASK-7", true, {
+            commentTaskIds: [FOUND_BY_COMMENT],
+            limit: 1,
+            offset: 0,
+        });
+        expect(
+            page.tasks.map((row) => [row.title, row.commentMatch?.id])
+        ).toEqual([["Alpha checkout", "c-alpha"]]);
+        expect(page.total).toBe(3);
+        expect(page.commentTaskIds).toBeUndefined();
+    });
+
+    it("a next page given no Task found through a Comment reads no Comment to find one", async () => {
+        const page = await pageFound("юриста", true, {
+            commentTaskIds: [],
+            limit: 200,
+            offset: 0,
+        });
+        expect(page.tasks).toEqual([]);
+    });
+
+    it("Tasks found through a Comment are ignored when Comments are not searched", async () => {
+        const page = await pageFound("юриста", false, {
+            commentTaskIds: ["gamma"],
+            limit: 200,
+            offset: 0,
+        });
+        expect(page.tasks).toEqual([]);
     });
 
     it("gives a Task whose column is gone no column name, as the RPC's join does", async () => {
