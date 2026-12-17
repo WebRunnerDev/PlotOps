@@ -18,7 +18,7 @@ export type TaskTypeChangeRequest = {
  * Warns that a Task type change hides filled Custom fields, and that their
  * values come back with the previous type. The change is optimistic, so the
  * dialog closes on confirm and has no pending state; a failed save rolls the
- * type back with a toast (use-board-tasks).
+ * type back with a toast (`useUpdateTask`).
  */
 export function TaskTypeChangeConfirmDialog({
     onCancel,

@@ -32,7 +32,15 @@ import { leaveGuestSession, startGuestSession } from "@/features/guest-mode";
 import { labelKeys } from "@/features/labels";
 import { resolveTasksProvider } from "@/features/tasks/api/resolve-tasks-provider";
 import { TaskSprintsPortProvider } from "@/features/tasks/model/task-sprints-port";
+import { useArchiveTasks } from "@/features/tasks/model/use-archive-tasks";
 import { useBoardTasks } from "@/features/tasks/model/use-board-tasks";
+import { useCreateTask } from "@/features/tasks/model/use-create-task";
+import { useDeleteTasks } from "@/features/tasks/model/use-delete-tasks";
+import { useMoveTaskToBoard } from "@/features/tasks/model/use-move-task-to-board";
+import { useMoveTasks } from "@/features/tasks/model/use-move-tasks";
+import { useSubtaskMutations } from "@/features/tasks/model/use-subtask-mutations";
+import { useTaskLinkMutations } from "@/features/tasks/model/use-task-link-mutations";
+import { useUpdateTask } from "@/features/tasks/model/use-update-task";
 import { supabase } from "@/shared/api/supabase";
 
 type FakeChannel = {
@@ -339,5 +347,15 @@ function freshProvider(): typeof provider {
 
 /** Every Board Tasks hook together, under one name per action. */
 function useBoardTasksApi(projectId: string, boardId: string) {
-    return useBoardTasks(projectId, boardId);
+    return {
+        ...useBoardTasks(projectId, boardId),
+        ...useArchiveTasks(projectId, boardId),
+        ...useCreateTask(projectId, boardId),
+        ...useDeleteTasks(projectId, boardId),
+        ...useMoveTaskToBoard(projectId, boardId),
+        ...useMoveTasks(projectId, boardId),
+        ...useSubtaskMutations(projectId, boardId),
+        ...useTaskLinkMutations(projectId),
+        ...useUpdateTask(projectId, boardId),
+    };
 }

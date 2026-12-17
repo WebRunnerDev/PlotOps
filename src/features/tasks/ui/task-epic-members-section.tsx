@@ -22,9 +22,10 @@ import {
     EPIC_COLOR_SWATCH_CLASS,
     TASK_TITLE_MAX_LENGTH,
 } from "@/features/tasks/model/constants";
-import { useBoardTasks } from "@/features/tasks/model/use-board-tasks";
+import { useCreateTask } from "@/features/tasks/model/use-create-task";
 import { useProjectEpics } from "@/features/tasks/model/use-project-epics";
 import { useProjectTasks } from "@/features/tasks/model/use-project-tasks";
+import { useUpdateTask } from "@/features/tasks/model/use-update-task";
 import { TaskSearchPicker } from "@/features/tasks/ui/task-search-picker";
 import { TaskTypeIcon } from "@/features/tasks/ui/task-type-icon";
 import { cn } from "@/shared/lib/utils";
@@ -53,7 +54,8 @@ export function TaskEpicMembersSection({
     projectId: string;
 }) {
     const { t } = useTranslation("board");
-    const { createTask, updateTaskDetails } = useBoardTasks(projectId, boardId);
+    const { createTask } = useCreateTask(projectId, boardId);
+    const { updateTaskDetails } = useUpdateTask(projectId, boardId);
     const { columns } = useBoardColumns(projectId, boardId);
     const { data: projectTasks = [] } = useProjectTasks(projectId);
     const { epicsById } = useProjectEpics(projectId);

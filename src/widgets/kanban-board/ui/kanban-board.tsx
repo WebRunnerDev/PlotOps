@@ -51,6 +51,7 @@ import {
     useBoardSubtaskVisibilityStore,
     useBoardTasks,
     useBoardTaskSelectionStore,
+    useMoveTasks,
     useProjectEpics,
     visibleBoardTasks,
     withoutEpics,
@@ -240,10 +241,9 @@ export function KanbanBoard({
         moveTasksToColumn,
         reorderTaskWithin,
         rollbackTaskDragGesture,
-        tasks: allBoardTasks,
-    } = tasksApi;
+    } = useMoveTasks(projectId, boardId);
     // Epics live in the Backlog Epics panel, never as Kanban cards.
-    const tasks = useMemo(() => withoutEpics(allBoardTasks), [allBoardTasks]);
+    const tasks = useMemo(() => withoutEpics(tasksApi.tasks), [tasksApi.tasks]);
     const epicFilterOptions = useMemo<BoardFilterEpic[]>(
         () =>
             epics

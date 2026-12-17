@@ -84,9 +84,7 @@ describe("Command palette Navigation + typed create seam", () => {
             /resolveCreateTaskIntent\(routeContext,\s*query,\s*taskType\)/
         );
         expect(source).toMatch(/taskType:\s*intent\.taskType/);
-        expect(source).toMatch(/command:createBugWithTitle/);
-        expect(source).toMatch(/command:createStoryWithTitle/);
-        expect(source).toMatch(/command:createEpicWithTitle/);
+        expect(source).toMatch(/createTaskLabelKey\(intent\.taskType\)/);
     });
 });
 

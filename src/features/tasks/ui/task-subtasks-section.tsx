@@ -20,8 +20,8 @@ import {
     TASK_TITLE_MAX_LENGTH,
     WORK_ITEM_TASK_TYPES,
 } from "@/features/tasks/model/constants";
-import { useBoardTasks } from "@/features/tasks/model/use-board-tasks";
 import { useProjectTasks } from "@/features/tasks/model/use-project-tasks";
+import { useSubtaskMutations } from "@/features/tasks/model/use-subtask-mutations";
 import { TaskCandidatesLoad } from "@/features/tasks/ui/task-candidates-load";
 import { TaskSearchPicker } from "@/features/tasks/ui/task-search-picker";
 import { TaskTypeIcon } from "@/features/tasks/ui/task-type-icon";
@@ -56,10 +56,8 @@ export function TaskSubtasksSection({
     task,
 }: TaskSubtasksSectionProperties) {
     const { t } = useTranslation("board");
-    const { clearTaskParent, createSubtask, setTaskParent } = useBoardTasks(
-        projectId,
-        boardId
-    );
+    const { clearTaskParent, createSubtask, setTaskParent } =
+        useSubtaskMutations(projectId, boardId);
     const { columns } = useBoardColumns(projectId, boardId);
     const projectTasksQuery = useProjectTasks(projectId, true, {
         includeArchived: true,

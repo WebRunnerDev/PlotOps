@@ -22,6 +22,7 @@ import { toast } from "sonner";
 import { useTasksUiStore } from "@/entities/task";
 import { formatProfileDisplayName, useAuth } from "@/features/auth";
 import { useBoardColumns } from "@/features/boards";
+import { createTaskLabelKey } from "@/features/command-palette/lib/create-task-label-key";
 import { resolveCommandPaletteTasksView } from "@/features/command-palette/lib/resolve-command-palette-tasks-view";
 import { isCommandPaletteShortcut } from "@/features/command-palette/model/command-palette-shortcut";
 import {
@@ -68,6 +69,7 @@ import {
 import {
     maybeSelectCreatedTask,
     useBoardTasks,
+    useCreateTask,
     useProjectTasks,
     useTaskDrawerPreferencesStore,
 } from "@/features/tasks";
@@ -132,7 +134,11 @@ export function CommandPalette() {
         projectId ?? "",
         boardId ?? ""
     );
-    const { createTask } = useBoardTasks(projectId ?? "", boardId ?? "");
+    // Not read here, yet mounted: the palette is on every page, so this keeps
+    // the Project's Tasks live where nothing else does (the List page), and
+    // on a Board's page loads its Tasks while the Project is still loading.
+    useBoardTasks(projectId ?? "", boardId ?? "");
+    const { createTask } = useCreateTask(projectId ?? "", boardId ?? "");
     const { data: sprints = [] } = useBoardSprints(boardId ?? "");
     const boardSprintScope = useSprintsUiStore(
         (state) => state.boardSprintScope
@@ -855,19 +861,6 @@ function buildPaletteMembers(
     }
 
     return [...byId.values()];
-}
-
-function createTaskLabelKey(
-    taskType: CommandPaletteTaskType
-):
-    | "command:createBugWithTitle"
-    | "command:createEpicWithTitle"
-    | "command:createStoryWithTitle"
-    | "command:createTaskWithTitle" {
-    if (taskType === "bug") return "command:createBugWithTitle";
-    if (taskType === "story") return "command:createStoryWithTitle";
-    if (taskType === "epic") return "command:createEpicWithTitle";
-    return "command:createTaskWithTitle";
 }
 
 function createTaskTypeIcon(taskType: CommandPaletteTaskType) {

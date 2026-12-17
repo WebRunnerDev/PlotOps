@@ -159,7 +159,10 @@ export type {
 } from "./model/task-sprints-port";
 export { useBoardTaskSelectionStore } from "./model/use-board-task-selection-store";
 export { useBoardTasks } from "./model/use-board-tasks";
+export { useCreateTask } from "./model/use-create-task";
+export { useMoveTasks } from "./model/use-move-tasks";
 export { useProjectEpics } from "./model/use-project-epics";
 export { useProjectTasks } from "./model/use-project-tasks";
 export { useTaskByKey, useTaskDetails } from "./model/use-task-details";
 export { useTeamTasks } from "./model/use-team-tasks";
+export { useUpdateTask } from "./model/use-update-task";

@@ -1,6 +1,8 @@
 import { act, renderHook } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
+import { taskKeys } from "@/entities/task";
+
 import {
     BOARD_ID,
     boardCacheOf,
@@ -211,5 +213,18 @@ describe("useBoardTasks: Realtime", () => {
         channel.onStatus?.("SUBSCRIBED");
         await settle(REFRESH_MS);
         expect(provider.fetchBoardTasks).toHaveBeenCalledTimes(2);
+    });
+
+    // Back on the Board before the wait would have ended, it must not be
+    // taken for fresh.
+    it("left with a refresh waiting, leaves the Board stale at once", async () => {
+        const board = await mountBoardTasks({ tasks: [task("a")] });
+        receive("tasks", { eventType: "DELETE" });
+        board.unmount();
+
+        expect(
+            board.client.getQueryState(taskKeys.board(PROJECT_ID, BOARD_ID))
+                ?.isInvalidated
+        ).toBe(true);
     });
 });
