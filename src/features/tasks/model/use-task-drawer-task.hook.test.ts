@@ -12,6 +12,7 @@ const mocks = vi.hoisted(() => ({
     cachedBoardId: undefined as string | undefined,
     navigate: vi.fn(),
     project: [] as { boardId: string; id: string }[],
+    projectWithArchived: [] as { boardId: string; id: string }[],
 }));
 vi.mock("@tanstack/react-query", () => ({ useQueryClient: () => ({}) }));
 vi.mock("@tanstack/react-router", () => ({
@@ -31,7 +32,13 @@ vi.mock("@/features/tasks/model/use-archived-tasks", () => ({
 }));
 // As in React Query, a list loaded before is returned to a disabled query too.
 vi.mock("@/features/tasks/model/use-project-tasks", () => ({
-    useProjectTasks: () => ({ data: mocks.project }),
+    useProjectTasks: (
+        _project: string,
+        _enabled: boolean,
+        { includeArchived = false } = {}
+    ) => ({
+        data: includeArchived ? mocks.projectWithArchived : mocks.project,
+    }),
 }));
 
 const listed = (id: string, boardId = "main"): Listed => ({ boardId, id });
@@ -54,6 +61,14 @@ describe("useTaskDrawerTask", () => {
         mocks.board = { isLoading: false, tasks: [] };
         mocks.cachedBoardId = undefined;
         mocks.project = [];
+        mocks.projectWithArchived = [];
+    });
+
+    it("gives the Project's unarchived Tasks for mentions and Subtasks", () => {
+        mocks.board.tasks = [listed("task")];
+        mocks.project = [listed("task"), listed("other", "second")];
+
+        expect(setup().projectTasks).toBe(mocks.project);
     });
 
     it("shows the selected Task of the Board", () => {
@@ -78,9 +93,9 @@ describe("useTaskDrawerTask", () => {
             },
         },
         {
-            from: "the Project's Tasks",
+            from: "the Project's Tasks, archived ones too",
             prepare: () => {
-                mocks.project = [listed("task", "second")];
+                mocks.projectWithArchived = [listed("task", "second")];
             },
         },
     ])("opens the Board of a Task found in $from", ({ prepare }) => {
@@ -97,7 +112,7 @@ describe("useTaskDrawerTask", () => {
     it("waits for the Board's Tasks before it looks elsewhere", () => {
         mocks.board.isLoading = true;
         mocks.cachedBoardId = "second";
-        mocks.project = [listed("task", "second")];
+        mocks.projectWithArchived = [listed("task", "second")];
         setup();
 
         expect(mocks.navigate).not.toHaveBeenCalled();
@@ -105,7 +120,7 @@ describe("useTaskDrawerTask", () => {
 
     it("stays on the Board whose archive has the Task, whatever an older list says", () => {
         mocks.archived = [listed("task")];
-        mocks.project = [listed("task", "second")];
+        mocks.projectWithArchived = [listed("task", "second")];
 
         expect(setup().task).toBe(mocks.archived[0]);
         expect(mocks.navigate).not.toHaveBeenCalled();
@@ -113,7 +128,7 @@ describe("useTaskDrawerTask", () => {
 
     it("opens no other Board when no Task is selected", () => {
         mocks.cachedBoardId = "second";
-        mocks.project = [listed("task", "second")];
+        mocks.projectWithArchived = [listed("task", "second")];
 
         expect(setup({ isSelected: false }).task).toBeUndefined();
         expect(mocks.navigate).not.toHaveBeenCalled();

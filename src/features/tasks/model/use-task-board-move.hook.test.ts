@@ -5,7 +5,10 @@ import type { Task } from "@/entities/task";
 import type { BoardColumn, ProjectBoardRecord } from "@/features/boards";
 
 import { useTasksUiStore } from "@/entities/task";
-import { PARENT_GATE_ERROR } from "@/features/tasks/lib/task-structure";
+import {
+    PARENT_GATE_ERROR,
+    TASK_DONE_ERROR,
+} from "@/features/tasks/lib/task-structure";
 import { useTaskBoardMove } from "@/features/tasks/model/use-task-board-move";
 
 const mocks = vi.hoisted(() => ({
@@ -182,6 +185,10 @@ describe("useTaskBoardMove", () => {
             message:
                 "Every Subtask on the source Board must move with the Task",
             toast: "boards.taskMoveSubtasksChanged",
+        },
+        {
+            message: TASK_DONE_ERROR.open_blocker,
+            toast: "taskLinks.blockedDoneRefused",
         },
         {
             message: PARENT_GATE_ERROR.incomplete_subtasks,
