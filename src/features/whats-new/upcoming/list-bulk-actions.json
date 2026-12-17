@@ -1,0 +1,9 @@
+{
+    "changes": [
+        {
+            "kind": "new",
+            "en": "On the List, tick up to 50 Tasks and change them all at once from Change (Assignee, Priority, Add Label, Remove Label, Column, Sprint, Estimate) or Archive them; Tasks that cannot change are listed, each with the reason.",
+            "ru": "На странице «Список» можно отметить до 50 задач и разом изменить их через меню «Изменить» («Исполнитель», «Приоритет», «Добавить метку», «Снять метку», «Колонка», «Спринт», «Оценка») или кнопкой «В архив»; задачи, которые изменить нельзя, показываются списком, у каждой — причина."
+        }
+    ]
+}

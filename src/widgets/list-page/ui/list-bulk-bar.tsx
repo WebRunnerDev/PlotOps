@@ -1,0 +1,329 @@
+import { Archive, ChevronDown, X } from "lucide-react";
+import { useState } from "react";
+import { useTranslation } from "react-i18next";
+
+import type { ListTask } from "@/features/list";
+import type { ListBulkAction } from "@/widgets/list-page/lib/list-bulk-action";
+import type { ListBulkProgress } from "@/widgets/list-page/model/use-list-bulk-actions";
+import type { ListOptions } from "@/widgets/list-page/model/use-list-options";
+
+import { TASK_ESTIMATE_VALUES } from "@/entities/task";
+import { LIST_UNASSIGNED } from "@/features/list";
+import { TASK_PRIORITIES } from "@/features/tasks";
+import { Button } from "@/shared/shadcn/ui/button";
+import {
+    DropdownMenu,
+    DropdownMenuContent,
+    DropdownMenuItem,
+    DropdownMenuSub,
+    DropdownMenuSubContent,
+    DropdownMenuSubTrigger,
+    DropdownMenuTrigger,
+} from "@/shared/shadcn/ui/dropdown-menu";
+import { Spinner } from "@/shared/shadcn/ui/spinner";
+import { ConfirmDialog } from "@/shared/ui/confirm-dialog";
+
+/** Which bulk actions the viewer's Role allows, as the Task panel does. */
+export type ListBulkPermissions = {
+    /** Manager+. */
+    canArchive: boolean;
+    /** Contributor+: Assignee, Priority, Labels, column. */
+    canEdit: boolean;
+    /** Manager+. */
+    canEstimate: boolean;
+    /** Manager+. */
+    canSprint: boolean;
+};
+
+/** One value in a bulk submenu and the action it runs. */
+type BulkItem = { action: ListBulkAction; key: string; label: string };
+
+type ListBulkBarProperties = {
+    atLimit: boolean;
+    onClear: () => void;
+    /** Settles when the action has run over every selected Task. */
+    onRun: (action: ListBulkAction) => Promise<void>;
+    options: ListOptions;
+    permissions: ListBulkPermissions;
+    /** Set while an action runs: the bar shows how far it got. */
+    progress?: ListBulkProgress;
+    selected: readonly ListTask[];
+};
+
+/**
+ * What to do with the selected List rows: change one field on all of them
+ * (each submenu lists that field's values), archive them, or let them go.
+ * Only the actions the viewer's Role allows are offered.
+ */
+export function ListBulkBar({
+    atLimit,
+    onClear,
+    onRun,
+    options,
+    permissions,
+    progress,
+    selected,
+}: ListBulkBarProperties) {
+    const { t } = useTranslation("board");
+    const [confirmArchive, setConfirmArchive] = useState(false);
+    const run = (action: ListBulkAction) => {
+        void onRun(action);
+    };
+    const count = selected.length;
+    const running = progress !== undefined;
+    const loading = options.load === "loading";
+
+    const selectedBoardIds = new Set(selected.map((task) => task.boardId));
+    const sprintChoices = options.sprints.filter(
+        (sprint) =>
+            (sprint.state === "draft" || sprint.state === "active") &&
+            selectedBoardIds.has(sprint.boardId)
+    );
+    const severalBoards = options.boardNames.size > 1;
+    const selectedLabelIds = new Set(selected.flatMap((task) => task.labelIds));
+    const labelOptions = options.values.label ?? [];
+    const removableLabels = labelOptions.filter((option) =>
+        selectedLabelIds.has(option.value)
+    );
+
+    const emptyText = (text: string) =>
+        loading ? t("list.bulk.loading") : text;
+    const valueItems = (
+        field: "assignee" | "column" | "label",
+        action: (value: string) => ListBulkAction
+    ): BulkItem[] =>
+        (field === "label" ? labelOptions : (options.values[field] ?? [])).map(
+            (option) => ({
+                action: action(option.value),
+                key: option.value,
+                label: option.label,
+            })
+        );
+
+    return (
+        <div
+            aria-label={t("list.bulk.selected", { count })}
+            className="flex min-w-0 flex-wrap items-center gap-2 border border-primary bg-popover px-3 py-2 shadow-md"
+            role="toolbar"
+        >
+            <p
+                aria-live="polite"
+                className="mr-auto min-w-0 text-ui text-muted-foreground tabular-nums"
+            >
+                {progress ? (
+                    <span className="inline-flex items-center gap-1.5">
+                        <Spinner />
+                        {t("list.bulk.running", {
+                            done: progress.finished,
+                            total: progress.total,
+                        })}
+                    </span>
+                ) : atLimit ? (
+                    t("list.bulk.selectedAtLimit", { count })
+                ) : (
+                    t("list.bulk.selected", { count })
+                )}
+            </p>
+            {permissions.canEdit ||
+            permissions.canSprint ||
+            permissions.canEstimate ? (
+                <DropdownMenu>
+                    <DropdownMenuTrigger
+                        disabled={running}
+                        render={<Button size="sm" type="button" />}
+                    >
+                        {t("list.bulk.change")}
+                        <ChevronDown data-icon="inline-end" />
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent align="end" className="min-w-48">
+                        {permissions.canEdit ? (
+                            <>
+                                <BulkSubmenu
+                                    empty={emptyText(t("list.bulk.noValues"))}
+                                    items={valueItems("assignee", (value) => ({
+                                        assigneeId:
+                                            value === LIST_UNASSIGNED
+                                                ? null
+                                                : value,
+                                        kind: "assignee",
+                                    }))}
+                                    label={t("list.bulk.assignee")}
+                                    onRun={run}
+                                />
+                                <BulkSubmenu
+                                    empty=""
+                                    items={TASK_PRIORITIES.map((priority) => ({
+                                        action: { kind: "priority", priority },
+                                        key: priority,
+                                        label: t(`priority.${priority}`),
+                                    }))}
+                                    label={t("list.bulk.priority")}
+                                    onRun={run}
+                                />
+                                <BulkSubmenu
+                                    empty={emptyText(t("list.bulk.noLabels"))}
+                                    items={valueItems("label", (labelId) => ({
+                                        kind: "addLabel",
+                                        labelId,
+                                    }))}
+                                    label={t("list.bulk.addLabel")}
+                                    onRun={run}
+                                />
+                                <BulkSubmenu
+                                    empty={t("list.bulk.noSelectedLabels")}
+                                    items={removableLabels.map((option) => ({
+                                        action: {
+                                            kind: "removeLabel",
+                                            labelId: option.value,
+                                        },
+                                        key: option.value,
+                                        label: option.label,
+                                    }))}
+                                    label={t("list.bulk.removeLabel")}
+                                    onRun={run}
+                                />
+                                <BulkSubmenu
+                                    empty={emptyText(t("list.bulk.noValues"))}
+                                    items={valueItems(
+                                        "column",
+                                        (columnName) => ({
+                                            columnName,
+                                            kind: "column",
+                                        })
+                                    )}
+                                    label={t("list.bulk.column")}
+                                    onRun={run}
+                                />
+                            </>
+                        ) : undefined}
+                        {permissions.canSprint ? (
+                            <BulkSubmenu
+                                empty={emptyText(t("list.bulk.noSprints"))}
+                                first={{
+                                    action: { kind: "sprint", sprintId: null },
+                                    key: "backlog",
+                                    label: t("sprints.backlog"),
+                                }}
+                                items={sprintChoices.map((sprint) => ({
+                                    action: {
+                                        kind: "sprint",
+                                        sprintId: sprint.id,
+                                    },
+                                    key: sprint.id,
+                                    label: severalBoards
+                                        ? `${sprint.name} · ${options.boardNames.get(sprint.boardId) ?? ""}`
+                                        : sprint.name,
+                                }))}
+                                label={t("list.bulk.sprint")}
+                                onRun={run}
+                            />
+                        ) : undefined}
+                        {permissions.canEstimate ? (
+                            <BulkSubmenu
+                                empty=""
+                                items={[
+                                    ...TASK_ESTIMATE_VALUES.map((estimate) => ({
+                                        action: {
+                                            estimate,
+                                            kind: "estimate" as const,
+                                        },
+                                        key: String(estimate),
+                                        label: String(estimate),
+                                    })),
+                                    {
+                                        action: {
+                                            estimate: null,
+                                            kind: "estimate",
+                                        },
+                                        key: "none",
+                                        label: t("list.bulk.noEstimate"),
+                                    },
+                                ]}
+                                label={t("list.bulk.estimate")}
+                                onRun={run}
+                            />
+                        ) : undefined}
+                    </DropdownMenuContent>
+                </DropdownMenu>
+            ) : undefined}
+            {permissions.canArchive ? (
+                <Button
+                    disabled={running}
+                    onClick={() => setConfirmArchive(true)}
+                    size="sm"
+                    type="button"
+                    variant="outline"
+                >
+                    <Archive data-icon="inline-start" />
+                    {t("list.bulk.archive")}
+                </Button>
+            ) : undefined}
+            <Button
+                disabled={running}
+                onClick={onClear}
+                size="sm"
+                type="button"
+                variant="ghost"
+            >
+                <X data-icon="inline-start" />
+                {t("list.bulk.clear")}
+            </Button>
+            <ConfirmDialog
+                cancelLabel={t("list.bulk.cancel")}
+                confirmLabel={t("list.bulk.archive")}
+                description={t("list.bulk.archiveDescription")}
+                onCancel={() => setConfirmArchive(false)}
+                onConfirm={() => {
+                    // Open, pending, until every Task has been tried.
+                    void onRun({ kind: "archive" }).finally(() => {
+                        setConfirmArchive(false);
+                    });
+                }}
+                open={confirmArchive}
+                pending={running}
+                title={t("list.bulk.archiveTitle", { count })}
+            />
+        </div>
+    );
+}
+
+/**
+ * One field's values as a submenu; picking one runs the action at once.
+ * `first` stays on top even when the rest is empty (Backlog over Sprints).
+ * Long lists scroll instead of running off the screen.
+ */
+function BulkSubmenu({
+    empty,
+    first,
+    items,
+    label,
+    onRun,
+}: {
+    /** Why there is nothing to pick. */
+    empty: string;
+    first?: BulkItem;
+    items: BulkItem[];
+    label: string;
+    onRun: (action: ListBulkAction) => void;
+}) {
+    return (
+        <DropdownMenuSub>
+            <DropdownMenuSubTrigger>{label}</DropdownMenuSubTrigger>
+            <DropdownMenuSubContent className="max-h-72 overflow-y-auto">
+                {[...(first ? [first] : []), ...items].map((item) => (
+                    <DropdownMenuItem
+                        key={item.key}
+                        onClick={() => onRun(item.action)}
+                    >
+                        <span className="max-w-64 truncate" title={item.label}>
+                            {item.label}
+                        </span>
+                    </DropdownMenuItem>
+                ))}
+                {items.length === 0 ? (
+                    <DropdownMenuItem disabled>{empty}</DropdownMenuItem>
+                ) : undefined}
+            </DropdownMenuSubContent>
+        </DropdownMenuSub>
+    );
+}

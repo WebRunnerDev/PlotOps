@@ -53,10 +53,18 @@ import {
 } from "@/shared/shadcn/ui/empty";
 import { ConfirmDialog } from "@/shared/ui/confirm-dialog";
 import { doneColumnConflict } from "@/widgets/list-page/lib/done-column-conflict";
+import {
+    LIST_BULK_LIMIT,
+    type ListBulkAction,
+    type ListBulkResult,
+} from "@/widgets/list-page/lib/list-bulk-action";
 import { resolveOpenSavedFilter } from "@/widgets/list-page/lib/open-saved-filter";
 import { savedFilterWriteFailedMessage } from "@/widgets/list-page/lib/saved-filter-messages";
+import { useListBulkActions } from "@/widgets/list-page/model/use-list-bulk-actions";
 import { useListOptions } from "@/widgets/list-page/model/use-list-options";
 
+import { ListBulkBar } from "./list-bulk-bar";
+import { ListBulkResultAlert } from "./list-bulk-result";
 import { ListQueryBar } from "./list-query-bar";
 import { ListTable } from "./list-table";
 import { SavedFilterBar } from "./saved-filter-bar";
@@ -72,6 +80,7 @@ type ListPageProperties = {
 };
 
 const NO_TASKS: ListTask[] = [];
+const NOTHING_SELECTED: ReadonlySet<string> = new Set();
 /** Until the List knows what is gone, no condition reads as removed. */
 const NOTHING_REMOVED: ReadonlyArray<RemovedReference | undefined> = [];
 const SKELETON_ROWS = 8;
@@ -153,6 +162,25 @@ export function ListPage({ projectId, search }: ListPageProperties) {
         canRead && !filterHeld && !waitingForLive
     );
     const refreshList = useRefreshList(projectId);
+    const tasks = useMemo(
+        () => results.data?.pages.flatMap((page) => page.tasks) ?? NO_TASKS,
+        [results.data]
+    );
+    const bulk = useListBulkActions(projectId);
+    const [selectedIds, setSelectedIds] =
+        useState<ReadonlySet<string>>(NOTHING_SELECTED);
+    const [bulkResult, setBulkResult] = useState<ListBulkResult>();
+
+    // A selected row the results no longer hold (another query, or the
+    // action moved it out of this one) leaves the selection.
+    useEffect(() => {
+        setSelectedIds((current) => {
+            if (current.size === 0) return current;
+            const shown = new Set(tasks.map((task) => task.id));
+            const kept = [...current].filter((id) => shown.has(id));
+            return kept.length === current.size ? current : new Set(kept);
+        });
+    }, [tasks]);
     const meId = isGuest() ? GUEST_SEED_ACTOR_ID : user?.id;
     const permissions = savedFilterPermissions(filter, {
         role: access.role,
@@ -342,6 +370,72 @@ export function ListPage({ projectId, search }: ListPageProperties) {
         setQuery({ ...query, comments });
     };
 
+    const bulkPermissions = {
+        canArchive: access.isSettled && access.canDeleteTasks,
+        canEdit: access.isSettled && access.canEditTasks,
+        canEstimate: access.isSettled && access.canEditEstimate,
+        canSprint: access.isSettled && access.canManageBoard,
+    };
+    const canSelect = Object.values(bulkPermissions).some(Boolean);
+    const selectedTasks = tasks.filter((task) => selectedIds.has(task.id));
+    const atLimit = selectedTasks.length >= LIST_BULK_LIMIT;
+
+    const toggleSelected = (task: ListTask) => {
+        const next = new Set(selectedIds);
+        if (next.has(task.id)) next.delete(task.id);
+        else if (!atLimit) next.add(task.id);
+        setSelectedIds(next);
+    };
+
+    // Ticks the rows shown, in order, up to the limit; once that is done,
+    // unticks them all.
+    const toggleShown = () => {
+        const full =
+            selectedTasks.length > 0 &&
+            (selectedTasks.length === tasks.length || atLimit);
+        if (full) {
+            setSelectedIds(NOTHING_SELECTED);
+            return;
+        }
+        const next = new Set(selectedIds);
+        for (const task of tasks) {
+            if (next.size >= LIST_BULK_LIMIT) break;
+            next.add(task.id);
+        }
+        setSelectedIds(next);
+    };
+
+    const runBulk = async (action: ListBulkAction) => {
+        if (bulk.progress) return;
+        setBulkResult(undefined);
+        try {
+            const result = await bulk.run(action, selectedTasks, {
+                columnsByBoardId: options.columnsByBoardId,
+                sprintBoardIds: new Map(
+                    options.sprints.map((sprint) => [sprint.id, sprint.boardId])
+                ),
+            });
+            if (result.skipped.length > 0) {
+                setBulkResult(result);
+            } else if (result.changed.length === 0) {
+                toast.info(t("list.bulk.nothingToChange"));
+            } else {
+                toast.success(
+                    result.unchanged.length > 0
+                        ? t("list.bulk.changedSomeUnchanged", {
+                              count: result.changed.length,
+                              unchanged: result.unchanged.length,
+                          })
+                        : t("list.bulk.changed", {
+                              count: result.changed.length,
+                          })
+                );
+            }
+        } catch {
+            toast.error(t("list.bulk.failed"));
+        }
+    };
+
     if (access.isSettled && (access.isError || !access.canView)) {
         return (
             <div className="px-4 py-8">
@@ -354,7 +448,6 @@ export function ListPage({ projectId, search }: ListPageProperties) {
         );
     }
 
-    const tasks = results.data?.pages.flatMap((page) => page.tasks) ?? NO_TASKS;
     const total = results.data?.pages[0]?.total ?? 0;
     const filterFailed = openFilter.kind === "failed";
     const firstLoad =
@@ -623,11 +716,56 @@ export function ListPage({ projectId, search }: ListPageProperties) {
                             onSort={sortBy}
                             openTaskId={selectedTaskId}
                             searchText={searchText}
+                            selection={
+                                canSelect
+                                    ? {
+                                          atLimit,
+                                          disabled: bulk.progress !== undefined,
+                                          limit: LIST_BULK_LIMIT,
+                                          onToggle: toggleSelected,
+                                          onToggleShown: toggleShown,
+                                          selectedIds,
+                                      }
+                                    : undefined
+                            }
                             sort={query.sort}
                             tasks={tasks}
                         />
                     </div>
                 )}
+
+                {bulkResult || selectedTasks.length > 0 ? (
+                    // Over the rows while they scroll, below them at the end.
+                    <div className="sticky bottom-3 z-20 flex flex-col gap-2">
+                        {bulkResult ? (
+                            <ListBulkResultAlert
+                                onHide={() => setBulkResult(undefined)}
+                                onOpenTask={openTask}
+                                onSelectSkipped={() => {
+                                    setSelectedIds(
+                                        new Set(
+                                            bulkResult.skipped.map(
+                                                (item) => item.task.id
+                                            )
+                                        )
+                                    );
+                                }}
+                                result={bulkResult}
+                            />
+                        ) : undefined}
+                        {selectedTasks.length > 0 ? (
+                            <ListBulkBar
+                                atLimit={atLimit}
+                                onClear={() => setSelectedIds(NOTHING_SELECTED)}
+                                onRun={runBulk}
+                                options={options}
+                                permissions={bulkPermissions}
+                                progress={bulk.progress}
+                                selected={selectedTasks}
+                            />
+                        ) : undefined}
+                    </div>
+                ) : undefined}
 
                 {tasks.length > 0 ? (
                     <div className="flex flex-wrap items-center justify-between gap-2">

@@ -11,11 +11,14 @@ import { describeListCondition } from "./describe-list-condition";
 
 const OPTIONS: ListOptions = {
     boardColumns: [],
+    boardNames: new Map(),
+    columnsByBoardId: new Map(),
     customFields: [],
     live: undefined,
     liveLoad: "ready",
     load: "ready",
     retry: () => {},
+    sprints: [],
     values: {
         assignee: [{ label: "Viktor Viewer", value: "u-viewer" }],
         priority: [

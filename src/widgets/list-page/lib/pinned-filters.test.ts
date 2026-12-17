@@ -29,11 +29,14 @@ const t = i18n.getFixedT("en", "board");
 
 const OPTIONS: ListOptions = {
     boardColumns: [],
+    boardNames: new Map(),
+    columnsByBoardId: new Map(),
     customFields: [],
     live: undefined,
     liveLoad: "ready",
     load: "ready",
     retry: () => {},
+    sprints: [],
     values: {},
 };
 
