@@ -1,21 +1,10 @@
-import { readFileSync } from "node:fs";
-import path from "node:path";
-import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 
-const dirname = path.dirname(fileURLToPath(import.meta.url));
+import { readTasksFile } from "@/features/tasks/ui/task-drawer.test-helper";
 
 describe("TaskDrawer move-to-board dialog overflow seam", () => {
     it("keeps long unbroken board names from expanding the dialog", () => {
-        const source = readFileSync(
-            path.join(dirname, "task-drawer.tsx"),
-            "utf8"
-        );
-
-        const moveDialog = source.slice(
-            source.indexOf("open={moveTarget !== null}"),
-            source.indexOf("function TaskDeadlineField(")
-        );
+        const moveDialog = readTasksFile("ui/task-move-board-dialog.tsx");
 
         expect(moveDialog).toMatch(
             /AlertDialogContent[\s\S]*?className="[^"]*min-w-0[^"]*"/

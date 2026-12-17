@@ -1,9 +1,9 @@
-import { readFileSync } from "node:fs";
-import path from "node:path";
-import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 
-const dirname = path.dirname(fileURLToPath(import.meta.url));
+import {
+    readTaskDrawer,
+    readTasksFile,
+} from "@/features/tasks/ui/task-drawer.test-helper";
 
 /** Each `updateTaskDetails(...)` call, up to its closing `);`. */
 function detailWrites(source: string): string[] {
@@ -28,7 +28,7 @@ function slice(source: string, head: string, end: string): string {
 }
 
 describe("task drawer saves the Description only after an edit (#444)", () => {
-    const source = readFileSync(path.join(dirname, "task-drawer.tsx"), "utf8");
+    const source = readTaskDrawer();
 
     it("every save path goes through the edited check", () => {
         const commit = slice(
@@ -54,21 +54,26 @@ describe("task drawer saves the Description only after an edit (#444)", () => {
     });
 
     it("only the person's edit marks the Description edited", () => {
+        const draft = readTasksFile("model/use-task-draft.ts");
         const onChange = slice(
-            source,
-            "onChange: (value) => {",
-            "\n                                                    },"
+            draft,
+            "const changeDescription = (value: string) => {",
+            "\n    };"
         );
         expect(
             onChange.indexOf("descriptionEditedReference.current = true")
         ).toBeGreaterThan(-1);
 
-        const opened = source.lastIndexOf(
+        expect(readTasksFile("ui/task-drawer.tsx")).toMatch(
+            /onChange:\s*draft\.changeDescription/
+        );
+
+        const opened = draft.lastIndexOf(
             "descriptionEditedReference.current = false",
-            source.indexOf("}, [task?.id]);")
+            draft.indexOf("}, [task?.id]);")
         );
         expect(opened, "a newly opened Task starts unedited").toBeGreaterThan(
-            source.lastIndexOf("useEffect(", source.indexOf("}, [task?.id]);"))
+            draft.lastIndexOf("useEffect(", draft.indexOf("}, [task?.id]);"))
         );
     });
 });

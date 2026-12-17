@@ -3,6 +3,8 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 
+import { readTaskDrawer } from "@/features/tasks/ui/task-drawer.test-helper";
+
 const dirname = path.dirname(fileURLToPath(import.meta.url));
 
 function readUi(name: string) {
@@ -11,7 +13,7 @@ function readUi(name: string) {
 
 describe("Task Link Role gating seam", () => {
     it("gates add and remove Task Link on canEditTasks", () => {
-        const drawer = readUi("task-drawer.tsx");
+        const drawer = readTaskDrawer();
         const section = readUi("task-links-section.tsx");
 
         expect(drawer).toMatch(/TaskLinksSection/);

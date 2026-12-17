@@ -3,6 +3,8 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 
+import { readTaskDrawer } from "@/features/tasks/ui/task-drawer.test-helper";
+
 const dirname = path.dirname(fileURLToPath(import.meta.url));
 const tasksUi = path.join(dirname, "../../../features/tasks/ui");
 
@@ -30,7 +32,7 @@ describe("Board skin seam (ADR 0007)", () => {
 
     it("skins cards and drawer with density + cobalt vocabulary", () => {
         const card = readTasksUi("task-card.tsx");
-        const drawer = readTasksUi("task-drawer.tsx");
+        const drawer = readTaskDrawer();
         const toolbar = readTasksUi("board-task-toolbar.tsx");
 
         expect(card).toMatch(/rounded-none/);

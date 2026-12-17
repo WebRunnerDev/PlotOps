@@ -3,6 +3,8 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 
+import { readTaskDrawer } from "@/features/tasks/ui/task-drawer.test-helper";
+
 const dirname = path.dirname(fileURLToPath(import.meta.url));
 
 function readUi(name: string) {
@@ -11,7 +13,7 @@ function readUi(name: string) {
 
 describe("Task drawer skin seam (ADR 0007)", () => {
     it("keeps cobalt drawer chrome: mono key, sharp controls, primary footer", () => {
-        const drawer = readUi("task-drawer.tsx");
+        const drawer = readTaskDrawer();
         const handle = readUi("task-drawer-side-edge-handle.tsx");
 
         expect(drawer).toMatch(/border-primary\/20/);

@@ -1,16 +1,10 @@
-import { readFileSync } from "node:fs";
-import path from "node:path";
-import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 
-const dirname = path.dirname(fileURLToPath(import.meta.url));
+import { readTaskDrawer } from "@/features/tasks/ui/task-drawer.test-helper";
 
 describe("TaskDrawer copy-all preferences seam", () => {
     it("passes drawer copy prefs into buildTaskCopySections", () => {
-        const source = readFileSync(
-            path.join(dirname, "task-drawer.tsx"),
-            "utf8"
-        );
+        const source = readTaskDrawer();
 
         expect(source).toMatch(/copyIncludeTaskKey/);
         expect(source).toMatch(/copyIncludeTaskType/);

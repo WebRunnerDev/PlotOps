@@ -1,16 +1,10 @@
-import { readFileSync } from "node:fs";
-import path from "node:path";
-import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 
-const dirname = path.dirname(fileURLToPath(import.meta.url));
+import { readTaskDrawer } from "@/features/tasks/ui/task-drawer.test-helper";
 
 describe("TaskDrawer cross-board open seam", () => {
     it("navigates to the Task's Board instead of dropping the selection", () => {
-        const drawer = readFileSync(
-            path.join(dirname, "task-drawer.tsx"),
-            "utf8"
-        );
+        const drawer = readTaskDrawer();
 
         expect(drawer).toMatch(/resolveCachedTaskBoardId/);
         expect(drawer).toMatch(/selectedIsOnThisBoard/);
