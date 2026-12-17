@@ -3,6 +3,8 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 
+import { readGithubPanel } from "@/features/tasks/ui/task-github-panel.test-helper";
+
 const dirname = path.dirname(fileURLToPath(import.meta.url));
 const root = path.resolve(dirname, "../../../..");
 
@@ -34,6 +36,13 @@ describe("GitHub reconnect seam", () => {
             );
         }
     );
+
+    it("has no part of the GitHub panel sign in on its own", () => {
+        const panel = readGithubPanel();
+
+        expect(panel).toMatch(/GitHubReconnectButton/);
+        expect(panel).not.toMatch(/signInWithGitHub|linkIdentityWithGitHub/);
+    });
 
     it("shows the reconnect notice in the drawer only without a token", () => {
         const panel = read("src/features/tasks/ui/task-github-panel.tsx");

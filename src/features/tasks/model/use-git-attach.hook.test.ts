@@ -3,9 +3,13 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { Task } from "@/entities/task";
 
-import { useGitAttach } from "@/features/tasks/model/use-git-attach";
+import {
+    type AttachKind,
+    useGitAttach,
+} from "@/features/tasks/model/use-git-attach";
 
 const mocks = vi.hoisted(() => ({
+    fetchCommitBySha: vi.fn(),
     fetchPullRequest: vi.fn(),
     onGitLinkChange: vi.fn(),
     onLinkedCommitChange: vi.fn(),
@@ -22,7 +26,7 @@ vi.mock("@/features/boards", () => ({
         patterns.some((pattern) => branch.startsWith(pattern)),
 }));
 vi.mock("@/features/git-integration", () => ({
-    fetchCommitBySha: vi.fn(),
+    fetchCommitBySha: mocks.fetchCommitBySha,
     fetchPullRequest: mocks.fetchPullRequest,
     isGitHubApiError: () => false,
 }));
@@ -37,7 +41,7 @@ const remotePr = {
 
 type Hook = ReturnType<typeof setup>["result"];
 
-function confirm(result: Hook, kind: "branch" | "pr", draft: string) {
+function confirm(result: Hook, kind: AttachKind, draft: string) {
     act(() => {
         result.current.openAttach(kind);
     });
@@ -46,6 +50,13 @@ function confirm(result: Hook, kind: "branch" | "pr", draft: string) {
     });
     act(() => {
         result.current.handleAttachConfirm();
+    });
+}
+
+/** Lets a request that has its answer ready finish. */
+function settle() {
+    return act(async () => {
+        await Promise.resolve();
     });
 }
 
@@ -88,7 +99,7 @@ function task(id: string) {
 
 describe("useGitAttach", () => {
     beforeEach(() => {
-        vi.clearAllMocks();
+        vi.resetAllMocks();
     });
 
     it("links the PR GitHub returns and closes the form", async () => {
@@ -154,9 +165,54 @@ describe("useGitAttach", () => {
         expect(result.current.pendingBranch).toBeNull();
     });
 
-    it("writes nothing without the edit right", () => {
-        const { result } = setup({ canEdit: false });
-        confirm(result, "branch", "feat/a");
+    it("drops the question about a branch when the Task changes", () => {
+        const { rerender, result } = setup();
+        confirm(result, "branch", "other/a");
+        expect(result.current.pendingBranch).not.toBeNull();
+        rerender({ canEdit: true, task: task("two") });
+
+        expect(result.current.pendingBranch).toBeNull();
+    });
+
+    it("links a commit found on GitHub and closes the form", async () => {
+        mocks.fetchCommitBySha.mockResolvedValueOnce({ sha: "abc1234def" });
+        const { result } = setup();
+        confirm(result, "commit", "abc1234");
+        await settle();
+
+        expect(mocks.onLinkedCommitChange).toHaveBeenCalledExactlyOnceWith(
+            "abc1234def"
+        );
+        expect(result.current.attach).toBeNull();
+    });
+
+    it.each([
+        { draft: "feat/a", kind: "branch" },
+        { draft: "7", kind: "pr" },
+        { draft: "abc1234", kind: "commit" },
+    ] as const)(
+        "links no $kind without the edit right",
+        async ({ draft, kind }) => {
+            mocks.fetchPullRequest.mockResolvedValueOnce(remotePr);
+            mocks.fetchCommitBySha.mockResolvedValueOnce({ sha: "abc1234def" });
+            const { result } = setup({ canEdit: false });
+            confirm(result, kind, draft);
+            await settle();
+
+            expect(mocks.fetchPullRequest).not.toHaveBeenCalled();
+            expect(mocks.fetchCommitBySha).not.toHaveBeenCalled();
+            expect(mocks.onGitLinkChange).not.toHaveBeenCalled();
+            expect(mocks.onLinkedCommitChange).not.toHaveBeenCalled();
+        }
+    );
+
+    it("does not link a branch it asked about once the edit right is gone", () => {
+        const { rerender, result } = setup();
+        confirm(result, "branch", "other/a");
+        rerender({ canEdit: false, task: task("one") });
+        act(() => {
+            result.current.confirmPendingBranch();
+        });
 
         expect(mocks.onGitLinkChange).not.toHaveBeenCalled();
     });
