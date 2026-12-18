@@ -18,10 +18,12 @@ export function CommentsShowOlder({
 
     return (
         <Button
+            // Not `disabled`: a disabled button drops the focus it holds.
+            aria-busy={loading}
+            aria-disabled={loading}
             className="self-start"
-            disabled={loading}
             onClick={() => {
-                void onShow();
+                if (!loading) void onShow();
             }}
             size="sm"
             type="button"

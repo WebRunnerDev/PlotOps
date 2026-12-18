@@ -64,12 +64,14 @@ describe("useTaskComments", () => {
         expect(result.current.hasOlder).toBe(true);
     });
 
-    it("counts every Comment in the title before older threads load", async () => {
+    it("the total counts every Comment while only the newest page is loaded", async () => {
         const { result } = renderComments();
 
         await waitFor(() => {
-            expect(result.current.total).toBe(26);
+            expect(result.current.comments).toHaveLength(20);
         });
+        expect(result.current.hasOlder).toBe(true);
+        expect(result.current.total).toBe(26);
     });
 
     it("loading older threads adds them with their replies, oldest first", async () => {

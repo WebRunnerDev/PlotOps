@@ -9,7 +9,6 @@ import {
     formatProfileDisplayName,
     getUserAvatarUrl,
     getUserDisplayName,
-    getUserInitials,
     useAuth,
 } from "@/features/auth";
 import { GUEST_SEED_ACTOR_ID, isGuest } from "@/features/guest-mode";
@@ -26,12 +25,14 @@ import {
 } from "@/features/tasks/lib/resolve-comment-focus";
 import { TASK_COMMENT_MAX_LENGTH } from "@/features/tasks/model/constants";
 import { useProjectTasks } from "@/features/tasks/model/use-project-tasks";
+import { useShowOlderFocus } from "@/features/tasks/model/use-show-older-focus";
 import {
     useCreateTaskComment,
     useDeleteTaskComment,
     useTaskComments,
     useUpdateTaskComment,
 } from "@/features/tasks/model/use-task-comments";
+import { CommentAvatar } from "@/features/tasks/ui/comment-avatar";
 import { CommentsShowOlder } from "@/features/tasks/ui/comments-show-older";
 import {
     appLocale,
@@ -40,7 +41,6 @@ import {
     formatRelativeTime,
 } from "@/shared/lib/app-locale";
 import { cn } from "@/shared/lib/utils";
-import { Avatar, AvatarFallback, AvatarImage } from "@/shared/shadcn/ui/avatar";
 import { Button } from "@/shared/shadcn/ui/button";
 import { Spinner } from "@/shared/shadcn/ui/spinner";
 import { ConfirmDialog } from "@/shared/ui/confirm-dialog";
@@ -264,9 +264,11 @@ export function TaskCommentsSection({
         };
     }, [highlighted]);
 
+    const showOlderFocus = useShowOlderFocus(comments);
     const handleLoadOlder = async () => {
-        const result = await loadOlder();
-        if (result.isError) toast.error(t("comments.loadOlderFailed"));
+        if (await showOlderFocus.loadOlder(loadOlder)) {
+            toast.error(t("comments.loadOlderFailed"));
+        }
     };
 
     const handleCreate = async () => {
@@ -392,7 +394,11 @@ export function TaskCommentsSection({
 
     return (
         <section className="flex flex-col gap-4" data-task-comments="">
-            <h3 className="text-meta font-medium tracking-[0.06em] text-muted-foreground">
+            <h3
+                className="text-meta font-medium tracking-[0.06em] text-muted-foreground outline-none"
+                ref={showOlderFocus.headingReference}
+                tabIndex={-1}
+            >
                 {t("comments.title", { count: total })}
             </h3>
 
@@ -632,30 +638,6 @@ export function TaskCommentsSection({
                 />
             ) : undefined}
         </section>
-    );
-}
-
-function CommentAvatar({
-    avatarUrl,
-    name,
-    size = "md",
-}: {
-    avatarUrl?: string;
-    name: string;
-    size?: "md" | "sm";
-}) {
-    return (
-        <Avatar
-            className={cn(
-                "shrink-0 rounded-none",
-                size === "sm" ? "size-7" : "size-8"
-            )}
-        >
-            {avatarUrl ? <AvatarImage alt="" src={avatarUrl} /> : undefined}
-            <AvatarFallback className="rounded-none text-meta">
-                {getUserInitials(name)}
-            </AvatarFallback>
-        </Avatar>
     );
 }
 
