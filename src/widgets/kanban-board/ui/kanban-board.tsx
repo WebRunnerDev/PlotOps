@@ -62,6 +62,10 @@ import {
 } from "@/features/tasks/ui";
 import { Alert, AlertDescription } from "@/shared/shadcn/ui/alert";
 import { Button } from "@/shared/shadcn/ui/button";
+import {
+    isSelectionDrag,
+    resolveCrossColumnDragTaskIds,
+} from "@/widgets/kanban-board/lib/selection-drag";
 import { boardCollisionDetection } from "@/widgets/kanban-board/model/board-collision-detection";
 import {
     BoardMouseSensor,
@@ -72,7 +76,6 @@ import {
     resolveBoardMouseActivation,
     resolveBoardTouchActivation,
 } from "@/widgets/kanban-board/model/resolve-board-drag-activation";
-import { resolveCrossColumnDragTaskIds } from "@/widgets/kanban-board/model/resolve-cross-column-drag-task-ids";
 import { useBoardCardMaps } from "@/widgets/kanban-board/model/use-board-card-maps";
 
 import { BoardLoading } from "./board-loading";
@@ -196,7 +199,6 @@ export function KanbanBoard({
         (state) => state.boardId
     );
     const [activeTask, setActiveTask] = useState<Task | undefined>();
-    const [activeDragCount, setActiveDragCount] = useState(1);
     const [activeColumn, setActiveColumn] = useState<BoardColumn | undefined>();
     const [focusColumnId, setFocusColumnId] = useState<string | undefined>();
     const [focusAddTaskColumnId, setFocusAddTaskColumnId] = useState<
@@ -387,12 +389,15 @@ export function KanbanBoard({
 
     const clearActiveDrag = () => {
         setActiveTask(undefined);
-        setActiveDragCount(1);
         setActiveColumn(undefined);
     };
 
     const selectionIdsForBoard =
         selectionBoardId === boardId ? selectedIds : new Set<string>();
+    const selectionDragging = isSelectionDrag({
+        draggedTaskId: activeTask?.id,
+        selectedIds: selectionIdsForBoard,
+    });
 
     const handleDragStart = (event: DragStartEvent) => {
         const type = event.active.data.current?.type as DragType | undefined;
@@ -410,11 +415,6 @@ export function KanbanBoard({
             // Hold Realtime refetches until the drop or cancel (#424).
             beginTaskDragGesture();
             const activeId = String(event.active.id);
-            const dragIds = resolveCrossColumnDragTaskIds({
-                activeId,
-                selectedIds: selectionIdsForBoard,
-            });
-            setActiveDragCount(dragIds.length);
             setActiveTask(displayedTasks.find((item) => item.id === activeId));
         }
     };
@@ -612,7 +612,7 @@ export function KanbanBoard({
                                     labelsByTaskId={labelsByTaskId}
                                     name={column.name}
                                     projectId={projectId}
-                                    selectionDragging={activeDragCount > 1}
+                                    selectionDragging={selectionDragging}
                                     showSprintBadge={showSprintBadge}
                                     sprintNameById={sprintNameById}
                                     startAddingTask={
@@ -666,14 +666,14 @@ export function KanbanBoard({
                                     )}
                                     task={activeTask}
                                 />
-                                {activeDragCount > 1 ? (
+                                {selectionDragging ? (
                                     <span
                                         aria-label={t("selection.dragCount", {
-                                            count: activeDragCount,
+                                            count: selectionIdsForBoard.size,
                                         })}
                                         className="absolute -top-2 -right-2 inline-flex min-w-5 items-center justify-center rounded-md border border-border bg-primary px-1.5 py-0.5 text-meta font-semibold text-primary-foreground shadow-sm"
                                     >
-                                        {activeDragCount}
+                                        {selectionIdsForBoard.size}
                                     </span>
                                 ) : undefined}
                             </div>
