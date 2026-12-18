@@ -13,8 +13,11 @@ import { useArchiveTasks } from "@/features/tasks/model/use-archive-tasks";
 import { useDeleteTasks } from "@/features/tasks/model/use-delete-tasks";
 
 /**
- * Archiving, restoring and deleting the open Task. Call it in the drawer: the
- * Task leaves the screen before its request ends.
+ * Archiving, restoring and deleting the open Task. Call it in the drawer.
+ * Archive closes the drawer before its request ends. Delete keeps the Task on
+ * screen until the server answers: hiding it first closes the modal drawer,
+ * and a refused delete opens it again over the confirm dialog, hiding that
+ * dialog from screen readers (BUG-350).
  */
 export function useTaskArchiveActions({
     boardId,

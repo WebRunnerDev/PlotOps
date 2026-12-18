@@ -63,8 +63,9 @@ export function useDeleteTasks(projectId: string, boardId: string) {
     });
 
     /**
-     * Hide a Task about to be deleted, from the Board and the archive, as its
-     * own edit, so a failed delete brings back only that Task.
+     * Hide a deleted Task from the Board and the archive, as its own edit:
+     * before the request, so a failed delete brings back only that Task, or
+     * once the server deleted it (`hideFirst: false`), its rollback settled.
      */
     const hideTaskForDelete = (taskId: string): TasksCacheRollback => {
         const rollback = hideTasksOptimistically(
