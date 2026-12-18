@@ -189,6 +189,8 @@
         "addFailed": "Could not post comment",
         "empty": "Comment cannot be empty",
         "emptyList": "No comments yet.",
+        "loadOlderFailed": "Could not load earlier comments",
+        "showOlder": "Show more",
         "loadFailed": "Could not load comments",
         "retry": "Retry",
         "tooLong": "Comment is too long",
