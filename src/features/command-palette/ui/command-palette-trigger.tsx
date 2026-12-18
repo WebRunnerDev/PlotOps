@@ -2,6 +2,7 @@ import { SearchIcon } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
 import { useCommandPaletteStore } from "@/features/command-palette/model/use-command-palette-store";
+import { preloadCommandPalette } from "@/features/command-palette/ui/command-palette";
 import { Button } from "@/shared/shadcn/ui/button";
 
 export function CommandPaletteTrigger() {
@@ -14,6 +15,8 @@ export function CommandPaletteTrigger() {
             aria-label={t("open")}
             className="gap-2 rounded-none font-mono text-muted-foreground transition-colors duration-200 ease-[var(--ease-out-quart)] hover:border-primary/40 hover:bg-primary/5 hover:text-foreground"
             onClick={open}
+            onFocus={preloadCommandPalette}
+            onPointerEnter={preloadCommandPalette}
             size="sm"
             type="button"
             variant="outline"

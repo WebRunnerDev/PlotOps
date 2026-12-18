@@ -13,11 +13,11 @@ describe("AppRouter boot screen seam", () => {
         );
 
         expect(source).toMatch(
-            /import\s+\{\s*BootScreen,\s*useBootVisible\s*\}\s+from\s+"@\/widgets\/boot-screen"/
+            /import\s+\{\s*BootScreen,\s*useBootPresence,\s*useBootVisible,?\s*\}\s+from\s+"@\/widgets\/boot-screen"/
         );
-        expect(source).toMatch(
-            /import\s+\{\s*AnimatePresence\s*\}\s+from\s+"motion\/react"/
-        );
+        // Covers stay for their exit without motion (TASK-220).
+        expect(source).toMatch(/useBootPresence\(\s*showCover,/);
+        expect(source).toMatch(/exiting=\{cover\.exiting\}/);
         expect(source).toMatch(
             /const\s+showBoot\s*=\s*useBootVisible\(\s*auth\.isLoading\s*,\s*auth\.bootError\s*\)/
         );
@@ -28,5 +28,23 @@ describe("AppRouter boot screen seam", () => {
         // Must not mode=wait swap Boot off before Router redirects.
         expect(source).not.toMatch(/AnimatePresence\s+mode="wait"/);
         expect(source).not.toMatch(/animate-spin rounded-full/);
+    });
+});
+
+// motion/react imports framer-motion as a namespace: any import from it puts
+// all of motion in the entry, which the boot cover is part of (TASK-220).
+describe("Boot cover without motion", () => {
+    it.each([
+        "app/app-router.tsx",
+        "widgets/boot-screen/ui/boot-screen.tsx",
+        "widgets/boot-screen/model/use-boot-presence.ts",
+        "widgets/boot-screen/lib/next-boot-covers.ts",
+    ])("%s imports nothing from motion", (file) => {
+        const source = fs.readFileSync(path.join(dirname, "..", file), "utf8");
+
+        expect(source).toMatch(/^export /m);
+        expect(source).not.toMatch(
+            /from\s+"(?:framer-motion|motion)(?:\/[^"]*)?"/
+        );
     });
 });

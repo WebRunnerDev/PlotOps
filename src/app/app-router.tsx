@@ -1,6 +1,5 @@
 import { QueryClientProvider } from "@tanstack/react-query";
 import { RouterProvider } from "@tanstack/react-router";
-import { AnimatePresence } from "motion/react";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 
@@ -20,7 +19,11 @@ import {
 import { safeGetItem } from "@/shared/lib/safe-storage";
 import { Toaster } from "@/shared/shadcn/ui/sonner";
 import { ImageSourceResolverProvider } from "@/shared/ui/rich-text-editor";
-import { BootScreen, useBootVisible } from "@/widgets/boot-screen";
+import {
+    BootScreen,
+    useBootPresence,
+    useBootVisible,
+} from "@/widgets/boot-screen";
 import { PreviewBanner } from "@/widgets/preview-banner";
 
 import { queryClient, router } from "./router";
@@ -42,8 +45,8 @@ export function AppRouter() {
     }, [userId]);
 
     // Mount the router under the boot cover as soon as auth settled so `/` can
-    // redirect to `/home` while BootScreen still paints. AnimatePresence
-    // mode=wait previously swapped Boot → Router and flashed LoginForm.
+    // redirect to `/home` while BootScreen still paints. Swapping Boot →
+    // Router (AnimatePresence mode=wait) flashed LoginForm.
     useEffect(() => {
         if (auth.isLoading || showBoot) return;
 
@@ -92,6 +95,10 @@ export function AppRouter() {
         hasUser: Boolean(auth.user),
         showBoot: showBoot || auth.isLoading,
     });
+    const covers = useBootPresence(
+        showCover,
+        auth.bootError ? "boot-error" : "boot"
+    );
 
     if (mountApp && auth.user && !authEntryResolved) {
         rewriteAuthEntryLocation({
@@ -133,26 +140,26 @@ export function AppRouter() {
                 </QueryClientProvider>
             ) : null}
 
-            <AnimatePresence>
-                {showCover ? (
-                    <BootScreen
-                        className="fixed inset-0 z-100"
-                        error={
-                            auth.bootError
-                                ? {
-                                      message:
-                                          auth.bootErrorReason === "oauth"
-                                              ? t("boot.oauthFailed")
-                                              : t("boot.title"),
-                                      onRetry: auth.retryBoot,
-                                      retryLabel: t("boot.retry"),
-                                  }
-                                : undefined
-                        }
-                        key={auth.bootError ? "boot-error" : "boot"}
-                    />
-                ) : null}
-            </AnimatePresence>
+            {/* The error cover enters while the loading one plays its exit. */}
+            {covers.map((cover) => (
+                <BootScreen
+                    className="fixed inset-0 z-100"
+                    error={
+                        cover.key === "boot-error"
+                            ? {
+                                  message:
+                                      auth.bootErrorReason === "oauth"
+                                          ? t("boot.oauthFailed")
+                                          : t("boot.title"),
+                                  onRetry: auth.retryBoot,
+                                  retryLabel: t("boot.retry"),
+                              }
+                            : undefined
+                    }
+                    exiting={cover.exiting}
+                    key={cover.key}
+                />
+            ))}
 
             <PreviewBanner />
         </>

@@ -4,6 +4,12 @@
     "version": "1.9.0",
     "license": "MIT",
     "type": "module",
+    "sideEffects": [
+        "**/*.css",
+        "./src/app/i18n.ts",
+        "./src/app/ssg/ssr-globals.ts",
+        "./src/features/auth/lib/oauth-boot-snapshot.ts"
+    ],
     "engines": {
         "node": "24.x"
     },
