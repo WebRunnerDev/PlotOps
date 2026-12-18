@@ -7,11 +7,11 @@ import { createRoot } from "react-dom/client";
 import "react-loading-skeleton/dist/skeleton.css";
 
 import "./styles/index.css";
-import "./i18n";
 import { AuthProvider } from "@/features/auth";
 import { initTheme } from "@/shared/lib/theme";
 
 import { AppRouter } from "./app-router";
+import { i18nReady } from "./i18n";
 import { queryClient } from "./router";
 
 initTheme();
@@ -22,10 +22,16 @@ if (!rootElement) {
     throw new Error("Root element not found");
 }
 
-createRoot(rootElement).render(
-    <StrictMode>
-        <AuthProvider queryClient={queryClient}>
-            <AppRouter />
-        </AuthProvider>
-    </StrictMode>
-);
+// The first render waits for the UI language's text (TASK-211); until then
+// the prerendered page, or the shell, stays on screen. Not a top-level
+// await: that turns off Rolldown's chunk optimizations for the whole graph.
+// eslint-disable-next-line unicorn/prefer-top-level-await
+void i18nReady.then(() => {
+    createRoot(rootElement).render(
+        <StrictMode>
+            <AuthProvider queryClient={queryClient}>
+                <AppRouter />
+            </AuthProvider>
+        </StrictMode>
+    );
+});
