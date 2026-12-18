@@ -2,9 +2,12 @@
 -- by project_id / task_id / team_id (found in the catalog, not listed by hand),
 -- the Owner of Team B can neither read, insert, update nor delete Team A rows.
 --
--- A new table is picked up automatically. The first two assertions then fail
--- until the fixture below seeds a Team A row in it (or the table is added to
--- the exempt list with a reason), so the matrix never passes vacuously.
+-- A new table is picked up automatically. Until the fixture below seeds a
+-- Team A row in it (or the table is added to the exempt list with a reason),
+-- the first two assertions fail, and so, if the client can read the table,
+-- do the checks that A and that A's Contributor see Team A rows in it (the
+-- Contributor's check has its own exempt list). The matrix never passes
+-- vacuously.
 --
 -- Storage is covered in rls_cross_team_isolation_test.sql.
 begin;
@@ -583,7 +586,7 @@ select is_empty(
       and coalesce(team_a_rows, 0) = 0
       and tbl not in (select e.tbl from matrix_member_select_exempt as e)
   $$,
-  'A''s Contributor sees Team A rows in every client-readable scoped table'
+  'A''s Contributor sees Team A rows in every client-readable scoped table not on the Contributor''s exempt list'
 );
 
 -- (table, op) pairs where a policy exists but rightly admits none of A's
