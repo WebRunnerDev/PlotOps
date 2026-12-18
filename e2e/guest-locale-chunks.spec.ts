@@ -76,3 +76,21 @@ test.describe("UI text loads by language", () => {
         });
     });
 });
+
+test.describe("UI text loads by language in a Russian browser", () => {
+    test.use({ locale: "ru-RU" });
+
+    test("a Russian visitor downloads the Russian text only", async ({
+        page,
+    }) => {
+        const english = countRequests(page, EN_CHUNK);
+        const russian = countRequests(page, RU_CHUNK);
+
+        await page.goto("/sign-in");
+        await expect(page.getByRole("group", { name: "Язык" })).toBeVisible();
+        await page.waitForLoadState("load");
+
+        expect(russian()).toBeGreaterThan(0);
+        expect(english()).toBe(0);
+    });
+});

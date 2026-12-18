@@ -9,6 +9,7 @@ import {
     appLocale,
     FALLBACK_APP_LOCALE,
 } from "@/shared/lib/app-locale";
+import { newDeployReloader } from "@/shared/lib/chunk-load-error";
 
 import { loadLocale } from "./locales/load-locale";
 import { namespaces } from "./locales/namespaces";
@@ -18,8 +19,10 @@ function syncDocumentLanguage() {
 }
 
 /**
- * Reads a namespace from its language's chunk. `true` on a failure asks
- * i18next to retry (`maxRetries`, 5 by default), each time a fresh fetch.
+ * Reads a namespace from its language's chunk. A chunk that fails to load
+ * means this tab predates a deploy, and the browser keeps the failed import
+ * for the page's life, so retrying is pointless: reload once instead, as a
+ * failed route chunk does. After that, the text shows its keys.
  */
 const localeBackend: BackendModule = {
     init() {
@@ -34,7 +37,8 @@ const localeBackend: BackendModule = {
                 );
             },
             (error: unknown) => {
-                callback(error as Error, true);
+                newDeployReloader.reload();
+                callback(error as Error, false);
             }
         );
     },
@@ -68,7 +72,10 @@ export const i18nReady: Promise<unknown> = i18n
                 "navigator",
             ],
         },
-        fallbackLng: FALLBACK_APP_LOCALE,
+        // i18next loads the fallback language too: Russian has every key
+        // English has (locales.test.ts), so it gets none, and a Russian
+        // visitor downloads Russian text only (TASK-211).
+        fallbackLng: { default: [FALLBACK_APP_LOCALE], ru: [] },
         interpolation: {
             escapeValue: false,
         },
