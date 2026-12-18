@@ -2,15 +2,18 @@
 -- by project_id / task_id / team_id (found in the catalog, not listed by hand),
 -- the Owner of Team B can neither read, insert, update nor delete Team A rows.
 --
--- A new table is picked up automatically. The first two assertions then fail
--- until the fixture below seeds a Team A row in it (or the table is added to
--- the exempt list with a reason), so the matrix never passes vacuously.
+-- A new table is picked up automatically. Until the fixture below seeds a
+-- Team A row in it (or the table is added to the exempt list with a reason),
+-- the first two assertions fail, and so, if the client can read the table,
+-- do the checks that A and that A's Contributor see Team A rows in it (the
+-- Contributor's check has its own exempt list). The matrix never passes
+-- vacuously.
 --
 -- Storage is covered in rls_cross_team_isolation_test.sql.
 begin;
 create extension if not exists pgtap with schema extensions;
 
-select plan(6);
+select plan(7);
 
 select set_config('test.user_a', 'e1111111-1111-1111-1111-111111111111', true);
 select set_config('test.user_b', 'e2222222-2222-2222-2222-222222222222', true);
@@ -562,6 +565,28 @@ select is_empty(
       and coalesce(team_a_rows, 0) = 0
   $$,
   'A sees its own Team A rows in every client-readable scoped table'
+);
+
+-- A Member reaches Team A through team_members, not teams.owner_id: the other
+-- half of every SELECT policy (TASK-212).
+create temp table matrix_member_select_exempt (tbl name primary key, reason text not null);
+insert into matrix_member_select_exempt values
+  ('mcp_action_log', 'each user reads only their own MCP actions; the row is A''s'),
+  ('notifications', 'recipient only; the Notification is A''s'),
+  ('saved_filters', 'the fixture Saved filter is A''s personal one'),
+  ('team_invites', 'Admin+ only; the Member is a Contributor');
+
+select pg_temp.probe('M', current_setting('test.user_a_member')::uuid, array['select']);
+
+select is_empty(
+  $$
+    select tbl || coalesce(': ' || sqlstate || ' ' || message, ': 0 rows')
+    from matrix_probe
+    where actor = 'M' and op = 'select' and granted
+      and coalesce(team_a_rows, 0) = 0
+      and tbl not in (select e.tbl from matrix_member_select_exempt as e)
+  $$,
+  'A''s Contributor sees Team A rows in every client-readable scoped table not on the Contributor''s exempt list'
 );
 
 -- (table, op) pairs where a policy exists but rightly admits none of A's
