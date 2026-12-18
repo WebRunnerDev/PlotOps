@@ -2,8 +2,13 @@
     "changes": [
         {
             "kind": "improved",
-            "en": "Boards, Task lists and the Notification search load faster in Projects with many Tasks.",
-            "ru": "Доски, списки задач и поиск по уведомлениям быстрее загружаются в проектах с большим числом задач."
+            "en": "The Board, List and Team Tasks pages load faster when there are many Tasks.",
+            "ru": "Страницы «Доска», «Список» и «Задачи команды» быстрее загружаются, когда задач много."
+        },
+        {
+            "kind": "improved",
+            "en": "Search notifications on the Notifications page answers faster when you have many Notifications.",
+            "ru": "«Поиск по уведомлениям» на странице «Уведомления» отвечает быстрее, когда у вас много уведомлений."
         }
     ]
 }
