@@ -260,9 +260,13 @@ select is(
 -- The stored vector follows the text and cannot be written by a client
 -- ---------------------------------------------------------------------------
 
+-- Fixture rows reused for these cases.
+select set_config('test.n_retitled', 'f2255555-0000-0000-0000-000000000002', true);
+select set_config('test.n_client_vector', 'f2255555-0000-0000-0000-00000000000b', true);
+
 update public.notifications
 set task_title = 'Fly away'
-where id = 'f2255555-0000-0000-0000-000000000002';
+where id = current_setting('test.n_retitled')::uuid;
 
 select is(
   pg_temp.search('flies'),
@@ -274,7 +278,7 @@ select pg_temp.as_user(current_setting('test.recipient')::uuid);
 
 update public.notifications
 set search_vector = to_tsvector('simple', 'garbage')
-where id = 'f2255555-0000-0000-0000-00000000000b';
+where id = current_setting('test.n_client_vector')::uuid;
 
 select is(
   pg_temp.search('garbage'),
