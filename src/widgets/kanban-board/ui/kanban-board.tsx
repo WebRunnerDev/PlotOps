@@ -41,10 +41,7 @@ import {
     filterTasksBySearchQuery,
     hideCompletedBoardTasks,
     isWithinColumnDragEnabled,
-    resolveCardEpic,
     sortTasksByBoardSort,
-    subtaskProgressByParentId,
-    type TaskCardEpic,
     useBoardCompletedVisibilityStore,
     useBoardSortStore,
     useBoardSubtaskVisibilityStore,
@@ -65,7 +62,10 @@ import {
 } from "@/features/tasks/ui";
 import { Alert, AlertDescription } from "@/shared/shadcn/ui/alert";
 import { Button } from "@/shared/shadcn/ui/button";
-import { groupTasksByColumnId } from "@/widgets/kanban-board/lib/group-tasks-by-column-id";
+import {
+    isSelectionDrag,
+    resolveCrossColumnDragTaskIds,
+} from "@/widgets/kanban-board/lib/selection-drag";
 import { boardCollisionDetection } from "@/widgets/kanban-board/model/board-collision-detection";
 import {
     BoardMouseSensor,
@@ -76,7 +76,7 @@ import {
     resolveBoardMouseActivation,
     resolveBoardTouchActivation,
 } from "@/widgets/kanban-board/model/resolve-board-drag-activation";
-import { resolveCrossColumnDragTaskIds } from "@/widgets/kanban-board/model/resolve-cross-column-drag-task-ids";
+import { useBoardCardMaps } from "@/widgets/kanban-board/model/use-board-card-maps";
 
 import { BoardLoading } from "./board-loading";
 import { KanbanColumn } from "./kanban-column";
@@ -199,7 +199,6 @@ export function KanbanBoard({
         (state) => state.boardId
     );
     const [activeTask, setActiveTask] = useState<Task | undefined>();
-    const [activeDragCount, setActiveDragCount] = useState(1);
     const [activeColumn, setActiveColumn] = useState<BoardColumn | undefined>();
     const [focusColumnId, setFocusColumnId] = useState<string | undefined>();
     const [focusAddTaskColumnId, setFocusAddTaskColumnId] = useState<
@@ -319,22 +318,18 @@ export function KanbanBoard({
         [boardSort, filteredTasks]
     );
 
-    const tasksByColumnId = useMemo(
-        () => groupTasksByColumnId(displayedTasks),
-        [displayedTasks]
-    );
-
-    const subtaskProgressByTaskId = useMemo(
-        () =>
-            subtaskProgressByParentId(
-                tasks.map((task) => ({
-                    id: task.id,
-                    isDone: doneColumnIds.has(task.status),
-                    parentId: task.parentId,
-                }))
-            ),
-        [doneColumnIds, tasks]
-    );
+    const {
+        epicByTaskId,
+        labelsByTaskId,
+        subtaskProgressByTaskId,
+        tasksByColumnId,
+    } = useBoardCardMaps({
+        displayedTasks,
+        doneColumnIds,
+        epicsById,
+        labelsById,
+        tasks,
+    });
 
     const boardTaskViewRestricted = isBoardTaskViewRestricted(
         tasks,
@@ -345,29 +340,6 @@ export function KanbanBoard({
         () => new Set(displayedTasks.map((task) => task.id)),
         [displayedTasks]
     );
-
-    const epicByTaskId = useMemo(() => {
-        const map = new Map<string, TaskCardEpic>();
-        for (const task of displayedTasks) {
-            const epic = resolveCardEpic(task, epicsById);
-            if (epic) map.set(task.id, epic);
-        }
-        return map;
-    }, [displayedTasks, epicsById]);
-
-    const labelsByTaskId = useMemo(() => {
-        const map = new Map<string, ProjectLabel[]>();
-        for (const task of displayedTasks) {
-            const resolved =
-                task.labelIds
-                    ?.map((id) => labelsById.get(id))
-                    .filter(
-                        (label): label is ProjectLabel => label !== undefined
-                    ) ?? [];
-            map.set(task.id, resolved);
-        }
-        return map;
-    }, [displayedTasks, labelsById]);
 
     useEffect(() => {
         setSearchQuery("");
@@ -417,12 +389,15 @@ export function KanbanBoard({
 
     const clearActiveDrag = () => {
         setActiveTask(undefined);
-        setActiveDragCount(1);
         setActiveColumn(undefined);
     };
 
     const selectionIdsForBoard =
         selectionBoardId === boardId ? selectedIds : new Set<string>();
+    const selectionDragging = isSelectionDrag({
+        draggedTaskId: activeTask?.id,
+        selectedIds: selectionIdsForBoard,
+    });
 
     const handleDragStart = (event: DragStartEvent) => {
         const type = event.active.data.current?.type as DragType | undefined;
@@ -440,11 +415,6 @@ export function KanbanBoard({
             // Hold Realtime refetches until the drop or cancel (#424).
             beginTaskDragGesture();
             const activeId = String(event.active.id);
-            const dragIds = resolveCrossColumnDragTaskIds({
-                activeId,
-                selectedIds: selectionIdsForBoard,
-            });
-            setActiveDragCount(dragIds.length);
             setActiveTask(displayedTasks.find((item) => item.id === activeId));
         }
     };
@@ -636,11 +606,13 @@ export function KanbanBoard({
                                     boardId={boardId}
                                     createSprintChoices={createSprintChoices}
                                     createSprintId={createSprintId}
+                                    draggedTaskId={activeTask?.id}
                                     epicByTaskId={epicByTaskId}
                                     key={column.id}
                                     labelsByTaskId={labelsByTaskId}
                                     name={column.name}
                                     projectId={projectId}
+                                    selectionDragging={selectionDragging}
                                     showSprintBadge={showSprintBadge}
                                     sprintNameById={sprintNameById}
                                     startAddingTask={
@@ -694,14 +666,14 @@ export function KanbanBoard({
                                     )}
                                     task={activeTask}
                                 />
-                                {activeDragCount > 1 ? (
+                                {selectionDragging ? (
                                     <span
                                         aria-label={t("selection.dragCount", {
-                                            count: activeDragCount,
+                                            count: selectionIdsForBoard.size,
                                         })}
                                         className="absolute -top-2 -right-2 inline-flex min-w-5 items-center justify-center rounded-md border border-border bg-primary px-1.5 py-0.5 text-meta font-semibold text-primary-foreground shadow-sm"
                                     >
-                                        {activeDragCount}
+                                        {selectionIdsForBoard.size}
                                     </span>
                                 ) : undefined}
                             </div>

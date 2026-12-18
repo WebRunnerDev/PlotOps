@@ -29,7 +29,7 @@ describe("guestSprintsProvider happy path", () => {
         const { guestSprintsProvider } =
             await import("@/features/sprints/api/guest-sprints-provider");
 
-        startGuestSession();
+        await startGuestSession();
         const boardId = getGuestSandbox()!.boards[0]!.id;
 
         const sprints = await guestSprintsProvider.fetchBoardSprints(boardId);
@@ -45,7 +45,7 @@ describe("guestSprintsProvider happy path", () => {
         const { guestSprintsProvider } =
             await import("@/features/sprints/api/guest-sprints-provider");
 
-        startGuestSession();
+        await startGuestSession();
         const sandbox = getGuestSandbox()!;
         const draft = sandbox.sprints.find(
             (sprint) => sprint.state === "draft"
@@ -77,7 +77,7 @@ describe("guestSprintsProvider happy path", () => {
         const { guestSprintsProvider } =
             await import("@/features/sprints/api/guest-sprints-provider");
 
-        startGuestSession();
+        await startGuestSession();
         const sandbox = getGuestSandbox()!;
         const boardId = sandbox.boards[0]!.id;
         const projectId = sandbox.projects[0]!.id;
@@ -139,7 +139,7 @@ describe("guestSprintsProvider happy path", () => {
         const { guestSprintsProvider } =
             await import("@/features/sprints/api/guest-sprints-provider");
 
-        startGuestSession();
+        await startGuestSession();
         const sandbox = getGuestSandbox()!;
         const boardId = sandbox.boards[0]!.id;
         const projectId = sandbox.projects[0]!.id;
@@ -188,7 +188,7 @@ describe("guestSprintsProvider happy path", () => {
         const { guestSprintsProvider } =
             await import("@/features/sprints/api/guest-sprints-provider");
 
-        startGuestSession();
+        await startGuestSession();
         const sandbox = getGuestSandbox()!;
         const boardId = sandbox.boards[0]!.id;
         const projectId = sandbox.projects[0]!.id;
@@ -238,7 +238,7 @@ describe("guestSprintsProvider happy path", () => {
         const { guestSprintsProvider } =
             await import("@/features/sprints/api/guest-sprints-provider");
 
-        startGuestSession();
+        await startGuestSession();
         const sandbox = getGuestSandbox()!;
         const boardId = sandbox.boards[0]!.id;
         const projectId = sandbox.projects[0]!.id;
@@ -279,7 +279,7 @@ describe("guestSprintsProvider happy path", () => {
         const { guestSprintsProvider } =
             await import("@/features/sprints/api/guest-sprints-provider");
 
-        startGuestSession();
+        await startGuestSession();
         const sandbox = getGuestSandbox()!;
         const boardId = sandbox.boards[0]!.id;
         const active = sandbox.sprints.find(
@@ -310,7 +310,7 @@ describe("guestSprintsProvider happy path", () => {
         const { guestSprintsProvider } =
             await import("@/features/sprints/api/guest-sprints-provider");
 
-        startGuestSession();
+        await startGuestSession();
         const draft = getGuestSandbox()!.sprints.find(
             (sprint) => sprint.state === "draft"
         )!;

@@ -10,11 +10,7 @@ import { useRetryFocus } from "@/shared/lib/use-retry-focus";
 import { cn } from "@/shared/lib/utils";
 import { Badge } from "@/shared/shadcn/ui/badge";
 import { Button } from "@/shared/shadcn/ui/button";
-import {
-    Popover,
-    PopoverContent,
-    PopoverTrigger,
-} from "@/shared/shadcn/ui/popover";
+import { Popover, PopoverTrigger } from "@/shared/shadcn/ui/popover";
 import {
     MENU_TRIGGER_BADGE_CLASS,
     MENU_TRIGGER_CLASS,
@@ -27,7 +23,7 @@ import {
     pinnedPickerText,
 } from "@/widgets/list-page/lib/pinned-filters";
 
-import { ValuePicker } from "./list-value-picker";
+import { ValuePicker, ValuePickerPopoverContent } from "./list-value-picker";
 
 type ListPinnedFiltersProperties = {
     conditions: ListCondition[];
@@ -142,11 +138,8 @@ function PinnedPicker({
                     </Badge>
                 ) : undefined}
             </PopoverTrigger>
-            <PopoverContent
-                align="start"
-                className="w-72 max-w-[calc(100vw-2rem)]"
-            >
-                <div className="flex flex-col gap-3">
+            <ValuePickerPopoverContent className="w-72 max-w-[calc(100vw-2rem)]">
+                <div className="flex min-h-0 flex-col gap-3">
                     <h3
                         className="text-ui font-medium outline-none"
                         ref={headingReference}
@@ -194,7 +187,7 @@ function PinnedPicker({
                         </Button>
                     ) : undefined}
                 </div>
-            </PopoverContent>
+            </ValuePickerPopoverContent>
         </Popover>
     );
 }

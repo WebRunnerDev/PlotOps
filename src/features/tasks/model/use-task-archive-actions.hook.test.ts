@@ -191,7 +191,10 @@ describe("useTaskArchiveActions", () => {
         });
         await act(() => result.current.handleConfirmDelete());
 
-        expect(mocks.deleteTask).toHaveBeenCalledExactlyOnceWith("task");
+        // The drawer shows the Task: hiding it first would close the drawer.
+        expect(mocks.deleteTask).toHaveBeenCalledExactlyOnceWith("task", {
+            hideFirst: false,
+        });
         expect(result.current.deleteTarget).toBeNull();
         expect(selected()).toBeUndefined();
     });

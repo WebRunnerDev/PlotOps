@@ -1,4 +1,4 @@
-import { type Ref, useId, useState } from "react";
+import { type ReactNode, type Ref, useId, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import type {
@@ -13,6 +13,7 @@ import { Button } from "@/shared/shadcn/ui/button";
 import { Checkbox } from "@/shared/shadcn/ui/checkbox";
 import { Input } from "@/shared/shadcn/ui/input";
 import { Label } from "@/shared/shadcn/ui/label";
+import { PopoverContent } from "@/shared/shadcn/ui/popover";
 
 /** Above this many values a picker offers a filter box. */
 export const FILTER_THRESHOLD = 8;
@@ -69,6 +70,9 @@ export function ListValuesStatus({
  * The values of an `is` / `is not` condition as ticks, with a filter box for
  * long lists and the values' load state: a condition chip's editor and a
  * pinned picker both use it.
+ *
+ * No height of its own: in a {@link ValuePickerPopoverContent} the list
+ * grows with its values and scrolls only past the screen.
  */
 export function ValuePicker({
     load,
@@ -114,7 +118,7 @@ export function ValuePicker({
     }
 
     return (
-        <div className="flex flex-col gap-2">
+        <div className="flex min-h-0 flex-col gap-2">
             {status}
             {options.length > FILTER_THRESHOLD ? (
                 <Input
@@ -128,14 +132,16 @@ export function ValuePicker({
             ) : undefined}
             <ul
                 aria-label={t("list.editor.values")}
-                className="flex max-h-60 flex-col gap-0.5 overflow-y-auto"
+                className="scrollbar-board flex min-h-0 flex-col gap-0.5 overflow-y-auto overscroll-contain"
             >
                 {shown.map((option, index) => {
                     const checked = selected.includes(option.value);
                     const inputId = `${id}-${index}`;
                     return (
                         <li
-                            className="flex items-center gap-2 px-1 py-1 hover:bg-muted"
+                            // The Checkbox's hit area reaches past the row: clipped
+                            // to it, it can't make the list scroll by a few pixels.
+                            className="flex items-center gap-2 overflow-clip px-1 py-1 hover:bg-muted"
                             key={option.value}
                         >
                             <Checkbox
@@ -153,11 +159,13 @@ export function ValuePicker({
                                 }
                             />
                             <Label
-                                className="min-w-0 flex-1 cursor-pointer truncate font-normal"
+                                // Label is a flex box with `leading-none`: cut there,
+                                // descenders lose their tails and long text its "…".
+                                className="min-w-0 flex-1 cursor-pointer font-normal leading-5"
                                 htmlFor={inputId}
                                 title={option.label}
                             >
-                                {option.label}
+                                <span className="truncate">{option.label}</span>
                             </Label>
                         </li>
                     );
@@ -169,5 +177,31 @@ export function ValuePicker({
                 ) : undefined}
             </ul>
         </div>
+    );
+}
+
+/**
+ * The popover a {@link ValuePicker} sits in, below or above its trigger: as
+ * tall as its values, up to what that side of the screen leaves, never more
+ * (`--available-height`). A list too long for either side does not move
+ * beside the trigger, where it would have the whole height but cover it.
+ * Every box between it and the list is `min-h-0`, so the list is what
+ * scrolls. `className` sets the width.
+ */
+export function ValuePickerPopoverContent({
+    children,
+    className,
+}: {
+    children: ReactNode;
+    className: string;
+}) {
+    return (
+        <PopoverContent
+            align="start"
+            className={cn("max-h-(--available-height)", className)}
+            collisionAvoidance={{ fallbackAxisSide: "none" }}
+        >
+            {children}
+        </PopoverContent>
     );
 }

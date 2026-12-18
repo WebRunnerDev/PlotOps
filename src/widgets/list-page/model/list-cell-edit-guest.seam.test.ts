@@ -25,7 +25,7 @@ async function editCell(
     meanwhile?: (sandbox: GuestSandbox) => void
 ) {
     const guestMode = await import("@/features/guest-mode");
-    guestMode.startGuestSession();
+    await guestMode.startGuestSession();
     guestMode.updateGuestSandbox(writeFixture);
     const { resolveListProvider } =
         await import("@/features/list/api/resolve-list-provider");
@@ -100,7 +100,7 @@ async function listQuery(search: object, fetchPage: () => Promise<ListPage>) {
 /** A Guest session on the fixture and the List's first page of it. */
 async function startGuestList() {
     const guestMode = await import("@/features/guest-mode");
-    guestMode.startGuestSession();
+    await guestMode.startGuestSession();
     guestMode.updateGuestSandbox(writeFixture);
     const { resolveListProvider } =
         await import("@/features/list/api/resolve-list-provider");

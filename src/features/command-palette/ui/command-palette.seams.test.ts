@@ -8,6 +8,7 @@ const dirname = path.dirname(fileURLToPath(import.meta.url));
 /** The palette and the files it is split into: a rule may sit in any of them. */
 const PALETTE_FILES = [
     "command-palette.tsx",
+    "command-palette-body.tsx",
     "palette-actions-group.tsx",
     "palette-items.tsx",
     "palette-members-group.tsx",
@@ -215,7 +216,7 @@ describe("Command palette Project Tasks request seam", () => {
     // A listbox owns only options and groups: a status or alert inside it
     // breaks its structure (axe aria-required-children).
     it("announces Tasks loading and failure outside the listbox", () => {
-        const source = readUi("command-palette.tsx");
+        const source = readUi("command-palette-body.tsx");
         const listStart = source.indexOf("<CommandList");
         const listEnd = source.indexOf("</CommandList>");
         const groupsStart = source.indexOf("    const groups");

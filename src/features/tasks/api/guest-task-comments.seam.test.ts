@@ -29,7 +29,7 @@ describe("guest task comments", () => {
         const { createGuestTaskComment, fetchGuestTaskComments } =
             await import("@/features/tasks/api/guest-task-comments");
 
-        startGuestSession();
+        await startGuestSession();
         const sandbox = getGuestSandbox()!;
         const seed = sandbox.comments[0]!;
         const before = fetchGuestTaskComments(seed.taskId).length;
@@ -57,7 +57,7 @@ describe("guest task comments", () => {
             fetchGuestTaskComments,
         } = await import("@/features/tasks/api/guest-task-comments");
 
-        startGuestSession();
+        await startGuestSession();
         const seed = getGuestSandbox()!.comments[0]!;
         const reply = createGuestTaskComment({
             body: "<p>Nested reply</p>",
@@ -87,7 +87,7 @@ describe("guest task comments", () => {
         const { fetchGuestTaskWatchers, setGuestTaskWatch } =
             await import("@/features/notifications/api/guest-task-watchers");
 
-        startGuestSession();
+        await startGuestSession();
         const seed = getGuestSandbox()!.comments[0]!;
 
         setGuestTaskWatch({ taskId: seed.taskId, watching: false });

@@ -359,6 +359,26 @@
     animation: craft-reveal-up var(--duration-reveal) var(--ease-out-expo) both;
 }
 
+/*
+ * BootScreen choreography (TASK-220): a step's offset, start opacity, delay
+ * and duration come from its --boot-* properties (boot-screen.tsx). Only the
+ * start is given, so each step ends at the element's own styles.
+ */
+@utility boot-rise {
+    animation: boot-rise var(--boot-duration) var(--ease-out-expo)
+        var(--boot-delay) both;
+}
+
+@utility boot-fade {
+    animation: boot-fade var(--boot-duration) var(--ease-out-expo)
+        var(--boot-delay) both;
+}
+
+/* 360 ms: BOOT_EXIT_MS in use-boot-presence.ts unmounts it after this. */
+@utility boot-exit {
+    animation: boot-exit 360ms var(--ease-out-expo) both;
+}
+
 /* Page-level board scroll — thin thumb, track blends with surface */
 @utility scrollbar-board {
     scrollbar-color: color-mix(
@@ -814,6 +834,26 @@ body {
 }
 
 /* Craft page-load reveals — transform/opacity only */
+@keyframes boot-rise {
+    from {
+        opacity: var(--boot-from-opacity);
+        transform: translate3d(0, var(--boot-from-y), 0);
+    }
+}
+
+@keyframes boot-fade {
+    from {
+        opacity: var(--boot-from-opacity);
+    }
+}
+
+@keyframes boot-exit {
+    to {
+        opacity: 0;
+        transform: translate3d(0, -6%, 0);
+    }
+}
+
 @keyframes craft-reveal-up {
     from {
         opacity: 0;
@@ -930,6 +970,12 @@ body {
 
     .cicd-live-scan::after,
     .cicd-status-breathe {
+        animation: none !important;
+    }
+
+    /* The boot entrance is skipped; its exit still plays, as before. */
+    .boot-rise,
+    .boot-fade {
         animation: none !important;
     }
 }

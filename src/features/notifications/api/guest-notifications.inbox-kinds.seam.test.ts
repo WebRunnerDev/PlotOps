@@ -48,7 +48,7 @@ describe("Guest inbox Jira-like Watcher kinds", () => {
         const { listGuestNotifications } =
             await import("@/features/notifications/api/guest-notifications");
 
-        startGuestSession();
+        await startGuestSession();
 
         const titleHits = listGuestNotifications({
             limit: 50,
@@ -73,7 +73,7 @@ describe("Guest inbox Jira-like Watcher kinds", () => {
         const { listGuestNotifications } =
             await import("@/features/notifications/api/guest-notifications");
 
-        startGuestSession();
+        await startGuestSession();
 
         const descriptionHits = listGuestNotifications({
             limit: 50,

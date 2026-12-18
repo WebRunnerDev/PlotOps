@@ -37,7 +37,7 @@ describe("Guest awareness static seed", () => {
         const { listGuestProjectPeople } =
             await import("@/features/projects/api/guest-project-people");
 
-        startGuestSession();
+        await startGuestSession();
         const sandbox = getGuestSandbox()!;
         const taskId = sandbox.activity[0]!.taskId;
         const commentTaskId = sandbox.comments[0]!.taskId;

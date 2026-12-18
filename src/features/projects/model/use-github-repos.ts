@@ -2,7 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 
 import type { GitHubRepo } from "@/features/projects/model/types";
 
-import { GUEST_DEMO_GITHUB_REPOS, useIsGuest } from "@/features/guest-mode";
+import { loadGuestDemoGitHubRepos, useIsGuest } from "@/features/guest-mode";
 import { fetchUserRepos } from "@/features/projects/api/github-api";
 
 import { projectKeys } from "./query-keys";
@@ -19,9 +19,7 @@ export function useGitHubRepos(
 
     return useQuery({
         enabled: guest || Boolean(accessToken && userId),
-        queryFn: guest
-            ? () => Promise.resolve(guestGitHubRepos())
-            : () => fetchUserRepos(accessToken!),
+        queryFn: guest ? guestGitHubRepos : () => fetchUserRepos(accessToken!),
         queryKey: guest
             ? projectKeys.githubRepos("guest")
             : projectKeys.githubRepos(userId ?? ""),
@@ -29,8 +27,9 @@ export function useGitHubRepos(
     });
 }
 
-function guestGitHubRepos(): GitHubRepo[] {
-    return GUEST_DEMO_GITHUB_REPOS.map((repo) => {
+async function guestGitHubRepos(): Promise<GitHubRepo[]> {
+    const repos = await loadGuestDemoGitHubRepos();
+    return repos.map((repo) => {
         const [owner = "plotops-demo"] = repo.fullName.split("/");
         return {
             default_branch: repo.defaultBranch,

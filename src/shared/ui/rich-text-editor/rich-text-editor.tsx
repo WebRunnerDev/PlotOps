@@ -20,7 +20,6 @@ import Underline from "@tiptap/extension-underline";
 import { NodeSelection } from "@tiptap/pm/state";
 import { EditorContent, useEditor, useEditorState } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
-import { common, createLowlight } from "lowlight";
 import {
     AlignCenter,
     AlignJustify,
@@ -75,6 +74,7 @@ import {
 import { clearBootNodeSelection } from "@/shared/ui/rich-text-editor/boot-selection";
 import { shouldPreferClipboardHtml } from "@/shared/ui/rich-text-editor/clipboard-html";
 import { CodeBlockWithCopy } from "@/shared/ui/rich-text-editor/code-block-with-copy";
+import { codeBlockLowlight } from "@/shared/ui/rich-text-editor/code-languages";
 import {
     normalizeEditorContent,
     richTextLength,
@@ -119,8 +119,6 @@ import {
 const TaskMention = Mention.extend({
     name: "taskMention",
 });
-
-const lowlight = createLowlight(common);
 
 const isApplePlatform =
     typeof navigator !== "undefined" &&
@@ -564,7 +562,7 @@ export const RichTextEditor = forwardRef<
                 underline: false,
             }),
             CodeBlockWithCopy.configure({
-                lowlight,
+                lowlight: codeBlockLowlight,
             }),
             Highlight,
             Link.configure({

@@ -1,11 +1,10 @@
-import { motion, useReducedMotion, type Variants } from "motion/react";
 import { useLayoutEffect } from "react";
 import { useTranslation } from "react-i18next";
 
-import { EASE_OUT } from "@/shared/lib/ease";
 import { clearSsgAuthSessionMask } from "@/shared/lib/ssg-auth-session-mask";
 import { cn } from "@/shared/lib/utils";
 import { Button } from "@/shared/shadcn/ui/button";
+import { bootEnterStyle } from "@/widgets/boot-screen/lib/boot-enter-style";
 
 const BRAND = "PlotOps";
 
@@ -17,33 +16,23 @@ type BootScreenProperties = {
         onRetry: () => void;
         retryLabel: string;
     };
-};
-
-/** Opacity + translate only — clip-path / filter on a full-viewport layer janks. */
-const screenVariants: Variants = {
-    exit: {
-        opacity: 0,
-        transition: { duration: 0.36, ease: EASE_OUT },
-        y: "-6%",
-    },
-    hidden: {
-        opacity: 0,
-        y: "4%",
-    },
-    show: {
-        opacity: 1,
-        transition: { duration: 0.32, ease: EASE_OUT },
-        y: "0%",
-    },
+    /** Leaving: plays the exit; the caller unmounts it after `BOOT_EXIT_MS`. */
+    exiting?: boolean;
 };
 
 /**
  * Full-viewport auth boot — brand-first signature while the session restores
- * (or boot fails). Keep motion on the compositor: opacity + transform only.
+ * (or boot fails). Opacity + translate only: clip-path / filter on a
+ * full-viewport layer janks. CSS keyframes, not motion, so the boot screen
+ * does not bring motion into the entry (TASK-220); reduced motion skips the
+ * entrance (index.css).
  */
-export function BootScreen({ className, error }: BootScreenProperties) {
+export function BootScreen({
+    className,
+    error,
+    exiting,
+}: BootScreenProperties) {
     const { t } = useTranslation("auth");
-    const reduceMotion = useReducedMotion() === true;
 
     // Hand viewport from the static SSG mask to BootScreen in the same frame.
     useLayoutEffect(() => {
@@ -53,52 +42,48 @@ export function BootScreen({ className, error }: BootScreenProperties) {
     const statusLabel = error ? null : t("boot.loading");
 
     return (
-        <motion.div
-            animate="show"
+        <div
             aria-busy={!error}
             aria-live="polite"
             className={cn(
                 // Flat boot surface — grid atmosphere is paint-heavy under motion.
                 "relative flex min-h-dvh w-full min-w-0 flex-col items-center justify-center overflow-hidden bg-background px-6 py-16",
+                exiting ? "boot-exit" : "boot-rise",
                 className
             )}
-            exit="exit"
-            initial={reduceMotion ? false : "hidden"}
             role="status"
-            style={{ transform: "translateZ(0)" }}
-            variants={screenVariants}
+            style={{
+                ...bootEnterStyle({ delayMs: 0, durationMs: 320, fromY: "4%" }),
+                transform: "translateZ(0)",
+            }}
         >
             <span className="sr-only">
                 {error ? error.message : t("boot.loadingAria")}
             </span>
 
-            <CropMarks reduceMotion={reduceMotion} />
+            <CropMarks />
 
             <div className="relative z-10 flex w-full max-w-lg flex-col items-start gap-6 sm:max-w-xl sm:gap-7 md:translate-x-[-4%]">
-                <motion.p
-                    animate={reduceMotion ? undefined : { opacity: 1, y: 0 }}
-                    className="font-mono text-meta text-primary uppercase tracking-[0.16em]"
-                    initial={reduceMotion ? false : { opacity: 0, y: 10 }}
-                    transition={{
-                        delay: 0.04,
-                        duration: 0.45,
-                        ease: EASE_OUT,
-                    }}
+                <p
+                    className="boot-rise font-mono text-meta text-primary uppercase tracking-[0.16em]"
+                    style={bootEnterStyle({
+                        delayMs: 40,
+                        durationMs: 450,
+                        fromY: "10px",
+                    })}
                 >
                     {t("boot.eyebrow")}
-                </motion.p>
+                </p>
 
-                <BrandMark reduceMotion={reduceMotion} />
+                <BrandMark />
 
-                <motion.div
-                    animate={reduceMotion ? undefined : { opacity: 1, y: 0 }}
-                    className="flex w-full flex-col gap-4"
-                    initial={reduceMotion ? false : { opacity: 0, y: 12 }}
-                    transition={{
-                        delay: 0.36,
-                        duration: 0.45,
-                        ease: EASE_OUT,
-                    }}
+                <div
+                    className="boot-rise flex w-full flex-col gap-4"
+                    style={bootEnterStyle({
+                        delayMs: 360,
+                        durationMs: 450,
+                        fromY: "12px",
+                    })}
                 >
                     {error ? (
                         <div className="flex max-w-sm flex-col items-start gap-4">
@@ -120,71 +105,63 @@ export function BootScreen({ className, error }: BootScreenProperties) {
                             </span>
                         </p>
                     )}
-                </motion.div>
+                </div>
             </div>
-        </motion.div>
+        </div>
     );
 }
 
-function BrandMark({ reduceMotion }: { reduceMotion: boolean }) {
+function BrandMark() {
     return (
         <div className="relative">
             {/* Soft glow via gradient only — CSS filter blur is a paint trap on boot. */}
-            <motion.div
-                animate={reduceMotion ? { opacity: 0.55 } : { opacity: 0.7 }}
+            <div
                 aria-hidden
-                className="pointer-events-none absolute top-1/2 left-1/2 size-[min(22rem,70vw)] -translate-x-1/2 -translate-y-1/2 rounded-full bg-[radial-gradient(circle,color-mix(in_oklab,var(--primary)_35%,transparent)_0%,transparent_70%)]"
-                initial={reduceMotion ? false : { opacity: 0 }}
-                transition={{ delay: 0.2, duration: 0.7, ease: EASE_OUT }}
+                className="boot-fade pointer-events-none absolute top-1/2 left-1/2 size-[min(22rem,70vw)] -translate-x-1/2 -translate-y-1/2 rounded-full bg-[radial-gradient(circle,color-mix(in_oklab,var(--primary)_35%,transparent)_0%,transparent_70%)] opacity-70 motion-reduce:opacity-55"
+                style={bootEnterStyle({ delayMs: 200, durationMs: 700 })}
             />
 
             <p
                 aria-hidden
                 className="relative font-heading text-[clamp(3.25rem,2rem+8vw,7rem)] font-bold leading-[0.9] tracking-tighter text-foreground"
             >
-                {[...BRAND].map((char, index) => {
-                    const riseDelay = 0.08 + index * 0.04;
-                    return (
-                        // Mask clips the rise vertically only: tracking-tighter
-                        // makes each box narrower than its glyph, so clipping
-                        // x too shaves the right edge off letters (the final s).
+                {[...BRAND].map((char, index) => (
+                    // Mask clips the rise vertically only: tracking-tighter
+                    // makes each box narrower than its glyph, so clipping
+                    // x too shaves the right edge off letters (the final s).
+                    <span
+                        className="inline-block overflow-y-clip pb-[0.06em] align-bottom"
+                        // biome-ignore lint/suspicious/noArrayIndexKey: stable brand string
+                        key={`${char}-${index}`}
+                    >
                         <span
-                            className="inline-block overflow-y-clip pb-[0.06em] align-bottom"
-                            // biome-ignore lint/suspicious/noArrayIndexKey: stable brand string
-                            key={`${char}-${index}`}
+                            className="boot-rise inline-block will-change-transform"
+                            style={bootEnterStyle({
+                                delayMs: 80 + index * 40,
+                                durationMs: 700,
+                                fromOpacity: 1,
+                                fromY: "110%",
+                            })}
                         >
-                            <motion.span
-                                animate={{ y: "0%" }}
-                                className="inline-block will-change-transform"
-                                initial={reduceMotion ? false : { y: "110%" }}
-                                transition={{
-                                    delay: riseDelay,
-                                    duration: 0.7,
-                                    ease: EASE_OUT,
-                                }}
-                            >
-                                {char}
-                            </motion.span>
+                            {char}
                         </span>
-                    );
-                })}
+                    </span>
+                ))}
             </p>
         </div>
     );
 }
 
-function CropMarks({ reduceMotion }: { reduceMotion: boolean }) {
+function CropMarks() {
     const arm = "absolute bg-primary/40";
     const length_ = "h-3 w-px sm:h-4";
     const wid = "h-px w-3 sm:w-4";
 
     return (
-        <motion.div
-            animate={{ opacity: 1 }}
+        <div
             aria-hidden
-            className="pointer-events-none absolute inset-5 sm:inset-8"
-            initial={reduceMotion ? false : { opacity: 0 }}
-            transition={{ delay: 0.12, duration: 0.5, ease: EASE_OUT }}
+            className="boot-fade pointer-events-none absolute inset-5 sm:inset-8"
+            style={bootEnterStyle({ delayMs: 120, durationMs: 500 })}
         >
             <span className={cn(arm, length_, "top-0 left-0")} />
             <span className={cn(arm, wid, "top-0 left-0")} />
@@ -194,6 +171,6 @@ function CropMarks({ reduceMotion }: { reduceMotion: boolean }) {
             <span className={cn(arm, wid, "bottom-0 left-0")} />
             <span className={cn(arm, length_, "bottom-0 right-0")} />
             <span className={cn(arm, wid, "bottom-0 right-0")} />
-        </motion.div>
+        </div>
     );
 }

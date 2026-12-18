@@ -30,7 +30,7 @@ describe("guest labels provider happy path", () => {
         const { getGuestSandbox, startGuestSession } =
             await import("@/features/guest-mode");
 
-        startGuestSession();
+        await startGuestSession();
         const sandbox = getGuestSandbox()!;
         const projectId = sandbox.projects[0]!.id;
         const otherProjectId = sandbox.projects[1]!.id;

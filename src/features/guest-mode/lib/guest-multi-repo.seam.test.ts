@@ -3,9 +3,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
     GUEST_DEMO_API_REPOSITORY_ID,
     GUEST_DEMO_PROJECT_ID,
-    GUEST_DEMO_SEED,
     GUEST_DEMO_WEB_REPOSITORY_ID,
-} from "./guest-demo-seed";
+} from "./guest-demo-ids";
+import { GUEST_DEMO_SEED } from "./guest-demo-seed";
 
 function stubSessionStorage() {
     const store = new Map<string, string>();
@@ -114,7 +114,7 @@ describe("«Web + API» demo Project (ADR 0035)", () => {
 describe("single-repo Guest Sessions saved before ADR 0035", () => {
     it("move the Project repo, Board Base branch and Task branch / PR into per-Repository rows", async () => {
         const guestMode = await import("@/features/guest-mode");
-        guestMode.startGuestSession();
+        await guestMode.startGuestSession();
         const legacy = structuredClone(
             guestMode.getGuestSandbox()!
         ) as unknown as {

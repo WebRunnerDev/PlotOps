@@ -30,7 +30,7 @@ afterEach(() => {
 
 async function startGuest() {
     const guestMode = await import("@/features/guest-mode");
-    guestMode.startGuestSession();
+    await guestMode.startGuestSession();
     const sandbox = guestMode.getGuestSandbox()!;
     const epic = sandbox.tasks.find((task) => task.type === "epic")!;
     const board = sandbox.boards.find((item) => item.id === epic.boardId)!;

@@ -43,23 +43,29 @@ export function useDeleteTasks(projectId: string, boardId: string) {
              * not come back from a refetch while the rest are deleted.
              */
             bulk?: boolean;
-            rollback: TasksCacheRollback;
+            /** Undoes the hide made before the request; none: hide once it is done. */
+            rollback?: TasksCacheRollback;
             taskId: string;
         }) => tasksProvider.deleteTaskRecord(taskId),
         onError: (_error, variables) => {
             // onSettled refreshes the archive, failed or not.
-            variables.rollback();
+            variables.rollback?.();
         },
         onSettled: (_data, _error, variables) => {
-            variables.rollback.settle();
+            variables.rollback?.settle();
             if (variables.bulk) return;
             refreshAfterDelete();
+        },
+        onSuccess: (_data, variables) => {
+            if (!variables.rollback)
+                hideTaskForDelete(variables.taskId).settle();
         },
     });
 
     /**
-     * Hide a Task about to be deleted, from the Board and the archive, as its
-     * own edit, so a failed delete brings back only that Task.
+     * Hide a deleted Task from the Board and the archive, as its own edit:
+     * before the request, so a failed delete brings back only that Task, or
+     * once the server deleted it (`hideFirst: false`), its rollback settled.
      */
     const hideTaskForDelete = (taskId: string): TasksCacheRollback => {
         const rollback = hideTasksOptimistically(
@@ -80,10 +86,20 @@ export function useDeleteTasks(projectId: string, boardId: string) {
         return rollback;
     };
 
-    const deleteTask = async (taskId: string) => {
+    /**
+     * Delete one Task. It leaves the Board and the archive at once, unless
+     * `hideFirst` is false: then only when the server has deleted it. A view
+     * that shows the Task (the Task drawer) passes false: hiding it first
+     * closes the view, and a refused delete opens it again over its own
+     * confirm dialog, which a modal view then hides from screen readers.
+     */
+    const deleteTask = async (
+        taskId: string,
+        { hideFirst = true }: { hideFirst?: boolean } = {}
+    ) => {
         const gates = collectParentGateTasks(queryClient, projectId, boardId);
         assertParentDeleteLegal(taskId, gates);
-        const rollback = hideTaskForDelete(taskId);
+        const rollback = hideFirst ? hideTaskForDelete(taskId) : undefined;
         await deleteTaskMutation.mutateAsync({ rollback, taskId });
     };
 

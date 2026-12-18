@@ -13,11 +13,11 @@ import type {
     GuestSandbox,
 } from "../model/types";
 
-import { cloneGuestDemoSeed } from "./guest-demo-seed";
 import {
     recordGuestStatusChanges,
     withGuestDemoStatusHistory,
 } from "./guest-status-history";
+import { loadGuestDemoSeed } from "./load-guest-demo-seed";
 
 /** Synthetic chrome identity for a Guest Session — not a Supabase user. */
 export type GuestDisplayIdentity = {
@@ -39,6 +39,9 @@ const SYNTHETIC_GUEST_IDENTITY: GuestDisplayIdentity = {
 };
 
 const guestSessionListeners = new Set<() => void>();
+
+/** Goes up on every leave, so a start still loading its seed can tell. */
+let leaveCount = 0;
 
 type StoredGuestSession = {
     identity: GuestDisplayIdentity;
@@ -99,23 +102,35 @@ export function isGuest(): boolean {
 }
 
 export function leaveGuestSession(): void {
+    leaveCount += 1;
     safeRemoveItem("sessionStorage", GUEST_SESSION_STORAGE_KEY);
     notifyGuestSessionListeners();
 }
 
 /**
  * Reclone the clean seed while staying in Guest Mode.
- * No-op when no Guest Session is active.
+ * No-op when no Guest Session is active, or when it ends while the seed loads.
  */
-export function resetGuestSession(): GuestDisplayIdentity | null {
+export async function resetGuestSession(): Promise<GuestDisplayIdentity | null> {
     if (!isGuest()) {
         return null;
     }
-    return persistSession(SYNTHETIC_GUEST_IDENTITY, freshGuestSandbox());
+    const sandbox = await freshGuestSandbox();
+    return isGuest() ? persistSession(SYNTHETIC_GUEST_IDENTITY, sandbox) : null;
 }
 
-export function startGuestSession(): GuestDisplayIdentity {
-    return persistSession(SYNTHETIC_GUEST_IDENTITY, freshGuestSandbox());
+/**
+ * Start a Guest Session once the seed has loaded. Null, and no session, when
+ * meanwhile `signal` aborts or `leaveGuestSession` runs (a real sign-in in
+ * another tab, ADR 0018). Rejects when the seed cannot be downloaded.
+ */
+export async function startGuestSession(
+    signal?: AbortSignal
+): Promise<GuestDisplayIdentity | null> {
+    const leavesBefore = leaveCount;
+    const sandbox = await freshGuestSandbox();
+    if (signal?.aborted || leaveCount !== leavesBefore) return null;
+    return persistSession(SYNTHETIC_GUEST_IDENTITY, sandbox);
 }
 
 /** Subscribe to Guest Session start / leave / reset / sandbox writes. */
@@ -218,8 +233,8 @@ function ensureGuestGitLinkIds(sandbox: GuestSandbox): void {
     }
 }
 
-function freshGuestSandbox(): GuestSandbox {
-    return withGuestDemoStatusHistory(cloneGuestDemoSeed());
+async function freshGuestSandbox(): Promise<GuestSandbox> {
+    return withGuestDemoStatusHistory(await loadGuestDemoSeed());
 }
 
 function isGuestSandbox(value: unknown): value is GuestSandbox {

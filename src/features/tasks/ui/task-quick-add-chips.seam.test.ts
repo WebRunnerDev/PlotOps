@@ -63,7 +63,7 @@ describe("guest quick-add assignee people", () => {
         const { listGuestProjectPeople } =
             await import("@/features/projects/api/guest-project-people");
 
-        startGuestSession();
+        await startGuestSession();
         const projectId = getGuestSandbox()!.projects[0]!.id;
         const people = listGuestProjectPeople(projectId);
 

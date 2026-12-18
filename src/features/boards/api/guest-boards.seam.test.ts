@@ -30,7 +30,7 @@ describe("guest boards provider happy path", () => {
         const { getGuestSandbox, startGuestSession } =
             await import("@/features/guest-mode");
 
-        startGuestSession();
+        await startGuestSession();
         const sandbox = getGuestSandbox()!;
         const projectId = sandbox.projects[0]!.id;
         const provider = resolveBoardsProvider(true);
@@ -105,7 +105,7 @@ describe("guest boards provider happy path", () => {
         const { getGuestSandbox, startGuestSession } =
             await import("@/features/guest-mode");
 
-        startGuestSession();
+        await startGuestSession();
         const sandbox = getGuestSandbox()!;
         const projectId = sandbox.projects[0]!.id;
         const provider = resolveBoardsProvider(true);
@@ -146,7 +146,7 @@ describe("guest boards provider happy path", () => {
         const { getGuestSandbox, startGuestSession } =
             await import("@/features/guest-mode");
 
-        startGuestSession();
+        await startGuestSession();
         const project = getGuestSandbox()!.projects[0]!;
         const [web, api] = project.repositories;
         const provider = resolveBoardsProvider(true);
@@ -170,7 +170,7 @@ describe("guest boards provider happy path", () => {
         const { buildCreateBoardInput, toBaseBranchDraft } =
             await import("@/features/boards/lib/base-branch-draft");
 
-        startGuestSession();
+        await startGuestSession();
         const project = getGuestSandbox()!.projects[0]!;
         const repositories = project.repositories.map((repository) => ({
             defaultBranch: repository.defaultBranch,
@@ -202,7 +202,7 @@ describe("guest boards provider happy path", () => {
         const { getGuestSandbox, startGuestSession } =
             await import("@/features/guest-mode");
 
-        startGuestSession();
+        await startGuestSession();
         const sandbox = getGuestSandbox()!;
         const projectId = sandbox.projects[0]!.id;
         const provider = resolveBoardsProvider(true);
@@ -251,7 +251,7 @@ describe("guest boards provider happy path", () => {
         const { getGuestSandbox, startGuestSession } =
             await import("@/features/guest-mode");
 
-        startGuestSession();
+        await startGuestSession();
         const sandbox = getGuestSandbox()!;
         const task = sandbox.tasks.find((item) => !item.archivedAt)!;
         const archived = sandbox.tasks.find(
@@ -297,7 +297,7 @@ describe("guest boards provider happy path", () => {
         const { getGuestSandbox, startGuestSession } =
             await import("@/features/guest-mode");
 
-        startGuestSession();
+        await startGuestSession();
         const projectId = getGuestSandbox()!.projects[0]!.id;
         const provider = resolveBoardsProvider(true);
         const second = await provider.createBoard(projectId, "Bugs", {

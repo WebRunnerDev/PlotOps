@@ -30,7 +30,7 @@ describe("Guest sandbox seed store", () => {
 
         expect(getGuestSandbox()).toBeNull();
 
-        startGuestSession();
+        await startGuestSession();
 
         expect(isGuest()).toBe(true);
         const sandbox = getGuestSandbox();
@@ -49,7 +49,7 @@ describe("Guest sandbox seed store", () => {
         const { getGuestSandbox, startGuestSession, writeGuestSandbox } =
             await import("@/features/guest-mode");
 
-        startGuestSession();
+        await startGuestSession();
         const baselineTitle = getGuestSandbox()!.tasks[0]?.title;
         expect(baselineTitle).toBeTruthy();
 
@@ -64,7 +64,7 @@ describe("Guest sandbox seed store", () => {
         );
 
         const { resetGuestSession } = await import("@/features/guest-mode");
-        resetGuestSession();
+        await resetGuestSession();
 
         expect(getGuestSandbox()!.tasks[0]?.title).toBe(baselineTitle);
     });
@@ -73,7 +73,7 @@ describe("Guest sandbox seed store", () => {
         const { getGuestSandbox, startGuestSession, writeGuestSandbox } =
             await import("@/features/guest-mode");
 
-        startGuestSession();
+        await startGuestSession();
         const mutated = structuredClone(getGuestSandbox()!);
         mutated.projects[0] = {
             ...mutated.projects[0]!,
@@ -100,7 +100,7 @@ describe("Guest sandbox seed store", () => {
             writeGuestSandbox,
         } = await import("@/features/guest-mode");
 
-        startGuestSession();
+        await startGuestSession();
         const baseline = structuredClone(getGuestSandbox()!);
 
         const mutated = structuredClone(baseline);
@@ -111,7 +111,7 @@ describe("Guest sandbox seed store", () => {
         mutated.tasks = mutated.tasks.slice(1);
         writeGuestSandbox(mutated);
 
-        const afterReset = resetGuestSession();
+        const afterReset = await resetGuestSession();
 
         expect(isGuest()).toBe(true);
         expect(afterReset).not.toBeNull();
@@ -126,7 +126,7 @@ describe("Guest sandbox seed store", () => {
             writeGuestSandbox,
         } = await import("@/features/guest-mode");
 
-        startGuestSession();
+        await startGuestSession();
         const mutated = structuredClone(getGuestSandbox()!);
         mutated.notifications = [];
         writeGuestSandbox(mutated);
