@@ -9,7 +9,6 @@ import {
     formatProfileDisplayName,
     getUserAvatarUrl,
     getUserDisplayName,
-    getUserInitials,
     useAuth,
 } from "@/features/auth";
 import { GUEST_SEED_ACTOR_ID, isGuest } from "@/features/guest-mode";
@@ -19,18 +18,22 @@ import {
     buildCommentThreads,
     resolveReplyParentId,
 } from "@/features/tasks/lib/build-comment-threads";
+import { keepInView } from "@/features/tasks/lib/keep-in-view";
 import {
     type CommentFocusFetch,
     resolveCommentFocus,
 } from "@/features/tasks/lib/resolve-comment-focus";
 import { TASK_COMMENT_MAX_LENGTH } from "@/features/tasks/model/constants";
 import { useProjectTasks } from "@/features/tasks/model/use-project-tasks";
+import { useShowOlderFocus } from "@/features/tasks/model/use-show-older-focus";
 import {
     useCreateTaskComment,
     useDeleteTaskComment,
     useTaskComments,
     useUpdateTaskComment,
 } from "@/features/tasks/model/use-task-comments";
+import { CommentAvatar } from "@/features/tasks/ui/comment-avatar";
+import { CommentsShowOlder } from "@/features/tasks/ui/comments-show-older";
 import {
     appLocale,
     type AppLocale,
@@ -38,7 +41,6 @@ import {
     formatRelativeTime,
 } from "@/shared/lib/app-locale";
 import { cn } from "@/shared/lib/utils";
-import { Avatar, AvatarFallback, AvatarImage } from "@/shared/shadcn/ui/avatar";
 import { Button } from "@/shared/shadcn/ui/button";
 import { Spinner } from "@/shared/shadcn/ui/spinner";
 import { ConfirmDialog } from "@/shared/ui/confirm-dialog";
@@ -137,10 +139,15 @@ export function TaskCommentsSection({
         selectTask(mentionedTaskId);
     };
     const {
-        data: comments = [],
+        comments,
+        findComment,
+        hasOlder,
         isError,
         isLoading,
+        isLoadingOlder,
+        loadOlder,
         refetch,
+        total,
     } = useTaskComments(taskId);
     const createComment = useCreateTaskComment(taskId, projectId);
     const updateComment = useUpdateTaskComment(taskId);
@@ -212,7 +219,7 @@ export function TaskCommentsSection({
             case "refetch": {
                 const { commentId } = next;
                 setFreshFetch({ commentId, settled: false });
-                void refetch().then(() => {
+                void findComment(commentId).then(() => {
                     setFreshFetch((current) =>
                         current?.commentId === commentId
                             ? { commentId, settled: true }
@@ -231,8 +238,8 @@ export function TaskCommentsSection({
         focusCommentId,
         freshFetch,
         isError,
+        findComment,
         isLoading,
-        refetch,
     ]);
 
     useEffect(() => {
@@ -256,6 +263,13 @@ export function TaskCommentsSection({
             stopKeeping();
         };
     }, [highlighted]);
+
+    const showOlderFocus = useShowOlderFocus(comments);
+    const handleLoadOlder = async () => {
+        if (await showOlderFocus.loadOlder(loadOlder)) {
+            toast.error(t("comments.loadOlderFailed"));
+        }
+    };
 
     const handleCreate = async () => {
         const next = normalizeEditorContent(draft);
@@ -380,8 +394,12 @@ export function TaskCommentsSection({
 
     return (
         <section className="flex flex-col gap-4" data-task-comments="">
-            <h3 className="text-meta font-medium tracking-[0.06em] text-muted-foreground">
-                {t("comments.title", { count: comments.length })}
+            <h3
+                className="text-meta font-medium tracking-[0.06em] text-muted-foreground outline-none"
+                ref={showOlderFocus.headingReference}
+                tabIndex={-1}
+            >
+                {t("comments.title", { count: total })}
             </h3>
 
             {isLoading ? (
@@ -407,147 +425,170 @@ export function TaskCommentsSection({
                     {t("comments.emptyList")}
                 </p>
             ) : (
-                <ul className="flex flex-col">
-                    {threads.map((thread, index) => {
-                        const { canDelete, canEdit } = commentPermissions(
-                            thread.root
-                        );
-                        const openReply = canComment
-                            ? (commentId: string) => {
-                                  setReplyingToId(commentId);
-                                  setReplyDraft("");
-                              }
-                            : undefined;
+                <div className="flex flex-col gap-2">
+                    {hasOlder ? (
+                        <CommentsShowOlder
+                            loading={isLoadingOlder}
+                            onShow={handleLoadOlder}
+                        />
+                    ) : undefined}
+                    <ul className="flex flex-col">
+                        {threads.map((thread, index) => {
+                            const { canDelete, canEdit } = commentPermissions(
+                                thread.root
+                            );
+                            const openReply = canComment
+                                ? (commentId: string) => {
+                                      setReplyingToId(commentId);
+                                      setReplyDraft("");
+                                  }
+                                : undefined;
 
-                        return (
-                            <li
-                                className={cn(
-                                    index > 0 && "border-t border-border pt-4",
-                                    "pb-4 last:pb-0"
-                                )}
-                                key={thread.root.id}
-                            >
-                                <TaskCommentItem
-                                    canComment={canComment}
-                                    canDelete={canDelete}
-                                    canEdit={canEdit}
-                                    comment={thread.root}
-                                    highlighted={
-                                        highlighted?.id === thread.root.id
-                                    }
-                                    locale={appLocale()}
-                                    mentionCandidates={mentionCandidates}
-                                    onDelete={() => {
-                                        askDelete({
-                                            commentId: thread.root.id,
-                                            replyIds: thread.replies.map(
-                                                (reply) => reply.id
-                                            ),
-                                        });
-                                    }}
-                                    onReply={
-                                        openReply
-                                            ? () => {
-                                                  openReply(thread.root.id);
-                                              }
-                                            : undefined
-                                    }
-                                    onSave={async (body) => {
-                                        await updateComment.mutateAsync({
-                                            body,
-                                            commentId: thread.root.id,
-                                        });
-                                    }}
-                                    onTaskMentionClick={handleTaskMentionClick}
-                                    replies={
-                                        thread.replies.length > 0 ? (
-                                            <CommentReplies>
-                                                {thread.replies.map((reply) => {
-                                                    const perms =
-                                                        commentPermissions(
-                                                            reply
-                                                        );
-                                                    return (
-                                                        <li key={reply.id}>
-                                                            <TaskCommentItem
-                                                                canComment={
-                                                                    canComment
-                                                                }
-                                                                canDelete={
-                                                                    perms.canDelete
-                                                                }
-                                                                canEdit={
-                                                                    perms.canEdit
-                                                                }
-                                                                comment={reply}
-                                                                highlighted={
-                                                                    highlighted?.id ===
-                                                                    reply.id
-                                                                }
-                                                                isReply
-                                                                locale={appLocale()}
-                                                                mentionCandidates={
-                                                                    mentionCandidates
-                                                                }
-                                                                onDelete={() => {
-                                                                    askDelete({
-                                                                        commentId:
-                                                                            reply.id,
-                                                                        replyIds:
-                                                                            [],
-                                                                    });
-                                                                }}
-                                                                onReply={
-                                                                    openReply
-                                                                        ? () => {
-                                                                              openReply(
-                                                                                  reply.id
-                                                                              );
-                                                                          }
-                                                                        : undefined
-                                                                }
-                                                                onSave={async (
-                                                                    body
-                                                                ) => {
-                                                                    await updateComment.mutateAsync(
-                                                                        {
-                                                                            body,
-                                                                            commentId:
-                                                                                reply.id,
-                                                                        }
-                                                                    );
-                                                                }}
-                                                                onTaskMentionClick={
-                                                                    handleTaskMentionClick
-                                                                }
-                                                                replyComposer={renderReplyComposer(
-                                                                    reply.id
-                                                                )}
-                                                                t={t}
-                                                                taskId={taskId}
-                                                                taskMentionCandidates={
-                                                                    taskMentionCandidates
-                                                                }
-                                                            />
-                                                        </li>
-                                                    );
-                                                })}
-                                            </CommentReplies>
-                                        ) : undefined
-                                    }
-                                    replyComposer={renderReplyComposer(
-                                        thread.root.id
+                            return (
+                                <li
+                                    className={cn(
+                                        index > 0 &&
+                                            "border-t border-border pt-4",
+                                        "pb-4 last:pb-0"
                                     )}
-                                    t={t}
-                                    taskId={taskId}
-                                    taskMentionCandidates={
-                                        taskMentionCandidates
-                                    }
-                                />
-                            </li>
-                        );
-                    })}
-                </ul>
+                                    key={thread.root.id}
+                                >
+                                    <TaskCommentItem
+                                        canComment={canComment}
+                                        canDelete={canDelete}
+                                        canEdit={canEdit}
+                                        comment={thread.root}
+                                        highlighted={
+                                            highlighted?.id === thread.root.id
+                                        }
+                                        locale={appLocale()}
+                                        mentionCandidates={mentionCandidates}
+                                        onDelete={() => {
+                                            askDelete({
+                                                commentId: thread.root.id,
+                                                replyIds: thread.replies.map(
+                                                    (reply) => reply.id
+                                                ),
+                                            });
+                                        }}
+                                        onReply={
+                                            openReply
+                                                ? () => {
+                                                      openReply(thread.root.id);
+                                                  }
+                                                : undefined
+                                        }
+                                        onSave={async (body) => {
+                                            await updateComment.mutateAsync({
+                                                body,
+                                                commentId: thread.root.id,
+                                            });
+                                        }}
+                                        onTaskMentionClick={
+                                            handleTaskMentionClick
+                                        }
+                                        replies={
+                                            thread.replies.length > 0 ? (
+                                                <CommentReplies>
+                                                    {thread.replies.map(
+                                                        (reply) => {
+                                                            const perms =
+                                                                commentPermissions(
+                                                                    reply
+                                                                );
+                                                            return (
+                                                                <li
+                                                                    key={
+                                                                        reply.id
+                                                                    }
+                                                                >
+                                                                    <TaskCommentItem
+                                                                        canComment={
+                                                                            canComment
+                                                                        }
+                                                                        canDelete={
+                                                                            perms.canDelete
+                                                                        }
+                                                                        canEdit={
+                                                                            perms.canEdit
+                                                                        }
+                                                                        comment={
+                                                                            reply
+                                                                        }
+                                                                        highlighted={
+                                                                            highlighted?.id ===
+                                                                            reply.id
+                                                                        }
+                                                                        isReply
+                                                                        locale={appLocale()}
+                                                                        mentionCandidates={
+                                                                            mentionCandidates
+                                                                        }
+                                                                        onDelete={() => {
+                                                                            askDelete(
+                                                                                {
+                                                                                    commentId:
+                                                                                        reply.id,
+                                                                                    replyIds:
+                                                                                        [],
+                                                                                }
+                                                                            );
+                                                                        }}
+                                                                        onReply={
+                                                                            openReply
+                                                                                ? () => {
+                                                                                      openReply(
+                                                                                          reply.id
+                                                                                      );
+                                                                                  }
+                                                                                : undefined
+                                                                        }
+                                                                        onSave={async (
+                                                                            body
+                                                                        ) => {
+                                                                            await updateComment.mutateAsync(
+                                                                                {
+                                                                                    body,
+                                                                                    commentId:
+                                                                                        reply.id,
+                                                                                }
+                                                                            );
+                                                                        }}
+                                                                        onTaskMentionClick={
+                                                                            handleTaskMentionClick
+                                                                        }
+                                                                        replyComposer={renderReplyComposer(
+                                                                            reply.id
+                                                                        )}
+                                                                        t={t}
+                                                                        taskId={
+                                                                            taskId
+                                                                        }
+                                                                        taskMentionCandidates={
+                                                                            taskMentionCandidates
+                                                                        }
+                                                                    />
+                                                                </li>
+                                                            );
+                                                        }
+                                                    )}
+                                                </CommentReplies>
+                                            ) : undefined
+                                        }
+                                        replyComposer={renderReplyComposer(
+                                            thread.root.id
+                                        )}
+                                        t={t}
+                                        taskId={taskId}
+                                        taskMentionCandidates={
+                                            taskMentionCandidates
+                                        }
+                                    />
+                                </li>
+                            );
+                        })}
+                    </ul>
+                </div>
             )}
 
             {canComment ? (
@@ -597,30 +638,6 @@ export function TaskCommentsSection({
                 />
             ) : undefined}
         </section>
-    );
-}
-
-function CommentAvatar({
-    avatarUrl,
-    name,
-    size = "md",
-}: {
-    avatarUrl?: string;
-    name: string;
-    size?: "md" | "sm";
-}) {
-    return (
-        <Avatar
-            className={cn(
-                "shrink-0 rounded-none",
-                size === "sm" ? "size-7" : "size-8"
-            )}
-        >
-            {avatarUrl ? <AvatarImage alt="" src={avatarUrl} /> : undefined}
-            <AvatarFallback className="rounded-none text-meta">
-                {getUserInitials(name)}
-            </AvatarFallback>
-        </Avatar>
     );
 }
 
@@ -706,53 +723,6 @@ function CommentComposer({
             </div>
         </div>
     );
-}
-
-/**
- * Centres `element` in its scroll container and keeps it there for
- * `durationMs` while the panel settles: the drawer opens with an animation,
- * and sections above the Comments may finish loading after them and push the
- * Comment down. The viewer's first scroll gesture (wheel, touch, key, pointer)
- * hands the scroll back to them. Returns the stop.
- */
-function keepInView(element: HTMLElement, durationMs: number): () => void {
-    const center = () => {
-        element.scrollIntoView({ behavior: "auto", block: "center" });
-    };
-    center();
-
-    const scroller = scrollParent(element);
-    const observer = new ResizeObserver(center);
-    if (scroller) {
-        observer.observe(scroller);
-        for (const child of scroller.children) observer.observe(child);
-    }
-
-    const gestures = ["wheel", "touchstart", "keydown", "pointerdown"] as const;
-    const stop = () => {
-        observer.disconnect();
-        globalThis.clearTimeout(timer);
-        for (const gesture of gestures) {
-            globalThis.removeEventListener(gesture, stop, true);
-        }
-    };
-    const timer = globalThis.setTimeout(stop, durationMs);
-    for (const gesture of gestures) {
-        globalThis.addEventListener(gesture, stop, {
-            capture: true,
-            passive: true,
-        });
-    }
-    return stop;
-}
-
-/** The nearest ancestor that scrolls vertically. */
-function scrollParent(element: HTMLElement): HTMLElement | undefined {
-    for (let node = element.parentElement; node; node = node.parentElement) {
-        const { overflowY } = getComputedStyle(node);
-        if (overflowY === "auto" || overflowY === "scroll") return node;
-    }
-    return undefined;
 }
 
 function TaskCommentItem({

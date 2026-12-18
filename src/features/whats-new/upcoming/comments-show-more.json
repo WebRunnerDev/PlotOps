@@ -1,0 +1,9 @@
+{
+    "changes": [
+        {
+            "kind": "improved",
+            "en": "A Task with a long discussion opens faster: it shows the 20 newest Comment threads, and Show more loads earlier ones.",
+            "ru": "Задача с длинным обсуждением открывается быстрее: в ней видны 20 последних веток комментариев, а «Показать ещё» загружает более ранние."
+        }
+    ]
+}
