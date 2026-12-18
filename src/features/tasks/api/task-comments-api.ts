@@ -1,6 +1,11 @@
 import type { TaskComment } from "@/entities/task";
 
 import { formatProfileDisplayName } from "@/features/auth";
+import {
+    COMMENT_THREADS_PER_PAGE,
+    type CommentPageCursor,
+    type TaskCommentsPage,
+} from "@/features/tasks/lib/page-comment-threads";
 import { getSessionUser } from "@/shared/api/session-user";
 import { supabase } from "@/shared/api/supabase";
 
@@ -78,16 +83,68 @@ export async function deleteTaskComment(commentId: string) {
     return supabase.from("task_comments").delete().eq("id", commentId);
 }
 
-export async function fetchTaskComments(taskId: string) {
-    const result = await supabase
+/**
+ * One page of a Task's Comments: the `limit` newest thread roots older than
+ * `cursor`, with every reply of those roots (replies hang on roots only,
+ * one level), oldest first. The first page also counts every Comment.
+ * Same paging as the Guest sandbox's (`pageCommentThreads`).
+ */
+export async function fetchTaskCommentsPage(
+    taskId: string,
+    cursor: CommentPageCursor | undefined,
+    limit: number = COMMENT_THREADS_PER_PAGE
+): Promise<TaskCommentsPage> {
+    let rootsQuery = supabase
         .from("task_comments")
         .select(COMMENT_SELECT)
         .eq("task_id", taskId)
-        .order("created_at", { ascending: true });
+        .is("parent_id", null);
+    if (cursor) {
+        // Older than the cursor, the same time broken by id, as ordered.
+        rootsQuery = rootsQuery.or(
+            `created_at.lt."${cursor.createdAt}",and(created_at.eq."${cursor.createdAt}",id.lt.${cursor.id})`
+        );
+    }
+    const [roots, count] = await Promise.all([
+        rootsQuery
+            .order("created_at", { ascending: false })
+            .order("id", { ascending: false })
+            .limit(limit + 1),
+        cursor
+            ? undefined
+            : supabase
+                  .from("task_comments")
+                  .select("id", { count: "exact", head: true })
+                  .eq("task_id", taskId),
+    ]);
+    if (roots.error) throw roots.error;
+    if (count?.error) throw count.error;
+
+    const pageRoots = (roots.data as DatabaseTaskComment[]).slice(0, limit);
+    const last = pageRoots.at(-1);
+    let replies: DatabaseTaskComment[] = [];
+    if (pageRoots.length > 0) {
+        const result = await supabase
+            .from("task_comments")
+            .select(COMMENT_SELECT)
+            .in(
+                "parent_id",
+                pageRoots.map((root) => root.id)
+            )
+            .order("created_at", { ascending: true });
+        if (result.error) throw result.error;
+        replies = result.data as DatabaseTaskComment[];
+    }
 
     return {
-        ...result,
-        data: result.data?.map((row) => mapComment(row as DatabaseTaskComment)),
+        comments: [...pageRoots.toReversed(), ...replies].map((row) =>
+            mapComment(row)
+        ),
+        next:
+            roots.data.length > limit && last
+                ? { createdAt: last.created_at, id: last.id }
+                : undefined,
+        total: count?.count ?? undefined,
     };
 }
 

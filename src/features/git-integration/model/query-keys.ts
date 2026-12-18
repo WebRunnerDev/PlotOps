@@ -91,16 +91,17 @@ export const gitKeys = {
             repoFullName,
             branchName,
         ] as const,
+    /** One commit search over all of a Task's Repositories, in any order. */
     taskKeyCommits: (
         authFingerprint: string,
-        repoFullName: string,
+        repoFullNames: readonly string[],
         taskKey: string
     ) =>
         [
             ...gitKeys.all,
             "task-key-commits",
             authFingerprint,
-            repoFullName,
+            repoFullNames.toSorted(),
             taskKey,
         ] as const,
 };

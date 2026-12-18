@@ -1,4 +1,9 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+    useInfiniteQuery,
+    useMutation,
+    useQueryClient,
+} from "@tanstack/react-query";
+import { useMemo } from "react";
 
 import { taskKeys } from "@/entities/task";
 import { isGuest } from "@/features/guest-mode";
@@ -12,9 +17,15 @@ import {
 import {
     createTaskComment,
     deleteTaskComment,
-    fetchTaskComments,
+    fetchTaskCommentsPage,
     updateTaskComment,
 } from "@/features/tasks/api/task-comments-api";
+import {
+    type CommentPageCursor,
+    flattenCommentPages,
+    pageCommentThreads,
+    type TaskCommentsPage,
+} from "@/features/tasks/lib/page-comment-threads";
 
 export function useCreateTaskComment(taskId: string, projectId: string) {
     const queryClient = useQueryClient();
@@ -79,21 +90,61 @@ export function useDeleteTaskComment(taskId: string) {
     });
 }
 
+/**
+ * A Task's Comments, a page of threads at a time: the newest
+ * `COMMENT_THREADS_PER_PAGE` threads first, older ones on `loadOlder`.
+ * Writes invalidate the key, which refetches every loaded page.
+ */
 export function useTaskComments(taskId: string | undefined) {
     const guest = isGuest();
 
-    return useQuery({
+    const query = useInfiniteQuery({
         enabled: Boolean(taskId),
-        queryFn: async () => {
-            if (guest) {
-                return fetchGuestTaskComments(taskId!);
-            }
-            const { data, error } = await fetchTaskComments(taskId!);
-            if (error) throw error;
-            return data ?? [];
-        },
+        getNextPageParam: (page: TaskCommentsPage) => page.next,
+        initialPageParam: undefined as CommentPageCursor | undefined,
+        queryFn: ({ pageParam }) =>
+            guest
+                ? pageCommentThreads(fetchGuestTaskComments(taskId!), pageParam)
+                : fetchTaskCommentsPage(taskId!, pageParam),
         queryKey: commentsKey(taskId!),
     });
+
+    const pages = query.data?.pages;
+    const comments = useMemo(() => flattenCommentPages(pages ?? []), [pages]);
+
+    /**
+     * Refetches, then loads older pages until `commentId` is among them or
+     * none is left: a Comment a notification names may be in any page.
+     */
+    const findComment = async (commentId: string) => {
+        let result: {
+            data?: { pages: TaskCommentsPage[] };
+            isError: boolean;
+        } = await query.refetch();
+        while (
+            !result.isError &&
+            result.data?.pages.at(-1)?.next &&
+            !flattenCommentPages(result.data.pages).some(
+                (comment) => comment.id === commentId
+            )
+        ) {
+            result = await query.fetchNextPage();
+        }
+    };
+
+    return {
+        comments,
+        findComment,
+        hasOlder: query.hasNextPage,
+        // A failed older page keeps the list; only a failed load replaces it.
+        isError: query.isError && !query.isFetchNextPageError,
+        isLoading: query.isLoading,
+        isLoadingOlder: query.isFetchingNextPage,
+        loadOlder: () => query.fetchNextPage(),
+        refetch: () => query.refetch(),
+        /** Every Comment of the Task, replies included. */
+        total: pages?.[0]?.total ?? comments.length,
+    };
 }
 
 export function useUpdateTaskComment(taskId: string) {
