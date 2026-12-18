@@ -1,11 +1,10 @@
-import type { CSSProperties } from "react";
-
 import { useLayoutEffect } from "react";
 import { useTranslation } from "react-i18next";
 
 import { clearSsgAuthSessionMask } from "@/shared/lib/ssg-auth-session-mask";
 import { cn } from "@/shared/lib/utils";
 import { Button } from "@/shared/shadcn/ui/button";
+import { bootEnterStyle } from "@/widgets/boot-screen/lib/boot-enter-style";
 
 const BRAND = "PlotOps";
 
@@ -54,7 +53,7 @@ export function BootScreen({
             )}
             role="status"
             style={{
-                ...enter({ delayMs: 0, durationMs: 320, fromY: "4%" }),
+                ...bootEnterStyle({ delayMs: 0, durationMs: 320, fromY: "4%" }),
                 transform: "translateZ(0)",
             }}
         >
@@ -67,7 +66,7 @@ export function BootScreen({
             <div className="relative z-10 flex w-full max-w-lg flex-col items-start gap-6 sm:max-w-xl sm:gap-7 md:translate-x-[-4%]">
                 <p
                     className="boot-rise font-mono text-meta text-primary uppercase tracking-[0.16em]"
-                    style={enter({
+                    style={bootEnterStyle({
                         delayMs: 40,
                         durationMs: 450,
                         fromY: "10px",
@@ -80,7 +79,7 @@ export function BootScreen({
 
                 <div
                     className="boot-rise flex w-full flex-col gap-4"
-                    style={enter({
+                    style={bootEnterStyle({
                         delayMs: 360,
                         durationMs: 450,
                         fromY: "12px",
@@ -119,7 +118,7 @@ function BrandMark() {
             <div
                 aria-hidden
                 className="boot-fade pointer-events-none absolute top-1/2 left-1/2 size-[min(22rem,70vw)] -translate-x-1/2 -translate-y-1/2 rounded-full bg-[radial-gradient(circle,color-mix(in_oklab,var(--primary)_35%,transparent)_0%,transparent_70%)] opacity-70 motion-reduce:opacity-55"
-                style={enter({ delayMs: 200, durationMs: 700 })}
+                style={bootEnterStyle({ delayMs: 200, durationMs: 700 })}
             />
 
             <p
@@ -137,7 +136,7 @@ function BrandMark() {
                     >
                         <span
                             className="boot-rise inline-block will-change-transform"
-                            style={enter({
+                            style={bootEnterStyle({
                                 delayMs: 80 + index * 40,
                                 durationMs: 700,
                                 fromOpacity: 1,
@@ -162,7 +161,7 @@ function CropMarks() {
         <div
             aria-hidden
             className="boot-fade pointer-events-none absolute inset-5 sm:inset-8"
-            style={enter({ delayMs: 120, durationMs: 500 })}
+            style={bootEnterStyle({ delayMs: 120, durationMs: 500 })}
         >
             <span className={cn(arm, length_, "top-0 left-0")} />
             <span className={cn(arm, wid, "top-0 left-0")} />
@@ -174,27 +173,4 @@ function CropMarks() {
             <span className={cn(arm, wid, "bottom-0 right-0")} />
         </div>
     );
-}
-
-/**
- * One step of the entrance, read by the `boot-rise` / `boot-fade` keyframes in
- * index.css: start offset (`y`), start opacity, delay and duration.
- */
-function enter({
-    delayMs,
-    durationMs,
-    fromOpacity = 0,
-    fromY = "0",
-}: {
-    delayMs: number;
-    durationMs: number;
-    fromOpacity?: number;
-    fromY?: string;
-}): CSSProperties {
-    return {
-        "--boot-delay": `${delayMs}ms`,
-        "--boot-duration": `${durationMs}ms`,
-        "--boot-from-opacity": fromOpacity,
-        "--boot-from-y": fromY,
-    } as CSSProperties;
 }

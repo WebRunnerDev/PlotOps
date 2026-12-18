@@ -95,7 +95,10 @@ export function AppRouter() {
         hasUser: Boolean(auth.user),
         showBoot: showBoot || auth.isLoading,
     });
-    const cover = useBootPresence(showCover);
+    const covers = useBootPresence(
+        showCover,
+        auth.bootError ? "boot-error" : "boot"
+    );
 
     if (mountApp && auth.user && !authEntryResolved) {
         rewriteAuthEntryLocation({
@@ -137,11 +140,12 @@ export function AppRouter() {
                 </QueryClientProvider>
             ) : null}
 
-            {cover.mounted ? (
+            {/* The error cover enters while the loading one plays its exit. */}
+            {covers.map((cover) => (
                 <BootScreen
                     className="fixed inset-0 z-100"
                     error={
-                        auth.bootError
+                        cover.key === "boot-error"
                             ? {
                                   message:
                                       auth.bootErrorReason === "oauth"
@@ -153,9 +157,9 @@ export function AppRouter() {
                             : undefined
                     }
                     exiting={cover.exiting}
-                    key={auth.bootError ? "boot-error" : "boot"}
+                    key={cover.key}
                 />
-            ) : null}
+            ))}
 
             <PreviewBanner />
         </>

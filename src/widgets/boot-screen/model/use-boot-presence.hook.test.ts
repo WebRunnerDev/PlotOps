@@ -11,66 +11,77 @@ afterEach(() => {
     vi.useRealTimers();
 });
 
+function renderPresence(show: boolean, key = "boot") {
+    return renderHook(
+        ({ coverKey, shown }) => useBootPresence(shown, coverKey),
+        { initialProps: { coverKey: key, shown: show } }
+    );
+}
+
 describe("boot cover presence", () => {
-    it("is mounted and not exiting while shown", () => {
-        const { result } = renderHook(() => useBootPresence(true));
+    it("renders the cover while shown", () => {
+        const { result } = renderPresence(true);
 
-        expect(result.current).toEqual({ exiting: false, mounted: true });
+        expect(result.current).toEqual([{ exiting: false, key: "boot" }]);
     });
 
-    it("is not mounted when never shown", () => {
-        const { result } = renderHook(() => useBootPresence(false));
+    it("renders nothing when never shown", () => {
+        const { result } = renderPresence(false);
 
-        expect(result.current.mounted).toBe(false);
+        expect(result.current).toEqual([]);
     });
 
-    it("stays mounted and exiting until the exit has played", () => {
-        const { rerender, result } = renderHook(
-            ({ show }) => useBootPresence(show),
-            { initialProps: { show: true } }
-        );
+    it("keeps an exiting cover until its exit has played", () => {
+        const { rerender, result } = renderPresence(true);
 
-        rerender({ show: false });
-        expect(result.current).toEqual({ exiting: true, mounted: true });
-
+        rerender({ coverKey: "boot", shown: false });
+        expect(result.current).toEqual([{ exiting: true, key: "boot" }]);
         act(() => {
             vi.advanceTimersByTime(BOOT_EXIT_MS - 1);
         });
-        expect(result.current.mounted).toBe(true);
+        expect(result.current).toHaveLength(1);
 
         act(() => {
             vi.advanceTimersByTime(1);
         });
-        expect(result.current).toEqual({ exiting: false, mounted: false });
+        expect(result.current).toEqual([]);
     });
 
-    it("stays mounted when shown again during the exit", () => {
-        const { rerender, result } = renderHook(
-            ({ show }) => useBootPresence(show),
-            { initialProps: { show: true } }
-        );
+    it("crossfades to a new key: the old cover exits while the new one stays", () => {
+        const { rerender, result } = renderPresence(true);
 
-        rerender({ show: false });
-        rerender({ show: true });
+        rerender({ coverKey: "boot-error", shown: true });
+        expect(result.current).toEqual([
+            { exiting: true, key: "boot" },
+            { exiting: false, key: "boot-error" },
+        ]);
+        act(() => {
+            vi.advanceTimersByTime(BOOT_EXIT_MS);
+        });
+        expect(result.current).toEqual([{ exiting: false, key: "boot-error" }]);
+    });
+
+    it("keeps a cover shown again during its exit", () => {
+        const { rerender, result } = renderPresence(true);
+
+        rerender({ coverKey: "boot", shown: false });
+        rerender({ coverKey: "boot", shown: true });
         act(() => {
             vi.advanceTimersByTime(BOOT_EXIT_MS);
         });
 
-        expect(result.current).toEqual({ exiting: false, mounted: true });
+        expect(result.current).toEqual([{ exiting: false, key: "boot" }]);
     });
 
-    it("mounts again when shown after the exit", () => {
-        const { rerender, result } = renderHook(
-            ({ show }) => useBootPresence(show),
-            { initialProps: { show: true } }
-        );
+    it("renders the cover again when shown after its exit", () => {
+        const { rerender, result } = renderPresence(true);
 
-        rerender({ show: false });
+        rerender({ coverKey: "boot", shown: false });
         act(() => {
             vi.advanceTimersByTime(BOOT_EXIT_MS);
         });
-        rerender({ show: true });
+        rerender({ coverKey: "boot", shown: true });
 
-        expect(result.current).toEqual({ exiting: false, mounted: true });
+        expect(result.current).toEqual([{ exiting: false, key: "boot" }]);
     });
 });
