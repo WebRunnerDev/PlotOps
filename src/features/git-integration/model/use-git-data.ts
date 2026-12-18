@@ -35,9 +35,24 @@ import {
     mergeRepositoryCommits,
     type RepositoryCommit,
 } from "@/features/git-integration/lib/merge-commits";
+import { shouldRetryCommitSearch } from "@/features/git-integration/lib/retry-commit-search";
 import { isGuest } from "@/features/guest-mode";
 
 import { gitAuthFingerprint, gitKeys } from "./query-keys";
+
+/**
+ * Commits by Task key come from GitHub's commit search, 30 requests a minute
+ * per user, and every open Task asks for them (its commits list shows
+ * without a click). Its index lags pushes by minutes anyway, so a result is
+ * kept 10 minutes, not refetched on a return to the tab, and a refused
+ * request is not retried; the list's Refresh button still fetches at once.
+ */
+const TASK_KEY_SEARCH_CACHE = {
+    gcTime: 30 * 60_000,
+    refetchOnWindowFocus: false,
+    retry: shouldRetryCommitSearch,
+    staleTime: 10 * 60_000,
+} as const;
 
 type GitQueryOptions = {
     branchName: string | undefined;
@@ -347,7 +362,7 @@ export function useTaskCommits<R extends TaskCommitsRepository>({
                     repoFullName,
                     taskKey
                 ),
-                staleTime: 60_000,
+                ...TASK_KEY_SEARCH_CACHE,
             },
             {
                 enabled: canFetchGitData({
@@ -457,6 +472,6 @@ export function useTaskKeyCommits({
             repoFullName ?? "",
             taskKey ?? ""
         ),
-        staleTime: 60_000,
+        ...TASK_KEY_SEARCH_CACHE,
     });
 }
