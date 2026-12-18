@@ -1,7 +1,7 @@
 {
     "src/features/boards/ui/project-boards-settings.tsx": 839,
     "src/features/custom-fields/ui/project-custom-fields-settings.tsx": 781,
-    "src/features/git-integration/api/github-git-api.ts": 835,
+    "src/features/git-integration/api/github-git-api.ts": 819,
     "src/features/git-integration/ui/pr-diff-dialog.tsx": 907,
     "src/features/guest-mode/lib/guest-demo-seed.ts": 1229,
     "src/features/labels/ui/project-labels-settings.tsx": 844,

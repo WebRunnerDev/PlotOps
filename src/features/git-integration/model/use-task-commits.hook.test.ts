@@ -19,13 +19,9 @@ vi.mock("@/features/auth", () => ({
 
 vi.mock("@/features/guest-mode", () => ({ isGuest: () => false }));
 
-vi.mock(
-    "@/features/git-integration/api/github-git-api",
-    async (importOriginal) => ({
-        ...(await importOriginal<object>()),
-        searchCommitsByTaskKey: search,
-    })
-);
+vi.mock("@/features/git-integration/api/github-commit-search", () => ({
+    searchCommitsByTaskKey: search,
+}));
 
 const { useTaskCommits } = await import("./use-git-data");
 
@@ -33,6 +29,7 @@ const options = {
     linkedCommitSha: undefined,
     repositories: [
         { branchName: undefined, fullName: "acme/app", id: "repo-1" },
+        { branchName: undefined, fullName: "acme/api", id: "repo-2" },
     ],
     taskKey: "TASK-1",
     token: "token",
@@ -57,6 +54,21 @@ afterEach(() => {
 });
 
 describe("useTaskCommits commit search", () => {
+    it("a Task with two Repositories sends one search for both", async () => {
+        search.mockResolvedValue({ "acme/api": [], "acme/app": [] });
+        const { result } = renderCommits(appQueryClient());
+
+        await waitFor(() => {
+            expect(result.current.isLoading).toBe(false);
+        });
+        expect(search).toHaveBeenCalledTimes(1);
+        expect(search).toHaveBeenCalledWith(
+            ["acme/app", "acme/api"],
+            "TASK-1",
+            "token"
+        );
+    });
+
     it("a rate-limited search is sent once, not retried", async () => {
         search.mockRejectedValue(
             new GitHubApiError(
@@ -75,7 +87,7 @@ describe("useTaskCommits commit search", () => {
 
     it("a return to the tab after the result went stale does not search again", async () => {
         vi.useFakeTimers({ shouldAdvanceTime: true });
-        search.mockResolvedValue([]);
+        search.mockResolvedValue({});
         const { result } = renderCommits(appQueryClient());
         await waitFor(() => {
             expect(result.current.isLoading).toBe(false);
@@ -95,7 +107,7 @@ describe("useTaskCommits commit search", () => {
 
     it("the same Task opened again a few minutes later does not search again", async () => {
         vi.useFakeTimers({ shouldAdvanceTime: true });
-        search.mockResolvedValue([]);
+        search.mockResolvedValue({});
         const queryClient = appQueryClient();
         const first = renderCommits(queryClient);
         await waitFor(() => {

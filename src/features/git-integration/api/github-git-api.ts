@@ -1,4 +1,3 @@
-import { textReferencesTaskKey } from "@/features/git-integration/lib/extract-task-key";
 import { mapCheckRollup } from "@/features/git-integration/lib/map-check-rollup";
 
 const GITHUB_API = "https://api.github.com";
@@ -194,6 +193,16 @@ export type PullRequestReviewerCandidatesResult = {
     requestedLogins: string[];
 };
 
+export type RawCommitPayload = {
+    author: null | { avatar_url: string; login: string };
+    commit: {
+        author: null | { date: string; name: string };
+        message: string;
+    };
+    html_url: string;
+    sha: string;
+};
+
 export type ReopenPullRequestInput = {
     prNumber: number;
     repoFullName: string;
@@ -235,16 +244,6 @@ type RawCheckRunPayload = {
 type RawCheckRunsResponse = {
     check_runs: RawCheckRunPayload[];
     total_count: number;
-};
-
-type RawCommitPayload = {
-    author: null | { avatar_url: string; login: string };
-    commit: {
-        author: null | { date: string; name: string };
-        message: string;
-    };
-    html_url: string;
-    sha: string;
 };
 
 type RawPrFilePayload = {
@@ -666,6 +665,48 @@ export async function fetchPullRequestReviewerCandidates(
     };
 }
 
+export async function githubFetch<T>(
+    path: string,
+    token: string,
+    options?: GithubFetchOptions
+): Promise<T> {
+    const url = new URL(`${GITHUB_API}${path}`);
+    if (options?.parameters) {
+        for (const [key, value] of Object.entries(options.parameters)) {
+            url.searchParams.set(key, value);
+        }
+    }
+
+    const method = options?.method ?? "GET";
+    const headers: Record<string, string> = { ...GITHUB_HEADERS(token) };
+    let body: string | undefined;
+    if (options?.body !== undefined) {
+        headers["Content-Type"] = "application/json";
+        body = JSON.stringify(options.body);
+    }
+
+    const response = await fetch(url.toString(), {
+        body,
+        headers,
+        method,
+        signal: options?.signal,
+    });
+
+    if (!response.ok) {
+        throw new GitHubApiError(
+            response.status,
+            path,
+            await readGithubErrorDetail(response)
+        );
+    }
+
+    if (response.status === 204) {
+        return undefined as T;
+    }
+
+    return response.json() as Promise<T>;
+}
+
 export function gitHubWriteErrorKind(error: unknown): GitHubWriteErrorKind {
     if (!isGitHubApiError(error)) return "unknown";
     switch (error.status) {
@@ -703,6 +744,20 @@ export function livePullRequestState(pr: GitPullRequest): LivePullRequestState {
     return {
         baseRef: pr.base_ref,
         state: pr.merged_at ? "merged" : pr.state,
+    };
+}
+
+export function mapCommit(raw: RawCommitPayload): GitCommit {
+    return {
+        author: {
+            avatar_url: raw.author?.avatar_url ?? null,
+            date: raw.commit.author?.date ?? null,
+            login: raw.author?.login ?? null,
+            name: raw.commit.author?.name ?? null,
+        },
+        message: raw.commit.message.split("\n")[0] ?? raw.commit.message,
+        sha: raw.sha,
+        url: raw.html_url,
     };
 }
 
@@ -814,70 +869,6 @@ export function requestReviewErrorKind(error: unknown): RequestReviewErrorKind {
     return gitHubWriteErrorKind(error);
 }
 
-/**
- * Commits whose message mentions a task key (Jira-style smart commits).
- * Uses GitHub commit search — requires auth; rate-limited separately from REST.
- */
-export async function searchCommitsByTaskKey(
-    repoFullName: string,
-    taskKey: string,
-    token: string,
-    perPage = 20
-): Promise<GitCommit[]> {
-    type SearchResponse = { items: RawCommitPayload[] };
-
-    const q = `repo:${repoFullName} ${taskKey}`;
-    const raw = await githubFetch<SearchResponse>("/search/commits", token, {
-        parameters: { per_page: String(perPage), q },
-    });
-
-    return raw.items
-        .map((commit) => mapCommit(commit))
-        .filter((commit) => textReferencesTaskKey(commit.message, taskKey));
-}
-
-async function githubFetch<T>(
-    path: string,
-    token: string,
-    options?: GithubFetchOptions
-): Promise<T> {
-    const url = new URL(`${GITHUB_API}${path}`);
-    if (options?.parameters) {
-        for (const [key, value] of Object.entries(options.parameters)) {
-            url.searchParams.set(key, value);
-        }
-    }
-
-    const method = options?.method ?? "GET";
-    const headers: Record<string, string> = { ...GITHUB_HEADERS(token) };
-    let body: string | undefined;
-    if (options?.body !== undefined) {
-        headers["Content-Type"] = "application/json";
-        body = JSON.stringify(options.body);
-    }
-
-    const response = await fetch(url.toString(), {
-        body,
-        headers,
-        method,
-        signal: options?.signal,
-    });
-
-    if (!response.ok) {
-        throw new GitHubApiError(
-            response.status,
-            path,
-            await readGithubErrorDetail(response)
-        );
-    }
-
-    if (response.status === 204) {
-        return undefined as T;
-    }
-
-    return response.json() as Promise<T>;
-}
-
 function mapCheckConclusion(value: null | string): GitCheckConclusion | null {
     if (value == undefined) return null;
     switch (value) {
@@ -923,20 +914,6 @@ function mapCheckStatus(value: string): GitCheckStatus {
             return "queued";
         }
     }
-}
-
-function mapCommit(raw: RawCommitPayload): GitCommit {
-    return {
-        author: {
-            avatar_url: raw.author?.avatar_url ?? null,
-            date: raw.commit.author?.date ?? null,
-            login: raw.author?.login ?? null,
-            name: raw.commit.author?.name ?? null,
-        },
-        message: raw.commit.message.split("\n")[0] ?? raw.commit.message,
-        sha: raw.sha,
-        url: raw.html_url,
-    };
 }
 
 function mapPrFile(raw: RawPrFilePayload): GitPrFile {

@@ -13,6 +13,7 @@ import {
     fetchFixturePullRequestFiles,
     fetchFixtureTaskKeyCommits,
 } from "@/features/git-integration/api/fixture-git-api";
+import { searchCommitsByTaskKey } from "@/features/git-integration/api/github-commit-search";
 import {
     fetchBranchCommits,
     fetchBranchPullRequests,
@@ -23,7 +24,6 @@ import {
     fetchPullRequestCommits,
     fetchPullRequestFiles,
     fetchPullRequestReviewerCandidates,
-    searchCommitsByTaskKey,
 } from "@/features/git-integration/api/github-git-api";
 import {
     canFetchGitData,
@@ -74,12 +74,6 @@ type TaskCommitsRepository = {
     id: string;
     /** PR of that branch's Git link: its commits stand in for a deleted branch. */
     prNumber?: number;
-};
-
-type TaskKeyCommitsOptions = {
-    repoFullName: string | undefined;
-    taskKey: string | undefined;
-    token: null | string;
 };
 
 export function useBranchCommits({
@@ -341,29 +335,44 @@ export function useTaskCommits<R extends TaskCommitsRepository>({
     const authFingerprint = gitAuthFingerprint(user?.id);
     const hasAuth = Boolean(token) || guest;
 
-    const queries = repositories.flatMap((repository) => {
+    const repoFullNames = repositories.map((repository) => repository.fullName);
+    const searchEnabled = canFetchTaskGitTab({
+        isGuest: guest,
+        repoFullName: repoFullNames[0],
+        taskKey,
+        token,
+    });
+    const search = useQuery({
+        enabled: searchEnabled,
+        queryFn: async (): Promise<Record<string, GitCommit[]>> =>
+            guest
+                ? Object.fromEntries(
+                      await Promise.all(
+                          repoFullNames.map(
+                              async (name) =>
+                                  [
+                                      name,
+                                      await fetchFixtureTaskKeyCommits(
+                                          name,
+                                          taskKey
+                                      ),
+                                  ] as const
+                          )
+                      )
+                  )
+                : searchCommitsByTaskKey(repoFullNames, taskKey, token!),
+        queryKey: gitKeys.taskKeyCommits(
+            authFingerprint,
+            repoFullNames,
+            taskKey
+        ),
+        ...TASK_KEY_SEARCH_CACHE,
+    });
+    const perRepository = repositories.flatMap((repository) => {
         const repoFullName = repository.fullName;
         const branchName = repository.branchName;
         const prNumber = repository.prNumber;
         return [
-            {
-                enabled: canFetchTaskGitTab({
-                    isGuest: guest,
-                    repoFullName,
-                    taskKey,
-                    token,
-                }),
-                queryFn: () =>
-                    guest
-                        ? fetchFixtureTaskKeyCommits(repoFullName, taskKey)
-                        : searchCommitsByTaskKey(repoFullName, taskKey, token!),
-                queryKey: gitKeys.taskKeyCommits(
-                    authFingerprint,
-                    repoFullName,
-                    taskKey
-                ),
-                ...TASK_KEY_SEARCH_CACHE,
-            },
             {
                 enabled: canFetchGitData({
                     branchName,
@@ -415,28 +424,32 @@ export function useTaskCommits<R extends TaskCommitsRepository>({
         ];
     });
 
-    const results = useQueries({ queries });
+    const repositoryResults = useQueries({ queries: perRepository });
+    const results = [search, ...repositoryResults];
 
     const sources = repositories.map((repository, index) => {
-        const [keyCommits, branchCommits, linked] = results.slice(
-            index * 3,
-            index * 3 + 3
+        const [branchCommits, linked] = repositoryResults.slice(
+            index * 2,
+            index * 2 + 2
         );
         return {
             commits: [
                 ...(linked?.data ?? []),
-                ...(keyCommits?.data ?? []),
+                ...(search.data?.[repository.fullName] ?? []),
                 ...(branchCommits?.data ?? []),
             ],
             repository,
         };
     });
     // The linked-commit lookup 404s in every Repository but one — not an error.
-    const listResults = results.filter((_, index) => index % 3 !== 2);
+    const listResults = [
+        search,
+        ...repositoryResults.filter((_, index) => index % 2 === 0),
+    ];
 
     return {
         commits: mergeRepositoryCommits(sources, linkedCommitSha),
-        enabled: queries.some((query) => query.enabled),
+        enabled: searchEnabled || perRepository.some((query) => query.enabled),
         isError: listResults.some((result) => result.isError),
         isLoading: results.some((result) => result.isLoading),
         refetch: () => {
@@ -445,33 +458,4 @@ export function useTaskCommits<R extends TaskCommitsRepository>({
             }
         },
     };
-}
-
-export function useTaskKeyCommits({
-    repoFullName,
-    taskKey,
-    token,
-}: TaskKeyCommitsOptions) {
-    const { user } = useAuth();
-    const guest = isGuest();
-    const authFingerprint = gitAuthFingerprint(user?.id);
-
-    return useQuery({
-        enabled: canFetchTaskGitTab({
-            isGuest: guest,
-            repoFullName,
-            taskKey,
-            token,
-        }),
-        queryFn: () =>
-            guest
-                ? fetchFixtureTaskKeyCommits(repoFullName!, taskKey!)
-                : searchCommitsByTaskKey(repoFullName!, taskKey!, token!),
-        queryKey: gitKeys.taskKeyCommits(
-            authFingerprint,
-            repoFullName ?? "",
-            taskKey ?? ""
-        ),
-        ...TASK_KEY_SEARCH_CACHE,
-    });
 }
