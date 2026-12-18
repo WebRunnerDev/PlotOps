@@ -81,7 +81,9 @@ export function useTaskArchiveActions({
         const { id, key } = deleteTarget;
         setIsDeleting(true);
         try {
-            await deleteTask(id);
+            // The drawer shows this Task: it must stay open until the
+            // server answers (see `deleteTask`).
+            await deleteTask(id, { hideFirst: false });
             setDeleteTarget(null);
             clearSelectedTask();
             toast.success(t("tasks.deleted", { key }));

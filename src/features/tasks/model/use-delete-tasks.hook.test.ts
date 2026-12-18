@@ -79,6 +79,21 @@ describe("deleteTask", () => {
         expect(archiveIds(board)).toEqual(["b"]);
     });
 
+    it("keeps the Task in the archive until the server deletes it, with hideFirst off", async () => {
+        const answer = deferred<void>();
+        provider.deleteTaskRecord.mockReturnValue(answer.promise);
+        const board = await mountBoardTasks({ tasks: [] });
+        board.client.setQueryData(archivedKey, [archived("a"), archived("b")]);
+        act(() => void board.api.deleteTask("a", { hideFirst: false }));
+        await settle();
+        expect(deletedIds()).toEqual(["a"]);
+        expect(archiveIds(board)).toEqual(["a", "b"]);
+
+        answer.resolve();
+        await settle();
+        expect(archiveIds(board)).toEqual(["b"]);
+    });
+
     it("refuses a Parent Task with Subtasks before any request", async () => {
         const board = await mountBoardTasks({
             tasks: [task("parent"), task("child", { parentId: "parent" })],
