@@ -126,6 +126,7 @@ export { toastTaskDoneRefusal } from "./lib/toast-task-done-refusal";
 export { useBoardCompletedVisibilityStore } from "./model/board-completed-visibility-store";
 export { useBoardSortStore } from "./model/board-sort-store";
 export { useBoardSubtaskVisibilityStore } from "./model/board-subtask-visibility-store";
+export { boardTasksQuery } from "./model/board-tasks-query";
 export {
     columnAccentClass,
     DEFAULT_EPIC_COLOR,

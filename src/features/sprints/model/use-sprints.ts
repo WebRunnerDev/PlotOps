@@ -6,6 +6,7 @@ import type { BoardTasksCache } from "@/entities/task";
 import { taskKeys } from "@/entities/task";
 import { isGuest } from "@/features/guest-mode";
 import { resolveSprintsProvider } from "@/features/sprints/api/resolve-sprints-provider";
+import { boardSprintsQuery } from "@/features/sprints/model/board-sprints-query";
 import { createMutationQueue } from "@/features/sprints/model/create-mutation-queue";
 import { invalidateSprintBoardCaches } from "@/features/sprints/model/invalidate-sprint-board";
 import { planSprintMembershipMove } from "@/features/sprints/model/plan-sprint-membership-move";
@@ -17,9 +18,8 @@ export function useBoardSprints(boardId: string) {
     const provider = resolveSprintsProvider(isGuest());
 
     return useQuery({
+        ...boardSprintsQuery(provider, boardId),
         enabled: Boolean(boardId),
-        queryFn: () => provider.fetchBoardSprints(boardId),
-        queryKey: sprintKeys.board(boardId),
     });
 }
 
