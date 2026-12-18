@@ -56,14 +56,24 @@ const moved = before.map((entry) =>
     entry.id === "a" ? { ...entry, status: "review" } : entry
 );
 
+/** A drag step moves Subtask "s" from To Do to Done. */
+const subtaskDone = before.map((entry) =>
+    entry.id === "s" ? { ...entry, status: "done" } : entry
+);
+
+/** Built once, as the board memoizes them: only the Tasks change on a drag step. */
+const DONE_COLUMN_IDS = new Set(["done"]);
+const EPICS_BY_ID = new Map([[epic.id, epic]]);
+const LABELS_BY_ID = new Map([[label.id, label]]);
+
 function mountMaps() {
     return renderHook(
         ({ tasks }) =>
             useBoardCardMaps({
                 displayedTasks: tasks,
-                doneColumnIds: new Set(["done"]),
-                epicsById: new Map([[epic.id, epic]]),
-                labelsById: new Map([[label.id, label]]),
+                doneColumnIds: DONE_COLUMN_IDS,
+                epicsById: EPICS_BY_ID,
+                labelsById: LABELS_BY_ID,
                 tasks,
             }),
         { initialProps: { tasks: before } }
@@ -96,4 +106,30 @@ describe("useBoardCardMaps after a drag step moves a card to another column", ()
             expect(maps.result.current[map].get(taskId)).toBe(earlier);
         }
     );
+});
+
+describe("useBoardCardMaps after a drag step moves a Subtask into a done column", () => {
+    it("gives the Parent Task its new Subtask progress", () => {
+        const maps = mountMaps();
+        const earlier = maps.result.current.subtaskProgressByTaskId.get("p");
+
+        maps.rerender({ tasks: subtaskDone });
+
+        const progress = maps.result.current.subtaskProgressByTaskId.get("p");
+        expect(earlier).toEqual({ done: 0, total: 1 });
+        expect(progress).not.toBe(earlier);
+        expect(progress).toEqual({ done: 1, total: 1 });
+    });
+
+    it("lists the Subtask in the done column", () => {
+        const maps = mountMaps();
+
+        maps.rerender({ tasks: subtaskDone });
+
+        expect(
+            maps.result.current.tasksByColumnId
+                .get("done")
+                ?.map((entry) => entry.id)
+        ).toEqual(["s"]);
+    });
 });

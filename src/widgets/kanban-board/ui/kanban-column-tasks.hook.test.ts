@@ -10,8 +10,10 @@ import { createElement, useState } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import type { Task } from "@/entities/task";
+import type { ProjectLabel } from "@/features/labels";
 
 import { useBoardTaskSelectionStore } from "@/features/tasks";
+import { isSelectionDrag } from "@/widgets/kanban-board/lib/selection-drag";
 
 import { KanbanColumnTasks } from "./kanban-column-tasks";
 
@@ -21,6 +23,23 @@ import { KanbanColumnTasks } from "./kanban-column-tasks";
  * measured is whether the board renders it again, not what it shows.
  */
 const contentRenders = vi.hoisted(() => [] as string[]);
+
+/**
+ * A card's wrapper (`DraggableTaskCard`), counted: it calls `useSortable` once
+ * per render, so every render lands in `wrapperRenders`.
+ */
+const wrapperRenders = vi.hoisted(() => [] as string[]);
+
+vi.mock("@dnd-kit/sortable", async (importOriginal) => {
+    const actual = await importOriginal<typeof import("@dnd-kit/sortable")>();
+    return {
+        ...actual,
+        useSortable: (arguments_: Parameters<typeof actual.useSortable>[0]) => {
+            wrapperRenders.push(String(arguments_.id));
+            return actual.useSortable(arguments_);
+        },
+    };
+});
 
 vi.mock("@/features/tasks/ui", async () => {
     const { createElement: element } = await import("react");
@@ -48,7 +67,7 @@ function task(id: string): Task {
 }
 
 const TASKS = ["a", "b", "c", "d"].map((id) => task(id));
-const NO_LABELS = new Map();
+const NO_LABELS = new Map<string, ProjectLabel[]>();
 
 /**
  * happy-dom lays nothing out, so every rect is empty: past x = 50 the dragged
@@ -59,13 +78,15 @@ const overCardCPastX50: CollisionDetection = ({ collisionRect }) =>
 
 /**
  * The board's part of a drag, as `KanbanBoard` plays it: it learns the
- * dragged Task on drag start and passes it down; a drag of a card from a
- * multi-selection is a selection drag.
+ * dragged Task on drag start and passes it down, with whether the drag is a
+ * selection drag (`isSelectionDrag`).
  */
 function DragBoard({
+    labelsByTaskId,
     onOver,
     scrollElement,
 }: {
+    labelsByTaskId: ReadonlyMap<string, ProjectLabel[]>;
     onOver: (id: string | undefined) => void;
     scrollElement: HTMLDivElement;
 }) {
@@ -86,12 +107,12 @@ function DragBoard({
             boardId: BOARD_ID,
             canDrag: true,
             draggedTaskId,
-            labelsByTaskId: NO_LABELS,
+            labelsByTaskId,
             scrollElement,
-            selectionDragging:
-                draggedTaskId !== undefined &&
-                selection.has(draggedTaskId) &&
-                selection.size > 1,
+            selectionDragging: isSelectionDrag({
+                draggedTaskId,
+                selectedIds: selection,
+            }),
             selectionEnabled: true,
             showSprintBadge: false,
             tasks: TASKS,
@@ -106,18 +127,22 @@ function mountColumn() {
     Object.defineProperty(scrollElement, "clientWidth", { value: 300 });
     document.body.append(scrollElement);
     const overs: (string | undefined)[] = [];
-    const view = render(
-        createElement(DragBoard, {
-            onOver: (id) => overs.push(id),
-            scrollElement,
-        })
-    );
+    const onOver = (id: string | undefined) => overs.push(id);
+    const board = (labelsByTaskId: ReadonlyMap<string, ProjectLabel[]>) =>
+        createElement(DragBoard, { labelsByTaskId, onOver, scrollElement });
+    const view = render(board(NO_LABELS));
+    /** Renders the column again, given the Labels as a new Map. */
+    const renderAgainWithLabels = (
+        labelsByTaskId: ReadonlyMap<string, ProjectLabel[]>
+    ) => {
+        view.rerender(board(labelsByTaskId));
+    };
     const card = (id: string) => {
         const content = view.container.querySelector(`[data-card="${id}"]`);
         if (!content?.parentElement) throw new Error(`no card ${id}`);
         return content.parentElement;
     };
-    return { card, overs };
+    return { card, overs, renderAgainWithLabels };
 }
 
 function moveTo(clientX: number) {
@@ -134,6 +159,7 @@ afterEach(() => {
     cleanup();
     document.body.replaceChildren();
     contentRenders.length = 0;
+    wrapperRenders.length = 0;
     useBoardTaskSelectionStore.setState({
         anchorTaskId: null,
         boardId: null,
@@ -156,15 +182,24 @@ describe("a Kanban column during a card drag", () => {
         expect(contentRenders.filter((id) => id !== "a")).toEqual([]);
     });
 
-    it("shows the dragged card as dragged and no other card", () => {
+    it("shows the dragged card a as dragged", () => {
         const column = mountColumn();
         startDragOf(column.card("a"));
         moveTo(100);
 
         expect(column.card("a").className).toContain("opacity-40");
-        expect(column.card("b").className).not.toContain("opacity-40");
-        expect(column.card("c").className).not.toContain("opacity-40");
     });
+
+    it.each(["b", "c", "d"])(
+        "shows card %s not as dragged while a is dragged",
+        (id) => {
+            const column = mountColumn();
+            startDragOf(column.card("a"));
+            moveTo(100);
+
+            expect(column.card(id).className).not.toContain("opacity-40");
+        }
+    );
 
     it("shows the other cards of a multi-selection as dragged along", () => {
         useBoardTaskSelectionStore.setState({
@@ -177,5 +212,17 @@ describe("a Kanban column during a card drag", () => {
 
         expect(column.card("c").className).toContain("opacity-40");
         expect(column.card("b").className).not.toContain("opacity-40");
+    });
+
+    it("does not render the cards again when the column gets equal Labels in a new Map", () => {
+        const column = mountColumn();
+        expect(new Set(wrapperRenders), "the mount rendered each card").toEqual(
+            new Set(["a", "b", "c", "d"])
+        );
+        wrapperRenders.length = 0;
+
+        column.renderAgainWithLabels(new Map());
+
+        expect(wrapperRenders).toEqual([]);
     });
 });
