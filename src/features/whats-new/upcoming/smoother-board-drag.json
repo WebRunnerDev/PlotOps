@@ -2,8 +2,8 @@
     "changes": [
         {
             "kind": "improved",
-            "en": "Dragging a card on a Board is smoother: the other cards no longer redraw at every step of the drag.",
-            "ru": "Перетаскивание карточки по доске стало плавнее: остальные карточки больше не перерисовываются на каждом шаге."
+            "en": "Dragging a card on a Board is smoother.",
+            "ru": "Перетаскивание карточки по доске стало плавнее."
         }
     ]
 }

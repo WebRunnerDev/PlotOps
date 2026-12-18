@@ -15,8 +15,11 @@ import { useKeptMapValues } from "@/widgets/kanban-board/model/use-kept-map-valu
  * What the board's cards read: each column's Tasks and, by Task id, its
  * Subtask progress, Epic and Labels. Every drag step that moves a card
  * rebuilds them; values that did not change are kept (`useKeptMapValues`),
- * so the other cards' props, and the memoized cards, stay untouched
- * (TASK-209).
+ * so a card's memoized content skips the render. A column the move did not
+ * touch keeps its Task list, so its cards get the same props. The two columns
+ * the card left and entered get new lists, so every card there gets a new
+ * `columnTaskIds` and its wrapper (`DraggableTaskCard`) renders again; only
+ * its memoized content is skipped (TASK-209).
  */
 export function useBoardCardMaps({
     displayedTasks,
