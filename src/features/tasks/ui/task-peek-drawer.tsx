@@ -6,6 +6,7 @@ import { useTaskPeekStore, useTasksUiStore } from "@/entities/task";
 import { useAuth } from "@/features/auth";
 import { useProject } from "@/features/projects";
 import { Button } from "@/shared/shadcn/ui/button";
+import { Spinner } from "@/shared/shadcn/ui/spinner";
 import { ChunkErrorBoundary, ChunkLoadFailed } from "@/shared/ui/chunk-load";
 
 // The drawer brings dnd-kit, the date picker and the Git panel: it loads on
@@ -44,7 +45,7 @@ export function TaskPeekDrawer() {
     const key = `${target.projectId}:${target.boardId}`;
     return (
         <ChunkErrorBoundary fallback={<PeekDrawerLoadFailed />} key={key}>
-            <Suspense fallback={null}>
+            <Suspense fallback={<PeekDrawerLoading />}>
                 <TaskDrawer
                     boardId={target.boardId}
                     githubToken={githubAccessToken}
@@ -80,6 +81,20 @@ function PeekDrawerLoadFailed() {
             >
                 <X className="size-3.5" />
             </Button>
+        </div>
+    );
+}
+
+/** The drawer's code is on its way: a panel where it opens, while a Task is open. */
+function PeekDrawerLoading() {
+    const selectedTaskId = useTasksUiStore((state) => state.selectedTaskId);
+
+    if (!selectedTaskId) return null;
+
+    return (
+        // The Spinner is the status the screen reader announces.
+        <div className="fixed inset-y-0 right-0 z-50 flex w-full items-center justify-center border-l border-border bg-background sm:w-[28rem]">
+            <Spinner />
         </div>
     );
 }

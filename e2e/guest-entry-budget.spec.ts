@@ -20,7 +20,8 @@ const KEPT_OUT = [
     ["motion", "framerAppearId"],
     ["react-day-picker", "rdp-"],
     ["@tanstack/react-table", "getCoreRowModel"],
-    ["d3-shape", "stackOffset"],
+    // d3-shape draws through d3-path; minifying drops d3-shape's own names.
+    ["d3-shape (d3-path)", "invalid digits"],
     ["TaskDrawer", "task-peek-open-on-board"],
 ] as const;
 

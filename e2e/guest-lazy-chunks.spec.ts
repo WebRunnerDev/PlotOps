@@ -285,6 +285,32 @@ test.describe("Lazy editor, diff and route chunks", () => {
         expect(drawerRequests()).toBeGreaterThan(beforePeek);
     });
 
+    test("the first peek shows a loading panel while the Task drawer downloads", async ({
+        page,
+    }) => {
+        await reloadOnNotifications(page);
+        const heldRequests: Route[] = [];
+        await page.route(DRAWER_CHUNK, (route) => {
+            heldRequests.push(route);
+        });
+
+        await peekTask(page, "FEAT-2");
+
+        await expect(
+            page.getByRole("status", { name: "Loading" })
+        ).toBeVisible();
+        await expect.poll(() => heldRequests.length).toBeGreaterThan(0);
+        for (const route of heldRequests) await route.continue();
+        await page.unroute(DRAWER_CHUNK);
+        await expect(page.locator("#task-title")).toHaveValue(
+            "Mock CI builds for guest session",
+            { timeout: 15_000 }
+        );
+        await expect(page.getByRole("status", { name: "Loading" })).toHaveCount(
+            0
+        );
+    });
+
     test("a failed Task drawer chunk on peek shows a reload prompt that closes", async ({
         page,
     }) => {
