@@ -12,6 +12,9 @@ import { supabaseTasksProvider } from "@/features/tasks/api/supabase-tasks";
 
 import { prefetchBoardRoute } from "./prefetch-board-route";
 
+const hover = { preload: true };
+const navigation = { preload: false };
+
 const board = { boardId: "board-1", projectId: "project-1" };
 
 function newQueryClient() {
@@ -35,6 +38,7 @@ function spyProviders() {
 }
 
 afterEach(() => {
+    vi.useRealTimers();
     vi.restoreAllMocks();
 });
 
@@ -49,7 +53,7 @@ describe("prefetchBoardRoute", () => {
             spyProviders();
             const queryClient = newQueryClient();
 
-            await prefetchBoardRoute(queryClient, board);
+            await prefetchBoardRoute(queryClient, board, hover);
 
             expect(queryClient.getQueryData(key)).toBeDefined();
         }
@@ -59,8 +63,8 @@ describe("prefetchBoardRoute", () => {
         const spies = spyProviders();
         const queryClient = newQueryClient();
 
-        await prefetchBoardRoute(queryClient, board);
-        await prefetchBoardRoute(queryClient, board);
+        await prefetchBoardRoute(queryClient, board, hover);
+        await prefetchBoardRoute(queryClient, board, hover);
 
         expect(spies.tasks).toHaveBeenCalledTimes(1);
         expect(spies.columns).toHaveBeenCalledTimes(1);
@@ -77,7 +81,7 @@ describe("prefetchBoardRoute", () => {
                 children
             );
 
-        const prefetch = prefetchBoardRoute(queryClient, board);
+        const prefetch = prefetchBoardRoute(queryClient, board, hover);
         const { result } = renderHook(() => useBoardSprints(board.boardId), {
             wrapper,
         });
@@ -87,5 +91,27 @@ describe("prefetchBoardRoute", () => {
             expect(result.current.isSuccess).toBe(true);
         });
         expect(spies.sprints).toHaveBeenCalledTimes(1);
+    });
+
+    it("a navigation fetches again what a hover loaded seconds before", async () => {
+        vi.useFakeTimers({ shouldAdvanceTime: true });
+        const spies = spyProviders();
+        const queryClient = newQueryClient();
+        await prefetchBoardRoute(queryClient, board, hover);
+
+        vi.advanceTimersByTime(10_000);
+        await prefetchBoardRoute(queryClient, board, navigation);
+
+        expect(spies.tasks).toHaveBeenCalledTimes(2);
+    });
+
+    it("a click right after the hover sends no second request", async () => {
+        const spies = spyProviders();
+        const queryClient = newQueryClient();
+
+        await prefetchBoardRoute(queryClient, board, hover);
+        await prefetchBoardRoute(queryClient, board, navigation);
+
+        expect(spies.tasks).toHaveBeenCalledTimes(1);
     });
 });

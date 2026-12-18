@@ -8,8 +8,8 @@ export const Route = createFileRoute(
     component: ProjectBoardLayout,
     // Board, Backlog and Sprints read the same Tasks, columns and Sprints:
     // their requests start with the route, on hover or on navigation.
-    loader: ({ context, params }) => {
-        void prefetchBoardRoute(context.queryClient, params);
+    loader: ({ context, params, preload }) => {
+        void prefetchBoardRoute(context.queryClient, params, { preload });
     },
 });
 
