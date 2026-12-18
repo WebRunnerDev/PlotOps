@@ -1,0 +1,9 @@
+{
+    "changes": [
+        {
+            "kind": "improved",
+            "en": "PlotOps opens faster on the first visit: the sign-in page downloads about a quarter less code, and the command palette and the Task drawer load when you first open them.",
+            "ru": "PlotOps быстрее открывается при первом визите: страница входа загружает примерно на четверть меньше кода, а палитра команд и панель задачи загружаются при первом открытии."
+        }
+    ]
+}
