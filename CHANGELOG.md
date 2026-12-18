@@ -4,6 +4,41 @@ Technical log of every release, written by release-please from Conventional
 Commits. The user-facing story lives on the **What's new** page
 (`/whats-new`, notes in `src/features/whats-new/`).
 
+## [1.9.1](https://github.com/WebRunnerDev/PlotOps/compare/v1.9.0...v1.9.1) (2026-12-18)
+
+
+### Bug Fixes
+
+* a delete from the Task drawer hides the Task only once the server deleted it, so a refused delete leaves its dialog visible to screen readers (BUG-350) ([fee6435](https://github.com/WebRunnerDev/PlotOps/commit/fee64357ace5cf26c833ecdc67715ca60cb0f349))
+* a demo does not start after the person left sign-in (TASK-221) ([9f079da](https://github.com/WebRunnerDev/PlotOps/commit/9f079da73cc9fd8f6efc694acb2d1253f20da0da))
+* a navigation refetches Board data a hover loaded earlier (TASK-213) ([127f96a](https://github.com/WebRunnerDev/PlotOps/commit/127f96aad1a0bf6b75d0b2cd2d7bc58a11435135))
+* a Russian visitor downloads the Russian text only (TASK-211) ([c37a416](https://github.com/WebRunnerDev/PlotOps/commit/c37a41693d4e37e7ad8d2beafbbd508497e44946))
+* kept card values survive a render React throws away (TASK-209) ([948ea67](https://github.com/WebRunnerDev/PlotOps/commit/948ea67dd3576fa6688f4e5d1e87677474c336e8))
+* List value menus grow with their values up to the screen edge, scroll only past it, and no longer cut text or list at the bottom (BUG-352) ([6e54a8e](https://github.com/WebRunnerDev/PlotOps/commit/6e54a8ea6aa5186f26f3c1959d3259a880fff69a))
+* one function builds the Notification search vector, and each function it reads says to recompute stored vectors when it changes (TASK-225) ([1617a7d](https://github.com/WebRunnerDev/PlotOps/commit/1617a7d05996e2a47a5e465b343f63f06ccf0252))
+* Show more keeps focus and the server paging is tested (TASK-224) ([5ecfe59](https://github.com/WebRunnerDev/PlotOps/commit/5ecfe59f847326edb6818c2095ef021ececdfcdf))
+* the board and its tests read a selection drag from one rule (TASK-209) ([8740281](https://github.com/WebRunnerDev/PlotOps/commit/87402810a413e12e4ac5acda3b5b203a30f417ab))
+* the code block languages include shell and TOML (TASK-222) ([0e4f75b](https://github.com/WebRunnerDev/PlotOps/commit/0e4f75bd8cde2ad1bc48e7425a1f1e774835fd44))
+* the error cover crossfades in over the loading one again (TASK-220) ([aae5891](https://github.com/WebRunnerDev/PlotOps/commit/aae589133692ace886afd0f9acfb36ff48bbd2f6))
+* the first peek shows a loading panel; the budget's d3 check reads d3-path (TASK-199) ([b1d115f](https://github.com/WebRunnerDev/PlotOps/commit/b1d115f89558f0fb098d947de729a3a2f0c20cf5))
+
+
+### Performance Improvements
+
+* a card drag no longer re-renders the other cards (TASK-209) ([5f9139e](https://github.com/WebRunnerDev/PlotOps/commit/5f9139ec36962626d98410f05f81725761908720))
+* a Task loads its Comments a page of threads at a time (TASK-224) ([2129915](https://github.com/WebRunnerDev/PlotOps/commit/2129915df676720d68fa69771983e0bac1519d2f))
+* Notification search reads a stored tsvector instead of three to_tsvector calls per row (TASK-225) ([24718c5](https://github.com/WebRunnerDev/PlotOps/commit/24718c56f1e7f1a2136b719781356e29f218ead9))
+* one commit search per Task across its Repositories (TASK-214) ([325bf72](https://github.com/WebRunnerDev/PlotOps/commit/325bf721d4e9fcdd8ea92ffd383c126a317e650b))
+* RLS reads Project and Team access once per statement, Role helpers are one exists query (TASK-212) ([c4e078a](https://github.com/WebRunnerDev/PlotOps/commit/c4e078a01ed8d51b9d392f616666495b0ff1f2d8))
+* routes load on intent; the Board route prefetches its data (TASK-213) ([d8462bd](https://github.com/WebRunnerDev/PlotOps/commit/d8462bde7d55146a86f28b46df19984592260c6c))
+* the app loads the text of one language at a time (TASK-211) ([2dd3ac2](https://github.com/WebRunnerDev/PlotOps/commit/2dd3ac2891e763a99c338d602b1513d445a44d95))
+* the boot screen animates with CSS, so motion leaves the entry (TASK-220) ([fbcaca3](https://github.com/WebRunnerDev/PlotOps/commit/fbcaca36229fab8e1dbdb55bf255b6200705f2ce))
+* the editor registers 12 code block languages, not 37 (TASK-222) ([a25f24d](https://github.com/WebRunnerDev/PlotOps/commit/a25f24da7d4788741c1bdf79322d3092556425d4))
+* the Guest demo seed and full zod leave the entry (TASK-221) ([e2aee86](https://github.com/WebRunnerDev/PlotOps/commit/e2aee86e8d8975eb666a58aabe0be9a558b802fc))
+* the palette and the peek drawer load on first open; entry budget in e2e (TASK-199) ([82e7f28](https://github.com/WebRunnerDev/PlotOps/commit/82e7f28a0d8c5398673af753920377dc6414dbd4))
+* the PR diff loads only the grammars it needs (TASK-210) ([7717d68](https://github.com/WebRunnerDev/PlotOps/commit/7717d68e538bce2cb97e31685579e17f090b7b76))
+* the Task-key commit search keeps its result and spends less quota (TASK-214) ([f9d6e3d](https://github.com/WebRunnerDev/PlotOps/commit/f9d6e3dad1419656666af036f03773f2bfc4c846))
+
 ## [1.9.0](https://github.com/WebRunnerDev/PlotOps/compare/v1.8.0...v1.9.0) (2026-12-17)
 
 
