@@ -19,17 +19,13 @@ import { Badge } from "@/shared/shadcn/ui/badge";
 import { Button } from "@/shared/shadcn/ui/button";
 import { Input } from "@/shared/shadcn/ui/input";
 import { Label } from "@/shared/shadcn/ui/label";
-import {
-    Popover,
-    PopoverContent,
-    PopoverTrigger,
-} from "@/shared/shadcn/ui/popover";
+import { Popover, PopoverTrigger } from "@/shared/shadcn/ui/popover";
 import {
     describeListCondition,
     listConditionFieldName,
 } from "@/widgets/list-page/lib/describe-list-condition";
 
-import { ValuePicker } from "./list-value-picker";
+import { ValuePicker, ValuePickerPopoverContent } from "./list-value-picker";
 
 type ListConditionChipProperties = {
     condition: ListCondition;
@@ -137,10 +133,7 @@ export function ListConditionChip({
                     >
                         {text}
                     </PopoverTrigger>
-                    <PopoverContent
-                        align="start"
-                        className="w-80 max-w-[calc(100vw-2rem)]"
-                    >
+                    <ValuePickerPopoverContent className="w-80 max-w-[calc(100vw-2rem)]">
                         <ConditionEditor
                             condition={draft}
                             onChange={change}
@@ -150,7 +143,7 @@ export function ListConditionChip({
                             }}
                             options={options}
                         />
-                    </PopoverContent>
+                    </ValuePickerPopoverContent>
                 </Popover>
             ) : (
                 // Archived, overdue, root: no reference that can be gone.
@@ -224,7 +217,7 @@ function ConditionEditor({
     };
 
     return (
-        <div className="flex flex-col gap-3">
+        <div className="flex min-h-0 flex-col gap-3">
             <h3
                 className="text-ui font-medium outline-none"
                 ref={headingReference}
