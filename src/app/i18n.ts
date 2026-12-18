@@ -20,7 +20,7 @@ function syncDocumentLanguage() {
 
 /**
  * Reads a namespace from its language's chunk. A chunk that fails to load
- * means this tab predates a deploy, and the browser keeps the failed import
+ * means this tab predates a deploy, and the browser may keep the failed import
  * for the page's life, so retrying is pointless: reload once instead, as a
  * failed route chunk does. After that, the text shows its keys.
  */
