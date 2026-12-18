@@ -18,6 +18,7 @@ export {
 } from "./api/sprints-api";
 export type { SprintsProvider } from "./api/sprints-provider";
 export { supabaseSprintsProvider } from "./api/supabase-sprints-provider";
+export { boardSprintsQuery } from "./model/board-sprints-query";
 export { filterLiveBoardTasks } from "./model/filter-live-board-tasks";
 export { invalidateSprintBoardCaches } from "./model/invalidate-sprint-board";
 export { planSprintMembershipMove } from "./model/plan-sprint-membership-move";

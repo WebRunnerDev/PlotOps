@@ -1,8 +1,8 @@
 import { useQuery } from "@tanstack/react-query";
 
-import { taskKeys } from "@/entities/task";
 import { isGuest } from "@/features/guest-mode";
 import { resolveTasksProvider } from "@/features/tasks/api/resolve-tasks-provider";
+import { boardTasksQuery } from "@/features/tasks/model/board-tasks-query";
 import { useTasksRealtime } from "@/features/tasks/model/use-tasks-realtime";
 import { toQueryLoad } from "@/shared/lib/query-load-view";
 
@@ -17,9 +17,8 @@ export function useBoardTasks(projectId: string, boardId: string) {
     const tasksProvider = resolveTasksProvider(isGuest());
 
     const tasksQuery = useQuery({
+        ...boardTasksQuery(tasksProvider, projectId, boardId),
         enabled: Boolean(projectId && boardId),
-        queryFn: () => tasksProvider.fetchBoardTasks(boardId),
-        queryKey: taskKeys.board(projectId, boardId),
     });
 
     useTasksRealtime(projectId);

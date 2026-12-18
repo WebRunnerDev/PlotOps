@@ -17,6 +17,11 @@ export function createAppRouter(queryClient: QueryClient) {
             queryClient,
         },
         defaultErrorComponent: RouteErrorFallback,
+        // Hovering or focusing a link loads the route's code and starts its
+        // loader. React Query owns the data's freshness, so the router asks
+        // the loader every time rather than keeping its own 30 s cache.
+        defaultPreload: "intent",
+        defaultPreloadStaleTime: 0,
         defaultViewTransition: {
             types: getPageTransitionTypes,
         },
