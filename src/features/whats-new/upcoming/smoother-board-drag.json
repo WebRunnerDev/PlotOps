@@ -1,0 +1,9 @@
+{
+    "changes": [
+        {
+            "kind": "improved",
+            "en": "Dragging a card on a Board is smoother.",
+            "ru": "Перетаскивание карточки по доске стало плавнее."
+        }
+    ]
+}

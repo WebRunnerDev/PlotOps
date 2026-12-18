@@ -1,9 +1,8 @@
 import type { KeyboardEvent, MouseEvent } from "react";
 
-import { useDndContext } from "@dnd-kit/core";
 import { useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
-import { useEffect, useRef } from "react";
+import { memo, useCallback, useEffect, useMemo, useRef } from "react";
 import { useTranslation } from "react-i18next";
 
 import type { ProjectLabel } from "@/features/labels";
@@ -32,18 +31,33 @@ type DraggableTaskCardProperties = {
     columnTaskIds: readonly string[];
     epic?: TaskCardEpic;
     labels: ProjectLabel[];
+    /** A card of this board's multi-selection is being dragged. */
+    selectionDragging: boolean;
     selectionEnabled: boolean;
     sprintBadge?: string;
     subtaskProgress?: SubtaskProgress;
     task: Task;
 };
 
-export function DraggableTaskCard({
+/**
+ * The card's content renders again only when its own props change: dnd-kit
+ * renders every card on each step of a drag, and the content is most of the
+ * card's cost (TASK-209).
+ */
+const MemoTaskCard = memo(TaskCard);
+
+/**
+ * A board card. Memoized, and reads no drag context: the drag state it needs
+ * comes as `selectionDragging`, so a step of a drag renders only the cards
+ * dnd-kit itself updates, and their content not at all (TASK-209).
+ */
+export const DraggableTaskCard = memo(function DraggableTaskCard({
     boardId,
     canDrag,
     columnTaskIds,
     epic,
     labels,
+    selectionDragging,
     selectionEnabled,
     sprintBadge,
     subtaskProgress,
@@ -59,7 +73,6 @@ export function DraggableTaskCard({
     const selectRangeInColumn = useBoardTaskSelectionStore(
         (state) => state.selectRangeInColumn
     );
-    const { active } = useDndContext();
     const suppressOpenAfterDrag = useRef(false);
     const singleClickTimer = useRef<null | ReturnType<typeof setTimeout>>(null);
     const { isDragging, listeners, setNodeRef, transform, transition } =
@@ -75,12 +88,7 @@ export function DraggableTaskCard({
         selectedIds.has(task.id);
     const selectionActive =
         selectionEnabled && storeBoardId === boardId && selectedIds.size > 0;
-    const multiDragGhost =
-        isSelected &&
-        !isDragging &&
-        active?.data.current?.type === "task" &&
-        selectedIds.has(String(active.id)) &&
-        selectedIds.size > 1;
+    const multiDragGhost = isSelected && !isDragging && selectionDragging;
 
     useEffect(() => {
         if (isDragging) {
@@ -110,9 +118,9 @@ export function DraggableTaskCard({
         singleClickTimer.current = null;
     };
 
-    const openTaskDrawer = () => {
+    const openTaskDrawer = useCallback(() => {
         selectTask(task.id);
-    };
+    }, [selectTask, task.id]);
 
     const handleCardDoubleClick = (event: MouseEvent<HTMLDivElement>) => {
         event.preventDefault();
@@ -162,13 +170,40 @@ export function DraggableTaskCard({
         openTaskDrawer();
     };
 
-    const onOpenKeyDown = (event: KeyboardEvent<HTMLButtonElement>) => {
-        if (!shouldOpenTaskFromKeyboard(event, isDragging)) {
-            return;
-        }
-        event.preventDefault();
-        openTaskDrawer();
-    };
+    const onOpenKeyDown = useCallback(
+        (event: KeyboardEvent<HTMLButtonElement>) => {
+            if (!shouldOpenTaskFromKeyboard(event, isDragging)) {
+                return;
+            }
+            event.preventDefault();
+            openTaskDrawer();
+        },
+        [isDragging, openTaskDrawer]
+    );
+
+    const toggleLabel = t("selection.toggleTask", { key: task.key });
+    const selection = useMemo(
+        () =>
+            selectionEnabled
+                ? {
+                      checked: isSelected,
+                      forceVisible: selectionActive,
+                      onCheckedChange: () => {
+                          toggleTask(boardId, task.id);
+                      },
+                      toggleLabel,
+                  }
+                : undefined,
+        [
+            boardId,
+            isSelected,
+            selectionActive,
+            selectionEnabled,
+            task.id,
+            toggleLabel,
+            toggleTask,
+        ]
+    );
 
     const dragListeners = canDrag ? gateDragListeners(listeners) : undefined;
 
@@ -215,32 +250,19 @@ export function DraggableTaskCard({
             }}
             {...(dragListeners ?? undefined)}
         >
-            <TaskCard
+            <MemoTaskCard
                 epic={epic}
                 labels={labels}
                 onOpenKeyDown={onOpenKeyDown}
                 onOpenKeyUp={cancelOpenKeyUpClick}
-                selection={
-                    selectionEnabled
-                        ? {
-                              checked: isSelected,
-                              forceVisible: selectionActive,
-                              onCheckedChange: () => {
-                                  toggleTask(boardId, task.id);
-                              },
-                              toggleLabel: t("selection.toggleTask", {
-                                  key: task.key,
-                              }),
-                          }
-                        : undefined
-                }
+                selection={selection}
                 sprintBadge={sprintBadge}
                 subtaskProgress={subtaskProgress}
                 task={task}
             />
         </div>
     );
-}
+});
 
 function cancelOpenKeyUpClick(event: KeyboardEvent<HTMLButtonElement>) {
     if (shouldCancelOpenKeyUpClick(event)) {

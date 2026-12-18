@@ -49,10 +49,14 @@ type KanbanColumnProperties = {
     boardId: string;
     createSprintChoices?: ReadonlyArray<{ id: string; name: string }>;
     createSprintId?: string;
+    /** The Task being dragged, on any column; absent when none is. */
+    draggedTaskId?: string;
     epicByTaskId?: ReadonlyMap<string, TaskCardEpic>;
     labelsByTaskId: Map<string, ProjectLabel[]>;
     name: string;
     projectId: string;
+    /** A card of this board's multi-selection is being dragged. */
+    selectionDragging: boolean;
     showSprintBadge?: boolean;
     sprintNameById?: ReadonlyMap<string, string>;
     startAddingTask?: boolean;
@@ -68,10 +72,12 @@ export function KanbanColumn({
     boardId,
     createSprintChoices,
     createSprintId,
+    draggedTaskId,
     epicByTaskId,
     labelsByTaskId,
     name,
     projectId,
+    selectionDragging,
     showSprintBadge = false,
     sprintNameById,
     startAddingTask = false,
@@ -371,9 +377,11 @@ export function KanbanColumn({
                     <KanbanColumnTasks
                         boardId={boardId}
                         canDrag={canEdit}
+                        draggedTaskId={draggedTaskId}
                         epicByTaskId={epicByTaskId}
                         labelsByTaskId={labelsByTaskId}
                         scrollElement={taskList}
+                        selectionDragging={selectionDragging}
                         selectionEnabled={canSelectForArchive}
                         showSprintBadge={showSprintBadge}
                         sprintNameById={sprintNameById}

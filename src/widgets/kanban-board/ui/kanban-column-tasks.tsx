@@ -1,4 +1,3 @@
-import { useDndContext } from "@dnd-kit/core";
 import {
     SortableContext,
     type SortingStrategy,
@@ -29,10 +28,14 @@ const staticTaskSortingStrategy: SortingStrategy = () => null;
 type KanbanColumnTasksProperties = {
     boardId: string;
     canDrag: boolean;
+    /** The Task being dragged, on any column; absent when none is. */
+    draggedTaskId?: string;
     epicByTaskId?: ReadonlyMap<string, TaskCardEpic>;
     labelsByTaskId: ReadonlyMap<string, ProjectLabel[]>;
     /** The column's scroll container, once it is mounted. */
     scrollElement: HTMLDivElement | null;
+    /** A card of this board's multi-selection is being dragged. */
+    selectionDragging: boolean;
     selectionEnabled: boolean;
     showSprintBadge: boolean;
     sprintNameById?: ReadonlyMap<string, string>;
@@ -46,13 +49,19 @@ type KanbanColumnTasksProperties = {
  * each card is a dnd-kit draggable and drop target, and all of them render
  * again on every step of a drag. Dragging and range selection still work on
  * the whole column, through `columnTaskIds`.
+ *
+ * The drag state comes from the board as props, never from `useDndContext`:
+ * that context changes on every pointer move, and each change would render
+ * the column and its cards again (TASK-209).
  */
 export function KanbanColumnTasks({
     boardId,
     canDrag,
+    draggedTaskId,
     epicByTaskId,
     labelsByTaskId,
     scrollElement,
+    selectionDragging,
     selectionEnabled,
     showSprintBadge,
     sprintNameById,
@@ -60,11 +69,11 @@ export function KanbanColumnTasks({
     tasks,
     withinColumnDragEnabled,
 }: KanbanColumnTasksProperties) {
-    const { active } = useDndContext();
     const [lastFocusedTaskId, setLastFocusedTaskId] = useState<string>();
     const columnTaskIds = useMemo(() => tasks.map((task) => task.id), [tasks]);
 
-    const draggedIndex = active ? columnTaskIds.indexOf(String(active.id)) : -1;
+    const draggedIndex =
+        draggedTaskId === undefined ? -1 : columnTaskIds.indexOf(draggedTaskId);
     const focusedIndex =
         lastFocusedTaskId === undefined
             ? -1
@@ -123,6 +132,7 @@ export function KanbanColumnTasks({
                                 labels={
                                     labelsByTaskId.get(task.id) ?? NO_LABELS
                                 }
+                                selectionDragging={selectionDragging}
                                 selectionEnabled={selectionEnabled}
                                 sprintBadge={
                                     showSprintBadge && task.sprintId
