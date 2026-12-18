@@ -63,6 +63,7 @@ import {
     useTeamMembers,
     useTeamOwnerProfile,
 } from "@/features/teams";
+import { APP_LOCALES } from "@/shared/lib/app-locale";
 import {
     resolveDestinationAddress,
     resolveVisibleDestinations,
@@ -322,6 +323,12 @@ export function CommandPalette() {
             globalThis.removeEventListener("keydown", onKeyDown);
         };
     }, [toggle]);
+
+    // Navigation matches its keywords in every UI language; the app loads
+    // only the one it shows (TASK-211).
+    useEffect(() => {
+        if (isOpen) void i18n.loadLanguages([...APP_LOCALES]);
+    }, [i18n, isOpen]);
 
     useEffect(() => {
         if (isOpen) return;

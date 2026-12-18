@@ -12,6 +12,7 @@ import {
     markGuestNotificationsRead,
     markGuestNotificationsUnread,
 } from "@/features/notifications/api/guest-notifications";
+import { loadNotificationSearchCopy } from "@/features/notifications/api/notification-search-copy";
 import {
     cleanupNotificationsForUser,
     fetchNotificationsList,
@@ -120,6 +121,8 @@ export function useNotificationsList(input: {
         enabled: input.enabled ?? true,
         gcTime: 5 * 60 * 1000,
         queryFn: async () => {
+            // Search matches the copy of every UI language.
+            if (input.q?.trim()) await loadNotificationSearchCopy();
             if (guest) {
                 return listGuestNotifications({
                     limit,

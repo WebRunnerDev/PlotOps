@@ -35,7 +35,9 @@ describe("app language follows the browser", () => {
     });
 
     it("an unsupported browser language gets English text and English dates", async () => {
-        const { default: i18n } = await import("./i18n");
+        const { default: i18n, i18nReady } = await import("./i18n");
+        // The text loads from its language's chunk (TASK-211).
+        await i18nReady;
 
         expect(i18n.t("common:back")).toBe("Back");
         expect(format(DECEMBER_10, "d MMMM", { locale: appDateLocale() })).toBe(
