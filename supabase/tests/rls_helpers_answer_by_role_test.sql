@@ -1,6 +1,8 @@
 -- TASK-212: the Role helpers and the RLS policies built on them give every
--- Role the same answers after the rewrite to single `exists` queries and
--- once-per-statement Project / Team sets.
+-- Role the same answers after the rewrite to one query per helper (owner and
+-- member checks written out in each, see the migration header) and
+-- once-per-statement Project / Team sets. These answers are what keeps the
+-- written-out copies in step.
 --
 -- Fixture: Team T1 (Owner, Admin, Manager, Contributor, Viewer) with Project
 -- P1; an Outsider owns Team T2 with Project P2.

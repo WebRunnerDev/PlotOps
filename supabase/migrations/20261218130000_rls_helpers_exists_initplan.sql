@@ -1,5 +1,6 @@
--- TASK-212: RLS reads Project and Team access once per statement, and each
--- Role helper is one query instead of a chain of helper calls.
+-- TASK-212: RLS reads Project and Team access once per statement, and the
+-- Role helpers that read the tables are one query each instead of a chain of
+-- helper calls.
 --
 -- Before, `tasks_select_member` called can_view_project(project_id) for every
 -- row, and can_view_project was four security definer calls deep
@@ -7,9 +8,28 @@
 -- team_member_role_of). Security definer SQL functions are never inlined, so
 -- a list of 2,500 Tasks made 10,000 calls and as many lookups in projects.
 --
--- 1. The Role helpers keep their names, arguments and answers; each is now a
---    single query with `exists`. auth.uid() is read through a subquery, once
---    per call.
+-- 1. The Role helpers keep their names, arguments and answers. The ones that
+--    read the tables (is_team_member, has_team_role, can_view_project,
+--    has_project_role, is_project_owner, project_member_role_of) are now one
+--    query each and call no other helper. The rest stay one call to one of
+--    those: can_manage_team_members -> has_team_role, can_manage_members ->
+--    has_project_role, is_project_member -> can_view_project, and, untouched
+--    here (20260803130716), can_edit_tasks / can_create_tasks ->
+--    has_project_role and can_delete_tasks / can_manage_board ->
+--    can_create_tasks -> has_project_role. auth.uid() is read through a
+--    subquery, once per call.
+--
+--    The owner check (`t.owner_id = (select auth.uid())`) and the member
+--    check (a team_members row for the caller) are written out in each
+--    helper, not called as is_team_owner / is_project_owner /
+--    is_team_member. This sets aside, on purpose, the AGENTS.md rule that a
+--    check with a named helper is called by that name: calling it is the
+--    chain of security definer calls, never inlined, that this migration
+--    removes. What keeps the copies in step is
+--    supabase/tests/rls_helpers_answer_by_role_test.sql, which pins every
+--    helper's answer for each Role (Owner, Admin, Manager, Contributor,
+--    Viewer, Outsider): a copy that drifts from the others fails there.
+--    Change one copy, change them all.
 -- 2. viewable_team_ids() / viewable_project_ids(): the Teams the caller owns
 --    or belongs to, and their Projects. A SELECT policy filters by
 --    `project_id in (select public.viewable_project_ids())`: an uncorrelated
