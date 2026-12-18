@@ -1170,6 +1170,9 @@ isOneToOne: false
 "notification_search_document":
 { Args: { "p_kind": string,"p_metadata": Json,"p_project_name": string,"p_task_key": string,"p_task_title": string }; Returns: string
                            },
+"notification_search_vector":
+{ Args: { "p_text": string }; Returns: unknown
+                           },
 "notification_watcher_kinds":
 { Args: Record<PropertyKey, never>; Returns: (string)[]
                            },

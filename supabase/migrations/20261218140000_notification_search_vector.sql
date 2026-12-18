@@ -12,7 +12,8 @@
 --
 -- notifications.search_vector stores that vector for everything in doc but
 -- the Project name, which lives in projects and can change; the search adds
--- the Project name's vector at query time. Same answers: plainto_tsquery
+-- the Project name's vector at query time. Both vectors come from one
+-- function, notification_search_vector(text). Same answers: plainto_tsquery
 -- joins words with & only (no phrase operators) and `||` of tsqueries is OR,
 -- so a match depends only on the set of lexemes, and the lexemes of
 -- `a || ' ' || b` are those of a plus those of b.
@@ -31,15 +32,48 @@
 -- recipient's Notifications, which retention bounds (read: 30 days, unread:
 -- 90). An unused index would only slow every fan-out insert.
 --
--- notification_search_document or notification_kind_search_text changing
--- their text leaves stored vectors stale: recompute them in the same
--- migration with `update public.notifications set search_vector = null`.
+-- notification_search_document, notification_kind_search_text or
+-- notification_search_vector changing their output leaves stored vectors
+-- stale: recompute them in the same migration with
+-- `update public.notifications set search_vector = null`. The comment on
+-- each of those functions says so, for the next migration that redefines
+-- one; notification_search_vector_test checks every stored vector against
+-- a fresh one.
 
 alter table public.notifications
   add column if not exists search_vector tsvector;
 
 comment on column public.notifications.search_vector is
-  'Full-text vector of the Notification''s own search text (notification_search_document without the Project name), filled by notifications_set_search_vector. list_notifications_for_recipient adds the Project name''s vector.';
+  'Full-text vector of the Notification''s own search text (notification_search_document without the Project name), filled by notifications_set_search_vector. list_notifications_for_recipient adds the Project name''s vector. A migration that changes notification_search_document, notification_kind_search_text or notification_search_vector must recompute it in the same migration with `update public.notifications set search_vector = null`.';
+
+-- The full-text vector of a search text: Russian, English and simple
+-- lexemes. The stored vector and the Project name's vector at query time
+-- both come from here, so they cannot drift apart.
+create or replace function public.notification_search_vector(p_text text)
+returns tsvector
+language sql
+immutable
+parallel safe
+security invoker
+set search_path = ''
+as $$
+  select to_tsvector('russian', p_text)
+    || to_tsvector('english', p_text)
+    || to_tsvector('simple', p_text);
+$$;
+
+revoke all on function public.notification_search_vector(text) from public;
+revoke all on function public.notification_search_vector(text) from anon;
+grant execute on function public.notification_search_vector(text) to authenticated;
+
+comment on function public.notification_search_vector(text) is
+  'Full-text vector of a Notification search text (russian || english || simple). notifications.search_vector stores it: a migration that changes this function must recompute the stored vectors in the same migration with `update public.notifications set search_vector = null`.';
+
+comment on function public.notification_search_document(text, text, text, jsonb, text) is
+  'Search text of a Notification. notifications.search_vector stores its vector: a migration that changes this function''s output must recompute the stored vectors in the same migration with `update public.notifications set search_vector = null`.';
+
+comment on function public.notification_kind_search_text(text) is
+  'Words a search finds a Notification Kind by. notifications.search_vector stores them: a migration that changes this function''s output must recompute the stored vectors in the same migration with `update public.notifications set search_vector = null`.';
 
 create or replace function public.notifications_set_search_vector()
 returns trigger
@@ -47,25 +81,25 @@ language plpgsql
 security invoker
 set search_path = ''
 as $$
-declare
-  doc text := public.notification_search_document(
-    new.task_key,
-    new.task_title,
-    new.kind,
-    new.metadata,
-    null
-  );
 begin
-  new.search_vector :=
-    to_tsvector('russian', doc)
-    || to_tsvector('english', doc)
-    || to_tsvector('simple', doc);
+  new.search_vector := public.notification_search_vector(
+    public.notification_search_document(
+      new.task_key,
+      new.task_title,
+      new.kind,
+      new.metadata,
+      null
+    )
+  );
   return new;
 end;
 $$;
 
 -- Trigger only: no client calls it.
 revoke all on function public.notifications_set_search_vector() from public, anon, authenticated;
+
+comment on function public.notifications_set_search_vector() is
+  'Fills notifications.search_vector from notification_search_document and notification_search_vector. A migration that changes either of those, notification_kind_search_text, or the columns this trigger reads must recompute the stored vectors in the same migration with `update public.notifications set search_vector = null`.';
 
 drop trigger if exists notifications_search_vector on public.notifications;
 create trigger notifications_search_vector
@@ -213,9 +247,9 @@ begin
       and (
         (
           matched.search_vector
-          || to_tsvector('russian', coalesce(matched.project_name, ''))
-          || to_tsvector('english', coalesce(matched.project_name, ''))
-          || to_tsvector('simple', coalesce(matched.project_name, ''))
+          || public.notification_search_vector(
+            coalesce(matched.project_name, '')
+          )
         ) @@ coalesce(v_tsquery, ''::tsquery)
         or extensions.word_similarity(lower(v_q), lower(matched.search_doc))
           >= 0.4

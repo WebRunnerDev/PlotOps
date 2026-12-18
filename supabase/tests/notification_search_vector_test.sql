@@ -8,7 +8,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 
-select plan(21);
+select plan(22);
 
 select set_config('test.recipient', 'f2251111-1111-1111-1111-111111111111', true);
 select set_config('test.other', 'f2251111-1111-1111-1111-111111111112', true);
@@ -280,6 +280,32 @@ select is(
   pg_temp.search('garbage'),
   '{}'::text[],
   'a vector the recipient writes is replaced by the vector of the text'
+);
+
+-- As postgres: the check reads every row, past RLS.
+set local role postgres;
+
+-- A stored vector differs from the vector of its row's text when the text
+-- changed and the trigger did not run, or when a search function changed
+-- after the row was written and the migration did not recompute the vectors
+-- (see the migration header). Every row in the table, the seed's included.
+-- Here every row is written after the last migration, so only the first
+-- cause can show; the second shows on a database with older rows.
+select is_empty(
+  $$
+    select n.id::text
+    from public.notifications as n
+    where n.search_vector is distinct from public.notification_search_vector(
+      public.notification_search_document(
+        n.task_key,
+        n.task_title,
+        n.kind,
+        n.metadata,
+        null
+      )
+    )
+  $$,
+  'every stored Notification vector is the vector of its current text'
 );
 
 select * from finish();
