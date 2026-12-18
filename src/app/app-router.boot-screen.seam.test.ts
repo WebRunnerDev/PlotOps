@@ -13,11 +13,12 @@ describe("AppRouter boot screen seam", () => {
         );
 
         expect(source).toMatch(
-            /import\s+\{\s*BootScreen,\s*useBootVisible\s*\}\s+from\s+"@\/widgets\/boot-screen"/
+            /import\s+\{\s*BootScreen,\s*useBootPresence,\s*useBootVisible,?\s*\}\s+from\s+"@\/widgets\/boot-screen"/
         );
-        expect(source).toMatch(
-            /import\s+\{\s*AnimatePresence\s*\}\s+from\s+"motion\/react"/
-        );
+        // The cover stays for its exit; motion would join the entry (TASK-220).
+        expect(source).toMatch(/useBootPresence\(showCover\)/);
+        expect(source).toMatch(/exiting=\{cover\.exiting\}/);
+        expect(source).not.toMatch(/from\s+"motion\//);
         expect(source).toMatch(
             /const\s+showBoot\s*=\s*useBootVisible\(\s*auth\.isLoading\s*,\s*auth\.bootError\s*\)/
         );
