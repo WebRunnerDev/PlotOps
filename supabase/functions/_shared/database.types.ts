@@ -229,14 +229,14 @@ isOneToOne: false
                   ]
                 },"notifications": {
                   Row: {
-                    "actor_id": string | null,"created_at": string,"id": string,"kind": string,"metadata": NonNullable<Json>,"project_id": string,"read_at": string | null,"recipient_id": string,"task_id": string,"task_key": string,"task_title": string
+                    "actor_id": string | null,"created_at": string,"id": string,"kind": string,"metadata": NonNullable<Json>,"project_id": string,"read_at": string | null,"recipient_id": string,"search_vector": unknown,"task_id": string,"task_key": string,"task_title": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "actor_id"?: string | null,"created_at"?: string,"id"?: string,"kind": string,"metadata"?: NonNullable<Json>,"project_id": string,"read_at"?: string | null,"recipient_id": string,"task_id": string,"task_key": string,"task_title": string
+                    "actor_id"?: string | null,"created_at"?: string,"id"?: string,"kind": string,"metadata"?: NonNullable<Json>,"project_id": string,"read_at"?: string | null,"recipient_id": string,"search_vector"?: unknown,"task_id": string,"task_key": string,"task_title": string
                   }
                   Update: {
-                    "actor_id"?: string | null,"created_at"?: string,"id"?: string,"kind"?: string,"metadata"?: NonNullable<Json>,"project_id"?: string,"read_at"?: string | null,"recipient_id"?: string,"task_id"?: string,"task_key"?: string,"task_title"?: string
+                    "actor_id"?: string | null,"created_at"?: string,"id"?: string,"kind"?: string,"metadata"?: NonNullable<Json>,"project_id"?: string,"read_at"?: string | null,"recipient_id"?: string,"search_vector"?: unknown,"task_id"?: string,"task_key"?: string,"task_title"?: string
                   }
                   Relationships: [
                     {
@@ -1303,6 +1303,12 @@ isOneToOne: false
 { Args: { "p_github_repo_id": number }; Returns: {
               "github_default_branch": string,"github_full_name": string,"github_html_url": string,"is_private": boolean
             }[]
+                           },
+"viewable_project_ids":
+{ Args: Record<PropertyKey, never>; Returns: string[]
+                           },
+"viewable_team_ids":
+{ Args: Record<PropertyKey, never>; Returns: string[]
                            }
           }
           Enums: {

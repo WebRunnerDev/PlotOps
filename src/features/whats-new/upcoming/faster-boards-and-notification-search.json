@@ -1,0 +1,9 @@
+{
+    "changes": [
+        {
+            "kind": "improved",
+            "en": "Boards, Task lists and the Notification search load faster in Projects with many Tasks.",
+            "ru": "Доски, списки задач и поиск по уведомлениям быстрее загружаются в проектах с большим числом задач."
+        }
+    ]
+}
