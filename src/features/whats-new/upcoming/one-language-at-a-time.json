@@ -1,9 +1,0 @@
-{
-    "changes": [
-        {
-            "kind": "improved",
-            "en": "PlotOps downloads the text of only the language you use, so the first page opens sooner.",
-            "ru": "PlotOps загружает тексты только того языка, на котором вы работаете, поэтому первая страница открывается быстрее."
-        }
-    ]
-}
