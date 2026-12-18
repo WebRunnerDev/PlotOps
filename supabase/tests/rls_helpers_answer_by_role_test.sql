@@ -9,7 +9,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 
-select plan(195);
+select plan(197);
 
 select set_config('test.owner', 'f2121111-1111-1111-1111-111111111111', true);
 select set_config('test.admin', 'f2121111-1111-1111-1111-111111111112', true);
@@ -457,26 +457,39 @@ select is_empty(
 );
 
 -- Project / Team access in a SELECT policy: one set per statement, not a
--- helper call per row.
+-- helper call per row. One case per policy: a policy that is missing (renamed
+-- or dropped) reads as false, not as left out.
 select ok(
-  (
-    select bool_and(coalesce(qual, '') like '%viewable_project_ids()%')
-    from pg_policies
-    where schemaname = 'public'
-      and policyname in ('tasks_select_member', 'boards_select_member', 'task_labels_select_member')
+  coalesce(
+    (
+      select coalesce(p.qual, '') like '%viewable_project_ids()%'
+      from pg_policies as p
+      where p.schemaname = 'public'
+        and p.tablename = c.tablename
+        and p.policyname = c.policyname
+        and p.cmd = 'SELECT'
+    ),
+    false
   ),
-  'the SELECT policies of tasks, boards and task_labels read viewable_project_ids()'
-);
+  format('%s on %s exists and reads viewable_project_ids()', c.policyname, c.tablename)
+)
+from (
+  values
+    ('tasks', 'tasks_select_member'),
+    ('boards', 'boards_select_member'),
+    ('task_labels', 'task_labels_select_member')
+) as c (tablename, policyname);
 
+-- A `for all` policy governs SELECT too, so it is read as well.
 select is_empty(
   $$
     select tablename || '.' || policyname
     from pg_policies
     where schemaname = 'public'
-      and cmd = 'SELECT'
+      and cmd in ('SELECT', 'ALL')
       and coalesce(qual, '') ~ '(can_view_project|is_project_member|is_team_member)\('
   $$,
-  'no SELECT policy calls can_view_project, is_project_member or is_team_member per row'
+  'no SELECT or ALL policy on a public table calls can_view_project, is_project_member or is_team_member'
 );
 
 select * from finish();
