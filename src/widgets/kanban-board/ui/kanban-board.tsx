@@ -41,10 +41,7 @@ import {
     filterTasksBySearchQuery,
     hideCompletedBoardTasks,
     isWithinColumnDragEnabled,
-    resolveCardEpic,
     sortTasksByBoardSort,
-    subtaskProgressByParentId,
-    type TaskCardEpic,
     useBoardCompletedVisibilityStore,
     useBoardSortStore,
     useBoardSubtaskVisibilityStore,
@@ -65,7 +62,6 @@ import {
 } from "@/features/tasks/ui";
 import { Alert, AlertDescription } from "@/shared/shadcn/ui/alert";
 import { Button } from "@/shared/shadcn/ui/button";
-import { groupTasksByColumnId } from "@/widgets/kanban-board/lib/group-tasks-by-column-id";
 import { boardCollisionDetection } from "@/widgets/kanban-board/model/board-collision-detection";
 import {
     BoardMouseSensor,
@@ -77,6 +73,7 @@ import {
     resolveBoardTouchActivation,
 } from "@/widgets/kanban-board/model/resolve-board-drag-activation";
 import { resolveCrossColumnDragTaskIds } from "@/widgets/kanban-board/model/resolve-cross-column-drag-task-ids";
+import { useBoardCardMaps } from "@/widgets/kanban-board/model/use-board-card-maps";
 
 import { BoardLoading } from "./board-loading";
 import { KanbanColumn } from "./kanban-column";
@@ -319,22 +316,18 @@ export function KanbanBoard({
         [boardSort, filteredTasks]
     );
 
-    const tasksByColumnId = useMemo(
-        () => groupTasksByColumnId(displayedTasks),
-        [displayedTasks]
-    );
-
-    const subtaskProgressByTaskId = useMemo(
-        () =>
-            subtaskProgressByParentId(
-                tasks.map((task) => ({
-                    id: task.id,
-                    isDone: doneColumnIds.has(task.status),
-                    parentId: task.parentId,
-                }))
-            ),
-        [doneColumnIds, tasks]
-    );
+    const {
+        epicByTaskId,
+        labelsByTaskId,
+        subtaskProgressByTaskId,
+        tasksByColumnId,
+    } = useBoardCardMaps({
+        displayedTasks,
+        doneColumnIds,
+        epicsById,
+        labelsById,
+        tasks,
+    });
 
     const boardTaskViewRestricted = isBoardTaskViewRestricted(
         tasks,
@@ -345,29 +338,6 @@ export function KanbanBoard({
         () => new Set(displayedTasks.map((task) => task.id)),
         [displayedTasks]
     );
-
-    const epicByTaskId = useMemo(() => {
-        const map = new Map<string, TaskCardEpic>();
-        for (const task of displayedTasks) {
-            const epic = resolveCardEpic(task, epicsById);
-            if (epic) map.set(task.id, epic);
-        }
-        return map;
-    }, [displayedTasks, epicsById]);
-
-    const labelsByTaskId = useMemo(() => {
-        const map = new Map<string, ProjectLabel[]>();
-        for (const task of displayedTasks) {
-            const resolved =
-                task.labelIds
-                    ?.map((id) => labelsById.get(id))
-                    .filter(
-                        (label): label is ProjectLabel => label !== undefined
-                    ) ?? [];
-            map.set(task.id, resolved);
-        }
-        return map;
-    }, [displayedTasks, labelsById]);
 
     useEffect(() => {
         setSearchQuery("");
@@ -636,11 +606,13 @@ export function KanbanBoard({
                                     boardId={boardId}
                                     createSprintChoices={createSprintChoices}
                                     createSprintId={createSprintId}
+                                    draggedTaskId={activeTask?.id}
                                     epicByTaskId={epicByTaskId}
                                     key={column.id}
                                     labelsByTaskId={labelsByTaskId}
                                     name={column.name}
                                     projectId={projectId}
+                                    selectionDragging={activeDragCount > 1}
                                     showSprintBadge={showSprintBadge}
                                     sprintNameById={sprintNameById}
                                     startAddingTask={
