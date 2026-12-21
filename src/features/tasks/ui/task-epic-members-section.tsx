@@ -251,7 +251,7 @@ export function TaskEpicMembersSection({
                             >
                                 <button
                                     aria-label={member.key}
-                                    className="flex min-w-0 flex-1 items-center gap-2 rounded-none border border-border px-2 py-1.5 text-left outline-none transition-colors duration-150 hover:bg-muted/60 focus-visible:ring-2 focus-visible:ring-ring active:bg-muted"
+                                    className="flex min-w-0 flex-1 items-center gap-2 rounded-none border border-border px-2 py-1.5 text-left outline-none transition-colors duration-150 hover:bg-muted/60 focus-visible:ring-3 focus-visible:ring-ring/50 active:bg-muted"
                                     onClick={() => selectTask(member.id)}
                                     type="button"
                                 >

@@ -41,7 +41,9 @@ describe("Top bar narrow viewport seam", () => {
         expect(switcher).toMatch(
             /aria-label=\{t\("projectSwitcher\.label"\)\}/
         );
-        expect(switcher).toMatch(/focus-visible:ring-2/);
+        expect(switcher).toMatch(
+            /focus-visible:ring-3 focus-visible:ring-ring\/50/
+        );
     });
 
     it("Project switcher lists the Team's Projects and switches via /projects/$projectId", () => {

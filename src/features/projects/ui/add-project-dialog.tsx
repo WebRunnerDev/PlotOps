@@ -1,4 +1,3 @@
-import { Lock } from "lucide-react";
 import { type FormEvent, useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
@@ -26,11 +25,11 @@ import {
 } from "@/features/projects/model/limits";
 import { useGitHubRepos } from "@/features/projects/model/use-github-repos";
 import { useCreateProject } from "@/features/projects/model/use-projects";
+import { RepoOption } from "@/features/projects/ui/repo-option";
 import { SuggestCollaboratorsStep } from "@/features/projects/ui/suggest-collaborators-step";
 import { isCapExceeded } from "@/shared/lib/is-cap-exceeded";
 import { Alert, AlertDescription } from "@/shared/shadcn/ui/alert";
 import { Button } from "@/shared/shadcn/ui/button";
-import { Checkbox } from "@/shared/shadcn/ui/checkbox";
 import {
     Dialog,
     DialogContent,
@@ -59,17 +58,6 @@ type CreateProjectMode = "github" | "name-only";
 type DialogStep =
     | { kind: "create" }
     | { kind: "suggest-collaborators"; owner: string; repo: string };
-
-type RepoOptionProperties = {
-    checked: boolean;
-    disabled: boolean;
-    /** Name of the Team's Project already linking this repo, if any. */
-    linkedProjectName: string | undefined;
-    onToggle: (checked: boolean) => void;
-    repo: GitHubRepo;
-    /** The Repository cap is reached: unchecked repos cannot be added. */
-    selectionFull: boolean;
-};
 
 export function AddProjectDialog({
     accessToken,
@@ -330,6 +318,9 @@ export function AddProjectDialog({
                                     >
                                         <div className="flex shrink-0 flex-col gap-2 border-b border-border px-4 py-3">
                                             <Input
+                                                aria-label={t(
+                                                    "searchReposLabel"
+                                                )}
                                                 onChange={(event) =>
                                                     setSearch(
                                                         event.target.value
@@ -596,69 +587,5 @@ export function AddProjectDialog({
                 )}
             </DialogContent>
         </Dialog>
-    );
-}
-
-function RepoOption({
-    checked,
-    disabled,
-    linkedProjectName,
-    onToggle,
-    repo,
-    selectionFull,
-}: RepoOptionProperties) {
-    const { t } = useTranslation("home");
-    const isLinked = linkedProjectName !== undefined;
-    const isDisabled = disabled || isLinked || (selectionFull && !checked);
-    const inputId = `create-project-repo-${repo.id}`;
-
-    return (
-        <li>
-            <label
-                className={
-                    isDisabled
-                        ? "flex cursor-not-allowed items-start gap-3 px-3 py-2.5 opacity-60"
-                        : "flex cursor-pointer items-start gap-3 px-3 py-2.5 hover:bg-muted/60"
-                }
-                htmlFor={inputId}
-            >
-                <Checkbox
-                    checked={checked}
-                    className="mt-1"
-                    disabled={isDisabled}
-                    id={inputId}
-                    onCheckedChange={(next) => {
-                        onToggle(next === true);
-                    }}
-                />
-                <div className="min-w-0 flex-1">
-                    <div className="flex items-center gap-2">
-                        <span className="truncate font-medium">
-                            {repo.name}
-                        </span>
-                        {repo.private && (
-                            <Lock
-                                aria-hidden
-                                className="size-3 shrink-0 text-muted-foreground"
-                            />
-                        )}
-                    </div>
-                    <p className="font-mono text-xs text-muted-foreground">
-                        {repo.full_name}
-                    </p>
-                    {isLinked ? (
-                        <p className="mt-1 text-xs text-muted-foreground">
-                            {t("createProjectRepoAlreadyLinked", {
-                                project: linkedProjectName,
-                            })}
-                        </p>
-                    ) : repo.description ? (
-                        <p className="mt-1 line-clamp-1 text-xs text-muted-foreground">
-                            {repo.description}
-                        </p>
-                    ) : null}
-                </div>
-            </label>
-        </li>
     );
 }

@@ -222,7 +222,7 @@ function CycleTimeTable({
                     >
                         <td className="max-w-0 px-3 py-1.5">
                             <button
-                                className="block w-full truncate text-left hover:text-primary focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                                className="block w-full truncate text-left hover:text-primary focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
                                 onClick={() => onOpenTask(point.task.id)}
                                 type="button"
                             >

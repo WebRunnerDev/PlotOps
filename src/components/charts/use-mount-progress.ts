@@ -1,6 +1,11 @@
 "use client";
 
-import { animate, type Transition, useMotionValue } from "motion/react";
+import {
+    animate,
+    type Transition,
+    useMotionValue,
+    useReducedMotion,
+} from "motion/react";
 import { useEffect, useRef } from "react";
 
 import { DEFAULT_CHART_ENTER_TRANSITION } from "./animation";
@@ -11,20 +16,27 @@ export function useMountProgress(
     delaySeconds: number,
     replayKey: number | string
 ) {
-    const progress = useMotionValue(0);
+    const reducedMotion = useReducedMotion();
+    // `animate()` on a bare value skips MotionConfig: with reduced motion,
+    // start at the end.
+    const progress = useMotionValue(reducedMotion ? 1 : 0);
     const transitionReference = useRef(enterTransition);
     transitionReference.current = enterTransition;
 
     // replayKey intentionally retriggers enter when motion settings change
     // biome-ignore lint/correctness/useExhaustiveDependencies: replayKey
     useEffect(() => {
+        if (reducedMotion) {
+            progress.set(1);
+            return;
+        }
         progress.set(0);
         const controls = animate(progress, 1, {
             ...(transitionReference.current ?? DEFAULT_CHART_ENTER_TRANSITION),
             delay: delaySeconds,
         });
         return () => controls.stop();
-    }, [delaySeconds, replayKey, progress]);
+    }, [delaySeconds, progress, reducedMotion, replayKey]);
 
     return progress;
 }

@@ -11,7 +11,7 @@ const legalMarkdownComponents: Components = {
         if (href?.startsWith("/")) {
             return (
                 <Link
-                    className="text-primary underline-offset-4 hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                    className="text-primary underline-offset-4 hover:underline focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
                     to={href}
                 >
                     {children}
@@ -21,7 +21,7 @@ const legalMarkdownComponents: Components = {
 
         return (
             <a
-                className="text-primary underline-offset-4 hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                className="text-primary underline-offset-4 hover:underline focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
                 href={href}
                 rel="noreferrer"
                 target="_blank"

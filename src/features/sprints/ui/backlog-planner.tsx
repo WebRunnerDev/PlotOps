@@ -295,7 +295,7 @@ export function BacklogPlanner({
 
                             {pastSprintCount > 0 ? (
                                 <Link
-                                    className="group flex min-w-0 items-center justify-between gap-3 border border-dashed border-border px-4 py-3 text-ui text-muted-foreground transition-colors hover:border-primary/40 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                                    className="group flex min-w-0 items-center justify-between gap-3 border border-dashed border-border px-4 py-3 text-ui text-muted-foreground transition-colors hover:border-primary/40 hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
                                     params={{ boardId, projectId }}
                                     to="/projects/$projectId/boards/$boardId/sprints"
                                 >

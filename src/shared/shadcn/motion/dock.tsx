@@ -91,7 +91,7 @@ export function DockItem({
                 className={cn(
                     sharedClass,
                     "cursor-pointer border-0 bg-transparent p-0 outline-none",
-                    "focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+                    "focus-visible:ring-3 focus-visible:ring-ring/50"
                 )}
                 onClick={onClick}
                 style={sharedStyle}

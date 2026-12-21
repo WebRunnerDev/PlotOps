@@ -11,6 +11,7 @@
         "close": "Close"
     },
     "loading": "Loading",
+    "skipToContent": "Skip to content",
     "toasts": {
         "region": "Notifications",
         "dismiss": "Dismiss notification"

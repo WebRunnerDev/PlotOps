@@ -61,7 +61,7 @@ export function ProjectSwitcher({
             <DropdownMenu>
                 <DropdownMenuTrigger
                     aria-label={t("projectSwitcher.label")}
-                    className="flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-none border-0 bg-transparent text-muted-foreground outline-none transition-colors duration-200 ease-[var(--ease-out-quart)] hover:bg-primary/10 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background data-popup-open:bg-primary/10 data-popup-open:text-foreground"
+                    className="flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-none border-0 bg-transparent text-muted-foreground outline-none transition-colors duration-200 ease-[var(--ease-out-quart)] hover:bg-primary/10 hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 data-popup-open:bg-primary/10 data-popup-open:text-foreground"
                 >
                     <ChevronsUpDown aria-hidden className="size-3.5" />
                 </DropdownMenuTrigger>

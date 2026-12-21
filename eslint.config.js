@@ -149,6 +149,20 @@ const noRpcCasts = (nullableFix) => ({
     ],
 });
 
+/**
+ * DESIGN.md (Accessibility): every focus ring is 3px of the ring colour at
+ * half strength, with no offset, as on the Button and Input primitives.
+ */
+const focusRingRules = [
+    // `focus-visible]` too: a ring drawn by a parent, `has-[…:focus-visible]:`
+    String.raw`Literal[value=/focus-visible\]?:(ring-(2|offset)|outline-2)/]`,
+    String.raw`TemplateElement[value.raw=/focus-visible\]?:(ring-(2|offset)|outline-2)/]`,
+].map((selector) => ({
+    message:
+        "Focus rings follow DESIGN.md: `focus-visible:ring-3 focus-visible:ring-ring/50` (add `ring-inset` where the ring would be clipped), no ring-2, ring-offset or outline-2.",
+    selector,
+}));
+
 const sliceDirectories = (layer) =>
     readdirSync(new URL(`src/${layer}`, import.meta.url), {
         withFileTypes: true,
@@ -296,9 +310,14 @@ export default config(
     {
         // Both type the client with src/shared/api/database.ts
         files: ["src/**/*.{ts,tsx}", "workers/**/*.ts"],
-        rules: noRpcCasts(
-            "add it to NullableRpcFields (src/shared/api/database.ts)"
-        ),
+        rules: {
+            "no-restricted-syntax": [
+                ...noRpcCasts(
+                    "add it to NullableRpcFields (src/shared/api/database.ts)"
+                )["no-restricted-syntax"],
+                ...focusRingRules,
+            ],
+        },
     },
     {
         // Typed with the raw generated file: no override layer here yet

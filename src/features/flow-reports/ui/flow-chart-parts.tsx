@@ -24,7 +24,7 @@ export function FlowDataTable({ children }: { children: ReactNode }) {
     const { t } = useTranslation("board");
     return (
         <Collapsible className="text-sm">
-            <CollapsibleTrigger className="group inline-flex items-center gap-1 text-muted-foreground transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none">
+            <CollapsibleTrigger className="group inline-flex items-center gap-1 text-muted-foreground transition-colors hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none">
                 <ChevronRight
                     aria-hidden
                     className="size-3.5 transition-transform duration-200 ease-(--ease-out-expo) group-data-panel-open:rotate-90"

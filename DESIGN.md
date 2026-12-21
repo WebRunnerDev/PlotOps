@@ -74,7 +74,7 @@ x-zsd:
         - Dark success fill text is #08090E. Components use success as text, not as a solid fill.
         - Display type uses clamp. No headline-display token is recorded.
         - Primary hover is primary at 80 percent. No separate hex is recorded.
-        - The dark focus ring measures primary at half strength. The brand link uses a 2px ring and a 2px offset.
+        - The dark focus ring measures primary at half strength.
         - The light focus ring measures #0EA5E9 at half strength. It is not the light primary.
         - Button, input, and card primitives do not define loading, empty, or success states.
         - The minimum viewport width is not set in source.

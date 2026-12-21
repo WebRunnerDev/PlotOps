@@ -53,7 +53,7 @@ export function EpicColorField({
                         aria-checked={checked}
                         aria-label={t(`epics.colors.${color}`)}
                         className={cn(
-                            "inline-flex size-6 items-center justify-center rounded-full ring-offset-2 ring-offset-background transition-transform duration-150 outline-none focus-visible:ring-2 focus-visible:ring-ring enabled:hover:scale-110 disabled:cursor-not-allowed disabled:opacity-60",
+                            "inline-flex size-6 items-center justify-center rounded-full ring-offset-2 ring-offset-background transition-transform duration-150 outline-none focus-visible:ring-3 focus-visible:ring-ring/50 enabled:hover:scale-110 disabled:cursor-not-allowed disabled:opacity-60",
                             EPIC_COLOR_SWATCH_CLASS[color],
                             checked && "ring-2 ring-foreground/60"
                         )}

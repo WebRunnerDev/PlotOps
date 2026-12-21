@@ -570,7 +570,7 @@ function LinkGroup({
                         >
                             <button
                                 className={cn(
-                                    "relative flex min-w-0 flex-1 items-center gap-2 overflow-hidden rounded-none border px-2 py-1.5 pl-3 text-left outline-none before:absolute before:inset-y-0 before:left-0 before:w-0.5 focus-visible:ring-2 focus-visible:ring-ring",
+                                    "relative flex min-w-0 flex-1 items-center gap-2 overflow-hidden rounded-none border px-2 py-1.5 pl-3 text-left outline-none before:absolute before:inset-y-0 before:left-0 before:w-0.5 focus-visible:ring-3 focus-visible:ring-ring/50",
                                     rowStyle.accent,
                                     rowStyle.row
                                 )}

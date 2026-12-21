@@ -29,7 +29,7 @@ export function BuildRow({
             aria-label={openLabel}
             className={cn(
                 "group flex w-full cursor-pointer flex-col gap-2 border-l-2 bg-card/25 px-3 py-3.5 text-left transition-[background-color,transform] duration-300 ease-(--ease-out-expo)",
-                "hover:bg-muted/35 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:hover:translate-x-0.5",
+                "hover:bg-muted/35 focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/50 sm:hover:translate-x-0.5",
                 BUILD_STATUS_BORDER[build.status],
                 isInFlightStatus(build.status) && "bg-amber-500/5"
             )}

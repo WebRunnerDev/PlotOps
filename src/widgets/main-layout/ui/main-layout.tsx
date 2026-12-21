@@ -7,6 +7,9 @@ import { cn } from "@/shared/lib/utils";
 import { TopBar } from "@/widgets/top-bar";
 
 import { AuthSessionGuard } from "./auth-session-guard";
+import { SkipToContentLink } from "./skip-to-content-link";
+
+const MAIN_CONTENT_ID = "main-content";
 
 export function MainLayoutWidget() {
     return <MainLayoutContent />;
@@ -43,24 +46,24 @@ function MainLayoutContent() {
                 layoutMode === "default" && "min-h-dvh"
             )}
         >
+            <SkipToContentLink targetId={MAIN_CONTENT_ID} />
             <AppShellSeo />
             <AuthSessionGuard />
             <TopBar />
             <CommandPalette />
             <TaskPeekDrawer />
-            {layoutMode === "kanban" ? (
-                <div className="min-h-0 flex-1 overflow-hidden [view-transition-name:main-content]">
-                    <Outlet />
-                </div>
-            ) : layoutMode === "project" ? (
-                <div className="w-full [view-transition-name:main-content]">
-                    <Outlet />
-                </div>
-            ) : (
-                <div className="mx-auto w-full max-w-6xl [view-transition-name:main-content]">
-                    <Outlet />
-                </div>
-            )}
+            {/* The page's one landmark: the root renders none under this layout. */}
+            <main
+                className={cn(
+                    "outline-none [view-transition-name:main-content]",
+                    layoutMode === "kanban" && "min-h-0 flex-1 overflow-hidden",
+                    layoutMode === "project" && "w-full",
+                    layoutMode === "default" && "mx-auto w-full max-w-6xl"
+                )}
+                id={MAIN_CONTENT_ID}
+            >
+                <Outlet />
+            </main>
         </div>
     );
 }

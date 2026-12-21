@@ -413,7 +413,7 @@ function ActiveSprintHealthCard({
                     <div className="flex min-w-0 flex-wrap items-center gap-2">
                         <h3 className="min-w-0 truncate text-h3">
                             <Link
-                                className="hover:text-primary focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                                className="hover:text-primary focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
                                 params={reportParameters}
                                 to="/projects/$projectId/boards/$boardId/sprints/$sprintId"
                             >
@@ -707,7 +707,7 @@ function SprintHistoryTable({
                                 <td className="px-3 py-2">
                                     <div className="flex min-w-0 flex-wrap items-center gap-2">
                                         <Link
-                                            className="font-medium hover:text-primary focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                                            className="font-medium hover:text-primary focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
                                             params={{
                                                 boardId,
                                                 projectId,
@@ -796,7 +796,7 @@ function SprintsPageTabs({
                     <Link
                         aria-current={current ? "page" : undefined}
                         className={cn(
-                            "-mb-px border-b-2 px-3 py-1.5 text-ui transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
+                            "-mb-px border-b-2 px-3 py-1.5 text-ui transition-colors focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none",
                             current
                                 ? "border-primary text-foreground"
                                 : "border-transparent text-muted-foreground hover:text-foreground"

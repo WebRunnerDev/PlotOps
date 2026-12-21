@@ -47,7 +47,7 @@ export function ProjectCard({
 
     return (
         <Card
-            className="group relative cursor-pointer overflow-hidden rounded-none py-4 ring-border/60 transition-[transform,box-shadow,ring-color] duration-300 ease-(--ease-out-expo) hover:-translate-y-0.5 hover:ring-primary/50 focus-visible:ring-2 focus-visible:ring-ring"
+            className="group relative cursor-pointer overflow-hidden rounded-none py-4 ring-border/60 transition-[transform,box-shadow,ring-color] duration-300 ease-(--ease-out-expo) hover:-translate-y-0.5 hover:ring-primary/50 focus-visible:ring-3 focus-visible:ring-ring/50"
             onClick={openProject}
             onKeyDown={(event) => {
                 if (event.key === "Enter" || event.key === " ") {

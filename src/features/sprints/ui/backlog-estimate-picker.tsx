@@ -45,7 +45,7 @@ export function BacklogEstimatePicker({
                 <DropdownMenuTrigger
                     aria-label={t("sprints.estimateFor", { key: taskKey })}
                     className={cn(
-                        "inline-flex h-7 min-w-8 items-center justify-center border border-transparent px-1.5 text-code tabular-nums transition-colors duration-150 hover:border-border hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none data-popup-open:border-primary/50",
+                        "inline-flex h-7 min-w-8 items-center justify-center border border-transparent px-1.5 text-code tabular-nums transition-colors duration-150 hover:border-border hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none data-popup-open:border-primary/50",
                         value === NONE && "text-muted-foreground"
                     )}
                 >

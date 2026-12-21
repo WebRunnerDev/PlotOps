@@ -22,13 +22,13 @@ import type { Project } from "@/features/projects";
 import {
     countCapCustomFields,
     CUSTOM_FIELD_DEFINITIONS_CAP,
-    CUSTOM_FIELD_TASK_TYPES,
     customFieldDisplayName,
     isSystemCustomField,
     sortCustomFieldsByPosition,
 } from "@/features/custom-fields/model/constants";
 import { useCustomFieldValueUsage } from "@/features/custom-fields/model/use-custom-field-value-usage";
 import { useProjectCustomFields } from "@/features/custom-fields/model/use-project-custom-fields";
+import { AppliesToEditor } from "@/features/custom-fields/ui/applies-to-editor";
 import { useProjects } from "@/features/projects";
 import { Alert, AlertDescription } from "@/shared/shadcn/ui/alert";
 import {
@@ -43,7 +43,6 @@ import {
 } from "@/shared/shadcn/ui/alert-dialog";
 import { Badge } from "@/shared/shadcn/ui/badge";
 import { Button } from "@/shared/shadcn/ui/button";
-import { Checkbox } from "@/shared/shadcn/ui/checkbox";
 import {
     Dialog,
     DialogClose,
@@ -310,6 +309,7 @@ export function ProjectCustomFieldsSettings({
                     <div className="relative">
                         <Search className="pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-muted-foreground" />
                         <Input
+                            aria-label={t("customFieldSettings.searchLabel")}
                             className="pl-8"
                             onChange={(event) =>
                                 setSearchQuery(event.target.value)
@@ -354,49 +354,6 @@ export function ProjectCustomFieldsSettings({
                 </div>
             )}
         </section>
-    );
-}
-
-function AppliesToEditor({
-    disabled,
-    onToggle,
-    selected,
-}: {
-    disabled?: boolean;
-    onToggle: (type: CustomFieldTaskType) => void;
-    selected: CustomFieldTaskType[];
-}) {
-    const { t } = useTranslation("board");
-
-    return (
-        <fieldset className="flex flex-col gap-2">
-            <legend className="text-meta text-muted-foreground">
-                {t("customFieldSettings.appliesTo")}
-            </legend>
-            <div className="flex flex-wrap gap-3">
-                {CUSTOM_FIELD_TASK_TYPES.map((type) => {
-                    const checked = selected.includes(type);
-                    return (
-                        <label
-                            className="flex items-center gap-2 text-ui"
-                            key={type}
-                        >
-                            <Checkbox
-                                checked={checked}
-                                disabled={
-                                    disabled ||
-                                    (checked && selected.length === 1)
-                                }
-                                onCheckedChange={() => onToggle(type)}
-                            />
-                            <span className="font-mono text-code">
-                                {t(`customFieldSettings.types.${type}`)}
-                            </span>
-                        </label>
-                    );
-                })}
-            </div>
-        </fieldset>
     );
 }
 

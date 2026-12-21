@@ -58,6 +58,7 @@
     "addProjectCapReached": "This Team already holds {{cap}} Projects — the maximum. Remove one to add another.",
     "createProjectSlugDuplicate": "This project slug is already taken in this Team.",
     "searchRepos": "Search repositories…",
+    "searchReposLabel": "Search repositories",
     "loadingRepos": "Loading repositories from GitHub…",
     "reposError": "Failed to load repositories. Try signing out and back in with GitHub.",
     "reposScopeError": "GitHub access is missing the repo scope required for private repositories. Reconnect GitHub and approve access to your repositories.",

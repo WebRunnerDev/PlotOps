@@ -87,7 +87,7 @@ export function WhatsNewPage() {
                         })}
                     </span>
                     <a
-                        className="inline-flex items-center gap-1 text-meta text-muted-foreground underline underline-offset-2 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                        className="inline-flex items-center gap-1 text-meta text-muted-foreground underline underline-offset-2 hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
                         href={`${PLOTOPS_GITHUB_URL}/blob/main/CHANGELOG.md`}
                         rel="noreferrer"
                         target="_blank"
@@ -171,7 +171,7 @@ function WhatsNewEntryItem({
             <div className="flex min-w-0 flex-col gap-2">
                 <h2 className="text-h2 text-foreground">
                     <a
-                        className="hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                        className="hover:underline focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
                         href={`#${entry.id}`}
                     >
                         {entry.title?.[locale] ??

@@ -65,7 +65,7 @@ export function ActiveSprintLiveStrip({
                         {t("sprints.activeLiveEyebrow")}
                     </p>
                     <h2
-                        className="min-w-0 truncate font-heading text-[clamp(1.25rem,1rem+1vw,1.75rem)] font-bold leading-tight tracking-[-0.03em] outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                        className="min-w-0 truncate font-heading text-[clamp(1.25rem,1rem+1vw,1.75rem)] font-bold leading-tight tracking-[-0.03em] outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
                         id={headingId}
                         tabIndex={-1}
                     >
