@@ -155,8 +155,8 @@ const noRpcCasts = (nullableFix) => ({
  */
 const focusRingRules = [
     // `focus-visible]` too: a ring drawn by a parent, `has-[…:focus-visible]:`
-    "Literal[value=/focus-visible\\]?:(ring-(2|offset)|outline-2)/]",
-    "TemplateElement[value.raw=/focus-visible\\]?:(ring-(2|offset)|outline-2)/]",
+    String.raw`Literal[value=/focus-visible\]?:(ring-(2|offset)|outline-2)/]`,
+    String.raw`TemplateElement[value.raw=/focus-visible\]?:(ring-(2|offset)|outline-2)/]`,
 ].map((selector) => ({
     message:
         "Focus rings follow DESIGN.md: `focus-visible:ring-3 focus-visible:ring-ring/50` (add `ring-inset` where the ring would be clipped), no ring-2, ring-offset or outline-2.",
