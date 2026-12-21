@@ -152,3 +152,27 @@ test.describe("Burndown text alternative (TASK-289)", () => {
         }
     });
 });
+
+test.describe("Reduced motion (TASK-284)", () => {
+    test("a menu fades in without the zoom or the slide", async ({ page }) => {
+        await page.emulateMedia({ reducedMotion: "reduce" });
+        await enterGuestDemo(page);
+
+        await page
+            .getByRole("button", { exact: true, name: "Account menu" })
+            .click();
+        const menu = page.getByRole("menu");
+        await expect(menu).toBeVisible();
+
+        const enter = await menu.evaluate((element) => {
+            const style = getComputedStyle(element);
+            return {
+                scale: style.getPropertyValue("--tw-enter-scale").trim(),
+                translateY: style
+                    .getPropertyValue("--tw-enter-translate-y")
+                    .trim(),
+            };
+        });
+        expect(enter).toEqual({ scale: "1", translateY: "0" });
+    });
+});

@@ -24,7 +24,7 @@ beforeEach(() => {
 });
 
 describe("useMountProgress", () => {
-    it("starts at 0 and animates when motion is allowed", () => {
+    it("starts at 0 when motion is allowed", () => {
         const { result } = renderHook(() => useMountProgress(undefined, 0, 0));
 
         expect(result.current.get()).toBe(0);
