@@ -40,7 +40,7 @@ describe("MainLayout content width seam", () => {
 
         expect(source).toMatch(
             new RegExp(
-                String.raw`mx-auto w-full ${CONTENT_MAX_WIDTH} \[view-transition-name:main-content\]`
+                String.raw`layoutMode === "default" && "mx-auto w-full ${CONTENT_MAX_WIDTH}"`
             )
         );
         expect(source).not.toMatch(

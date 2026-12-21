@@ -1,7 +1,11 @@
 import type { QueryClient } from "@tanstack/react-query";
 import type { ReactNode } from "react";
 
-import { createRootRouteWithContext, Outlet } from "@tanstack/react-router";
+import {
+    createRootRouteWithContext,
+    Outlet,
+    useRouterState,
+} from "@tanstack/react-router";
 import { TanStackRouterDevtools } from "@tanstack/react-router-devtools";
 
 import type { AuthContextValue } from "@/features/auth";
@@ -15,10 +19,21 @@ export type RouterContext = {
     queryClient: QueryClient;
 };
 
+/** The `(main)` layout: it puts its top bar before its own `<main>`. */
+const APP_SHELL_ROUTE_ID = "/(main)";
+
 function RootChrome({ children }: { children: ReactNode }) {
+    // One main landmark per page, and not around a top bar: the app shell
+    // renders its own; every other page (sign-in, invite, legal) gets it here.
+    const inAppShell = useRouterState({
+        select: (state) =>
+            state.matches.some((match) => match.routeId === APP_SHELL_ROUTE_ID),
+    });
+    const Landmark = inAppShell ? "div" : "main";
+
     return (
         <>
-            <main className="min-h-screen">
+            <Landmark className="min-h-screen">
                 <div className="min-h-screen">{children}</div>
                 <GridPattern
                     className={cn(
@@ -30,7 +45,7 @@ function RootChrome({ children }: { children: ReactNode }) {
                     x={-1}
                     y={-1}
                 />
-            </main>
+            </Landmark>
             <TanStackRouterDevtools />
         </>
     );
