@@ -154,11 +154,12 @@ const noRpcCasts = (nullableFix) => ({
  * half strength, with no offset, as on the Button and Input primitives.
  */
 const focusRingRules = [
-    "Literal[value=/focus-visible:ring-(2|offset)/]",
-    "TemplateElement[value.raw=/focus-visible:ring-(2|offset)/]",
+    // `focus-visible]` too: a ring drawn by a parent, `has-[…:focus-visible]:`
+    "Literal[value=/focus-visible\\]?:(ring-(2|offset)|outline-2)/]",
+    "TemplateElement[value.raw=/focus-visible\\]?:(ring-(2|offset)|outline-2)/]",
 ].map((selector) => ({
     message:
-        "Focus rings follow DESIGN.md: `focus-visible:ring-3 focus-visible:ring-ring/50`, no ring-2 and no ring-offset.",
+        "Focus rings follow DESIGN.md: `focus-visible:ring-3 focus-visible:ring-ring/50` (add `ring-inset` where the ring would be clipped), no ring-2, ring-offset or outline-2.",
     selector,
 }));
 
