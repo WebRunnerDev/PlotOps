@@ -47,6 +47,7 @@ import {
     scopeUnit,
 } from "@/features/sprints/ui/sprint-measure-text";
 import { SprintStateBadge } from "@/features/sprints/ui/sprint-state-badge";
+import { SprintsPageTabs } from "@/features/sprints/ui/sprints-page-tabs";
 import { useBoardTasks, withoutEpics } from "@/features/tasks";
 import { TaskDrawer } from "@/features/tasks/ui";
 import { appLocale } from "@/shared/lib/app-locale";
@@ -133,11 +134,14 @@ export function SprintsPage({
             subtitle={view === "flow" ? undefined : t("sprintsPage.subtitle")}
             title={t(view === "flow" ? "flow.title" : "sprintsPage.title")}
         >
-            <SprintsPageTabs
-                boardId={boardId}
-                projectId={projectId}
-                view={view}
-            />
+            {/* The tabs would only lead to the missing Board again. */}
+            {load.kind === "boardNotFound" ? null : (
+                <SprintsPageTabs
+                    boardId={boardId}
+                    projectId={projectId}
+                    view={view}
+                />
+            )}
         </SprintsPageHeader>
     );
 
@@ -183,9 +187,11 @@ export function SprintsPage({
         );
     }
 
+    // The header keeps the Board switcher, the way to another Board.
     if (load.kind === "boardNotFound") {
         return (
             <SprintsPageFrame>
+                {header}
                 <Alert variant="destructive">
                     <AlertDescription>{t("boardNotFound")}</AlertDescription>
                 </Alert>
@@ -771,45 +777,5 @@ function SprintHistoryTable({
                 </tbody>
             </table>
         </div>
-    );
-}
-
-function SprintsPageTabs({
-    boardId,
-    projectId,
-    view,
-}: {
-    boardId: string;
-    projectId: string;
-    view: SprintsPageView;
-}) {
-    const { t } = useTranslation("board");
-    const tabs = [
-        { label: t("sprintsPage.tabSprints"), view: "sprints" as const },
-        { label: t("sprintsPage.tabFlow"), view: "flow" as const },
-    ];
-    return (
-        <nav aria-label={t("sprintsPage.tabsLabel")} className="flex gap-1">
-            {tabs.map((tab) => {
-                const current = tab.view === view;
-                return (
-                    <Link
-                        aria-current={current ? "page" : undefined}
-                        className={cn(
-                            "-mb-px border-b-2 px-3 py-1.5 text-ui transition-colors focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none",
-                            current
-                                ? "border-primary text-foreground"
-                                : "border-transparent text-muted-foreground hover:text-foreground"
-                        )}
-                        key={tab.view}
-                        params={{ boardId, projectId }}
-                        search={tab.view === "flow" ? { view: "flow" } : {}}
-                        to="/projects/$projectId/boards/$boardId/sprints"
-                    >
-                        {tab.label}
-                    </Link>
-                );
-            })}
-        </nav>
     );
 }

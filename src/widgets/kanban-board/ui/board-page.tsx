@@ -98,9 +98,20 @@ export function BoardPage({ boardId, projectId }: BoardPageProperties) {
         );
     }
 
+    // The Board switcher stays: the way to another Board of the Project.
     if (presence.kind === "board-not-found") {
         return (
             <div className="flex flex-col gap-4 p-4">
+                <BoardSwitcher
+                    boardId={boardId}
+                    canManage={isSettled && canManageBoard}
+                    projectId={projectId}
+                    repositories={
+                        project && projectHasGithubRepo(project.github_repo_id)
+                            ? toBoardSettingsRepositories(project.repositories)
+                            : []
+                    }
+                />
                 <Alert variant="destructive">
                     <AlertDescription>{t("boardNotFound")}</AlertDescription>
                 </Alert>

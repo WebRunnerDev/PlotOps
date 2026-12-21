@@ -20,16 +20,21 @@ type BacklogHeaderProperties = {
     boardId: string;
     canManage: boolean;
     /** The filters, under the title. */
-    children: ReactNode;
+    children?: ReactNode;
     headingReference: RefObject<HTMLHeadingElement | null>;
-    loadKind: "error" | "loading" | "ready";
+    /**
+     * `boardNotFound` keeps only the Board switcher and the title: the other
+     * links and the new-Draft form would act on the missing Board.
+     */
+    loadKind: "boardNotFound" | "error" | "loading" | "ready";
     projectId: string;
     sprintCount: number;
 };
 
 /**
  * Board switcher, title with the counts, and the new-Draft form. Stays on
- * screen while the body loads or fails, and so keeps a typed Draft name.
+ * screen while the body loads or fails, and so keeps a typed Draft name; when
+ * the Board is not found it is the way to another Board.
  */
 export function BacklogHeader({
     backlogCount,
@@ -76,17 +81,19 @@ export function BacklogHeader({
                             : []
                     }
                 />
-                <Link
-                    className={cn(
-                        buttonVariants({ size: "sm", variant: "ghost" }),
-                        "rounded-none text-muted-foreground"
-                    )}
-                    params={{ boardId, projectId }}
-                    to="/projects/$projectId/boards/$boardId/sprints"
-                >
-                    <ChartColumn data-icon="inline-start" />
-                    {t("sprints.openSprintsPage")}
-                </Link>
+                {loadKind === "boardNotFound" ? null : (
+                    <Link
+                        className={cn(
+                            buttonVariants({ size: "sm", variant: "ghost" }),
+                            "rounded-none text-muted-foreground"
+                        )}
+                        params={{ boardId, projectId }}
+                        to="/projects/$projectId/boards/$boardId/sprints"
+                    >
+                        <ChartColumn data-icon="inline-start" />
+                        {t("sprints.openSprintsPage")}
+                    </Link>
+                )}
             </div>
 
             <div
@@ -114,7 +121,8 @@ export function BacklogHeader({
                     ) : null}
                 </div>
 
-                {canManage && loadKind !== "error" ? (
+                {canManage &&
+                (loadKind === "loading" || loadKind === "ready") ? (
                     <form
                         className="flex min-w-0 gap-2"
                         onSubmit={(event) => {

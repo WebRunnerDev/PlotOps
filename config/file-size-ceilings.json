@@ -8,7 +8,7 @@
     "src/features/list/lib/list-jql.ts": 1275,
     "src/features/sprints/ui/sprint-lifecycle-dialogs.tsx": 633,
     "src/features/sprints/ui/sprint-task-table.tsx": 789,
-    "src/features/sprints/ui/sprints-page.tsx": 773,
+    "src/features/sprints/ui/sprints-page.tsx": 738,
     "src/features/tasks/api/guest-tasks.ts": 1402,
     "src/features/tasks/api/tasks-api.ts": 749,
     "src/features/tasks/model/tasks-realtime-changes.ts": 708,
