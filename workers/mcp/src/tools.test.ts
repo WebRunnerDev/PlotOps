@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import { callTool, TASK_DETAIL_SELECT, ToolInputError } from "./tools.ts";
+import { ToolInputError } from "./tool-io.ts";
+import { callTool, TASK_DETAIL_SELECT } from "./tools.ts";
 
 describe("tool input validation", () => {
     const context = {

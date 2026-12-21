@@ -21,3 +21,15 @@ export function clampOffset(raw: number | undefined): number {
 export function utf8ByteLength(value: string): number {
     return new TextEncoder().encode(value).byteLength;
 }
+
+/**
+ * get_task stays well under what MCP clients take in one tool result (Claude
+ * Code: 25 000 tokens), even for HTML in Cyrillic: the description shows its
+ * first page, each comment at most COMMENT_PREVIEW_LENGTH, all comments
+ * together COMMENT_PREVIEW_BUDGET. get_task_text reads the rest in pages.
+ */
+export const TASK_TEXT_PAGE_LENGTH = 16_000;
+export const COMMENT_PREVIEW_LENGTH = 4000;
+export const COMMENT_PREVIEW_BUDGET = 16_000;
+/** The app's upload cap for a Task image (upload-task-media.ts). */
+export const MAX_TASK_IMAGE_BYTES = 5 * 1024 * 1024;
