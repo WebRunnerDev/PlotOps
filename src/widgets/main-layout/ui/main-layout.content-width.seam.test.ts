@@ -71,3 +71,13 @@ describe("MainLayout content width seam", () => {
         }
     });
 });
+
+describe("MainLayout offline notice", () => {
+    // TopBar is `sticky top-0`: a notice after it would scroll away with the
+    // page while TopBar stays.
+    it("sticks the one offline notice to the viewport right under the top bar", () => {
+        expect(read("src/widgets/main-layout/ui/main-layout.tsx")).toMatch(
+            /<div className="sticky top-0 z-40 shrink-0">\s*<TopBar \/>\s*<OfflineNotice \/>\s*<\/div>/
+        );
+    });
+});

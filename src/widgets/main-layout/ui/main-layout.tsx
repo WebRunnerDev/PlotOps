@@ -7,6 +7,7 @@ import { cn } from "@/shared/lib/utils";
 import { TopBar } from "@/widgets/top-bar";
 
 import { AuthSessionGuard } from "./auth-session-guard";
+import { OfflineNotice } from "./offline-notice";
 import { SkipToContentLink } from "./skip-to-content-link";
 
 const MAIN_CONTENT_ID = "main-content";
@@ -49,7 +50,11 @@ function MainLayoutContent() {
             <SkipToContentLink targetId={MAIN_CONTENT_ID} />
             <AppShellSeo />
             <AuthSessionGuard />
-            <TopBar />
+            {/* The offline notice sticks under the top bar, in view on a scrolled page. */}
+            <div className="sticky top-0 z-40 shrink-0">
+                <TopBar />
+                <OfflineNotice />
+            </div>
             <CommandPalette />
             <TaskPeekDrawer />
             {/* The page's one landmark: the root renders none under this layout. */}

@@ -71,6 +71,34 @@ describe("resolveSprintsPageLoad", () => {
         }
     );
 
+    // The Flow tab passes only its columns (TASK-318).
+    it.each([
+        ["loaded", loaded],
+        ["failed", failed],
+        ["waiting", waiting],
+    ] as const)(
+        "shows Board not found on the Flow tab when the loaded Boards lack it and its columns request is %s",
+        (_state, columns) => {
+            expect(
+                resolveSprintsPageLoad({
+                    boardFound: false,
+                    boards: loaded,
+                    columns,
+                })
+            ).toEqual({ kind: "boardNotFound" });
+        }
+    );
+
+    it("names the Flow tab's failed columns request with the Boards one", () => {
+        expect(
+            resolveSprintsPageLoad({
+                boardFound: false,
+                boards: failed,
+                columns: failed,
+            })
+        ).toEqual({ failed: ["boards", "columns"], kind: "error" });
+    });
+
     it.each(["boards", "columns", "sprints", "tasks"] as const)(
         "shows loading while the %s request has neither loaded nor failed (as when paused offline)",
         (waitingRequest) => {
