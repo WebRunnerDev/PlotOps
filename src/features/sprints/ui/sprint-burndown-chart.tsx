@@ -1,7 +1,10 @@
 import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 
-import type { SprintBurndownSeries } from "@/features/sprints/model/build-sprint-burndown-series";
+import type {
+    SprintBurndownDay,
+    SprintBurndownSeries,
+} from "@/features/sprints/model/build-sprint-burndown-series";
 
 import { ChartYValueAxis } from "@/components/charts/chart-y-value-axis";
 import { Grid } from "@/components/charts/grid";
@@ -9,11 +12,43 @@ import { Line } from "@/components/charts/line";
 import { LineChart } from "@/components/charts/line-chart";
 import { ChartTooltip } from "@/components/charts/tooltip";
 import { XAxis } from "@/components/charts/x-axis";
-import { buildSprintBurndownDisplayPoints } from "@/features/sprints/model/build-sprint-burndown-display";
+import {
+    FlowDataTable,
+    flowTableHeadClassName,
+    formatShortDate,
+} from "@/features/flow-reports/ui";
+import {
+    buildSprintBurndownDisplayPoints,
+    parseIsoDateLocal,
+} from "@/features/sprints/model/build-sprint-burndown-display";
+import { appLocale } from "@/shared/lib/app-locale";
 import { Button } from "@/shared/shadcn/ui/button";
 import { ButtonGroup } from "@/shared/shadcn/ui/button-group";
 
 type ChartMode = "burndown" | "burnup";
+
+type TableColumn = {
+    key:
+        | "completedCumulative"
+        | "ideal"
+        | "idealCompleted"
+        | "remaining"
+        | "scope";
+    labelKey: string;
+};
+
+/** The lines each view draws, in legend order: the table shows the same. */
+const TABLE_COLUMNS: Record<ChartMode, TableColumn[]> = {
+    burndown: [
+        { key: "ideal", labelKey: "sprints.burndownIdeal" },
+        { key: "remaining", labelKey: "sprints.burndownActual" },
+    ],
+    burnup: [
+        { key: "idealCompleted", labelKey: "sprints.burnupIdeal" },
+        { key: "scope", labelKey: "sprints.burnupScope" },
+        { key: "completedCumulative", labelKey: "sprints.burnupCompleted" },
+    ],
+};
 
 export function SprintBurndownChart({
     mode,
@@ -272,7 +307,79 @@ export function SprintBurndownChart({
                         : "sprints.burndownProxyHintClosed"
                 )}
             </p>
+
+            <BurndownDataTable
+                chartMode={chartMode}
+                // The chart's last point bounds the rows: a closed Sprint
+                // drops the empty days after its close.
+                days={series.days.filter(
+                    (day) =>
+                        day.remaining !== null &&
+                        parseIsoDateLocal(day.date) <= chartData.at(-1)!.date
+                )}
+            />
         </div>
+    );
+}
+
+/** "Show as table" under the chart: its numbers for screen readers. */
+function BurndownDataTable({
+    chartMode,
+    days,
+}: {
+    chartMode: ChartMode;
+    days: SprintBurndownDay[];
+}) {
+    const { t } = useTranslation("board");
+    const locale = appLocale();
+    const number = new Intl.NumberFormat(locale);
+    const columns = TABLE_COLUMNS[chartMode];
+
+    return (
+        <FlowDataTable>
+            <thead className={flowTableHeadClassName}>
+                <tr>
+                    <th className="px-3 py-1.5 font-normal" scope="col">
+                        {t("flow.columnDate")}
+                    </th>
+                    {columns.map((column) => (
+                        <th
+                            className="px-3 py-1.5 text-right font-normal"
+                            key={column.key}
+                            scope="col"
+                        >
+                            {t(column.labelKey)}
+                        </th>
+                    ))}
+                </tr>
+            </thead>
+            <tbody>
+                {days.map((day) => (
+                    <tr
+                        className="transition-colors hover:bg-primary/5"
+                        key={day.date}
+                    >
+                        <th
+                            className="px-3 py-1.5 font-normal whitespace-nowrap"
+                            scope="row"
+                        >
+                            {formatShortDate(
+                                parseIsoDateLocal(day.date),
+                                locale
+                            )}
+                        </th>
+                        {columns.map((column) => (
+                            <td
+                                className="px-3 py-1.5 text-right"
+                                key={column.key}
+                            >
+                                {number.format(day[column.key] ?? 0)}
+                            </td>
+                        ))}
+                    </tr>
+                ))}
+            </tbody>
+        </FlowDataTable>
     );
 }
 

@@ -1,6 +1,18 @@
-import { expect, test } from "@playwright/test";
+import { expect, type Page, test } from "@playwright/test";
 
 import { enterGuestDemo } from "./helpers/guest-watch";
+
+/** The seeded active Sprint of the demo board (`guest-demo-seed.ts`). */
+const GUEST_ACTIVE_SPRINT_ID = "b0000000-0000-4000-8000-000000000020";
+
+async function openActiveSprintReport(page: Page): Promise<void> {
+    await enterGuestDemo(page);
+    const board = new URL(page.url()).pathname.replace(/\/$/, "");
+    await page.goto(`${board}/sprints/${GUEST_ACTIVE_SPRINT_ID}`);
+    await expect(
+        page.getByRole("heading", { exact: true, name: "Burndown" })
+    ).toBeVisible({ timeout: 30_000 });
+}
 
 test.describe("Page landmarks (TASK-287)", () => {
     test("the top bar sits outside the one main landmark", async ({ page }) => {
@@ -69,5 +81,43 @@ test.describe("Field labels (TASK-286)", () => {
             "placeholder",
             "Search by key or title…"
         );
+    });
+});
+
+test.describe("Burndown text alternative (TASK-289)", () => {
+    test("Show as table lists each day's Ideal and Remaining", async ({
+        page,
+    }) => {
+        await openActiveSprintReport(page);
+
+        await page
+            .getByRole("button", { exact: true, name: "Show as table" })
+            .click();
+
+        const table = page.getByRole("table");
+        await expect(
+            table.getByRole("columnheader", { exact: true, name: "Ideal" })
+        ).toBeVisible();
+        await expect(
+            table.getByRole("columnheader", { exact: true, name: "Remaining" })
+        ).toBeVisible();
+        // Sprint 14 runs 2 Aug – 15 Aug: one row per day under the header.
+        await expect(table.getByRole("row")).toHaveCount(15);
+    });
+
+    test("the table follows the Burnup view", async ({ page }) => {
+        await openActiveSprintReport(page);
+
+        await page.getByRole("button", { exact: true, name: "Burnup" }).click();
+        await page
+            .getByRole("button", { exact: true, name: "Show as table" })
+            .click();
+
+        const table = page.getByRole("table");
+        for (const name of ["Ideal", "Scope", "Completed"]) {
+            await expect(
+                table.getByRole("columnheader", { exact: true, name })
+            ).toBeVisible();
+        }
     });
 });
