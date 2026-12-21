@@ -7,6 +7,7 @@ import { cn } from "@/shared/lib/utils";
 import { TopBar } from "@/widgets/top-bar";
 
 import { AuthSessionGuard } from "./auth-session-guard";
+import { OfflineNotice } from "./offline-notice";
 import { SkipToContentLink } from "./skip-to-content-link";
 
 const MAIN_CONTENT_ID = "main-content";
@@ -50,6 +51,7 @@ function MainLayoutContent() {
             <AppShellSeo />
             <AuthSessionGuard />
             <TopBar />
+            <OfflineNotice />
             <CommandPalette />
             <TaskPeekDrawer />
             {/* The page's one landmark: the root renders none under this layout. */}

@@ -71,3 +71,11 @@ describe("MainLayout content width seam", () => {
         }
     });
 });
+
+describe("MainLayout offline notice", () => {
+    it("draws the one offline notice right under the top bar", () => {
+        expect(read("src/widgets/main-layout/ui/main-layout.tsx")).toMatch(
+            /<TopBar \/>\s*<OfflineNotice \/>/
+        );
+    });
+});
