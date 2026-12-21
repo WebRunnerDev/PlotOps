@@ -53,3 +53,21 @@ test.describe("Page landmarks (TASK-287)", () => {
         await expect(skipLink).not.toBeInViewport();
     });
 });
+
+test.describe("Field labels (TASK-286)", () => {
+    test("the board search has its own label, not just a placeholder", async ({
+        page,
+    }) => {
+        await enterGuestDemo(page);
+
+        const search = page.getByRole("searchbox", {
+            exact: true,
+            name: "Search Tasks",
+        });
+        await expect(search).toBeVisible();
+        await expect(search).toHaveAttribute(
+            "placeholder",
+            "Search by key or title…"
+        );
+    });
+});

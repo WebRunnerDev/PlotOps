@@ -147,14 +147,14 @@ export function TeamInviteForm({ actor, teamId }: TeamInviteFormProperties) {
                     </div>
                 ) : undefined}
                 <div className="flex flex-col gap-1.5">
-                    <Label>{t("members.role")}</Label>
+                    <Label htmlFor="invite-role">{t("members.role")}</Label>
                     <Select
                         onValueChange={(value) => {
                             if (value) setRole(value as ProjectMemberRole);
                         }}
                         value={role}
                     >
-                        <SelectTrigger className="w-full">
+                        <SelectTrigger className="w-full" id="invite-role">
                             <SelectValue>
                                 {(value) =>
                                     typeof value === "string"
@@ -173,14 +173,14 @@ export function TeamInviteForm({ actor, teamId }: TeamInviteFormProperties) {
                     </Select>
                 </div>
                 <div className="flex flex-col gap-1.5">
-                    <Label>{t("members.ttl")}</Label>
+                    <Label htmlFor="invite-ttl">{t("members.ttl")}</Label>
                     <Select
                         onValueChange={(value) => {
                             if (value) setTtl(value as InviteTtlValue);
                         }}
                         value={ttl}
                     >
-                        <SelectTrigger className="w-full">
+                        <SelectTrigger className="w-full" id="invite-ttl">
                             <SelectValue>
                                 {(value) =>
                                     typeof value === "string"

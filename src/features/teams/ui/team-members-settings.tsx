@@ -68,6 +68,7 @@ export function TeamMembersSettings({
                     className="pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-muted-foreground"
                 />
                 <Input
+                    aria-label={t("members.searchLabel")}
                     className="bg-card/70 pl-8 ring-1 ring-foreground/5"
                     onChange={(event) => setSearchQuery(event.target.value)}
                     placeholder={t("members.searchPlaceholder")}
