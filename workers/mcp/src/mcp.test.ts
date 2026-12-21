@@ -104,6 +104,47 @@ describe("MCP Streamable HTTP handler", () => {
         }
     });
 
+    it("sends a Task image as an MCP image block after the text", async () => {
+        const storage = {
+            from: () => ({
+                download: async () => ({
+                    data: new Blob([new Uint8Array([71, 73, 70])], {
+                        type: "image/gif",
+                    }),
+                    error: null,
+                }),
+            }),
+        };
+        const response = await handleMcpPost(
+            JSON.stringify({
+                id: 4,
+                jsonrpc: "2.0",
+                method: "tools/call",
+                params: {
+                    arguments: {
+                        src: "https://db.example.co/storage/v1/object/authenticated/task-media/u/t/a.gif",
+                    },
+                    name: "get_task_image",
+                },
+            }),
+            { ...fakeContext(), supabase: { storage } as never }
+        );
+        const body = (await response.json()) as {
+            result: { content: { type: string }[]; isError: boolean };
+        };
+        expect(body.result.isError).toBe(false);
+        expect(body.result.content.map((block) => block.type)).toEqual([
+            "text",
+            "image",
+        ]);
+        // "GIF" in base64, worked out by hand.
+        expect(body.result.content[1]).toEqual({
+            data: "R0lG",
+            mimeType: "image/gif",
+            type: "image",
+        });
+    });
+
     it("rejects an oversized body", async () => {
         const response = await handleMcpPost(
             "x".repeat(300_000),
@@ -120,6 +161,8 @@ describe("MCP worker security seam", () => {
             "index.ts",
             "supabase.ts",
             "tools.ts",
+            "tool-io.ts",
+            "task-content.ts",
             "oauth.ts",
         ]
             .map((name) => readFileSync(path.join(dirname, name), "utf8"))
@@ -144,6 +187,9 @@ describe("MCP worker security seam", () => {
             "list_sprints",
             "list_tasks",
             "get_task",
+            "list_comments",
+            "get_task_text",
+            "get_task_image",
             "create_task",
             "update_task",
             "change_status",

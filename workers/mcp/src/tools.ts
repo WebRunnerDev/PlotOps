@@ -1,6 +1,4 @@
 import type { Json } from "../../../src/shared/api/database.types.ts";
-import type { McpUser } from "./auth.ts";
-import type { UserSupabase } from "./supabase.ts";
 
 import { taskGitNaming } from "./git-naming.ts";
 import {
@@ -13,12 +11,28 @@ import {
     MAX_SEARCH_LENGTH,
     MAX_TITLE_LENGTH,
 } from "./limits.ts";
-
-const UUID_PATTERN =
-    /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
-
-/** A Task key: type prefix and project sequence, e.g. BUG-12 (DB writes it upper case). */
-const TASK_KEY_PATTERN = /^[a-z]+-\d+$/i;
+import {
+    COMMENT_SELECT,
+    loadCommentPage,
+    TASK_CONTENT_DESCRIPTION,
+    TASK_CONTENT_TOOLS,
+    TASK_ECHO_DESCRIPTION,
+    taskContentOf,
+    taskPreviewOf,
+} from "./task-content.ts";
+import {
+    asRecord,
+    jsonText,
+    optionalString,
+    optionalUuid,
+    requireString,
+    requireUuid,
+    taskKeyOf,
+    type ToolContext,
+    type ToolDefinition,
+    ToolInputError,
+    type ToolResult,
+} from "./tool-io.ts";
 
 const TASK_TYPES = new Set(["bug", "epic", "story", "task"]);
 const PRIORITIES = new Set(["high", "low", "medium", "urgent"]);
@@ -66,9 +80,6 @@ const TASK_SPRINT_SELECT = "sprint:sprints(id, name, state)";
 
 export const TASK_DETAIL_SELECT = `${TASK_LIST_SELECT}, description, epic_color, sprint_id, ${TASK_SPRINT_SELECT}, ${TASK_GIT_LINKS_SELECT}`;
 
-const COMMENT_SELECT =
-    "id, task_id, parent_id, body, author_id, created_at, updated_at";
-
 const TASK_REF_SELECT = "id, task_key, title, task_type, status, archived_at";
 
 const LABEL_SELECT = "id, name, color, custom_color";
@@ -112,30 +123,6 @@ export const RICH_TEXT_FORMAT_HINT = [
 const MARKDOWN_LINE_PATTERN = /^(?:#{1,6}\s|\s*[-*+]\s|\s*\d+\.\s|>\s|```)/m;
 const MARKDOWN_INLINE_PATTERN = /\*\*[^*\n]+\*\*|\[[^\]\n]+\]\(https?:\/\//;
 
-export type ToolContext = {
-    clientId: null | string;
-    supabase: UserSupabase;
-    user: McpUser;
-};
-
-export type ToolDefinition = {
-    description: string;
-    handler: (
-        arguments_: Record<string, unknown>,
-        context: ToolContext
-    ) => Promise<ToolResult>;
-    inputSchema: Record<string, unknown>;
-    name: string;
-    readOnly: boolean;
-};
-
-export type ToolResult = {
-    isError?: boolean;
-    resourceId?: null | string;
-    resourceType?: null | string;
-    text: string;
-};
-
 type TaskRef = {
     archived_at: null | string;
     id: string;
@@ -151,20 +138,6 @@ type TaskRelationSource = {
     parent_id: null | string;
     task_type: string;
 };
-
-export class ToolInputError extends Error {
-    constructor(message: string) {
-        super(message);
-        this.name = "ToolInputError";
-    }
-}
-
-function asRecord(value: unknown): Record<string, unknown> {
-    if (!value || typeof value !== "object" || Array.isArray(value)) {
-        return {};
-    }
-    return value as Record<string, unknown>;
-}
 
 /**
  * Rejects text that is Markdown rather than HTML. Plain prose is fine (the
@@ -298,7 +271,10 @@ async function createTask(
     return {
         resourceId,
         resourceType: "task",
-        text: jsonText({ git: gitNamingOf(task), task }),
+        text: jsonText({
+            git: gitNamingOf(task),
+            task: task && taskPreviewOf(task),
+        }),
     };
 }
 
@@ -436,20 +412,14 @@ async function getTask(
     }
     const task = rows[0]!;
 
-    const { data: comments, error: commentsError } = await context.supabase
-        .from("task_comments")
-        .select(COMMENT_SELECT)
-        .eq("task_id", task.id)
-        .order("created_at", { ascending: true });
-    if (commentsError) throw new Error(commentsError.message);
-
     const { data: labels, error: labelsError } = await context.supabase
         .from("task_labels")
         .select("label_id, labels(id, name, color)")
         .eq("task_id", task.id);
     if (labelsError) throw new Error(labelsError.message);
 
-    const [relations, customFields, watchers] = await Promise.all([
+    const [comments, relations, customFields, watchers] = await Promise.all([
+        loadCommentPage(task.id, 0, context),
         loadRelations(task, context),
         loadCustomFieldValues(task, context),
         loadWatchers(task.id, context),
@@ -459,19 +429,13 @@ async function getTask(
         resourceId: task.id,
         resourceType: "task",
         text: jsonText({
-            comments: comments ?? [],
-            custom_fields: customFields,
+            ...taskContentOf(task, comments, customFields),
             git: gitNamingOf(task),
             labels: labels ?? [],
             ...relations,
-            task,
             watchers,
         }),
     };
-}
-
-function jsonText(value: unknown): string {
-    return JSON.stringify(value, null, 2);
 }
 
 function labelIdsOf(value: unknown): string[] {
@@ -850,23 +814,6 @@ async function loadWatchers(taskId: string, context: ToolContext) {
     }));
 }
 
-function optionalString(value: unknown): string | undefined {
-    return typeof value === "string" ? value : undefined;
-}
-
-function optionalUuid(value: unknown, field: string): string | undefined {
-    if (value == undefined || value === "") return undefined;
-    if (typeof value !== "string" || !UUID_PATTERN.test(value)) {
-        const key = field.endsWith("task_id") ? taskKeyOf(value) : undefined;
-        throw new ToolInputError(
-            key
-                ? `${field} must be the Task's UUID, not its key: get_task with task_key "${key.toUpperCase()}" returns it as task.id`
-                : `${field} must be a UUID`
-        );
-    }
-    return value;
-}
-
 /**
  * Throws a write error; an RLS / privilege refusal (42501) is reworded in
  * Role terms, since Postgres names only the policy's table.
@@ -876,19 +823,6 @@ function refusedAs(
     roleMessage: string
 ): never {
     throw new Error(error.code === "42501" ? roleMessage : error.message);
-}
-
-function requireString(value: unknown, field: string): string {
-    if (typeof value !== "string" || value.trim() === "") {
-        throw new ToolInputError(`${field} is required`);
-    }
-    return value.trim();
-}
-
-function requireUuid(value: unknown, field: string): string {
-    const uuid = optionalUuid(value, field);
-    if (!uuid) throw new ToolInputError(`${field} is required`);
-    return uuid;
 }
 
 /** Unwraps an RPC response: throws its error, otherwise returns its data. */
@@ -904,13 +838,6 @@ async function rpcResult<T>(
 /** Sprints as `id (name)` for a refusal that lists the ids to choose from. */
 function sprintChoicesOf(sprints: { id: string; name: string }[]): string {
     return sprints.map((sprint) => `${sprint.id} (${sprint.name})`).join(", ");
-}
-
-/** The value, trimmed, when it reads as a Task key such as BUG-12 (any case). */
-function taskKeyOf(value: unknown): string | undefined {
-    if (typeof value !== "string") return undefined;
-    const trimmed = value.trim();
-    return TASK_KEY_PATTERN.test(trimmed) ? trimmed : undefined;
 }
 
 async function whoami(
@@ -1318,7 +1245,7 @@ async function restoreTask(
     return {
         resourceId: taskId,
         resourceType: "task",
-        text: jsonText({ task: restored }),
+        text: jsonText({ task: restored && taskPreviewOf(restored) }),
     };
 }
 
@@ -1718,7 +1645,7 @@ async function updateTask(
     return {
         resourceId: taskId,
         resourceType: "task",
-        text: jsonText({ task }),
+        text: jsonText({ task: task && taskPreviewOf(task) }),
     };
 }
 
@@ -1929,7 +1856,7 @@ export const TOOLS: ToolDefinition[] = [
         readOnly: true,
     },
     {
-        description: `Read one task with its comments, labels, custom_fields (those that apply to its type: field_id, name, value), watchers (user_id, name) and structured relations: parent, subtasks, epic (epic_tasks when the task is an Epic) and links (blocks / blocked_by / relates_to, each with link_id). Archived Tasks only with include_archived. Change history: get_task_activity. ${GIT_NAMING_DESCRIPTION}`,
+        description: `Read one task with its comments, labels, custom_fields (those that apply to its type: field_id, name, value), watchers (user_id, name) and structured relations: parent, subtasks, epic (epic_tasks when the task is an Epic) and links (blocks / blocked_by / relates_to, each with link_id). Archived Tasks only with include_archived. Change history: get_task_activity. ${TASK_CONTENT_DESCRIPTION} ${GIT_NAMING_DESCRIPTION}`,
         handler: getTask,
         inputSchema: {
             additionalProperties: false,
@@ -1952,8 +1879,9 @@ export const TOOLS: ToolDefinition[] = [
         name: "get_task",
         readOnly: true,
     },
+    ...TASK_CONTENT_TOOLS,
     {
-        description: `Create a task on a board. Status defaults to the first column; type defaults to the board setting (for a Subtask, the setting of its parent's board); author is the signed-in user. Set relations with fields, not description text: assignee_id (list_members), epic_id (list_epics), parent_id (creates a Subtask on the parent's board in one step: status is kept in the parent's board column with the same id and name, else the same name, else the same id, else the first column; it joins the parent's open Sprint, or keeps sprint_id on the parent's board when the parent has none, so with parent_id pass sprint_id only for a parent without an open Sprint). Add blocks/relates_to links afterwards with link_tasks. The result's task.sprint is where it landed (null = Backlog). ${GIT_NAMING_DESCRIPTION}`,
+        description: `Create a task on a board. Status defaults to the first column; type defaults to the board setting (for a Subtask, the setting of its parent's board); author is the signed-in user. Set relations with fields, not description text: assignee_id (list_members), epic_id (list_epics), parent_id (creates a Subtask on the parent's board in one step: status is kept in the parent's board column with the same id and name, else the same name, else the same id, else the first column; it joins the parent's open Sprint, or keeps sprint_id on the parent's board when the parent has none, so with parent_id pass sprint_id only for a parent without an open Sprint). Add blocks/relates_to links afterwards with link_tasks. The result's task.sprint is where it landed (null = Backlog). ${TASK_ECHO_DESCRIPTION} ${GIT_NAMING_DESCRIPTION}`,
         handler: createTask,
         inputSchema: {
             additionalProperties: false,
@@ -2012,8 +1940,7 @@ export const TOOLS: ToolDefinition[] = [
         readOnly: false,
     },
     {
-        description:
-            "Update task fields (title, description, priority, deadline, assignee, type, estimate, epic, parent, labels, Sprint). Pass null to clear assignee_id, epic_id or parent_id; sprint_id null moves the task to the Backlog. Does not change status, author, or git/PR fields; use link_tasks for blocks/relates_to and set_custom_field for Custom fields.",
+        description: `Update task fields (title, description, priority, deadline, assignee, type, estimate, epic, parent, labels, Sprint). Pass null to clear assignee_id, epic_id or parent_id; sprint_id null moves the task to the Backlog. Does not change status, author, or git/PR fields; use link_tasks for blocks/relates_to and set_custom_field for Custom fields. Returns the task. ${TASK_ECHO_DESCRIPTION}`,
         handler: updateTask,
         inputSchema: {
             additionalProperties: false,
@@ -2156,8 +2083,7 @@ export const TOOLS: ToolDefinition[] = [
         readOnly: false,
     },
     {
-        description:
-            "Restore an archived Task: back on its board (its column, or the first column if that column is gone), at the end of the column, in the Backlog — not back into a Sprint, except a Subtask, which rejoins its Parent Task's open Sprint. Find archived Tasks with list_tasks include_archived.",
+        description: `Restore an archived Task: back on its board (its column, or the first column if that column is gone), at the end of the column, in the Backlog — not back into a Sprint, except a Subtask, which rejoins its Parent Task's open Sprint. Find archived Tasks with list_tasks include_archived. Returns the task. ${TASK_ECHO_DESCRIPTION}`,
         handler: restoreTask,
         inputSchema: {
             additionalProperties: false,

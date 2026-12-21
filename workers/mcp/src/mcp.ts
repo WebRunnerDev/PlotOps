@@ -1,4 +1,4 @@
-import type { ToolContext } from "./tools.ts";
+import type { ToolContext } from "./tool-io.ts";
 
 import {
     errorResponse,
@@ -11,13 +11,13 @@ import {
     parseJsonRpcBody,
     success,
 } from "./jsonrpc.ts";
-import { MAX_MCP_BODY_BYTES, utf8ByteLength } from "./limits.ts";
 import {
-    callTool,
-    RICH_TEXT_FORMAT_HINT,
-    ToolInputError,
-    toolListPayload,
-} from "./tools.ts";
+    MAX_MCP_BODY_BYTES,
+    TASK_COMMENT_PAGE_SIZE,
+    utf8ByteLength,
+} from "./limits.ts";
+import { ToolInputError } from "./tool-io.ts";
+import { callTool, RICH_TEXT_FORMAT_HINT, toolListPayload } from "./tools.ts";
 
 const PROTOCOL_VERSION = "2025-06-18";
 const SUPPORTED_PROTOCOLS = new Set(["2024-11-05", "2025-03-26", "2025-06-18"]);
@@ -29,6 +29,7 @@ export const SERVER_INSTRUCTIONS = [
     "Look up ids before passing them: label_ids from list_labels, sprint_id from list_sprints, Custom fields from list_custom_fields (write with set_custom_field). Tasks are never deleted: archive_task hides one, restore_task brings it back.",
     'Sprint or Backlog: when the user asks for work now or "in this Sprint", pass create_task sprint_id "active". For ideas, later work, or when it is unclear, omit sprint_id, then tell the user where the Task landed (the result\'s task.sprint; null = Backlog) and that it can be moved to the Active Sprint.',
     `Task descriptions and comments: ${RICH_TEXT_FORMAT_HINT}`,
+    `Reading a Task: get_task returns its description and its newest ${TASK_COMMENT_PAGE_SIZE} comments (newest first) as that HTML; read older comments with list_comments from comments_page.next_offset. Long text (description, comment, Custom field value) is clipped with a marker (description_clipped / body_clipped / value_clipped, next_offset): read the rest with get_task_text. Its images list shows every picture of the description and the comments shown: get_task_image shows one with source plotops; open an external one's src with your own web tools.`,
     'Git: when you write code for a PlotOps task, put its task_key (e.g. WEB-12) in the branch name, every commit message and the PR title — e.g. branch feat/WEB-12-login-form, commit "feat: add login form (WEB-12)", PR "WEB-12: Login form". PlotOps links branches, commits and PRs to the task by that key, with no manual step. Keep the repo\'s own naming conventions; only the key is required. get_task, create_task and change_status return ready-made names in `git`.',
 ].join("\n");
 
@@ -126,7 +127,14 @@ async function handleRequest(request: JsonRpcRequest, context: ToolContext) {
                     context
                 );
                 return success(id, {
-                    content: [{ text: result.text, type: "text" }],
+                    content: [
+                        { text: result.text, type: "text" },
+                        ...(result.images ?? []).map((image) => ({
+                            data: image.data,
+                            mimeType: image.mimeType,
+                            type: "image",
+                        })),
+                    ],
                     isError: result.isError === true,
                 });
             }
