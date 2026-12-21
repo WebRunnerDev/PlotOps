@@ -2,15 +2,14 @@ import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import type { Task } from "@/entities/task";
-import type { BoardColumn } from "@/features/boards";
 import type { ProjectLabel } from "@/features/labels";
 
-import { columnDisplayName } from "@/entities/board-column";
-import { useColumnsByBoardId } from "@/features/boards";
+import { useColumnsByBoardId, useProjectBoards } from "@/features/boards";
 import {
     doneColumnIdSet,
-    hideCompletedBoardTasks,
+    resolveHideCompletedTasks,
 } from "@/features/tasks/lib/board-completed-visibility";
+import { resolveColumnStatus } from "@/features/tasks/lib/column-status";
 import {
     type BoardTaskFilters,
     EMPTY_BOARD_FILTERS,
@@ -22,6 +21,12 @@ import {
     type BoardFilterPerson,
     BoardTaskFiltersBar,
 } from "@/features/tasks/ui/board-task-filters";
+import { ColumnStatusLabel } from "@/features/tasks/ui/column-status-label";
+import {
+    resolveQueryLoadView,
+    toQueryLoad,
+} from "@/shared/lib/query-load-view";
+import { Button } from "@/shared/shadcn/ui/button";
 import {
     Combobox,
     ComboboxContent,
@@ -43,6 +48,8 @@ type TaskSearchPickerProperties = {
     placeholder: string;
     projectId: string;
 };
+
+const NO_TASKS: Task[] = [];
 
 /** Project-wide Task combobox with Board facet filters inside the popup. */
 export function TaskSearchPicker({
@@ -68,7 +75,14 @@ export function TaskSearchPicker({
         [boards]
     );
 
-    const columnsByBoardId = useColumnsByBoardId(projectId, boards);
+    const boardsQuery = useProjectBoards(projectId);
+    const columnsApi = useColumnsByBoardId(projectId, boards);
+    const { columnsByBoardId } = columnsApi;
+    // The columns map is keyed by the Boards: without them it is empty too.
+    const columnsLoad = resolveQueryLoadView({
+        boards: toQueryLoad(boardsQuery),
+        columns: columnsApi.load,
+    }).kind;
 
     const doneColumnIds = useMemo(() => {
         const ids = new Set<string>();
@@ -80,14 +94,17 @@ export function TaskSearchPicker({
         return ids;
     }, [columnsByBoardId]);
 
-    const filteredItems = useMemo(() => {
-        const facetFiltered = filterTasks(items, filters);
-        return hideCompletedBoardTasks(
-            facetFiltered,
-            doneColumnIds,
-            hideCompleted
-        );
-    }, [doneColumnIds, filters, hideCompleted, items]);
+    // Hide completed waits for the columns that tell Done (TASK-322).
+    const view = useMemo(
+        () =>
+            resolveHideCompletedTasks(filterTasks(items, filters), {
+                columnsLoad,
+                doneColumnIds,
+                hideCompleted,
+            }),
+        [columnsLoad, doneColumnIds, filters, hideCompleted, items]
+    );
+    const filteredItems = view.kind === "ready" ? view.tasks : NO_TASKS;
 
     return (
         <Combobox
@@ -142,13 +159,34 @@ export function TaskSearchPicker({
                         people={people}
                     />
                 </div>
-                <ComboboxEmpty>{emptyText}</ComboboxEmpty>
+                <ComboboxEmpty>
+                    {view.kind === "ready" ? emptyText : null}
+                    {view.kind === "loading" ? t("common:loading") : null}
+                    {view.kind === "error" ? (
+                        <span className="flex flex-col items-center gap-2">
+                            {t("columns.loadFailed")}
+                            <Button
+                                onClick={() => {
+                                    void columnsApi.refetch();
+                                }}
+                                onMouseDown={(event) => {
+                                    event.preventDefault();
+                                }}
+                                size="sm"
+                                type="button"
+                                variant="outline"
+                            >
+                                {t("taskLinks.retry")}
+                            </Button>
+                        </span>
+                    ) : null}
+                </ComboboxEmpty>
                 <ComboboxList>
                     {(item: Task) => {
-                        const statusName = resolveTaskStatusName(
+                        const status = resolveColumnStatus(
                             columnsByBoardId,
-                            item,
-                            t
+                            columnsLoad,
+                            item
                         );
                         const showOtherBoard =
                             currentBoardId != undefined &&
@@ -163,12 +201,11 @@ export function TaskSearchPicker({
                                     {item.title}
                                 </span>
                                 <div className="ml-auto flex shrink-0 items-center gap-2">
-                                    <span
+                                    <ColumnStatusLabel
                                         className="max-w-28 truncate text-meta text-muted-foreground"
-                                        title={t("fields.status")}
-                                    >
-                                        {statusName}
-                                    </span>
+                                        status={status}
+                                        storedStatus={item.status}
+                                    />
                                     {showOtherBoard ? (
                                         <span className="max-w-24 truncate font-mono text-meta text-muted-foreground">
                                             {boardNameById.get(item.boardId) ??
@@ -205,14 +242,4 @@ function isFilterMenuInteraction(details: {
             node.closest("[data-slot=dropdown-menu-trigger]")
         );
     });
-}
-
-function resolveTaskStatusName(
-    columnsByBoardId: ReadonlyMap<string, BoardColumn[]>,
-    task: Pick<Task, "boardId" | "status">,
-    t: (key: string) => string
-): string {
-    const columns = columnsByBoardId.get(task.boardId) ?? [];
-    const column = columns.find((candidate) => candidate.id === task.status);
-    return column ? columnDisplayName(column, t) : task.status;
 }
