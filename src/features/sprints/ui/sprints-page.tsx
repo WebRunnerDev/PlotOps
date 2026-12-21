@@ -47,14 +47,12 @@ import {
     scopeUnit,
 } from "@/features/sprints/ui/sprint-measure-text";
 import { SprintStateBadge } from "@/features/sprints/ui/sprint-state-badge";
+import { EmptyActive } from "@/features/sprints/ui/sprints-page-empty-active";
 import { SprintsPageTabs } from "@/features/sprints/ui/sprints-page-tabs";
 import { useBoardTasks, withoutEpics } from "@/features/tasks";
 import { TaskDrawer } from "@/features/tasks/ui";
 import { appLocale } from "@/shared/lib/app-locale";
-import {
-    resolveQueryLoadView,
-    toQueryLoad,
-} from "@/shared/lib/query-load-view";
+import { toQueryLoad } from "@/shared/lib/query-load-view";
 import { useRetryFocus } from "@/shared/lib/use-retry-focus";
 import { cn } from "@/shared/lib/utils";
 import { Alert, AlertDescription } from "@/shared/shadcn/ui/alert";
@@ -108,15 +106,18 @@ export function SprintsPage({
 
     const selectTask = useTasksUiStore((state) => state.selectTask);
 
+    const board = {
+        boardFound: (boardsQuery.data ?? []).some(
+            (candidate) => candidate.id === boardId
+        ),
+        boards: toQueryLoad(boardsQuery),
+    };
     // The Flow tab reads only the Board columns; its charts load their own data.
     const load =
         view === "flow"
-            ? resolveQueryLoadView({ columns: columnsApi.load })
+            ? resolveSprintsPageLoad({ ...board, columns: columnsApi.load })
             : resolveSprintsPageLoad({
-                  boardFound: (boardsQuery.data ?? []).some(
-                      (board) => board.id === boardId
-                  ),
-                  boards: toQueryLoad(boardsQuery),
+                  ...board,
                   columns: columnsApi.load,
                   sprints: toQueryLoad(sprintsQuery),
                   tasks: tasksApi.load,
@@ -542,40 +543,6 @@ function ActiveSprintHealthCard({
                 tasks={members}
             />
         </article>
-    );
-}
-
-function EmptyActive({
-    boardId,
-    hasDrafts,
-    projectId,
-}: {
-    boardId: string;
-    hasDrafts: boolean;
-    projectId: string;
-}) {
-    const { t } = useTranslation("board");
-    return (
-        <div className="flex flex-col items-start gap-3 border border-dashed border-primary/30 bg-card/40 px-4 py-6">
-            <p className="text-ui text-muted-foreground">
-                {t(
-                    hasDrafts
-                        ? "sprintsPage.noActiveWithDrafts"
-                        : "sprintsPage.noActive"
-                )}
-            </p>
-            <Link
-                className={cn(
-                    buttonVariants({ size: "sm", variant: "outline" }),
-                    "rounded-none"
-                )}
-                params={{ boardId, projectId }}
-                to="/projects/$projectId/boards/$boardId/backlog"
-            >
-                {t("sprintsPage.goToBacklog")}
-                <ArrowRight data-icon="inline-end" />
-            </Link>
-        </div>
     );
 }
 

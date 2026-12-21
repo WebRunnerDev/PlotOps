@@ -23,9 +23,18 @@ describe("SprintsPage load wiring", () => {
 
     it("feeds the Board columns to both tabs' load views", () => {
         expect(source).toMatch(
-            /resolveQueryLoadView\(\{ columns: columnsApi\.load \}\)/
+            /resolveSprintsPageLoad\(\{ \.\.\.board, columns: columnsApi\.load \}\)/
         );
         expect(source).toMatch(/\bcolumns: columnsApi\.load,/);
+    });
+
+    // Board not found on both tabs: the Flow tab reads the Boards too.
+    it("gives both tabs the Boards request and whether it has the Board", () => {
+        expect(source).toMatch(
+            /const board = \{\s*boardFound: \(boardsQuery\.data \?\? \[\]\)\.some\(/
+        );
+        expect(source.match(/\.\.\.board,/g)).toHaveLength(2);
+        expect(source).not.toMatch(/resolveQueryLoadView\(/);
     });
 
     it("never derives a load from isLoading", () => {
