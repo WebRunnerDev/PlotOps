@@ -1,3 +1,10 @@
+/**
+ * Caps on what one MCP call takes and returns.
+ *
+ * A list or text a tool returns capped says it was cut (total, has_more or
+ * next_offset) and names the tool and offset that read the rest: nothing past
+ * a cap is out of reach, PostgREST's max_rows (1000 rows) included.
+ */
 export const MAX_MCP_BODY_BYTES = 256 * 1024;
 export const MAX_SEARCH_LENGTH = 200;
 export const MAX_LIST_LIMIT = 100;
