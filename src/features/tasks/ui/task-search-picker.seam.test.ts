@@ -15,9 +15,8 @@ describe("TaskSearchPicker seam", () => {
         const subtasks = readUi("task-subtasks-section.tsx");
         const links = readUi("task-links-section.tsx");
 
-        expect(picker).toMatch(/resolveTaskStatusName/);
-        expect(picker).toMatch(/fields\.status/);
-        expect(picker).toMatch(/hideCompletedBoardTasks/);
+        expect(picker).toMatch(/<ColumnStatusLabel\b/);
+        expect(picker).toMatch(/resolveHideCompletedTasks\(/);
         expect(picker).toMatch(/onHideCompletedChange/);
 
         expect(subtasks).toMatch(/projectId=\{projectId\}/);

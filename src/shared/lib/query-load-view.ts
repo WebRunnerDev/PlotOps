@@ -1,7 +1,6 @@
 // Rule: a section fed by a query shows its loading and error state; it never
 // renders `[]` (or an empty entry of a Map) in their place, and offers no
-// action that needs the data while it loads. `useColumnsByBoardId` still reads
-// loading as `[]` (TASK-322).
+// action that needs the data while it loads.
 // Rule: the loading state speaks: `role="status"` around `sr-only` text, not
 // `aria-label` on an element without text or `aria-busy`, which holds what
 // screen readers would announce.

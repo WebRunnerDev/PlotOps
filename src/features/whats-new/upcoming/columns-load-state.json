@@ -1,0 +1,9 @@
+{
+    "changes": [
+        {
+            "kind": "fixed",
+            "en": "While statuses are still loading, a Task's links no longer show a blocker as open, and the Task search with “Hide completed” waits for them instead of showing Done Tasks.",
+            "ru": "Пока статусы загружаются, связи задачи больше не показывают блокер открытым, а поиск задач со «Скрыть выполненные» ждёт их, а не показывает выполненные задачи."
+        }
+    ]
+}

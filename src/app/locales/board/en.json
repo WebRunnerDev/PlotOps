@@ -9,6 +9,8 @@
     "accessLoadFailed": "Could not load your project permissions. Editing may be limited until this recovers.",
     "taskSearchPlaceholder": "Search by key or title…",
     "columns": {
+        "statusUnknown": "Status unknown",
+        "loadFailed": "Could not load statuses, so Done Tasks can't be hidden.",
         "todo": "To Do",
         "inProgress": "In Progress",
         "inReview": "In Review",
