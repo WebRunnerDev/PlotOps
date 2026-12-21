@@ -1,6 +1,12 @@
 "use client";
 
-import { animate, motion, useMotionValue, useTransform } from "motion/react";
+import {
+    animate,
+    motion,
+    useMotionValue,
+    useReducedMotion,
+    useTransform,
+} from "motion/react";
 import { useEffect, useId } from "react";
 
 import type { ChartPhase } from "./chart-phase";
@@ -117,12 +123,13 @@ export function resolveLineLoadingPulseMode(
     }
 }
 
-function useGrowExitClip(
+export function useGrowExitClip(
     innerWidth: number,
     mode: LineLoadingPulseMode,
     loopEpoch: number,
     onComplete?: () => void
 ) {
+    const reducedMotion = useReducedMotion();
     const progress = useMotionValue(0);
     const paddedFullWidth = innerWidth + CLIP_PADDING * 2;
     const rightEdge = innerWidth + CLIP_PADDING;
@@ -158,6 +165,19 @@ function useGrowExitClip(
                 onComplete?.();
             }
         };
+
+        // `animate()` on a bare value skips MotionConfig. With reduced motion
+        // the stroke stands still: drawn while loading, gone on exit; enter
+        // and exit hand off at once, or the phase machine would stall.
+        if (reducedMotion) {
+            progress.set(mode === "exit" ? 1 : 0.5);
+            if (mode !== "loop") {
+                finish();
+            }
+            return () => {
+                cancelled = true;
+            };
+        }
 
         const runShrink = (from: number) => {
             const shrinkDuration = halfCycleS * ((1 - from) / 0.5);
@@ -217,7 +237,7 @@ function useGrowExitClip(
                 controls?.stop();
             };
         }
-    }, [innerWidth, loopEpoch, mode, onComplete, progress]);
+    }, [innerWidth, loopEpoch, mode, onComplete, progress, reducedMotion]);
 
     return { clipWidth, clipX };
 }
