@@ -50,8 +50,11 @@ function MainLayoutContent() {
             <SkipToContentLink targetId={MAIN_CONTENT_ID} />
             <AppShellSeo />
             <AuthSessionGuard />
-            <TopBar />
-            <OfflineNotice />
+            {/* The offline notice sticks under the top bar, in view on a scrolled page. */}
+            <div className="sticky top-0 z-40 shrink-0">
+                <TopBar />
+                <OfflineNotice />
+            </div>
             <CommandPalette />
             <TaskPeekDrawer />
             {/* The page's one landmark: the root renders none under this layout. */}

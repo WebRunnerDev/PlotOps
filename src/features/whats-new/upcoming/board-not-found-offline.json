@@ -2,8 +2,8 @@
     "changes": [
         {
             "kind": "improved",
-            "en": "When a Board is not found, the Sprints, Backlog and Board pages keep the Board switcher, so you can open another Board from there.",
-            "ru": "Если доска не найдена, страницы спринтов, бэклога и доски сохраняют переключатель досок, и из него можно открыть другую доску."
+            "en": "When a Board is not found, the Board, Backlog and Sprints pages keep the Board switcher, so you can open another Board from there.",
+            "ru": "Если доска не найдена, на страницах «Доска», «Бэклог» и «Спринты» остаётся переключатель «Доска»: из него можно открыть другую доску."
         },
         {
             "kind": "new",
