@@ -61,7 +61,6 @@ function MainLayoutContent() {
                     layoutMode === "default" && "mx-auto w-full max-w-6xl"
                 )}
                 id={MAIN_CONTENT_ID}
-                tabIndex={-1}
             >
                 <Outlet />
             </main>

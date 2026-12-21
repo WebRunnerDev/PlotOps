@@ -80,11 +80,6 @@ export function buildSprintBurndownDisplayPoints(
     return points;
 }
 
-export function parseIsoDateLocal(isoDate: string): Date {
-    const [year, month, day] = isoDate.split("-").map(Number);
-    return new Date(year!, month! - 1, day!);
-}
-
 function endOfLocalDay(value: Date): Date {
     return new Date(
         value.getFullYear(),
@@ -95,6 +90,11 @@ function endOfLocalDay(value: Date): Date {
         0,
         0
     );
+}
+
+function parseIsoDateLocal(isoDate: string): Date {
+    const [year, month, day] = isoDate.split("-").map(Number);
+    return new Date(year!, month! - 1, day!);
 }
 
 function startOfLocalDay(value: Date): Date {

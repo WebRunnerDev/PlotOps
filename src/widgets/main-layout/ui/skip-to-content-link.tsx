@@ -10,10 +10,20 @@ export function SkipToContentLink({ targetId }: { targetId: string }) {
     const { t } = useTranslation("common");
 
     // Focus the target ourselves: a bare `#id` hash would go through the
-    // router's history and add an entry.
+    // router's history and add an entry. The target is focusable only for
+    // this jump: a lasting tabindex would let any click on page text focus
+    // it and send the next Tab back to the top of the page.
     const skip = (event: MouseEvent<HTMLAnchorElement>) => {
         event.preventDefault();
-        document.querySelector<HTMLElement>(`#${targetId}`)?.focus();
+        const target = document.querySelector<HTMLElement>(`#${targetId}`);
+        if (!target) return;
+        target.setAttribute("tabindex", "-1");
+        target.addEventListener(
+            "blur",
+            () => target.removeAttribute("tabindex"),
+            { once: true }
+        );
+        target.focus();
     };
 
     return (

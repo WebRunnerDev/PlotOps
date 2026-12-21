@@ -54,6 +54,37 @@ test.describe("Page landmarks (TASK-287)", () => {
         await expect(page.getByRole("main")).toBeFocused();
     });
 
+    test("a click on page text leaves main unfocused", async ({ page }) => {
+        await enterGuestDemo(page);
+        const board = new URL(page.url()).pathname.replace(/\/$/, "");
+        await page.goto(`${board}/sprints`);
+
+        await page
+            .getByText(
+                "How active sprints are going, team velocity, and reports of past sprints."
+            )
+            .click();
+
+        await expect(page.getByRole("main")).not.toBeFocused();
+    });
+
+    test("main is focusable only until focus leaves it after a skip", async ({
+        page,
+    }) => {
+        await enterGuestDemo(page);
+        const main = page.getByRole("main");
+        await expect(main).not.toHaveAttribute("tabindex");
+
+        await page
+            .getByRole("link", { exact: true, name: "Skip to content" })
+            .focus();
+        await page.keyboard.press("Enter");
+        await expect(main).toBeFocused();
+        await page.keyboard.press("Tab");
+
+        await expect(main).not.toHaveAttribute("tabindex");
+    });
+
     test("the skip link stays out of sight until focused", async ({ page }) => {
         await enterGuestDemo(page);
 
