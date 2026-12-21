@@ -1400,6 +1400,7 @@
         "burndownProxyHintActive": "Остаток — по сегодняшней Done-колонке, не дневная история.",
         "burndownProxyHintClosed": "Завершённые задачи вычитаются в день Close.",
         "burndownTitle": "Burndown",
+        "burndownTableDayStart": "{{date}}, начало",
         "burndownUnestimated": "Задач без оценки в спринте: {{count}} (не входят в баллы).",
         "burnupCompleted": "Завершено",
         "burnupIdeal": "Идеал",

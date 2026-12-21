@@ -1365,6 +1365,7 @@
         "burndownProxyHintActive": "Remaining reflects today’s Done column — not a day-by-day history.",
         "burndownProxyHintClosed": "Completed work drops on Close day (not earlier).",
         "burndownTitle": "Burndown",
+        "burndownTableDayStart": "{{date}}, start",
         "burndownUnestimated_one": "{{count}} in-scope task unestimated (omitted from points).",
         "burndownUnestimated_other": "{{count}} in-scope tasks unestimated (omitted from points).",
         "burnupCompleted": "Completed",

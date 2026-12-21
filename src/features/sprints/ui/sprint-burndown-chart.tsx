@@ -1,10 +1,8 @@
 import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 
-import type {
-    SprintBurndownDay,
-    SprintBurndownSeries,
-} from "@/features/sprints/model/build-sprint-burndown-series";
+import type { BurndownTableRow } from "@/features/sprints/lib/burndown-table-rows";
+import type { SprintBurndownSeries } from "@/features/sprints/model/build-sprint-burndown-series";
 
 import { ChartYValueAxis } from "@/components/charts/chart-y-value-axis";
 import { Grid } from "@/components/charts/grid";
@@ -17,10 +15,8 @@ import {
     flowTableHeadClassName,
     formatShortDate,
 } from "@/features/flow-reports/ui";
-import {
-    buildSprintBurndownDisplayPoints,
-    parseIsoDateLocal,
-} from "@/features/sprints/model/build-sprint-burndown-display";
+import { burndownTableRows } from "@/features/sprints/lib/burndown-table-rows";
+import { buildSprintBurndownDisplayPoints } from "@/features/sprints/model/build-sprint-burndown-display";
 import { appLocale } from "@/shared/lib/app-locale";
 import { Button } from "@/shared/shadcn/ui/button";
 import { ButtonGroup } from "@/shared/shadcn/ui/button-group";
@@ -310,13 +306,7 @@ export function SprintBurndownChart({
 
             <BurndownDataTable
                 chartMode={chartMode}
-                // The chart's last point bounds the rows: a closed Sprint
-                // drops the empty days after its close.
-                days={series.days.filter(
-                    (day) =>
-                        day.remaining !== null &&
-                        parseIsoDateLocal(day.date) <= chartData.at(-1)!.date
-                )}
+                rows={burndownTableRows(chartData)}
             />
         </div>
     );
@@ -325,10 +315,10 @@ export function SprintBurndownChart({
 /** "Show as table" under the chart: its numbers for screen readers. */
 function BurndownDataTable({
     chartMode,
-    days,
+    rows,
 }: {
     chartMode: ChartMode;
-    days: SprintBurndownDay[];
+    rows: BurndownTableRow[];
 }) {
     const { t } = useTranslation("board");
     const locale = appLocale();
@@ -354,26 +344,27 @@ function BurndownDataTable({
                 </tr>
             </thead>
             <tbody>
-                {days.map((day) => (
+                {rows.map((row) => (
                     <tr
                         className="transition-colors hover:bg-primary/5"
-                        key={day.date}
+                        key={row.date.getTime()}
                     >
                         <th
                             className="px-3 py-1.5 font-normal whitespace-nowrap"
                             scope="row"
                         >
-                            {formatShortDate(
-                                parseIsoDateLocal(day.date),
-                                locale
-                            )}
+                            {row.dayStart
+                                ? t("sprints.burndownTableDayStart", {
+                                      date: formatShortDate(row.date, locale),
+                                  })
+                                : formatShortDate(row.date, locale)}
                         </th>
                         {columns.map((column) => (
                             <td
                                 className="px-3 py-1.5 text-right"
                                 key={column.key}
                             >
-                                {number.format(day[column.key] ?? 0)}
+                                {number.format(row[column.key])}
                             </td>
                         ))}
                     </tr>
