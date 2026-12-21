@@ -1,0 +1,24 @@
+{
+    "changes": [
+        {
+            "kind": "new",
+            "en": "The Sprint burndown and burnup chart has Show as table, with each day's numbers for screen readers and exact reading.",
+            "ru": "У графика Burndown и Burnup спринта появилась кнопка «Показать таблицей»: числа по дням для скринридера и точного чтения."
+        },
+        {
+            "kind": "new",
+            "en": "The first Tab on a page shows Skip to content, which jumps past the top bar straight to the page.",
+            "ru": "Первое нажатие Tab на странице показывает ссылку «Перейти к содержимому»: она переносит мимо верхней панели сразу к странице."
+        },
+        {
+            "kind": "improved",
+            "en": "With reduced motion turned on in your system, PlotOps no longer slides or grows things into place, charts included.",
+            "ru": "Если в системе включено уменьшение движения, PlotOps больше не выдвигает и не растягивает элементы при появлении, графики тоже."
+        },
+        {
+            "kind": "improved",
+            "en": "Every focus ring now has the same width, and search fields and pickers in settings have names a screen reader reads out.",
+            "ru": "Рамка фокуса теперь везде одной толщины, а у полей поиска и списков выбора в настройках есть названия, которые читает скринридер."
+        }
+    ]
+}

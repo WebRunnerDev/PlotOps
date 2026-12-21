@@ -41,7 +41,7 @@ export function TeamTaskRow({ task }: TeamTaskRowProperties) {
                 title: task.title,
             })}
             className={cn(
-                "flex flex-col gap-1.5 px-3 py-2.5 outline-none hover:bg-primary/8 focus-visible:bg-primary/8 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset lg:py-2",
+                "flex flex-col gap-1.5 px-3 py-2.5 outline-none hover:bg-primary/8 focus-visible:bg-primary/8 focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:ring-inset lg:py-2",
                 TEAM_TASK_GRID_CLASS
             )}
             onFocus={preloadRichTextEditor}

@@ -616,7 +616,7 @@ function CommitGroup({
 
     return (
         <Collapsible onOpenChange={onExpandChange} open={isExpanded}>
-            <CollapsibleTrigger className="flex w-full items-start gap-1.5 rounded-md px-2 py-1.5 text-left outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring">
+            <CollapsibleTrigger className="flex w-full items-start gap-1.5 rounded-md px-2 py-1.5 text-left outline-none hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50">
                 <ChevronDown
                     aria-hidden
                     className={cn(
@@ -716,7 +716,7 @@ function FileDiffPanel({
                 </p>
                 {file.blob_url ? (
                     <a
-                        className="text-foreground underline-offset-4 hover:underline focus-visible:ring-2"
+                        className="text-foreground underline-offset-4 hover:underline focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
                         href={file.blob_url}
                         rel="noreferrer"
                         target="_blank"

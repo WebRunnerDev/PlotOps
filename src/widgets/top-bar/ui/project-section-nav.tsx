@@ -131,7 +131,7 @@ export function ProjectSectionNav({
                             "hover:bg-primary/10 hover:text-foreground",
                             // Inset ring stays inside the button so focus/press
                             // cannot inflate scrollable overflow in the header.
-                            "focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
+                            "focus-visible:ring-3 focus-visible:ring-inset focus-visible:ring-ring/50",
                             "max-sm:px-2",
                             isActive &&
                                 "bg-transparent text-foreground shadow-[inset_0_-2px_0_0_var(--primary)] hover:bg-primary/10 hover:text-foreground"

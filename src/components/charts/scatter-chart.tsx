@@ -111,7 +111,7 @@ export function ScatterChart({
             className={cn(
                 "relative w-full",
                 focusable &&
-                    "outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background",
+                    "outline-none focus-visible:ring-3 focus-visible:ring-ring/50",
                 className
             )}
             ref={containerReference}

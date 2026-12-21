@@ -71,7 +71,7 @@ function AboutPage() {
                     </span>
                     <span aria-hidden>·</span>
                     <Link
-                        className="underline underline-offset-2 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                        className="underline underline-offset-2 hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
                         to="/whats-new"
                     >
                         {t("whatsNew:menuLabel")}

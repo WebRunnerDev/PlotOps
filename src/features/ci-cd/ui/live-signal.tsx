@@ -42,7 +42,7 @@ export function LiveSignal({
             aria-label={openLabel}
             className={cn(
                 "group relative motion-reveal flex w-full cursor-pointer flex-col overflow-hidden border border-border border-l-2 bg-card/50 text-left backdrop-blur-sm transition-[border-color,background-color] duration-300 ease-(--ease-out-expo) [animation-delay:100ms]",
-                "hover:bg-card/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                "hover:bg-card/80 focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/50",
                 BUILD_STATUS_BORDER[build.status],
                 live && "cicd-live-scan",
                 !live &&

@@ -124,7 +124,7 @@ export function BacklogHeader({
                     >
                         <Input
                             aria-label={t("sprints.newDraftPlaceholder")}
-                            className="min-w-0 flex-1 rounded-none border-primary/25 bg-input/30 shadow-none focus-visible:border-primary/50 focus-visible:ring-2 focus-visible:ring-primary/20 sm:w-56 sm:flex-none"
+                            className="min-w-0 flex-1 rounded-none border-primary/25 bg-input/30 shadow-none focus-visible:border-primary/50 focus-visible:ring-3 focus-visible:ring-ring/50 sm:w-56 sm:flex-none"
                             onChange={(event) => setNewName(event.target.value)}
                             placeholder={t("sprints.newDraftPlaceholder")}
                             value={newName}

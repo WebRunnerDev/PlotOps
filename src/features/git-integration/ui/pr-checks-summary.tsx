@@ -75,7 +75,7 @@ export function PrChecksSummary({
 
     return (
         <Collapsible className="min-w-0">
-            <CollapsibleTrigger className="group flex w-full min-w-0 items-center gap-2 rounded-md py-0.5 text-left outline-none focus-visible:ring-2 focus-visible:ring-ring">
+            <CollapsibleTrigger className="group flex w-full min-w-0 items-center gap-2 rounded-md py-0.5 text-left outline-none focus-visible:ring-3 focus-visible:ring-ring/50">
                 <RollupBadge rollup={data.rollup} />
                 <span className="min-w-0 truncate text-meta text-muted-foreground">
                     {t(`github.checks.rollup.${data.rollup}`)}
@@ -123,7 +123,7 @@ function CheckRow({ check }: { check: GitCheckRun }) {
                     aria-label={t("github.checks.openDetails", {
                         name: check.name,
                     })}
-                    className="inline-flex shrink-0 rounded-sm text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+                    className="inline-flex shrink-0 rounded-sm text-muted-foreground outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50"
                     href={href}
                     onClick={(event) => {
                         event.stopPropagation();

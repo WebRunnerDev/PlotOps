@@ -249,7 +249,7 @@ function ProjectSettingsRoute() {
                                                 }
                                                 className={cn(
                                                     "group flex w-full min-w-0 items-center gap-2.5 border border-transparent px-3 py-2.5 text-left transition-[color,background-color,border-color,transform] duration-300 ease-(--ease-out-expo)",
-                                                    "focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
+                                                    "focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none",
                                                     active
                                                         ? "border-border bg-card text-foreground shadow-[inset_3px_0_0_0_var(--primary)]"
                                                         : "text-muted-foreground hover:border-border/80 hover:bg-muted/40 hover:text-foreground"

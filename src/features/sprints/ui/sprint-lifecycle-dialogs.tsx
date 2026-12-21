@@ -343,7 +343,7 @@ export function CloseSprintDialog({
             : t("sprints.reportTasksValue", { count: summary.taskCount });
 
     const selectClassName =
-        "h-8 w-full min-w-0 rounded-none border border-input bg-background px-2 text-ui focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none";
+        "h-8 w-full min-w-0 rounded-none border border-input bg-background px-2 text-ui focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none";
 
     return (
         <Dialog onOpenChange={handleOpen} open={open}>

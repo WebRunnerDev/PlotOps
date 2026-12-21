@@ -268,7 +268,7 @@ export function KanbanColumn({
                     {canManage ? (
                         <button
                             aria-label={t("columns.dragAria")}
-                            className="flex size-7 shrink-0 cursor-grab touch-none items-center justify-center rounded-none text-muted-foreground outline-none transition-colors duration-150 ease-[var(--ease-out-quart)] hover:bg-primary/10 hover:text-primary focus-visible:ring-2 focus-visible:ring-ring active:cursor-grabbing"
+                            className="flex size-7 shrink-0 cursor-grab touch-none items-center justify-center rounded-none text-muted-foreground outline-none transition-colors duration-150 ease-[var(--ease-out-quart)] hover:bg-primary/10 hover:text-primary focus-visible:ring-3 focus-visible:ring-ring/50 active:cursor-grabbing"
                             type="button"
                             {...attributes}
                             {...listeners}
@@ -315,7 +315,7 @@ export function KanbanColumn({
                         />
                     ) : canManage ? (
                         <button
-                            className="min-w-0 flex-1 truncate rounded-none px-1 py-0.5 text-left text-meta font-medium outline-none transition-colors duration-150 ease-[var(--ease-out-quart)] hover:bg-primary/10 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+                            className="min-w-0 flex-1 truncate rounded-none px-1 py-0.5 text-left text-meta font-medium outline-none transition-colors duration-150 ease-[var(--ease-out-quart)] hover:bg-primary/10 hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50"
                             onClick={() => setIsEditing(true)}
                             type="button"
                         >

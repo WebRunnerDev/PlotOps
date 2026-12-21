@@ -105,7 +105,7 @@ export function CumulativeFlowChart({ flow }: { flow: CumulativeFlow }) {
                             <button
                                 aria-pressed={shown}
                                 className={cn(
-                                    "inline-flex h-7 items-center gap-1.5 border px-2 text-sm transition-[color,border-color,background-color] duration-200 ease-(--ease-out-expo) focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:cursor-not-allowed",
+                                    "inline-flex h-7 items-center gap-1.5 border px-2 text-sm transition-[color,border-color,background-color] duration-200 ease-(--ease-out-expo) focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none disabled:cursor-not-allowed",
                                     shown
                                         ? "border-border bg-card/60 text-foreground hover:border-primary/50"
                                         : "border-dashed border-border text-muted-foreground hover:text-foreground"

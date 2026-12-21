@@ -59,7 +59,7 @@ export function LabelColorPicker({
             <DropdownMenuTrigger
                 aria-label={label ?? t("labelSettings.changeColor")}
                 className={cn(
-                    "shrink-0 cursor-pointer border border-border outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                    "shrink-0 cursor-pointer border border-border outline-none focus-visible:ring-3 focus-visible:ring-ring/50",
                     swatchClassName
                 )}
                 id={id}
@@ -77,7 +77,7 @@ export function LabelColorPicker({
                             <button
                                 aria-label={color}
                                 className={cn(
-                                    "flex size-8 items-center justify-center rounded-md outline-none hover:bg-foreground/5 focus-visible:ring-2 focus-visible:ring-ring",
+                                    "flex size-8 items-center justify-center rounded-md outline-none hover:bg-foreground/5 focus-visible:ring-3 focus-visible:ring-ring/50",
                                     !selectedCustom &&
                                         color === selectedColor &&
                                         "bg-foreground/10"

@@ -124,7 +124,7 @@ export function BacklogSprintSection({
     const unestimatedChip =
         onFilterUnestimated && unestimatedCount > 0 ? (
             <button
-                className="border border-dashed border-warning/60 px-1.5 py-px text-meta text-warning transition-colors hover:bg-warning/10 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                className="border border-dashed border-warning/60 px-1.5 py-px text-meta text-warning transition-colors hover:bg-warning/10 focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
                 onClick={onFilterUnestimated}
                 type="button"
             >

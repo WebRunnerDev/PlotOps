@@ -50,7 +50,7 @@ export function TopBar() {
         >
             <div className="col-start-1 row-start-1 flex min-w-0 items-center gap-2">
                 <Link
-                    className="shrink-0 font-mono text-sm font-semibold tracking-tight text-foreground transition-colors duration-200 ease-[var(--ease-out-quart)] hover:text-primary focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+                    className="shrink-0 font-mono text-sm font-semibold tracking-tight text-foreground transition-colors duration-200 ease-[var(--ease-out-quart)] hover:text-primary focus-visible:ring-3 focus-visible:ring-ring/50"
                     to="/home"
                 >
                     PlotOps
@@ -78,7 +78,7 @@ export function TopBar() {
                         {teamId && team?.name ? (
                             <Link
                                 className={cn(
-                                    "hidden min-w-0 truncate transition-colors duration-200 ease-[var(--ease-out-quart)] hover:text-primary focus-visible:ring-2 focus-visible:ring-ring sm:inline",
+                                    "hidden min-w-0 truncate transition-colors duration-200 ease-[var(--ease-out-quart)] hover:text-primary focus-visible:ring-3 focus-visible:ring-ring/50 sm:inline",
                                     !projectId && "text-foreground"
                                 )}
                                 params={{ teamId }}
@@ -95,7 +95,7 @@ export function TopBar() {
                                 />
                                 {boardId ? (
                                     <Link
-                                        className="min-w-0 truncate text-foreground transition-colors duration-200 ease-[var(--ease-out-quart)] hover:text-primary focus-visible:ring-2 focus-visible:ring-ring"
+                                        className="min-w-0 truncate text-foreground transition-colors duration-200 ease-[var(--ease-out-quart)] hover:text-primary focus-visible:ring-3 focus-visible:ring-ring/50"
                                         params={{ boardId, projectId }}
                                         to="/projects/$projectId/boards/$boardId"
                                     >
