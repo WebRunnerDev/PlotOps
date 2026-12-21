@@ -3,8 +3,9 @@ import type { UserSupabase } from "./supabase.ts";
 
 /**
  * What every MCP tool module shares: the tool contract, argument parsing and
- * result text. Tool groups (tools.ts, task-content.ts) import from here, not
- * from each other.
+ * result text. It imports no tool module. Imports between tool modules go one
+ * way: tools.ts registers task-content.ts's tools and uses its Task content
+ * view, and task-content.ts imports nothing from tools.ts.
  */
 export type ToolContext = {
     clientId: null | string;

@@ -22,5 +22,5 @@
     "src/widgets/list-page/ui/list-page.tsx": 998,
     "src/widgets/list-page/ui/list-table.tsx": 652,
     "supabase/functions/github-webhook/sync.ts": 748,
-    "workers/mcp/src/tools.ts": 1995
+    "workers/mcp/src/tools.ts": 1992
 }

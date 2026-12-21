@@ -1,11 +1,12 @@
-import { TASK_MEDIA_BUCKET } from "@/features/tasks/lib/task-media-path";
+import {
+    TASK_MEDIA_BUCKET,
+    TASK_MEDIA_MAX_BYTES,
+} from "@/features/tasks/lib/task-media-path";
 import { getSessionUser } from "@/shared/api/session-user";
 import { supabase } from "@/shared/api/supabase";
 import { isImageFile } from "@/shared/ui/rich-text-editor/image-file";
 
 import { signTaskMediaPath, taskMediaReferenceUrl } from "./task-media-url";
-
-export const TASK_MEDIA_MAX_BYTES = 5 * 1024 * 1024;
 
 export class TaskMediaUploadError extends Error {
     constructor(message: string) {

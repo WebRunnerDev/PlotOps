@@ -4,6 +4,9 @@
  */
 export const TASK_MEDIA_BUCKET = "task-media";
 
+/** The largest Task image the app uploads, and the MCP server hands out. */
+export const TASK_MEDIA_MAX_BYTES = 5 * 1024 * 1024;
+
 // `public` is the form from before the bucket went private, still found in
 // stored HTML; `sign` covers a signed URL that was copied into content.
 const TASK_MEDIA_URL =

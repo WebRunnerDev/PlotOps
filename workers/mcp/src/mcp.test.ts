@@ -187,6 +187,7 @@ describe("MCP worker security seam", () => {
             "list_sprints",
             "list_tasks",
             "get_task",
+            "list_comments",
             "get_task_text",
             "get_task_image",
             "create_task",

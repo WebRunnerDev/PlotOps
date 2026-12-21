@@ -12,9 +12,13 @@ import {
     MAX_TITLE_LENGTH,
 } from "./limits.ts";
 import {
+    COMMENT_SELECT,
+    loadCommentPage,
     TASK_CONTENT_DESCRIPTION,
     TASK_CONTENT_TOOLS,
+    TASK_ECHO_DESCRIPTION,
     taskContentOf,
+    taskPreviewOf,
 } from "./task-content.ts";
 import {
     asRecord,
@@ -75,9 +79,6 @@ const TASK_GIT_LINKS_SELECT =
 const TASK_SPRINT_SELECT = "sprint:sprints(id, name, state)";
 
 export const TASK_DETAIL_SELECT = `${TASK_LIST_SELECT}, description, epic_color, sprint_id, ${TASK_SPRINT_SELECT}, ${TASK_GIT_LINKS_SELECT}`;
-
-const COMMENT_SELECT =
-    "id, task_id, parent_id, body, author_id, created_at, updated_at";
 
 const TASK_REF_SELECT = "id, task_key, title, task_type, status, archived_at";
 
@@ -270,7 +271,10 @@ async function createTask(
     return {
         resourceId,
         resourceType: "task",
-        text: jsonText({ git: gitNamingOf(task), task }),
+        text: jsonText({
+            git: gitNamingOf(task),
+            task: task && taskPreviewOf(task),
+        }),
     };
 }
 
@@ -408,20 +412,14 @@ async function getTask(
     }
     const task = rows[0]!;
 
-    const { data: comments, error: commentsError } = await context.supabase
-        .from("task_comments")
-        .select(COMMENT_SELECT)
-        .eq("task_id", task.id)
-        .order("created_at", { ascending: true });
-    if (commentsError) throw new Error(commentsError.message);
-
     const { data: labels, error: labelsError } = await context.supabase
         .from("task_labels")
         .select("label_id, labels(id, name, color)")
         .eq("task_id", task.id);
     if (labelsError) throw new Error(labelsError.message);
 
-    const [relations, customFields, watchers] = await Promise.all([
+    const [comments, relations, customFields, watchers] = await Promise.all([
+        loadCommentPage(task.id, 0, context),
         loadRelations(task, context),
         loadCustomFieldValues(task, context),
         loadWatchers(task.id, context),
@@ -431,8 +429,7 @@ async function getTask(
         resourceId: task.id,
         resourceType: "task",
         text: jsonText({
-            ...taskContentOf(task, comments ?? []),
-            custom_fields: customFields,
+            ...taskContentOf(task, comments, customFields),
             git: gitNamingOf(task),
             labels: labels ?? [],
             ...relations,
@@ -1248,7 +1245,7 @@ async function restoreTask(
     return {
         resourceId: taskId,
         resourceType: "task",
-        text: jsonText({ task: restored }),
+        text: jsonText({ task: restored && taskPreviewOf(restored) }),
     };
 }
 
@@ -1648,7 +1645,7 @@ async function updateTask(
     return {
         resourceId: taskId,
         resourceType: "task",
-        text: jsonText({ task }),
+        text: jsonText({ task: task && taskPreviewOf(task) }),
     };
 }
 
@@ -1884,7 +1881,7 @@ export const TOOLS: ToolDefinition[] = [
     },
     ...TASK_CONTENT_TOOLS,
     {
-        description: `Create a task on a board. Status defaults to the first column; type defaults to the board setting (for a Subtask, the setting of its parent's board); author is the signed-in user. Set relations with fields, not description text: assignee_id (list_members), epic_id (list_epics), parent_id (creates a Subtask on the parent's board in one step: status is kept in the parent's board column with the same id and name, else the same name, else the same id, else the first column; it joins the parent's open Sprint, or keeps sprint_id on the parent's board when the parent has none, so with parent_id pass sprint_id only for a parent without an open Sprint). Add blocks/relates_to links afterwards with link_tasks. The result's task.sprint is where it landed (null = Backlog). ${GIT_NAMING_DESCRIPTION}`,
+        description: `Create a task on a board. Status defaults to the first column; type defaults to the board setting (for a Subtask, the setting of its parent's board); author is the signed-in user. Set relations with fields, not description text: assignee_id (list_members), epic_id (list_epics), parent_id (creates a Subtask on the parent's board in one step: status is kept in the parent's board column with the same id and name, else the same name, else the same id, else the first column; it joins the parent's open Sprint, or keeps sprint_id on the parent's board when the parent has none, so with parent_id pass sprint_id only for a parent without an open Sprint). Add blocks/relates_to links afterwards with link_tasks. The result's task.sprint is where it landed (null = Backlog). ${TASK_ECHO_DESCRIPTION} ${GIT_NAMING_DESCRIPTION}`,
         handler: createTask,
         inputSchema: {
             additionalProperties: false,
@@ -1943,8 +1940,7 @@ export const TOOLS: ToolDefinition[] = [
         readOnly: false,
     },
     {
-        description:
-            "Update task fields (title, description, priority, deadline, assignee, type, estimate, epic, parent, labels, Sprint). Pass null to clear assignee_id, epic_id or parent_id; sprint_id null moves the task to the Backlog. Does not change status, author, or git/PR fields; use link_tasks for blocks/relates_to and set_custom_field for Custom fields.",
+        description: `Update task fields (title, description, priority, deadline, assignee, type, estimate, epic, parent, labels, Sprint). Pass null to clear assignee_id, epic_id or parent_id; sprint_id null moves the task to the Backlog. Does not change status, author, or git/PR fields; use link_tasks for blocks/relates_to and set_custom_field for Custom fields. Returns the task. ${TASK_ECHO_DESCRIPTION}`,
         handler: updateTask,
         inputSchema: {
             additionalProperties: false,
@@ -2087,8 +2083,7 @@ export const TOOLS: ToolDefinition[] = [
         readOnly: false,
     },
     {
-        description:
-            "Restore an archived Task: back on its board (its column, or the first column if that column is gone), at the end of the column, in the Backlog — not back into a Sprint, except a Subtask, which rejoins its Parent Task's open Sprint. Find archived Tasks with list_tasks include_archived.",
+        description: `Restore an archived Task: back on its board (its column, or the first column if that column is gone), at the end of the column, in the Backlog — not back into a Sprint, except a Subtask, which rejoins its Parent Task's open Sprint. Find archived Tasks with list_tasks include_archived. Returns the task. ${TASK_ECHO_DESCRIPTION}`,
         handler: restoreTask,
         inputSchema: {
             additionalProperties: false,

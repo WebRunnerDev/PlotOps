@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 
+import { scriptedSupabase, TASK_ID } from "./scripted-supabase.test-helper.ts";
 import { ToolInputError } from "./tool-io.ts";
 import { callTool, TASK_DETAIL_SELECT } from "./tools.ts";
 
@@ -42,7 +43,6 @@ describe("tool input validation", () => {
     });
 });
 
-const TASK_ID = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
 const REMOVED_TASK_COLUMNS = ["branch_name", "pr_number", "pr_state", "pr_url"];
 const GIT_LINKS = [
     {
@@ -226,115 +226,8 @@ const PARENT_ID = "dddddddd-dddd-4ddd-8ddd-dddddddddddd";
 const OTHER_PARENT_ID = "eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee";
 const OWNER_ID = "ffffffff-ffff-4fff-8fff-ffffffffffff";
 
-type DbError = { code: string; message: string };
-
-type Filter = [string, ...unknown[]];
-
-type Write = {
-    filters: Filter[];
-    op: "delete" | "insert" | "update" | "upsert";
-    options?: unknown;
-    table: string;
-    values?: unknown;
-};
-
 function payloadOf<T>(result: { text: string }): T {
     return JSON.parse(result.text) as T;
-}
-
-/**
- * Table rows are returned for every select; filters are recorded, not
- * applied. A write returns `tables["table:op"]`, else the table's rows.
- *
- * Rule: since rows come back for any filter, a test that relies on a read
- * asserts that read's filters (`queries[…].filters`), e.g. the Task id it
- * looks up; else a read of the wrong row passes.
- */
-function scriptedSupabase(
-    tables: Record<string, unknown[]>,
-    scripted: {
-        rpcData?: Record<string, unknown>;
-        rpcErrors?: Record<string, DbError>;
-        writeErrors?: Record<string, DbError>;
-    } = {}
-) {
-    const queries: { filters: Filter[]; select?: string; table: string }[] = [];
-    const rpcs: { args?: Record<string, unknown>; fn: string }[] = [];
-    const writes: Write[] = [];
-    /** Selects and RPCs in call order, e.g. `select tasks board_id`, `rpc set_task_parent`. */
-    const calls: string[] = [];
-
-    const builder = (table: string, filters: Filter[], write?: Write) => {
-        const error = write ? (scripted.writeErrors?.[table] ?? null) : null;
-        const rows = write
-            ? (tables[`${table}:${write.op}`] ?? tables[table] ?? [])
-            : (tables[table] ?? []);
-        const data = error ? null : rows;
-        const query: object = Object.assign(
-            Promise.resolve({ data, error }),
-            Object.fromEntries(
-                [
-                    "eq",
-                    "in",
-                    "is",
-                    "limit",
-                    "neq",
-                    "not",
-                    "or",
-                    "order",
-                    "range",
-                    "select",
-                ].map((method) => [
-                    method,
-                    (...args: unknown[]) => {
-                        filters.push([method, ...args]);
-                        return query;
-                    },
-                ])
-            ),
-            {
-                single: () =>
-                    Promise.resolve({ data: data?.[0] ?? null, error }),
-            }
-        );
-        return query;
-    };
-
-    const write =
-        (table: string, op: Write["op"]) =>
-        (values?: unknown, options?: unknown) => {
-            const entry: Write = { filters: [], op, options, table, values };
-            writes.push(entry);
-            return builder(table, entry.filters, entry);
-        };
-
-    const supabase = {
-        from: (table: string) => ({
-            delete: write(table, "delete"),
-            insert: write(table, "insert"),
-            select: (select?: string) => {
-                const filters: Filter[] = [];
-                queries.push({ filters, select, table });
-                calls.push(`select ${table} ${select ?? "*"}`);
-                return builder(table, filters);
-            },
-            update: write(table, "update"),
-            upsert: write(table, "upsert"),
-        }),
-        rpc: (fn: string, args?: Record<string, unknown>) => {
-            rpcs.push({ args, fn });
-            calls.push(`rpc ${fn}`);
-            const error = scripted.rpcErrors?.[fn] ?? null;
-            const data =
-                fn in (scripted.rpcData ?? {})
-                    ? scripted.rpcData?.[fn]
-                    : fn === "create_task"
-                      ? TASK_ID
-                      : null;
-            return Promise.resolve({ data: error ? null : data, error });
-        },
-    };
-    return { calls, queries, rpcs, supabase: supabase as never, writes };
 }
 
 describe("rich text descriptions", () => {
