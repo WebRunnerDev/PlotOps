@@ -25,7 +25,7 @@ import { cn } from "@/shared/lib/utils";
 import { Badge } from "@/shared/shadcn/ui/badge";
 import { Button } from "@/shared/shadcn/ui/button";
 
-export type LinkTone =
+type LinkTone =
     "blockedBy" | "blocks" | "relates" | "resolvedBlocker" | "unknownBlocker";
 
 /** A blocker row's tone by its state. */
@@ -109,18 +109,21 @@ export function LinkGroup({
     tone: LinkTone;
 }) {
     const { t } = useTranslation("board");
-    const statusOf = (peer: TaskLinkPeer) =>
-        resolveColumnStatus(columnsByBoardId, columnsLoad, {
+    // Each peer's status, looked up once for the row and the header.
+    const rows = peers.map((peer) => {
+        const status = resolveColumnStatus(columnsByBoardId, columnsLoad, {
             boardId: peer.otherBoardId,
             status: peer.otherStatus,
         });
-    // Only a blocker's Done-ness changes its tone; other links keep theirs.
-    const blockerOf = (peer: TaskLinkPeer) =>
-        tone === "blockedBy" ? blockerState(statusOf(peer)) : "open";
+        // Only a blocker's Done-ness changes its tone; other links keep theirs.
+        const blocker: BlockerState =
+            tone === "blockedBy" ? blockerState(status) : "open";
+        return { blocker, peer, status };
+    });
     const style =
         LINK_TONE[
             tone === "blockedBy"
-                ? blockerGroupTone(peers.map((peer) => blockerOf(peer)))
+                ? blockerGroupTone(rows.map((row) => row.blocker))
                 : tone
         ];
     const Icon = style.icon;
@@ -148,9 +151,7 @@ export function LinkGroup({
                 </Badge>
             </span>
             <ul className="flex flex-col gap-1">
-                {peers.map((peer) => {
-                    const status = statusOf(peer);
-                    const blocker = blockerOf(peer);
+                {rows.map(({ blocker, peer, status }) => {
                     const resolved = blocker === "done";
                     const rowStyle =
                         tone === "blockedBy"

@@ -4,7 +4,7 @@ import { useTranslation } from "react-i18next";
 import type { Task } from "@/entities/task";
 import type { ProjectLabel } from "@/features/labels";
 
-import { useColumnsByBoardId } from "@/features/boards";
+import { useColumnsByBoardId, useProjectBoards } from "@/features/boards";
 import {
     doneColumnIdSet,
     resolveHideCompletedTasks,
@@ -22,7 +22,10 @@ import {
     BoardTaskFiltersBar,
 } from "@/features/tasks/ui/board-task-filters";
 import { ColumnStatusLabel } from "@/features/tasks/ui/column-status-label";
-import { resolveQueryLoadView } from "@/shared/lib/query-load-view";
+import {
+    resolveQueryLoadView,
+    toQueryLoad,
+} from "@/shared/lib/query-load-view";
 import { Button } from "@/shared/shadcn/ui/button";
 import {
     Combobox,
@@ -72,9 +75,14 @@ export function TaskSearchPicker({
         [boards]
     );
 
+    const boardsQuery = useProjectBoards(projectId);
     const columnsApi = useColumnsByBoardId(projectId, boards);
     const { columnsByBoardId } = columnsApi;
-    const columnsLoad = resolveQueryLoadView({ columns: columnsApi.load }).kind;
+    // The columns map is keyed by the Boards: without them it is empty too.
+    const columnsLoad = resolveQueryLoadView({
+        boards: toQueryLoad(boardsQuery),
+        columns: columnsApi.load,
+    }).kind;
 
     const doneColumnIds = useMemo(() => {
         const ids = new Set<string>();

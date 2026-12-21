@@ -18,11 +18,15 @@ function read(file: string): string {
 // `tasks/lib/column-status.test.ts` and `board-completed-visibility.test.ts`,
 // the hook's `load` in `use-columns-by-board-id.hook.test.ts`.
 describe("users of the columns load", () => {
-    it("the Task picker hides Done Tasks only once the columns loaded", () => {
+    // The columns map is keyed by the Boards: without them it is empty too.
+    it("the Task picker hides Done Tasks only once the Boards and the columns loaded", () => {
         const picker = read("features/tasks/ui/task-search-picker.tsx");
 
         expect(picker).toMatch(
-            /const columnsLoad = resolveQueryLoadView\(\{ columns: columnsApi\.load \}\)\.kind;/
+            /const boardsQuery = useProjectBoards\(projectId\);/
+        );
+        expect(picker).toMatch(
+            /const columnsLoad = resolveQueryLoadView\(\{\s*boards: toQueryLoad\(boardsQuery\),\s*columns: columnsApi\.load,\s*\}\)\.kind;/
         );
         expect(picker).toMatch(
             /resolveHideCompletedTasks\(filterTasks\(items, filters\), \{\s*columnsLoad,/
@@ -84,7 +88,7 @@ describe("users of the columns load", () => {
         expect(group).toMatch(
             /resolveColumnStatus\(columnsByBoardId, columnsLoad, \{/
         );
-        expect(group).toMatch(/blockerState\(statusOf\(peer\)\)/);
+        expect(group).toMatch(/blockerState\(status\)/);
         expect(group).toMatch(/blockerGroupTone\(/);
         expect(group).toMatch(/unknown: "unknownBlocker"/);
     });
