@@ -18,6 +18,14 @@ type AuthPageSeoPath = Extract<
     "/" | "/sign-in" | "/sign-up"
 >;
 
+export function buildAboutPageSeo(t: TFunction<"about">): PageSeo {
+    return {
+        description: t("seo.description"),
+        path: "/about",
+        title: `${t("seo.title")} — ${PLOTOPS_SITE_NAME} · ${PLOTOPS_SITE_TAGLINE}`,
+    };
+}
+
 /**
  * Head for authenticated SPA routes.
  *

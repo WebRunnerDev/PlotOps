@@ -4,13 +4,13 @@ import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 
 const dirname = path.dirname(fileURLToPath(import.meta.url));
-const root = path.resolve(dirname, "../../..");
+const root = path.resolve(dirname, "../../../..");
 
 function read(relativePath: string) {
     return readFileSync(path.join(root, relativePath), "utf8");
 }
 
-const aboutSource = read("src/routes/(main)/about.tsx");
+const aboutSource = read("src/widgets/about-page/ui/about-page-content.tsx");
 
 describe("about page seam", () => {
     it("prevents long copy from forcing horizontal overflow", () => {

@@ -65,5 +65,12 @@
     "stackTitle": "Стек",
     "stack": "Vite · React 19 · TanStack Router & Query · Tailwind 4 · shadcn/ui · Supabase · GitHub API",
     "openSource": "Открытый исходный код ({{license}})",
-    "viewOnGitHub": "Смотреть на GitHub"
+    "viewOnGitHub": "Смотреть на GitHub",
+    "publicHeader": {
+        "tryDemo": "Попробовать демо"
+    },
+    "seo": {
+        "title": "О PlotOps: канбан, Git, CI/CD и MCP",
+        "description": "PlotOps — открытый git-native трекер проектов: канбан-доска с ветками и PR, дашборд CI/CD, спринты, команды и MCP-сервер, через который ИИ-агент ведёт задачи из чата."
+    }
 }

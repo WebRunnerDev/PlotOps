@@ -19,7 +19,10 @@ export type RouterContext = {
     queryClient: QueryClient;
 };
 
-/** The `(main)` layout: it puts its top bar before its own `<main>`. */
+/**
+ * The `(main)` layout puts its top bar before its own `<main>`; so does
+ * `/about` when it opens inside the app chrome (`inAppShell`).
+ */
 const APP_SHELL_ROUTE_ID = "/(main)";
 
 function RootChrome({ children }: { children: ReactNode }) {
@@ -27,7 +30,11 @@ function RootChrome({ children }: { children: ReactNode }) {
     // renders its own; every other page (sign-in, invite, legal) gets it here.
     const inAppShell = useRouterState({
         select: (state) =>
-            state.matches.some((match) => match.routeId === APP_SHELL_ROUTE_ID),
+            state.matches.some(
+                (match) =>
+                    match.routeId === APP_SHELL_ROUTE_ID ||
+                    (match.routeId === "/about" && match.context.inAppShell)
+            ),
     });
     const Landmark = inAppShell ? "div" : "main";
 

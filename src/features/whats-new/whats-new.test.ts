@@ -160,6 +160,8 @@ describe("What's new public route", () => {
         expect(read("src/widgets/top-bar/ui/user-menu.tsx")).toMatch(
             /to: "\/whats-new"/
         );
-        expect(read("src/routes/(main)/about.tsx")).toMatch(/to="\/whats-new"/);
+        expect(
+            read("src/widgets/about-page/ui/about-page-content.tsx")
+        ).toMatch(/to="\/whats-new"/);
     });
 });

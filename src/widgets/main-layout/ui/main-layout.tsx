@@ -1,3 +1,5 @@
+import type { ReactNode } from "react";
+
 import { Outlet, useRouterState } from "@tanstack/react-router";
 
 import { AppShellSeo } from "@/features/app-shell/ui";
@@ -12,11 +14,15 @@ import { SkipToContentLink } from "./skip-to-content-link";
 
 const MAIN_CONTENT_ID = "main-content";
 
-export function MainLayoutWidget() {
-    return <MainLayoutContent />;
+/**
+ * The app chrome around a page: the `(main)` layout's child route, or
+ * `children` for a page that also has a public frame (`/about`).
+ */
+export function MainLayoutWidget({ children }: { children?: ReactNode }) {
+    return <MainLayoutContent>{children ?? <Outlet />}</MainLayoutContent>;
 }
 
-function MainLayoutContent() {
+function MainLayoutContent({ children }: { children: ReactNode }) {
     // Use settled location — pending navigations update `location` immediately while
     // home is still painted; flipping layout then strips max-w-6xl for ~1s (board fetch).
     const layoutMode = useRouterState({
@@ -67,7 +73,7 @@ function MainLayoutContent() {
                 )}
                 id={MAIN_CONTENT_ID}
             >
-                <Outlet />
+                {children}
             </main>
         </div>
     );

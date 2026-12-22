@@ -1,13 +1,7 @@
 import type { ReactNode } from "react";
 
 import { Bot, Check } from "lucide-react";
-import {
-    AnimatePresence,
-    LayoutGroup,
-    motion,
-    useInView,
-    useReducedMotion,
-} from "motion/react";
+import { AnimatePresence, LayoutGroup, motion, useInView } from "motion/react";
 import { useId, useRef } from "react";
 import { useTranslation } from "react-i18next";
 
@@ -23,6 +17,7 @@ import {
 } from "../lib/agent-scene-steps";
 import { type TypingPhase, typingPhase } from "../lib/typed-text";
 import { useAgentSceneStep } from "../model/use-agent-scene-step";
+import { useStillScene } from "../model/use-still-scene";
 import { useTypedText } from "../model/use-typed-text";
 
 const COLUMNS = ["todo", "inProgress"] as const;
@@ -38,7 +33,8 @@ const SCENE_LINE_CLASS =
  * A looping mock of an AI agent working PlotOps over MCP (TASK-354): the ask
  * types itself out, each tool call goes out and returns, and the Task appears
  * on a Board and changes column. It plays while on screen and starts over
- * when it comes back. It is a picture, so screen readers get one label for
+ * when it comes back; still (reduced motion, the prerender) it shows the
+ * finished story. It is a picture, so screen readers get one label for
  * the whole of it. Every line, typed text and the card keep their room while
  * hidden, so the scene never changes height. Columns are named as the demo
  * Board names them (`board:columns`).
@@ -47,7 +43,7 @@ export function AgentScene({ className }: { className?: string }) {
     const { t } = useTranslation(["about", "board"]);
     const sceneReference = useRef<HTMLDivElement>(null);
     const inView = useInView(sceneReference, { amount: 0.35 });
-    const reducedMotion = useReducedMotion() ?? false;
+    const still = useStillScene();
     const step = useAgentSceneStep(inView);
     const groupId = useId();
     const reached = (target: AgentSceneStep) => sceneStepReached(step, target);
@@ -96,7 +92,7 @@ export function AgentScene({ className }: { className?: string }) {
                 <span className="min-w-0 flex-1 truncate font-mono text-meta text-muted-foreground">
                     {t("mcp.scene.chatTitle")}
                 </span>
-                <SceneProgress playing={inView || reducedMotion} step={step} />
+                <SceneProgress playing={inView || still} step={step} />
             </div>
 
             <div
@@ -177,7 +173,7 @@ export function AgentScene({ className }: { className?: string }) {
                                             animate={{ opacity: 1, scale: 1 }}
                                             className={TASK_CARD_CLASS}
                                             initial={
-                                                reducedMotion
+                                                still
                                                     ? false
                                                     : { opacity: 0, scale: 0.9 }
                                             }
@@ -196,7 +192,7 @@ export function AgentScene({ className }: { className?: string }) {
                                                 animate={{ opacity: 0 }}
                                                 className="pointer-events-none absolute -inset-px border border-primary shadow-[0_0_0_3px_color-mix(in_oklab,var(--primary)_22%,transparent)]"
                                                 initial={
-                                                    reducedMotion
+                                                    still
                                                         ? false
                                                         : { opacity: 1 }
                                                 }
