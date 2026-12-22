@@ -71,6 +71,7 @@ describe("useStartGuestDemo", () => {
         });
 
         expect(outcome).toBe("started");
+        expect(result.current.failure).toBeUndefined();
         expect(isGuest()).toBe(true);
         expect(navigate).toHaveBeenCalledWith({
             params: {
@@ -120,6 +121,7 @@ describe("useStartGuestDemo", () => {
         });
 
         expect(outcome).toBe("chunk-load-failed");
+        expect(result.current.failure).toBe("chunk-load-failed");
         expect(result.current.loading).toBe(false);
         expect(isGuest()).toBe(false);
     });
@@ -134,7 +136,30 @@ describe("useStartGuestDemo", () => {
         });
 
         expect(outcome).toBe("failed");
+        expect(result.current.failure).toBe("failed");
         expect(result.current.loading).toBe(false);
+    });
+
+    it("clears the last failure when the demo is started again", async () => {
+        seed.error = new Error("boom");
+        const { result } = renderHook(() => useStartGuestDemo());
+        await act(async () => {
+            await result.current.start();
+        });
+        expect(result.current.failure).toBe("failed");
+        const release = holdSeed();
+        seed.error = undefined;
+
+        let started: Promise<unknown> = Promise.resolve();
+        act(() => {
+            started = result.current.start();
+        });
+
+        expect(result.current.failure).toBeUndefined();
+        await act(async () => {
+            release();
+            await started;
+        });
     });
 
     it("reports a Board that could not be opened as failed", async () => {
@@ -147,6 +172,7 @@ describe("useStartGuestDemo", () => {
         });
 
         expect(outcome).toBe("failed");
+        expect(result.current.failure).toBe("failed");
         expect(result.current.loading).toBe(false);
     });
 

@@ -6,11 +6,11 @@ import { AppShellSeo } from "@/features/app-shell/ui";
 import { CommandPalette } from "@/features/command-palette/ui";
 import { TaskPeekDrawer } from "@/features/tasks/ui";
 import { cn } from "@/shared/lib/utils";
+import { SkipToContentLink } from "@/shared/ui/skip-to-content-link";
 import { TopBar } from "@/widgets/top-bar";
 
 import { AuthSessionGuard } from "./auth-session-guard";
 import { OfflineNotice } from "./offline-notice";
-import { SkipToContentLink } from "./skip-to-content-link";
 
 const MAIN_CONTENT_ID = "main-content";
 

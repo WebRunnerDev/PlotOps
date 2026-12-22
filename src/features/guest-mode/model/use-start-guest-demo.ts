@@ -10,31 +10,44 @@ import {
 } from "../lib/guest-demo-ids";
 import { startGuestSession } from "../lib/guest-session";
 
+/** A demo start that failed, as `GuestDemoStartFailure` shows it. */
+export type GuestDemoFailure = "chunk-load-failed" | "failed";
+
 /**
  * How a demo start ended. "cancelled": the page went away, or the Guest
  * Session was left, while the seed loaded. "chunk-load-failed": the seed
  * could not be downloaded (a new deploy), which a reload fixes.
  */
-type GuestDemoStart = "cancelled" | "chunk-load-failed" | "failed" | "started";
+type GuestDemoStart = "cancelled" | "started" | GuestDemoFailure;
 
 /**
  * «Try demo»: starts a Guest Session and opens the demo Board. The sign-in
- * form and the public About page both start the demo through it. Leaving the
- * page gives up a demo whose seed is still loading. `loading` stays on after
- * a start, until the Board replaces the page.
+ * form and the public About page both start the demo through it, and show
+ * `failure` with `GuestDemoStartFailure`; the next start clears it. Leaving
+ * the page gives up a demo whose seed is still loading. `loading` stays on
+ * after a start, until the Board replaces the page.
  */
 export function useStartGuestDemo(): {
+    failure: GuestDemoFailure | undefined;
     loading: boolean;
     start: () => Promise<GuestDemoStart>;
 } {
     const navigate = useNavigate();
     const [loading, setLoading] = useState(false);
+    const [failure, setFailure] = useState<GuestDemoFailure>();
     const startReference = useRef<AbortController | null>(null);
 
     useEffect(() => () => startReference.current?.abort(), []);
 
+    const fail = (outcome: GuestDemoFailure) => {
+        setLoading(false);
+        setFailure(outcome);
+        return outcome;
+    };
+
     const start = async (): Promise<GuestDemoStart> => {
         setLoading(true);
+        setFailure(undefined);
         const guestStart = new AbortController();
         startReference.current = guestStart;
 
@@ -45,8 +58,9 @@ export function useStartGuestDemo(): {
                 return "cancelled";
             }
         } catch (error) {
-            setLoading(false);
-            return isChunkLoadError(error) ? "chunk-load-failed" : "failed";
+            return fail(
+                isChunkLoadError(error) ? "chunk-load-failed" : "failed"
+            );
         }
 
         safeRemoveItem("sessionStorage", "plotops_pending_invite");
@@ -59,11 +73,10 @@ export function useStartGuestDemo(): {
                 to: "/projects/$projectId/boards/$boardId",
             });
         } catch {
-            setLoading(false);
-            return "failed";
+            return fail("failed");
         }
         return "started";
     };
 
-    return { loading, start };
+    return { failure, loading, start };
 }

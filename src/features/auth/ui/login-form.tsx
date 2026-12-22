@@ -19,13 +19,13 @@ import {
 import { useAuth } from "@/features/auth/model/use-auth";
 import { AuthPanel } from "@/features/auth/ui/auth-panel";
 import { leaveGuestSession, useStartGuestDemo } from "@/features/guest-mode";
+import { GuestDemoStartFailure } from "@/features/guest-mode/ui";
 import { safeGetItem, safeRemoveItem } from "@/shared/lib/safe-storage";
 import { Alert, AlertDescription } from "@/shared/shadcn/ui/alert";
 import { Button } from "@/shared/shadcn/ui/button";
 import { Input } from "@/shared/shadcn/ui/input";
 import { Label } from "@/shared/shadcn/ui/label";
 import { Separator } from "@/shared/shadcn/ui/separator";
-import { ChunkLoadFailed } from "@/shared/ui/chunk-load";
 
 import { AuthTurnstile, requiresTurnstileToken } from "./auth-turnstile";
 import {
@@ -52,7 +52,6 @@ export function LoginForm({ redirectTo }: LoginFormProperties = {}) {
         useState<OAuthProviderLoading>(null);
     const [isEmailLoading, setIsEmailLoading] = useState(false);
     const guestDemo = useStartGuestDemo();
-    const [hasDemoLoadFailed, setHasDemoLoadFailed] = useState(false);
     const [captchaToken, setCaptchaToken] = useState<null | string>(null);
     const [turnstileResetKey, setTurnstileResetKey] = useState(0);
     const [rateLimitedUntil, setRateLimitedUntil] = useState<null | number>(
@@ -204,10 +203,7 @@ export function LoginForm({ redirectTo }: LoginFormProperties = {}) {
 
     const handleGuestLogin = async () => {
         setError(null);
-        setHasDemoLoadFailed(false);
-        const outcome = await guestDemo.start();
-        if (outcome === "chunk-load-failed") setHasDemoLoadFailed(true);
-        if (outcome === "failed") setError(t("errors.generic"));
+        await guestDemo.start();
     };
 
     return (
@@ -221,7 +217,9 @@ export function LoginForm({ redirectTo }: LoginFormProperties = {}) {
                     <AlertDescription>{error}</AlertDescription>
                 </Alert>
             ) : undefined}
-            {hasDemoLoadFailed ? <ChunkLoadFailed /> : undefined}
+            {guestDemo.failure ? (
+                <GuestDemoStartFailure failure={guestDemo.failure} />
+            ) : undefined}
 
             <div className="flex flex-col gap-3">
                 <OAuthSignInButtons

@@ -4,14 +4,17 @@ import { APP_LOCALES, appLocale } from "@/shared/lib/app-locale";
 import { cn } from "@/shared/lib/utils";
 import { Button } from "@/shared/shadcn/ui/button";
 
-export function AuthLanguageSwitcher() {
+export function AuthLanguageSwitcher({ className }: { className?: string }) {
     const { i18n, t } = useTranslation("common");
     const currentLocale = appLocale();
 
     return (
         <div
             aria-label={t("switcher")}
-            className="inline-flex rounded-lg border border-border p-0.5"
+            className={cn(
+                "inline-flex rounded-lg border border-border p-0.5",
+                className
+            )}
             role="group"
         >
             {APP_LOCALES.map((locale) => (
