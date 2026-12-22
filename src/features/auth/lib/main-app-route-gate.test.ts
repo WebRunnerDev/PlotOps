@@ -77,14 +77,12 @@ describe("mainAppRouteGate", () => {
         );
     });
 
-    it("signs a dead session out locally and sends it to sign-in", async () => {
+    it("signs a dead session out locally and reports no access, without a redirect", async () => {
         state.getUser.mockResolvedValue({ error: null, user: null });
 
-        const options = await thrownRedirect(
-            gate({ profileNamesComplete: true, user })
+        await expect(gate({ profileNamesComplete: true, user })).resolves.toBe(
+            "no-access"
         );
-
-        expect(options?.to).toBe("/sign-in");
         expect(state.signOut).toHaveBeenCalledWith({ scope: "local" });
     });
 

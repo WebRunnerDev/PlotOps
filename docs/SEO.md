@@ -21,7 +21,7 @@
 - **JSON-LD** `WebApplication` in `index.html`, on every prerendered page.
 - **`/about` has two frames.** Without access to the app (and in the prerender) it opens in a
   public frame with «Войти» and «Попробовать демо»; a signed-in user or a Guest reads it inside the
-  app chrome. The landing page links it in the auth shell's footer, so a crawler reaches it.
+  app chrome. A session that has died is signed out and gets the public frame, not `/sign-in`. The landing page links it in the auth shell's footer, so a crawler reaches it.
 - App routes (`/home`, `/projects/*`, …) are the SPA shell behind sign-in or the guest demo;
   they are not meant for the index.
 

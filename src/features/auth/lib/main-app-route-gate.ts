@@ -17,10 +17,10 @@ type MainAppRouteGateInput = {
 /**
  * The checks a page runs before it shows inside the app chrome: the `(main)`
  * layout, and `/about` for a visitor who may enter the app. "no-access": the
- * visitor is neither signed in nor in a Guest Session, and the caller decides
- * where they go. A dead session is signed out and sent to `/sign-in`; a
- * signed-in user without a full name goes to `/complete-profile` and comes
- * back after.
+ * visitor is neither signed in nor in a Guest Session, or their session was
+ * dead and has just been signed out; the caller decides where they go
+ * (`(main)`: `/sign-in`; `/about`: its public frame). A signed-in user
+ * without a full name goes to `/complete-profile` and comes back after.
  */
 export async function mainAppRouteGate({
     context,
@@ -43,7 +43,7 @@ export async function mainAppRouteGate({
         },
     });
     if (authGate === "redirect-sign-in") {
-        throw redirect({ to: "/sign-in" });
+        return "no-access";
     }
 
     if (
