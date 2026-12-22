@@ -18,6 +18,10 @@
 // (`teamFullFailed`), not `failed<What>` or `<what>Error`; a key that already
 // uses the suffix for something else is renamed with it.
 //
+// Rule: a thing the UI already names (a column, field, button or page) is
+// named in other copy through the same key (`board:columns.inProgress`), not
+// a second string: two strings drift, and one screen then names it two ways.
+//
 // Rule: a guard that derives its expectations from another source lists the
 // shapes it parses and fails on any input it cannot classify, instead of
 // skipping it. Here: the plural shapes `cutAtNumber` lists.

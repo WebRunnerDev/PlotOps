@@ -38,6 +38,9 @@ task to the board's merge column itself.
 
 A PR that does several tickets names every key in its body. `Closes #n` is only for a GitHub issue.
 
+Only the PR's own keys go in its branch name, commits, title and body: the webhook links every
+key it finds there. A related ticket the PR does not do is named by its title, not its key.
+
 ## Incoming GitHub issues
 
 People outside the team may still open a GitHub issue. Triage moves it into PlotOps: `create_task`

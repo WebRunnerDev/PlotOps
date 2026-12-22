@@ -48,13 +48,11 @@
             "git": "Names branches, commits and PRs by the Task key, so PlotOps links them itself."
         },
         "scene": {
-            "label": "Example: asked in a chat, the agent creates Task {{key}} and moves it to the In progress column.",
+            "label": "Example: asked in a chat, the agent creates Task {{key}} and moves it to the {{column}} column.",
             "chatTitle": "AI agent · PlotOps MCP",
             "ask": "File a bug: sign-in fails in Safari, and start on it",
             "reply": "Done: {{key}} is in progress.",
-            "taskTitle": "Sign-in fails in Safari",
-            "todo": "To do",
-            "inProgress": "In progress"
+            "taskTitle": "Sign-in fails in Safari"
         },
         "access": "The server runs for friends: hosting costs money, so its address is not published. Want to try it with your own agent? Message me and I will give you access.",
         "contact": "Message me on GitHub",
