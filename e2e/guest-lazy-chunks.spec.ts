@@ -1,10 +1,6 @@
 import { expect, type Page, type Route, test } from "@playwright/test";
 
-import {
-    boardCard,
-    enterGuestDemo,
-    goToNotificationsFromBell,
-} from "./helpers/guest-watch";
+import { boardCard, enterGuestDemo } from "./helpers/guest-watch";
 
 const EDITOR_CHUNK = /\/assets\/rich-text-editor-[^/]+\.js$/;
 const DIFF_CHUNK = /\/assets\/pr-diff-dialog-[^/]+\.js$/;
@@ -23,6 +19,35 @@ function countRequests(page: Page, chunk: RegExp): () => number {
     return () => count;
 }
 
+/**
+ * Starts the demo in `page` and returns a new, blank tab of the same Guest
+ * Session: no chunk the demo has loaded is in it yet. Not a reload: WebKit
+ * keeps a tab's chunks in its memory cache across a reload and serves them
+ * from there, past `page.route` (BUG-353).
+ */
+async function demoInNewTab(page: Page): Promise<Page> {
+    await enterGuestDemo(page);
+    // The Guest Session lives in the tab's sessionStorage: carry all of it.
+    const guestSession = await page.evaluate(() =>
+        Object.entries(sessionStorage)
+    );
+    const tab = await page.context().newPage();
+    await tab.addInitScript((entries) => {
+        for (const [key, value] of entries) sessionStorage.setItem(key, value);
+    }, guestSession);
+    return tab;
+}
+
+/** /notifications in a new tab of the demo: no Board has brought the drawer's code. */
+async function openNotificationsInNewTab(page: Page): Promise<Page> {
+    const tab = await demoInNewTab(page);
+    await tab.goto("/notifications");
+    await expect(tab.getByTestId("notifications-search")).toBeVisible({
+        timeout: 30_000,
+    });
+    return tab;
+}
+
 async function openTask(page: Page, taskKey: string) {
     await boardCard(page, taskKey).click();
     await expect(page.getByTestId("task-github-panel")).toBeVisible({
@@ -37,16 +62,6 @@ async function peekTask(page: Page, taskKey: string) {
         .first()
         .getByRole("button", { name: new RegExp(taskKey) })
         .click();
-}
-
-/** A fresh load of /notifications: no Board has brought the drawer's code. */
-async function reloadOnNotifications(page: Page) {
-    await enterGuestDemo(page);
-    await goToNotificationsFromBell(page);
-    await page.reload();
-    await expect(page.getByTestId("notifications-search")).toBeVisible({
-        timeout: 30_000,
-    });
 }
 
 test.describe("Lazy editor, diff and route chunks", () => {
@@ -216,21 +231,21 @@ test.describe("Lazy editor, diff and route chunks", () => {
     test("Reset demo says so when the seed cannot be loaded", async ({
         page,
     }) => {
-        await enterGuestDemo(page);
-        // A reload drops the seed the demo started from out of memory.
-        await page.route(SEED_CHUNK, (route) => route.abort());
-        await page.reload();
-        await expect(boardCard(page, "FEAT-1")).toBeVisible({
+        // A new tab has not loaded the seed the demo started from.
+        const tab = await demoInNewTab(page);
+        await tab.route(SEED_CHUNK, (route) => route.abort());
+        await tab.goto(page.url());
+        await expect(boardCard(tab, "FEAT-1")).toBeVisible({
             timeout: 30_000,
         });
-        await page.getByRole("button", { name: "Account menu" }).click();
-        await page.getByRole("menuitem", { name: "Reset demo" }).click();
+        await tab.getByRole("button", { name: "Account menu" }).click();
+        await tab.getByRole("menuitem", { name: "Reset demo" }).click();
 
-        await expect(page.getByText("Couldn't reset the demo")).toBeVisible();
+        await expect(tab.getByText("Couldn't reset the demo")).toBeVisible();
         await expect(
-            page.getByRole("button", { name: "Reload page" })
+            tab.getByRole("button", { name: "Reload page" })
         ).toBeVisible();
-        await expect(boardCard(page, "FEAT-1")).toBeVisible();
+        await expect(boardCard(tab, "FEAT-1")).toBeVisible();
     });
 
     test("the command palette's code downloads on its first open", async ({
@@ -270,43 +285,42 @@ test.describe("Lazy editor, diff and route chunks", () => {
     test("a page without a Board downloads the Task drawer on the first peek", async ({
         page,
     }) => {
-        const drawerRequests = countRequests(page, DRAWER_CHUNK);
-        await reloadOnNotifications(page);
-        const beforePeek = drawerRequests();
-        await page.waitForLoadState("networkidle");
-        expect(drawerRequests()).toBe(beforePeek);
+        const tab = await openNotificationsInNewTab(page);
+        const drawerRequests = countRequests(tab, DRAWER_CHUNK);
+        await tab.waitForLoadState("networkidle");
+        expect(drawerRequests()).toBe(0);
 
-        await peekTask(page, "FEAT-2");
+        await peekTask(tab, "FEAT-2");
 
-        await expect(page.locator("#task-title")).toHaveValue(
+        await expect(tab.locator("#task-title")).toHaveValue(
             "Mock CI builds for guest session",
             { timeout: 15_000 }
         );
-        expect(drawerRequests()).toBeGreaterThan(beforePeek);
+        expect(drawerRequests()).toBeGreaterThan(0);
     });
 
     test("the first peek shows a loading panel while the Task drawer downloads", async ({
         page,
     }) => {
-        await reloadOnNotifications(page);
+        const tab = await openNotificationsInNewTab(page);
         const heldRequests: Route[] = [];
-        await page.route(DRAWER_CHUNK, (route) => {
+        await tab.route(DRAWER_CHUNK, (route) => {
             heldRequests.push(route);
         });
 
-        await peekTask(page, "FEAT-2");
+        await peekTask(tab, "FEAT-2");
 
         await expect(
-            page.getByRole("status", { name: "Loading" })
+            tab.getByRole("status", { name: "Loading" })
         ).toBeVisible();
         await expect.poll(() => heldRequests.length).toBeGreaterThan(0);
         for (const route of heldRequests) await route.continue();
-        await page.unroute(DRAWER_CHUNK);
-        await expect(page.locator("#task-title")).toHaveValue(
+        await tab.unroute(DRAWER_CHUNK);
+        await expect(tab.locator("#task-title")).toHaveValue(
             "Mock CI builds for guest session",
             { timeout: 15_000 }
         );
-        await expect(page.getByRole("status", { name: "Loading" })).toHaveCount(
+        await expect(tab.getByRole("status", { name: "Loading" })).toHaveCount(
             0
         );
     });
@@ -314,16 +328,16 @@ test.describe("Lazy editor, diff and route chunks", () => {
     test("a failed Task drawer chunk on peek shows a reload prompt that closes", async ({
         page,
     }) => {
-        await reloadOnNotifications(page);
-        await page.route(DRAWER_CHUNK, (route) => route.abort());
+        const tab = await openNotificationsInNewTab(page);
+        await tab.route(DRAWER_CHUNK, (route) => route.abort());
 
-        await peekTask(page, "FEAT-2");
+        await peekTask(tab, "FEAT-2");
 
-        const prompt = page
+        const prompt = tab
             .getByRole("alert")
             .filter({ hasText: CHUNK_FAILED_TEXT });
         await expect(prompt).toBeVisible({ timeout: 15_000 });
-        await page.getByRole("button", { exact: true, name: "Close" }).click();
+        await tab.getByRole("button", { exact: true, name: "Close" }).click();
         await expect(prompt).toBeHidden();
     });
 });
