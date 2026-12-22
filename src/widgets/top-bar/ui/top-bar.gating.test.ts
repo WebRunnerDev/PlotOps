@@ -69,6 +69,30 @@ describe("Top bar narrow viewport seam", () => {
         );
     });
 
+    it("Team crumb carries a Team switcher, hidden on phones with the crumb", () => {
+        const topBar = readUi("top-bar.tsx");
+        expect(topBar).toMatch(
+            /\{team\.name\}\s*<\/Link>\s*<TeamSwitcher\s+className="max-sm:hidden"\s+teamId=\{teamId\}/
+        );
+    });
+
+    it("Team switcher lists the user's Teams and switches via /teams/$teamId", () => {
+        const switcher = readUi("team-switcher.tsx");
+        expect(switcher).toMatch(/useTeams\(\)/);
+        expect(switcher).toMatch(/teams\.map\(/);
+        expect(switcher).toMatch(/to: "\/teams\/\$teamId"/);
+        expect(switcher).toMatch(/to: "\/home"/);
+        expect(switcher).toMatch(/aria-label=\{t\("teamSwitcher\.label"\)\}/);
+    });
+
+    it("Team switcher gates Create Team on the owned-Team cap", () => {
+        const switcher = readUi("team-switcher.tsx");
+        expect(switcher).toMatch(/!canCreateTeam\(teams, user\.id\)/);
+        expect(switcher).toMatch(/disabled=\{isTeamCapReached\}/);
+        expect(switcher).toMatch(/home:createTeamCapReached/);
+        expect(switcher).toMatch(/<CreateTeamDialog\s+onCreated=\{goToTeam\}/);
+    });
+
     it("shows Demo badge for Guest Mode sessions", () => {
         const topBar = readUi("top-bar.tsx");
         expect(topBar).toMatch(/demoAccountBadgeVisible/);

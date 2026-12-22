@@ -54,6 +54,10 @@
         "create": "Create project",
         "label": "Switch project"
     },
+    "teamSwitcher": {
+        "allTeams": "All teams",
+        "label": "Switch team"
+    },
     "notifications": {
         "allProjects": "All projects",
         "backToProjects": "Back to projects",

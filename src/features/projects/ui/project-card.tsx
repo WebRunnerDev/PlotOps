@@ -109,7 +109,7 @@ export function ProjectCard({
                         {canDelete && onRemove ? (
                             <Button
                                 aria-label={t("removeProject")}
-                                className="opacity-0 transition-opacity duration-300 ease-(--ease-out-expo) group-hover:opacity-100 focus-visible:opacity-100"
+                                className="opacity-0 transition-opacity duration-300 ease-(--ease-out-expo) group-hover:opacity-100 focus-visible:opacity-100 pointer-coarse:opacity-100"
                                 disabled={isRemoving}
                                 onClick={(event) => {
                                     event.stopPropagation();

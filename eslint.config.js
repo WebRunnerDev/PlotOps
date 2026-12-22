@@ -163,6 +163,19 @@ const focusRingRules = [
     selector,
 }));
 
+/**
+ * DESIGN.md (Accessibility): a control revealed on hover has no hover on a
+ * touch screen, so it also shows under `pointer-coarse:`.
+ */
+const hoverRevealRules = [
+    String.raw`Literal[value=/^(?!.*pointer-coarse:opacity-100)(?=.*(^| )opacity-0( |$))(?=.*group-hover[^ ]*:opacity-100)/]`,
+    String.raw`TemplateElement[value.raw=/^(?!.*pointer-coarse:opacity-100)(?=.*(^| )opacity-0( |$))(?=.*group-hover[^ ]*:opacity-100)/]`,
+].map((selector) => ({
+    message:
+        "A control shown only on `group-hover:` is invisible on touch screens: add `pointer-coarse:opacity-100` (and `pointer-coarse:pointer-events-auto` if it is click-through until hover).",
+    selector,
+}));
+
 const sliceDirectories = (layer) =>
     readdirSync(new URL(`src/${layer}`, import.meta.url), {
         withFileTypes: true,
@@ -316,6 +329,7 @@ export default config(
                     "add it to NullableRpcFields (src/shared/api/database.ts)"
                 )["no-restricted-syntax"],
                 ...focusRingRules,
+                ...hoverRevealRules,
             ],
         },
     },

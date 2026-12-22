@@ -298,7 +298,7 @@ export function TaskEpicMembersSection({
                                         aria-label={t("epics.removeFromEpic", {
                                             key: member.key,
                                         })}
-                                        className="shrink-0 rounded-none text-muted-foreground opacity-0 transition-opacity group-hover/member:opacity-100 focus-visible:opacity-100"
+                                        className="shrink-0 rounded-none text-muted-foreground opacity-0 transition-opacity group-hover/member:opacity-100 focus-visible:opacity-100 pointer-coarse:opacity-100"
                                         onClick={() => {
                                             updateTaskDetails(member.id, {
                                                 epicId: null,

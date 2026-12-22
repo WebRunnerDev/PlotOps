@@ -6,7 +6,11 @@ export {
     hideCompletedBoardTasks,
 } from "./lib/board-completed-visibility";
 export { columnTaskDropId } from "./lib/board-drop-target-id";
-export { resolveCardEpic, withoutEpics } from "./lib/board-epics";
+export {
+    epicsForBoardFilter,
+    resolveCardEpic,
+    withoutEpics,
+} from "./lib/board-epics";
 export type { TaskCardEpic } from "./lib/board-epics";
 export {
     subtaskProgressByParentId,

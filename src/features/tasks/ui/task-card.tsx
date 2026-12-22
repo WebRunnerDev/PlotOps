@@ -154,23 +154,36 @@ export function TaskCard({
                                     selection &&
                                         (showSelectionControl
                                             ? "pointer-events-none opacity-0"
-                                            : "group-hover/task:opacity-0 group-focus-within/task:opacity-0")
+                                            : "group-hover/task:opacity-0 group-focus-within/task:opacity-0 pointer-coarse:opacity-0")
                                 )}
                             />
                             {selection ? (
                                 <span
                                     className={cn(
-                                        // Expand hit target beyond the 14px icon so taps
-                                        // near the checkbox don't arm card drag (~44px).
+                                        // Expand hit target beyond the 14px icon (~44px):
+                                        // taps near the checkbox toggle it, never arm card
+                                        // drag or open the card. Shown on touch screens,
+                                        // which have no hover, in place of the type icon.
                                         "absolute -inset-3 z-10 flex min-h-11 min-w-11 cursor-pointer items-center justify-center transition-opacity",
                                         showSelectionControl
                                             ? "opacity-100"
-                                            : "pointer-events-none opacity-0 group-hover/task:pointer-events-auto group-hover/task:opacity-100 group-focus-within/task:pointer-events-auto group-focus-within/task:opacity-100"
+                                            : "pointer-events-none opacity-0 group-hover/task:pointer-events-auto group-hover/task:opacity-100 group-focus-within/task:pointer-events-auto group-focus-within/task:opacity-100 pointer-coarse:pointer-events-auto pointer-coarse:opacity-100"
                                     )}
                                     data-no-card-open
                                     data-no-dnd=""
                                     onClick={(event) => {
                                         event.preventDefault();
+                                        event.stopPropagation();
+                                        // A click on the Checkbox toggles it itself.
+                                        if (
+                                            event.target === event.currentTarget
+                                        ) {
+                                            selection.onCheckedChange();
+                                        }
+                                    }}
+                                    // Two quick taps would reach the card as a
+                                    // double-click and open it.
+                                    onDoubleClick={(event) => {
                                         event.stopPropagation();
                                     }}
                                     onPointerDown={(event) => {
