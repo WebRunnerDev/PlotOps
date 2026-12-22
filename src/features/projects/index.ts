@@ -19,5 +19,5 @@ export {
     useProject,
     useProjects,
     useProjectsByTeam,
-    useRefreshProjects,
+    useRefreshTeamProjects,
 } from "./model/use-projects";

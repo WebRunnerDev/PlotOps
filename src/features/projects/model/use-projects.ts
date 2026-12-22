@@ -20,6 +20,7 @@ import {
     buildNameOnlyCreateProjectInput,
 } from "@/features/projects/model/build-create-project-input";
 
+import { invalidateTeamProjects } from "./invalidate-team-projects";
 import { projectKeys } from "./query-keys";
 
 export type CreateProjectMutationInput =
@@ -161,15 +162,12 @@ export function useProjectsByTeam(teamId: string) {
     });
 }
 
-/**
- * Refresh every Project cache (lists, details, Project members). Team
- * membership changes call it: they stale Project data `teams` does not own.
- */
-export function useRefreshProjects() {
+/** Refresh the Team's Projects after a membership change (`invalidateTeamProjects`). */
+export function useRefreshTeamProjects(teamId: string) {
     const queryClient = useQueryClient();
     return useCallback(() => {
-        void queryClient.invalidateQueries({ queryKey: projectKeys.all });
-    }, [queryClient]);
+        void invalidateTeamProjects(queryClient, teamId);
+    }, [queryClient, teamId]);
 }
 
 /** Unlink a Repository (Admin+); its Git links go with it. */

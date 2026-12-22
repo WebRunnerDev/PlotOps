@@ -3,7 +3,7 @@ import { ArrowLeft } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 
-import { useProjectsByTeam, useRefreshProjects } from "@/features/projects";
+import { useProjectsByTeam, useRefreshTeamProjects } from "@/features/projects";
 import { useTeam, useTeamAccess } from "@/features/teams";
 import {
     TeamDangerZone,
@@ -51,7 +51,7 @@ function TeamSettingsRoute() {
     } = useTeamAccess(teamId);
     const { data: teamProjects, isLoading: teamProjectsLoading } =
         useProjectsByTeam(teamId);
-    const refreshProjects = useRefreshProjects();
+    const refreshProjects = useRefreshTeamProjects(teamId);
     const { section } = Route.useSearch();
     const [highlightedSection, setHighlightedSection] =
         useState<SettingsSection>();
