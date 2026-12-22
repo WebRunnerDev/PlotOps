@@ -21,9 +21,7 @@ export function ClosePrDialog({
             confirmVariant="default"
             description={t("github.closePrBody")}
             onCancel={() => setCloseOpen(false)}
-            onConfirm={() => {
-                void handleCloseConfirm();
-            }}
+            onConfirm={handleCloseConfirm}
             open={closeOpen}
             pending={closePending}
             size="default"

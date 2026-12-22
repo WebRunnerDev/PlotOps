@@ -21,9 +21,7 @@ export function ApprovePrDialog({
             confirmVariant="default"
             description={t("github.approvePrBody")}
             onCancel={() => setApproveOpen(false)}
-            onConfirm={() => {
-                void handleApprovePr();
-            }}
+            onConfirm={handleApprovePr}
             open={approveOpen}
             pending={approvePending}
             size="default"

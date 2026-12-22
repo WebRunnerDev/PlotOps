@@ -399,9 +399,7 @@ export function TeamMembersList({
                         name: memberAction.name,
                     })}
                     onCancel={() => setMemberActionOpen(false)}
-                    onConfirm={() => {
-                        void runMemberAction(memberAction);
-                    }}
+                    onConfirm={() => runMemberAction(memberAction)}
                     open={memberActionOpen}
                     pending={memberActionPending}
                     title={t(memberActionCopy.title, {

@@ -344,23 +344,20 @@ export function ProjectBoardsSettings({
                           : t("boards.deleteDescription")
                 }
                 onCancel={() => setDeleteId(null)}
-                onConfirm={() => {
+                onConfirm={async () => {
                     if (!deleteId) return;
                     if (hasTasks) {
                         openBoard(deleteId);
                         return;
                     }
-                    const boardId = deleteId;
-                    void (async () => {
-                        try {
-                            await deleteBoard(boardId);
-                            toast.success(t("boards.deleted"));
-                        } catch (error) {
-                            toast.error(boardDeleteErrorMessage(t, error));
-                        } finally {
-                            setDeleteId(null);
-                        }
-                    })();
+                    try {
+                        await deleteBoard(deleteId);
+                        toast.success(t("boards.deleted"));
+                    } catch (error) {
+                        toast.error(boardDeleteErrorMessage(t, error));
+                    } finally {
+                        setDeleteId(null);
+                    }
                 }}
                 open={Boolean(deleteId)}
                 pending={isDeleting}

@@ -1,4 +1,10 @@
-import { cleanup, render, screen } from "@testing-library/react";
+import {
+    act,
+    cleanup,
+    fireEvent,
+    render,
+    screen,
+} from "@testing-library/react";
 import { type ComponentProps, createElement } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -15,21 +21,18 @@ function button(name: string) {
 function renderDialog(
     properties: Partial<ComponentProps<typeof ConfirmDialog>> = {}
 ) {
-    const onCancel = vi.fn();
-    const onConfirm = vi.fn();
-    render(
-        createElement(ConfirmDialog, {
-            cancelLabel: "Cancel",
-            confirmLabel: "Delete",
-            description: "Gone for good.",
-            onCancel,
-            onConfirm,
-            open: true,
-            title: "Delete it?",
-            ...properties,
-        })
-    );
-    return { onCancel, onConfirm };
+    const dialog = {
+        cancelLabel: "Cancel",
+        confirmLabel: "Delete",
+        description: "Gone for good.",
+        onCancel: vi.fn(),
+        onConfirm: vi.fn(),
+        open: true,
+        title: "Delete it?",
+        ...properties,
+    };
+    render(createElement(ConfirmDialog, dialog));
+    return dialog;
 }
 
 // A DOM render: hand-rolled confirms moved here (TASK-276) need a body,
@@ -43,15 +46,69 @@ describe("ConfirmDialog", () => {
         expect(screen.getByText("Move Tasks to")).toBeTruthy();
     });
 
-    it("shows the confirm icon before its label while not pending", () => {
+    it("shows the confirm icon before its label", () => {
         renderDialog({
             confirmIcon: createElement("svg", { "data-testid": "trash" }),
         });
 
+        expect(button("Delete").firstElementChild).toBe(
+            screen.getByTestId("trash")
+        );
+    });
+
+    it("shows the spinner in place of the confirm icon while pending", () => {
+        renderDialog({
+            confirmIcon: createElement("svg", { "data-testid": "trash" }),
+            pending: true,
+        });
+
         expect(
             button("Delete").querySelector('[data-testid="trash"]')
+        ).toBeNull();
+        expect(
+            button("Delete").querySelector('[role="status"]')
         ).not.toBeNull();
     });
+
+    it("runs an async confirm once when clicked twice before it settles", () => {
+        const { onConfirm } = renderDialog({
+            onConfirm: vi.fn(() => new Promise<void>(() => {})),
+        });
+
+        fireEvent.click(button("Delete"));
+        fireEvent.click(button("Delete"));
+
+        expect(onConfirm).toHaveBeenCalledTimes(1);
+    });
+
+    it("disables both buttons while an async confirm runs", () => {
+        renderDialog({
+            onConfirm: vi.fn(() => new Promise<void>(() => {})),
+        });
+
+        fireEvent.click(button("Delete"));
+
+        expect(button("Delete").disabled).toBe(true);
+        expect(button("Cancel").disabled).toBe(true);
+    });
+
+    it.each([
+        ["resolves", () => Promise.resolve()],
+        ["rejects", () => Promise.reject(new Error("refused"))],
+    ])(
+        "enables the buttons again once an async confirm %s",
+        async (_outcome, run) => {
+            renderDialog({ onConfirm: vi.fn(run) });
+
+            await act(async () => {
+                fireEvent.click(button("Delete"));
+                await Promise.resolve();
+            });
+
+            expect(button("Delete").disabled).toBe(false);
+            expect(button("Cancel").disabled).toBe(false);
+        }
+    );
 
     it("disables only the confirm button while confirmDisabled", () => {
         renderDialog({ confirmDisabled: true });

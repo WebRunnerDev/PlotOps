@@ -54,9 +54,7 @@ export function MergePrDialog({
             confirmVariant="default"
             description={t("github.mergePrBody", { base: baseBranch ?? "—" })}
             onCancel={() => setMergeOpen(false)}
-            onConfirm={() => {
-                void handleMergeConfirm();
-            }}
+            onConfirm={handleMergeConfirm}
             open={mergeOpen}
             pending={mergePending}
             size="default"

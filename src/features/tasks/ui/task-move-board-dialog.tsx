@@ -56,9 +56,7 @@ export function TaskMoveBoardDialog({
             confirmVariant="default"
             description={t("boards.moveDescription")}
             onCancel={closeMoveDialog}
-            onConfirm={() => {
-                void handleConfirmMove();
-            }}
+            onConfirm={handleConfirmMove}
             open={moveTarget !== null}
             pending={isMoving}
             title={t("boards.moveTitle", {

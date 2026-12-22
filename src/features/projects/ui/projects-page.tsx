@@ -140,9 +140,7 @@ export function ProjectsPage() {
                     name: projectToRemove?.name ?? "",
                 })}
                 onCancel={() => setProjectToRemove(null)}
-                onConfirm={() => {
-                    void handleConfirmRemove();
-                }}
+                onConfirm={handleConfirmRemove}
                 open={projectToRemove !== null}
                 pending={deleteProject.isPending}
                 title={t("removeProjectTitle")}

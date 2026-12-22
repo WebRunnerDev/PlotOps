@@ -13,8 +13,14 @@ describe("TaskDrawer move-to-board dialog overflow seam", () => {
             "utf8"
         );
 
-        expect(moveDialog).toMatch(
-            /<ConfirmDialog[\s\S]*?className="[^"]*min-w-0[^"]*"/
+        // Only the props of the dialog: a child's className doesn't count.
+        const dialogProperties = /<ConfirmDialog\n([\s\S]*?)\n\s*>\n/.exec(
+            moveDialog
+        )?.[1];
+
+        expect(dialogProperties).toMatch(/^\s*className="[^"]*min-w-0[^"]*"$/m);
+        expect(confirmDialog).toMatch(
+            /<AlertDialogHeader className="[^"]*min-w-0[^"]*"/
         );
         expect(confirmDialog).toMatch(
             /<AlertDialogTitle className="[^"]*wrap-anywhere[^"]*"/

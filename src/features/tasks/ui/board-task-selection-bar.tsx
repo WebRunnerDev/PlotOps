@@ -121,9 +121,7 @@ export function BoardTaskSelectionBar({
                 confirmLabel={t("selection.archive", { count })}
                 description={t("selection.confirmDescription", { count })}
                 onCancel={() => setConfirmOpen(false)}
-                onConfirm={() => {
-                    void runArchive();
-                }}
+                onConfirm={runArchive}
                 open={confirmOpen}
                 pending={isArchiving}
                 title={t("selection.confirmTitle")}

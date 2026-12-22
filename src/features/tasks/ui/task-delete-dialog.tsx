@@ -20,9 +20,7 @@ export function TaskDeleteDialog({
                 title: deleteTarget?.title ?? "",
             })}
             onCancel={closeDeleteDialog}
-            onConfirm={() => {
-                void handleConfirmDelete();
-            }}
+            onConfirm={handleConfirmDelete}
             open={deleteTarget !== null}
             pending={isDeleting}
             title={t("tasks.deleteTitle", { key: deleteTarget?.key ?? "" })}

@@ -584,9 +584,7 @@ function FieldRow({
                                 : t("customFieldSettings.usageLoadFailed")
                         }
                         onCancel={() => setDeleteOpen(false)}
-                        onConfirm={() => {
-                            void handleConfirmDelete();
-                        }}
+                        onConfirm={handleConfirmDelete}
                         open={deleteOpen}
                         title={t("customFieldSettings.deleteTitle", { name })}
                     >

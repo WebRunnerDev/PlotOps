@@ -267,9 +267,7 @@ export function TeamProjectsPage({ teamId }: TeamProjectsPageProperties) {
                     name: projectToRemove?.name ?? "",
                 })}
                 onCancel={() => setProjectToRemove(null)}
-                onConfirm={() => {
-                    void handleConfirmRemove();
-                }}
+                onConfirm={handleConfirmRemove}
                 open={projectToRemove !== null}
                 pending={deleteProject.isPending}
                 title={t("removeProjectTitle")}

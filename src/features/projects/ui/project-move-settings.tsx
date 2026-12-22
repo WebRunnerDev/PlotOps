@@ -251,7 +251,7 @@ export function ProjectMoveSettings({
                         : ""
                 }
                 onCancel={() => setConfirming(false)}
-                onConfirm={() => void handleConfirm()}
+                onConfirm={handleConfirm}
                 open={confirming && Boolean(selected)}
                 pending={move.isPending}
                 title={t("settings.move.confirmTitle", {

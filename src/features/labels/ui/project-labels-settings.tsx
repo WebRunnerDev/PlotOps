@@ -569,9 +569,7 @@ function LabelRow({
                         : t("labelSettings.usageLoadFailed")
                 }
                 onCancel={() => setDeleteOpen(false)}
-                onConfirm={() => {
-                    void handleConfirmDelete();
-                }}
+                onConfirm={handleConfirmDelete}
                 open={deleteOpen}
                 title={t("labelSettings.deleteTitle", { name: label.name })}
             >

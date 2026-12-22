@@ -2,7 +2,10 @@
 // title states: data or access it removes, an address or link it changes,
 // and every person or item that loses them, not "and N more"
 // (docs/review-patterns.md, "Confirm copy omits a side effect").
-import type { ReactNode } from "react";
+// Rule: an async action is passed as is (`onConfirm={handleDelete}`), not
+// wrapped in `void`: the dialog holds both buttons while its promise runs, so
+// a second click can't start it again ("Action can run twice").
+import { type ReactNode, useState } from "react";
 
 import {
     AlertDialog,
@@ -32,7 +35,8 @@ type ConfirmDialogProperties = {
     description: ReactNode;
     /** Closes the dialog; ignored while `pending`, so a running action can't be dismissed. */
     onCancel: () => void;
-    onConfirm: () => void;
+    /** A returned promise holds both buttons until it settles, as `pending` does. */
+    onConfirm: () => Promise<unknown> | void;
     open: boolean;
     /** The confirmed action is running: both buttons are disabled. */
     pending?: boolean;
@@ -65,10 +69,12 @@ export function ConfirmDialog({
     size = "sm",
     title,
 }: ConfirmDialogProperties) {
+    const [running, setRunning] = useState(false);
+    const busy = pending || running;
     return (
         <AlertDialog
             onOpenChange={(next) => {
-                if (!next && !pending) {
+                if (!next && !busy) {
                     onCancel();
                 }
             }}
@@ -85,19 +91,24 @@ export function ConfirmDialog({
                 </AlertDialogHeader>
                 {children}
                 <AlertDialogFooter>
-                    <AlertDialogCancel disabled={pending}>
+                    <AlertDialogCancel disabled={busy}>
                         {cancelLabel}
                     </AlertDialogCancel>
                     <AlertDialogAction
-                        disabled={pending || confirmDisabled}
+                        disabled={busy || confirmDisabled}
                         onClick={() => {
                             // The button stays clickable through the exit
                             // animation; a click then must not run the action again.
-                            if (open) onConfirm();
+                            if (!open || busy) return;
+                            const result = onConfirm();
+                            if (!(result instanceof Promise)) return;
+                            setRunning(true);
+                            const settle = () => setRunning(false);
+                            void result.then(settle, settle);
                         }}
                         variant={confirmVariant}
                     >
-                        {pending ? (
+                        {busy ? (
                             <Spinner data-icon="inline-start" />
                         ) : (
                             confirmIcon

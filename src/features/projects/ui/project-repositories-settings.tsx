@@ -334,9 +334,7 @@ function UnlinkRepositoryDialog({
                         })
             }
             onCancel={onClose}
-            onConfirm={() => {
-                void handleUnlink();
-            }}
+            onConfirm={handleUnlink}
             open={Boolean(repository)}
             pending={remove.isPending}
             size="default"

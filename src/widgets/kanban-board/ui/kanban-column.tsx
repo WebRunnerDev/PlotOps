@@ -416,9 +416,7 @@ export function KanbanColumn({
                         : t("columns.deleteEmptyDescription")
                 }
                 onCancel={() => setDeleteOpen(false)}
-                onConfirm={() => {
-                    void handleConfirmDelete();
-                }}
+                onConfirm={handleConfirmDelete}
                 open={deleteOpen}
                 title={t("columns.deleteTitle", { name: label })}
             >

@@ -94,9 +94,7 @@ export function TeamDangerZone({
                     name: team?.name ?? "",
                 })}
                 onCancel={() => setConfirmOpen(false)}
-                onConfirm={() => {
-                    void handleConfirmDelete();
-                }}
+                onConfirm={handleConfirmDelete}
                 open={confirmOpen}
                 pending={deleteTeam.isPending}
                 title={t("teamSettings.deleteTitle")}

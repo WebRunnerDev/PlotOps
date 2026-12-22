@@ -500,9 +500,7 @@ export function BoardArchiveDialog({
                           })
                 }
                 onCancel={() => setDeleteTarget(null)}
-                onConfirm={() => {
-                    void handleConfirmDelete();
-                }}
+                onConfirm={handleConfirmDelete}
                 open={deleteTarget !== null}
                 pending={isDeleting}
                 title={
