@@ -26,13 +26,13 @@ describe("plotops-web Worker", () => {
     it("makes the trailing-slash redirect of a prerendered page permanent (308), as Pages answers", async () => {
         const response = await serve(
             new Response(undefined, {
-                headers: { location: "/sign-in/", "x-frame-options": "DENY" },
+                headers: { location: "/sign-in", "x-frame-options": "DENY" },
                 status: 307,
             })
         );
 
         expect(response.status).toBe(308);
-        expect(response.headers.get("location")).toBe("/sign-in/");
+        expect(response.headers.get("location")).toBe("/sign-in");
         expect(response.headers.get("x-frame-options")).toBe("DENY");
     });
 

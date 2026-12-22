@@ -4,7 +4,7 @@ import { buildAuthPageSeo } from "@/shared/lib/page-seo-config";
 import { usePageSeo } from "@/shared/lib/use-page-seo";
 
 type AuthPageSeoProperties = {
-    /** Canonical path — `/` for landing, `/sign-in`, `/sign-up`. */
+    /** The page's path; `/sign-in` names `/` as canonical (`buildAuthPageSeo`). */
     path: "/" | "/sign-in" | "/sign-up";
     titleKey: "signInTitle" | "signUpTitle";
 };

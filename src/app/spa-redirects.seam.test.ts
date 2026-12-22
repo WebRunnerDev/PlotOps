@@ -148,7 +148,7 @@ describe("Static assets _redirects", () => {
 
     it("rewrites with 200 only to the SPA shell", () => {
         // Pretty URLs (`html_handling`) answer `/x.html` with a redirect to
-        // `/x` and `/x/index.html` with one to `/x/`, so a 200 rule to a `.html` target
+        // `/x` and `/x/index.html` with one to `/x`, so a 200 rule to a `.html` target
         // redirects instead of rewriting, and loops when the rule matches the
         // stripped path again (wrangler flags and ignores such rules). The
         // prerendered pages need no rule: their files are served by plain

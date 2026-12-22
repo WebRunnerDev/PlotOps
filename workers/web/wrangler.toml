@@ -37,9 +37,13 @@ binding = "ASSETS"
 # no daily cap), or run_worker_first only for non-asset paths
 # (docs/CLOUDFLARE.md).
 run_worker_first = true
-# Pages' defaults: /x/index.html serves /x/ and /x redirects to /x/, and the
-# top-level 404.html is the not-found page (HTTP 404).
-html_handling = "auto-trailing-slash"
+# /x/index.html serves /x, and /x/ redirects to /x: the prerendered pages
+# answer 200 at the URL they name as canonical, list in sitemap.xml and link
+# to (TASK-358). Pages' default, auto-trailing-slash, redirected /x to /x/, so
+# Search Console saw every public page but / as a redirect.
+# src/app/ssg/crawl-urls.seam.test.ts fails if this changes. The top-level
+# 404.html is the not-found page (HTTP 404).
+html_handling = "drop-trailing-slash"
 not_found_handling = "404-page"
 
 # Workers Logs: one entry per request (URL, status, outcome, the request's cf

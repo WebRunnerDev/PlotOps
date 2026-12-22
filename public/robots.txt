@@ -1,4 +1,7 @@
 # PlotOps — public pages only. App routes require sign-in and are client-rendered.
+# Search engines and AI search (OAI-SearchBot, ChatGPT-User, Claude-SearchBot,
+# Claude-User, PerplexityBot and the like) may read the public pages; crawlers
+# that train AI models get nothing (below), as on webrunner.dev (TASK-358).
 User-agent: *
 Allow: /
 Allow: /sign-in
@@ -14,5 +17,14 @@ Disallow: /notifications
 Disallow: /teams/
 Disallow: /complete-profile
 Disallow: /invite/
+
+# Crawlers and tokens for training AI models: nothing.
+User-agent: GPTBot
+User-agent: ClaudeBot
+User-agent: Google-Extended
+User-agent: Applebot-Extended
+User-agent: meta-externalagent
+User-agent: CCBot
+Disallow: /
 
 Sitemap: https://plotops.webrunner.dev/sitemap.xml

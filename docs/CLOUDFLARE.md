@@ -67,7 +67,8 @@ deploys Pages, which keeps serving the domain. To deploy without a release:
 `gh workflow run supabase-migrate.yml --ref main` (it reruns the backup and `db push`, which has
 nothing to apply).
 
-Check the workers.dev URL; expected answers (the same as prod on Pages today):
+Check the workers.dev URL; expected answers (since TASK-358 a prerendered page answers without
+a trailing slash, where Pages redirected `/sign-in` to `/sign-in/`):
 
 ```bash
 W=https://plotops-web.<subdomain>.workers.dev
@@ -78,13 +79,14 @@ curl -sI "$W/" | grep -i -E 'content-security-policy|x-frame-options|strict-tran
 curl -sI "$W/assets/$(curl -s $W/ | grep -o 'index-[^"]*\.js' | head -1)" | grep -i cache-control
 ```
 
-| Path                        | Status | Notes                                 |
-| --------------------------- | ------ | ------------------------------------- |
-| `/`, `/home`, `/projects/x` | 200    | `/home`, `/projects/x`: the SPA shell |
-| `/sign-in`                  | 308    | → `/sign-in/` (prerendered page)      |
-| `/definitely-not-a-route`   | 404    | `Cache-Control: no-store`             |
-| `/404.html`                 | 308    | → `/404`                              |
-| `/assets/*.js`              | 200    | `public, max-age=31536000, immutable` |
+| Path                      | Status | Notes                                 |
+| ------------------------- | ------ | ------------------------------------- |
+| `/`, `/sign-in`           | 200    | prerendered pages                     |
+| `/home`, `/projects/x`    | 200    | the SPA shell                         |
+| `/sign-in/`               | 308    | → `/sign-in` (prerendered page)       |
+| `/definitely-not-a-route` | 404    | `Cache-Control: no-store`             |
+| `/404.html`               | 308    | → `/404`                              |
+| `/assets/*.js`            | 200    | `public, max-age=31536000, immutable` |
 
 The CSP names your Supabase project in `img-src`/`connect-src`. Then open Workers & Pages →
 `plotops-web` → Observability: the requests above are there.
