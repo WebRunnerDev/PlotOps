@@ -37,6 +37,7 @@ import {
     DEFAULT_BOARD_SORT,
     doneColumnIdSet,
     EMPTY_BOARD_FILTERS,
+    epicsForBoardFilter,
     filterTasks,
     filterTasksBySearchQuery,
     hideCompletedBoardTasks,
@@ -53,7 +54,6 @@ import {
     withoutEpics,
 } from "@/features/tasks";
 import {
-    type BoardFilterEpic,
     BoardTaskSelectionBar,
     BoardTaskToolbar,
     TaskCard,
@@ -243,17 +243,26 @@ export function KanbanBoard({
     } = useMoveTasks(projectId, boardId);
     // Epics live in the Backlog Epics panel, never as Kanban cards.
     const tasks = useMemo(() => withoutEpics(tasksApi.tasks), [tasksApi.tasks]);
-    const epicFilterOptions = useMemo<BoardFilterEpic[]>(
+    // Tasks in the Board's Sprint scope, before the toolbar filters.
+    const scopedTasks = useMemo(
         () =>
-            epics
-                .filter((epic) => epic.archivedAt === undefined)
-                .map((epic) => ({
-                    color: epic.color,
-                    id: epic.id,
-                    key: epic.key,
-                    title: epic.title,
-                })),
-        [epics]
+            filterLiveBoardTasks({
+                activeSprintIds: filteredActiveSprintIds,
+                scope: effectiveBoardSprintScope,
+                sprints,
+                tasks,
+            }),
+        [effectiveBoardSprintScope, filteredActiveSprintIds, sprints, tasks]
+    );
+    // ProjectEpic already carries the filter's color / id / key / title.
+    const epicFilterOptions = useMemo(
+        () =>
+            epicsForBoardFilter({
+                epics,
+                selectedIds: filters.epicIds ?? [],
+                tasks: scopedTasks,
+            }),
+        [epics, filters.epicIds, scopedTasks]
     );
     const columnIds = columns.map((column) => column.id);
     const canEdit = isSettled && canEditTasks;
@@ -287,13 +296,7 @@ export function KanbanBoard({
     const doneColumnIds = useMemo(() => doneColumnIdSet(columns), [columns]);
 
     const filteredTasks = useMemo(() => {
-        const scoped = filterLiveBoardTasks({
-            activeSprintIds: filteredActiveSprintIds,
-            scope: effectiveBoardSprintScope,
-            sprints,
-            tasks,
-        });
-        const filtered = filterTasks(scoped, filters);
+        const filtered = filterTasks(scopedTasks, filters);
         const visible = visibleBoardTasks(filtered, hideSubtasks);
         const withoutCompleted = hideCompletedBoardTasks(
             visible,
@@ -303,14 +306,11 @@ export function KanbanBoard({
         return filterTasksBySearchQuery(withoutCompleted, searchQuery);
     }, [
         doneColumnIds,
-        effectiveBoardSprintScope,
-        filteredActiveSprintIds,
         filters,
         hideCompleted,
         hideSubtasks,
+        scopedTasks,
         searchQuery,
-        sprints,
-        tasks,
     ]);
 
     const displayedTasks = useMemo(

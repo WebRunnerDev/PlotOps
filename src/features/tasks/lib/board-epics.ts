@@ -9,6 +9,31 @@ export type TaskCardEpic = {
     title: string;
 };
 
+/**
+ * Epics the Board's Epic filter offers: open ones, and a done one only while
+ * a Task on the Board (in the current Sprint scope) still belongs to it, so a
+ * finished Epic can be followed until its Sprint ends. A picked Epic stays so
+ * the filter can be cleared. Archived Epics never show.
+ */
+export function epicsForBoardFilter({
+    epics,
+    selectedIds,
+    tasks,
+}: {
+    epics: readonly ProjectEpic[];
+    selectedIds: readonly string[];
+    tasks: readonly { epicId?: string; parentEpicId?: string }[];
+}): ProjectEpic[] {
+    const onBoard = new Set(tasks.map((task) => effectiveEpicId(task)));
+    return epics.filter(
+        (epic) =>
+            epic.archivedAt === undefined &&
+            (!epic.isDone ||
+                onBoard.has(epic.id) ||
+                selectedIds.includes(epic.id))
+    );
+}
+
 /** Epic chip for a card / row: the Task's own Epic, or its Parent's. */
 export function resolveCardEpic(
     task: { epicId?: string; parentEpicId?: string },
