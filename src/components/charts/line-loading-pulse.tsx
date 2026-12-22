@@ -153,7 +153,7 @@ export function useGrowExitClip(
     // biome-ignore lint/correctness/useExhaustiveDependencies: loopEpoch restarts pulse when orchestrator advances
     useEffect(() => {
         if (innerWidth <= 0) {
-            return;
+            return undefined;
         }
 
         const halfCycleS = LINE_LOADING_PULSE_CYCLE_S / 2;
@@ -237,6 +237,7 @@ export function useGrowExitClip(
                 controls?.stop();
             };
         }
+        return undefined;
     }, [innerWidth, loopEpoch, mode, onComplete, progress, reducedMotion]);
 
     return { clipWidth, clipX };

@@ -254,6 +254,7 @@ export default config(
                     noWarnOnMultipleProjects: true,
                     project: [
                         "./tsconfig.app.json",
+                        "./tsconfig.app.test.json",
                         "./tsconfig.node.json",
                         "./tsconfig.mcp.json",
                     ],

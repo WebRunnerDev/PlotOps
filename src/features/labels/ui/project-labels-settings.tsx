@@ -448,10 +448,10 @@ function LabelRow({
 
         try {
             const result = await moveLabelToProject(label.id, targetProjectId);
-            if (result === null) {
+            if (result === "duplicate") {
                 toast.error(t("labelSettings.transferDuplicate"));
-                return;
             }
+            if (result !== "moved") return;
             toast.success(
                 t("labelSettings.moved", {
                     name: label.name,
