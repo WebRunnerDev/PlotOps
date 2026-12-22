@@ -70,7 +70,7 @@
         "tryDemo": "Try demo"
     },
     "seo": {
-        "title": "About PlotOps: kanban, Git, CI/CD and MCP",
+        "title": "About: Git, CI, MCP",
         "description": "PlotOps is an open-source, git-native project tracker: a kanban Board tied to branches and PRs, a CI/CD dashboard, Sprints, Teams, and an MCP server that lets an AI agent run Tasks from chat."
     }
 }
