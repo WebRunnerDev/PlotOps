@@ -629,9 +629,7 @@ export function TaskCommentsSection({
                             : t("comments.deleteConfirmDescription")
                     }
                     onCancel={() => setDeleteConfirmOpen(false)}
-                    onConfirm={() => {
-                        void handleDelete(deleteTarget);
-                    }}
+                    onConfirm={() => handleDelete(deleteTarget)}
                     open={deleteConfirmOpen}
                     pending={deleteComment.isPending}
                     title={t("comments.deleteConfirmTitle")}

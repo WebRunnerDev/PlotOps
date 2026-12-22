@@ -213,9 +213,7 @@ export function ConnectedAccountsSettings() {
                         { provider: disconnectProviderName }
                     )}
                     onCancel={() => setDisconnectOpen(false)}
-                    onConfirm={() => {
-                        void handleDisconnect(disconnectSlot);
-                    }}
+                    onConfirm={() => handleDisconnect(disconnectSlot)}
                     open={disconnectOpen}
                     title={t("settings.disconnectConfirmTitle", {
                         provider: disconnectProviderName,

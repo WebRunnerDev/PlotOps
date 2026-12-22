@@ -1,15 +1,6 @@
 import { useTranslation } from "react-i18next";
 
-import {
-    AlertDialog,
-    AlertDialogAction,
-    AlertDialogCancel,
-    AlertDialogContent,
-    AlertDialogDescription,
-    AlertDialogFooter,
-    AlertDialogHeader,
-    AlertDialogTitle,
-} from "@/shared/shadcn/ui/alert-dialog";
+import { ConfirmDialog } from "@/shared/ui/confirm-dialog";
 
 type BranchPatternDialogProperties = {
     allowedHeadPatterns: string[];
@@ -28,33 +19,19 @@ export function BranchPatternDialog({
 }: BranchPatternDialogProperties) {
     const { t } = useTranslation("board");
     return (
-        <AlertDialog
-            onOpenChange={(open) => {
-                if (!open) onCancel();
-            }}
+        <ConfirmDialog
+            cancelLabel={t("github.patternMismatchCancel")}
+            confirmLabel={t("github.patternMismatchConfirm")}
+            confirmVariant="default"
+            description={t("github.patternMismatchBody", {
+                branch: branchName ?? "",
+                patterns: allowedHeadPatterns.join(", "),
+            })}
+            onCancel={onCancel}
+            onConfirm={onConfirm}
             open={branchName !== undefined}
-        >
-            <AlertDialogContent>
-                <AlertDialogHeader>
-                    <AlertDialogTitle>
-                        {t("github.patternMismatchTitle")}
-                    </AlertDialogTitle>
-                    <AlertDialogDescription>
-                        {t("github.patternMismatchBody", {
-                            branch: branchName ?? "",
-                            patterns: allowedHeadPatterns.join(", "),
-                        })}
-                    </AlertDialogDescription>
-                </AlertDialogHeader>
-                <AlertDialogFooter>
-                    <AlertDialogCancel>
-                        {t("github.patternMismatchCancel")}
-                    </AlertDialogCancel>
-                    <AlertDialogAction onClick={onConfirm}>
-                        {t("github.patternMismatchConfirm")}
-                    </AlertDialogAction>
-                </AlertDialogFooter>
-            </AlertDialogContent>
-        </AlertDialog>
+            size="default"
+            title={t("github.patternMismatchTitle")}
+        />
     );
 }

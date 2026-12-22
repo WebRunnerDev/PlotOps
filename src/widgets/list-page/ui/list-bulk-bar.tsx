@@ -306,12 +306,12 @@ export function ListBulkBar({
                     cancelLabel={t("list.bulk.cancel")}
                     {...listBulkConfirmCopy(pending, count, t)}
                     onCancel={() => setAsking(false)}
-                    onConfirm={() => {
+                    onConfirm={() =>
                         // Open, pending, until every Task has been tried.
-                        void onRun(pending.action).finally(() => {
+                        onRun(pending.action).finally(() => {
                             setAsking(false);
-                        });
-                    }}
+                        })
+                    }
                     open={asking}
                     pending={running}
                 />

@@ -85,11 +85,39 @@ const publicApiMessage =
     "Import another slice through its public API — `@/features/x` (model, api, lib), `@/features/x/ui` (components) or `@/entities/x` — not its internals.";
 
 /**
+ * A confirm is `ConfirmDialog` (TASK-276): it ignores a click during the exit
+ * animation and holds its buttons while an async action runs, so the action
+ * can't run twice. Only `src/shared` builds on the primitives, by any path.
+ */
+const alertDialogMessage =
+    "Ask with ConfirmDialog from @/shared/ui/confirm-dialog: content, an icon or a confirm that waits on a choice go in its props (children, confirmIcon, confirmDisabled).";
+const ALERT_DIALOG_OUTSIDE_SHARED = {
+    paths: [
+        { message: alertDialogMessage, name: "@base-ui/react/alert-dialog" },
+    ],
+    patterns: [
+        // The alias and any relative path to the shadcn file.
+        { group: ["**/shadcn/ui/alert-dialog"], message: alertDialogMessage },
+        // The shadcn barrel re-exports it.
+        {
+            importNamePattern: "^AlertDialog",
+            message: alertDialogMessage,
+            regex: "^@/shared/shadcn$",
+        },
+    ],
+};
+
+/**
  * Other slices only via their public API; a slice's own files stay free.
  * A feature has two entry points: `index.ts` (model, api, lib — no React UI) and
  * `ui/index.ts` (components), so pure code never loads another slice's UI.
+ * `sharedOnly` holds the imports only `src/shared` may use.
  */
-function publicApiOnly(own, extraPatterns = []) {
+function publicApiOnly(
+    own,
+    extraPatterns = [],
+    sharedOnly = ALERT_DIALOG_OUTSIDE_SHARED
+) {
     const group = ["@/features/*/**", "@/entities/*/**", "!@/features/*/ui"];
     if (own) group.push(`!@/${own}/**`);
     const paths = own
@@ -110,10 +138,11 @@ function publicApiOnly(own, extraPatterns = []) {
         "no-restricted-imports": [
             "error",
             {
-                paths,
+                paths: [...paths, ...sharedOnly.paths],
                 patterns: [
                     { group, message: publicApiMessage },
                     ...extraPatterns,
+                    ...sharedOnly.patterns,
                 ],
             },
         ],
@@ -248,6 +277,11 @@ export default config(
             ],
             ...publicApiOnly(),
         },
+    },
+    {
+        files: ["src/shared/**/*.{ts,tsx}"],
+        ignores: TEST_FILES,
+        rules: publicApiOnly(undefined, [], { paths: [], patterns: [] }),
     },
     ...["features", "entities"].flatMap((layer) =>
         sliceDirectories(layer).map((slice) => ({

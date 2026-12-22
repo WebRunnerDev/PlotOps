@@ -263,9 +263,7 @@ export function SprintReportPage({
                 confirmLabel={t("sprints.deletePastConfirm")}
                 description={t("sprints.deletePastDescription")}
                 onCancel={() => setDeleteOpen(false)}
-                onConfirm={() => {
-                    void handleDelete();
-                }}
+                onConfirm={handleDelete}
                 open={deleteOpen}
                 pending={removePast.isPending}
                 title={t("sprints.deletePastTitle", { name: sprint.name })}

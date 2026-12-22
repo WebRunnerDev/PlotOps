@@ -1019,9 +1019,7 @@ export function ListPage({ projectId, search }: ListPageProperties) {
                             : t("list.savedFilters.deletePersonalDescription")
                     }
                     onCancel={() => setDialog(undefined)}
-                    onConfirm={() => {
-                        void deleteFilter();
-                    }}
+                    onConfirm={deleteFilter}
                     open={dialog === "delete"}
                     pending={deletingId !== undefined}
                     title={t("list.savedFilters.deleteTitle", {
