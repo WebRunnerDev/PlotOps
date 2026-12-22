@@ -16,6 +16,7 @@ import { Badge } from "@/shared/shadcn/ui/badge";
 
 import { ProjectSectionNav } from "./project-section-nav";
 import { ProjectSwitcher } from "./project-switcher";
+import { TeamSwitcher } from "./team-switcher";
 import { UserMenu } from "./user-menu";
 
 export function TopBar() {
@@ -76,16 +77,22 @@ export function TopBar() {
                             className="size-3.5 shrink-0 opacity-50 max-sm:hidden"
                         />
                         {teamId && team?.name ? (
-                            <Link
-                                className={cn(
-                                    "hidden min-w-0 truncate transition-colors duration-200 ease-[var(--ease-out-quart)] hover:text-primary focus-visible:ring-3 focus-visible:ring-ring/50 sm:inline",
-                                    !projectId && "text-foreground"
-                                )}
-                                params={{ teamId }}
-                                to="/teams/$teamId"
-                            >
-                                {team.name}
-                            </Link>
+                            <>
+                                <Link
+                                    className={cn(
+                                        "hidden min-w-0 truncate transition-colors duration-200 ease-[var(--ease-out-quart)] hover:text-primary focus-visible:ring-3 focus-visible:ring-ring/50 sm:inline",
+                                        !projectId && "text-foreground"
+                                    )}
+                                    params={{ teamId }}
+                                    to="/teams/$teamId"
+                                >
+                                    {team.name}
+                                </Link>
+                                <TeamSwitcher
+                                    className="max-sm:hidden"
+                                    teamId={teamId}
+                                />
+                            </>
                         ) : null}
                         {projectId && project?.name ? (
                             <>

@@ -54,6 +54,10 @@
         "create": "Создать проект",
         "label": "Сменить проект"
     },
+    "teamSwitcher": {
+        "allTeams": "Все команды",
+        "label": "Сменить команду"
+    },
     "notifications": {
         "allProjects": "Все проекты",
         "backToProjects": "Вернуться к проектам",

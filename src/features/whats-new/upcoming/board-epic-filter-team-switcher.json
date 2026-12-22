@@ -4,6 +4,11 @@
             "kind": "fixed",
             "en": "The Board's Epic filter no longer lists done Epics, except one that still has Tasks on the Board, so you can follow it to the end of the Sprint.",
             "ru": "Фильтр «Эпик» на доске больше не показывает завершённые эпики, кроме тех, у которых на доске ещё есть задачи, — их можно отслеживать до конца спринта."
+        },
+        {
+            "kind": "new",
+            "en": "A switcher next to the Team name in the top bar moves you to another Team or creates one, as the switcher next to the Project name does for Projects.",
+            "ru": "Переключатель рядом с названием команды в верхней панели переводит в другую команду или создаёт новую — так же, как переключатель рядом с названием проекта."
         }
     ]
 }
