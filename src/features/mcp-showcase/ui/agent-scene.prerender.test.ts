@@ -9,6 +9,7 @@ import { AgentScene } from "./agent-scene";
 
 const i18n = initSsgI18n();
 const t = i18n.getFixedT("ru", "about");
+const board = i18n.getFixedT("ru", "board");
 
 /**
  * The prerendered About page (scripts/ssg.mjs) shows the scene before any
@@ -28,11 +29,24 @@ describe("agent scene in the prerender", () => {
         );
     });
 
-    it("shows every chat line and tool result", () => {
+    it("shows both tool calls with their results, and no chat line faded out", () => {
+        expect(html).toContain(">create_task</span>");
+        expect(html).toContain(`↳ <!-- -->${SCENE_TASK_KEY}</span>`);
+        expect(html).toContain(">change_status</span>");
+        expect(html).toContain(
+            `↳ <!-- -->${SCENE_TASK_KEY} → ${board("columns.inProgress")}</span>`
+        );
         expect(html).not.toMatch(/[\s"]opacity-0[\s"]/);
     });
 
     it("shows the Task card at rest, not at the start of its entrance", () => {
+        // A card drawn at rest, its title inside: not the invisible room the
+        // card keeps in the other column, which has no style.
+        expect(html).toMatch(
+            new RegExp(
+                `<div class="[^"]*" style="opacity:1;transform:none">(?:(?!</div>).)*>${t("mcp.scene.taskTitle")}</span>`
+            )
+        );
         expect(html).not.toMatch(/scale\(0\.9\)/);
     });
 });
