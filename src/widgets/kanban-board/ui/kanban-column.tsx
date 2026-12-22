@@ -338,7 +338,7 @@ export function KanbanColumn({
                             }
                             aria-pressed={isDone}
                             className={cn(
-                                "size-7 shrink-0 rounded-none opacity-0 transition-opacity group-focus-within/column:opacity-100 group-hover/column:opacity-100 focus-visible:opacity-100",
+                                "size-7 shrink-0 rounded-none opacity-0 transition-opacity group-focus-within/column:opacity-100 group-hover/column:opacity-100 focus-visible:opacity-100 pointer-coarse:opacity-100",
                                 isDone
                                     ? "text-success opacity-100"
                                     : "text-muted-foreground hover:bg-primary/10 hover:text-primary"
@@ -359,7 +359,7 @@ export function KanbanColumn({
                     {canManage ? (
                         <Button
                             aria-label={t("columns.deleteAria")}
-                            className="size-7 shrink-0 rounded-none text-muted-foreground opacity-0 transition-opacity group-focus-within/column:opacity-100 group-hover/column:opacity-100 hover:bg-primary/10 hover:text-primary focus-visible:opacity-100"
+                            className="size-7 shrink-0 rounded-none text-muted-foreground opacity-0 transition-opacity group-focus-within/column:opacity-100 group-hover/column:opacity-100 hover:bg-primary/10 hover:text-primary focus-visible:opacity-100 pointer-coarse:opacity-100"
                             onClick={handleDeleteClick}
                             size="icon-sm"
                             type="button"

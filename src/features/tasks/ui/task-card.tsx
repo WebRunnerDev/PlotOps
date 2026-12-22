@@ -165,7 +165,7 @@ export function TaskCard({
                                         "absolute -inset-3 z-10 flex min-h-11 min-w-11 cursor-pointer items-center justify-center transition-opacity",
                                         showSelectionControl
                                             ? "opacity-100"
-                                            : "pointer-events-none opacity-0 group-hover/task:pointer-events-auto group-hover/task:opacity-100 group-focus-within/task:pointer-events-auto group-focus-within/task:opacity-100"
+                                            : "pointer-events-none opacity-0 group-hover/task:pointer-events-auto group-hover/task:opacity-100 group-focus-within/task:pointer-events-auto group-focus-within/task:opacity-100 pointer-coarse:pointer-events-auto pointer-coarse:opacity-100"
                                     )}
                                     data-no-card-open
                                     data-no-dnd=""

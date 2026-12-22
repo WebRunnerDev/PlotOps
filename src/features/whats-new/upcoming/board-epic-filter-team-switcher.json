@@ -9,6 +9,11 @@
             "kind": "new",
             "en": "A switcher next to the Team name in the top bar moves you to another Team or creates one, as the switcher next to the Project name does for Projects.",
             "ru": "Переключатель рядом с названием команды в верхней панели переводит в другую команду или создаёт новую — так же, как переключатель рядом с названием проекта."
+        },
+        {
+            "kind": "improved",
+            "en": "On touch screens, buttons that appeared only on hover are always shown: removing a Project, Team settings, a column's Done and delete buttons, removing a Task from an Epic and the card's selection checkbox.",
+            "ru": "На сенсорных экранах кнопки, которые появлялись только при наведении, видны всегда: удаление проекта, настройки команды, отметка и удаление колонки, исключение задачи из эпика и чекбокс выбора на карточке."
         }
     ]
 }
