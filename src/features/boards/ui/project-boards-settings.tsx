@@ -37,16 +37,6 @@ import { RepositoryBaseBranchFields } from "@/features/boards/ui/repository-base
 import { isGuest } from "@/features/guest-mode";
 import { cn } from "@/shared/lib/utils";
 import { Alert, AlertDescription } from "@/shared/shadcn/ui/alert";
-import {
-    AlertDialog,
-    AlertDialogAction,
-    AlertDialogCancel,
-    AlertDialogContent,
-    AlertDialogDescription,
-    AlertDialogFooter,
-    AlertDialogHeader,
-    AlertDialogTitle,
-} from "@/shared/shadcn/ui/alert-dialog";
 import { Badge } from "@/shared/shadcn/ui/badge";
 import { Button } from "@/shared/shadcn/ui/button";
 import { Checkbox } from "@/shared/shadcn/ui/checkbox";
@@ -73,6 +63,7 @@ import {
 } from "@/shared/shadcn/ui/select";
 import { Spinner } from "@/shared/shadcn/ui/spinner";
 import { Textarea } from "@/shared/shadcn/ui/textarea";
+import { ConfirmDialog } from "@/shared/ui/confirm-dialog";
 
 type ProjectBoardsSettingsProperties = {
     projectId: string;
@@ -323,73 +314,63 @@ export function ProjectBoardsSettings({
                 </DialogContent>
             </Dialog>
 
-            <AlertDialog
-                onOpenChange={(open) => {
-                    if (!open) setDeleteId(null);
+            <ConfirmDialog
+                cancelLabel={t("boards.cancel")}
+                confirmDisabled={isCheckingTasks || !deleteId}
+                confirmIcon={
+                    isCheckingTasks ? (
+                        <Spinner data-icon="inline-start" />
+                    ) : hasTasks ? (
+                        <ExternalLink data-icon="inline-start" />
+                    ) : (
+                        <Trash2 data-icon="inline-start" />
+                    )
+                }
+                confirmLabel={
+                    isCheckingTasks
+                        ? t("boards.deleteChecking")
+                        : hasTasks
+                          ? t("boards.openBoard")
+                          : t("boards.deleteConfirm")
+                }
+                confirmVariant={
+                    isCheckingTasks || hasTasks ? "default" : "destructive"
+                }
+                description={
+                    isCheckingTasks
+                        ? t("boards.deleteChecking")
+                        : hasTasks
+                          ? t("boards.deleteHasTasks")
+                          : t("boards.deleteDescription")
+                }
+                onCancel={() => setDeleteId(null)}
+                onConfirm={() => {
+                    if (!deleteId) return;
+                    if (hasTasks) {
+                        openBoard(deleteId);
+                        return;
+                    }
+                    const boardId = deleteId;
+                    void (async () => {
+                        try {
+                            await deleteBoard(boardId);
+                            toast.success(t("boards.deleted"));
+                        } catch (error) {
+                            toast.error(boardDeleteErrorMessage(t, error));
+                        } finally {
+                            setDeleteId(null);
+                        }
+                    })();
                 }}
                 open={Boolean(deleteId)}
-            >
-                <AlertDialogContent>
-                    <AlertDialogHeader>
-                        <AlertDialogTitle>
-                            {hasTasks
-                                ? t("boards.deleteBlockedTitle")
-                                : t("boards.deleteTitle")}
-                        </AlertDialogTitle>
-                        <AlertDialogDescription>
-                            {isCheckingTasks
-                                ? t("boards.deleteChecking")
-                                : hasTasks
-                                  ? t("boards.deleteHasTasks")
-                                  : t("boards.deleteDescription")}
-                        </AlertDialogDescription>
-                    </AlertDialogHeader>
-                    <AlertDialogFooter>
-                        <AlertDialogCancel>
-                            {t("boards.cancel")}
-                        </AlertDialogCancel>
-                        {isCheckingTasks ? (
-                            <Button disabled size="sm">
-                                <Spinner data-icon="inline-start" />
-                                {t("boards.deleteChecking")}
-                            </Button>
-                        ) : hasTasks && deleteId ? (
-                            <AlertDialogAction
-                                onClick={() => openBoard(deleteId)}
-                            >
-                                <ExternalLink data-icon="inline-start" />
-                                {t("boards.openBoard")}
-                            </AlertDialogAction>
-                        ) : (
-                            <AlertDialogAction
-                                disabled={isDeleting || !deleteId}
-                                onClick={() => {
-                                    if (!deleteId) return;
-                                    const boardId = deleteId;
-                                    void (async () => {
-                                        try {
-                                            await deleteBoard(boardId);
-                                            toast.success(t("boards.deleted"));
-                                        } catch (error) {
-                                            toast.error(
-                                                boardDeleteErrorMessage(
-                                                    t,
-                                                    error
-                                                )
-                                            );
-                                        } finally {
-                                            setDeleteId(null);
-                                        }
-                                    })();
-                                }}
-                            >
-                                <Trash2 data-icon="inline-start" />
-                                {t("boards.deleteConfirm")}
-                            </AlertDialogAction>
-                        )}
-                    </AlertDialogFooter>
-                </AlertDialogContent>
-            </AlertDialog>
+                pending={isDeleting}
+                size="default"
+                title={
+                    hasTasks
+                        ? t("boards.deleteBlockedTitle")
+                        : t("boards.deleteTitle")
+                }
+            />
         </section>
     );
 }

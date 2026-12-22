@@ -12,18 +12,9 @@ import {
 } from "@/features/tasks/lib/task-structure";
 import { useArchiveTasks } from "@/features/tasks/model/use-archive-tasks";
 import { useBoardTaskSelectionStore } from "@/features/tasks/model/use-board-task-selection-store";
-import {
-    AlertDialog,
-    AlertDialogAction,
-    AlertDialogCancel,
-    AlertDialogContent,
-    AlertDialogDescription,
-    AlertDialogFooter,
-    AlertDialogHeader,
-    AlertDialogTitle,
-} from "@/shared/shadcn/ui/alert-dialog";
 import { Button } from "@/shared/shadcn/ui/button";
 import { Spinner } from "@/shared/shadcn/ui/spinner";
+import { ConfirmDialog } from "@/shared/ui/confirm-dialog";
 
 type BoardTaskSelectionBarProperties = {
     boardId: string;
@@ -125,40 +116,18 @@ export function BoardTaskSelectionBar({
                 </div>
             </div>
 
-            <AlertDialog
-                onOpenChange={(open) => {
-                    if (!open && !isArchiving) setConfirmOpen(false);
+            <ConfirmDialog
+                cancelLabel={t("selection.cancel")}
+                confirmLabel={t("selection.archive", { count })}
+                description={t("selection.confirmDescription", { count })}
+                onCancel={() => setConfirmOpen(false)}
+                onConfirm={() => {
+                    void runArchive();
                 }}
                 open={confirmOpen}
-            >
-                <AlertDialogContent size="sm">
-                    <AlertDialogHeader>
-                        <AlertDialogTitle>
-                            {t("selection.confirmTitle")}
-                        </AlertDialogTitle>
-                        <AlertDialogDescription>
-                            {t("selection.confirmDescription", { count })}
-                        </AlertDialogDescription>
-                    </AlertDialogHeader>
-                    <AlertDialogFooter>
-                        <AlertDialogCancel disabled={isArchiving}>
-                            {t("selection.cancel")}
-                        </AlertDialogCancel>
-                        <AlertDialogAction
-                            disabled={isArchiving}
-                            onClick={() => {
-                                void runArchive();
-                            }}
-                            variant="destructive"
-                        >
-                            {isArchiving ? (
-                                <Spinner data-icon="inline-start" />
-                            ) : null}
-                            {t("selection.archive", { count })}
-                        </AlertDialogAction>
-                    </AlertDialogFooter>
-                </AlertDialogContent>
-            </AlertDialog>
+                pending={isArchiving}
+                title={t("selection.confirmTitle")}
+            />
         </>,
         document.body
     );

@@ -13,16 +13,6 @@ import {
 import { ProjectCard } from "@/features/projects/ui/project-card";
 import { Alert, AlertDescription } from "@/shared/shadcn/ui/alert";
 import {
-    AlertDialog,
-    AlertDialogAction,
-    AlertDialogCancel,
-    AlertDialogContent,
-    AlertDialogDescription,
-    AlertDialogFooter,
-    AlertDialogHeader,
-    AlertDialogTitle,
-} from "@/shared/shadcn/ui/alert-dialog";
-import {
     Card,
     CardContent,
     CardDescription,
@@ -37,7 +27,7 @@ import {
     EmptyMedia,
     EmptyTitle,
 } from "@/shared/shadcn/ui/empty";
-import { Spinner } from "@/shared/shadcn/ui/spinner";
+import { ConfirmDialog } from "@/shared/ui/confirm-dialog";
 
 const PROJECT_SKELETON_COUNT = 4;
 
@@ -143,44 +133,20 @@ export function ProjectsPage() {
                 </div>
             )}
 
-            <AlertDialog
-                onOpenChange={(open) => {
-                    if (!open && !deleteProject.isPending) {
-                        setProjectToRemove(null);
-                    }
+            <ConfirmDialog
+                cancelLabel={t("removeProjectCancel")}
+                confirmLabel={t("removeProjectConfirm")}
+                description={t("removeProjectDescription", {
+                    name: projectToRemove?.name ?? "",
+                })}
+                onCancel={() => setProjectToRemove(null)}
+                onConfirm={() => {
+                    void handleConfirmRemove();
                 }}
                 open={projectToRemove !== null}
-            >
-                <AlertDialogContent size="sm">
-                    <AlertDialogHeader>
-                        <AlertDialogTitle>
-                            {t("removeProjectTitle")}
-                        </AlertDialogTitle>
-                        <AlertDialogDescription>
-                            {t("removeProjectDescription", {
-                                name: projectToRemove?.name ?? "",
-                            })}
-                        </AlertDialogDescription>
-                    </AlertDialogHeader>
-                    <AlertDialogFooter>
-                        <AlertDialogCancel disabled={deleteProject.isPending}>
-                            {t("removeProjectCancel")}
-                        </AlertDialogCancel>
-                        <AlertDialogAction
-                            disabled={deleteProject.isPending}
-                            onClick={() => {
-                                void handleConfirmRemove();
-                            }}
-                            variant="destructive"
-                        >
-                            {deleteProject.isPending ? (
-                                <Spinner data-icon="inline-start" />
-                            ) : null}
-                            {t("removeProjectConfirm")}
-                        </AlertDialogAction>
-                    </AlertDialogFooter>
-                </AlertDialogContent>
-            </AlertDialog>
+                pending={deleteProject.isPending}
+                title={t("removeProjectTitle")}
+            />
         </div>
     );
 }

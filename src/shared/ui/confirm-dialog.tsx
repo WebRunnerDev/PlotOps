@@ -18,6 +18,14 @@ import { Spinner } from "@/shared/shadcn/ui/spinner";
 
 type ConfirmDialogProperties = {
     cancelLabel: string;
+    /** What the action needs besides the question: a choice, a list of what it touches. */
+    children?: ReactNode;
+    /** Widens the dialog for content that needs it (`sm:max-w-md`). */
+    className?: string;
+    /** The confirm can't run yet (a choice is missing, a count loads); Cancel still works. */
+    confirmDisabled?: boolean;
+    /** Shown before the confirm label; the spinner replaces it while pending. */
+    confirmIcon?: ReactNode;
     confirmLabel: string;
     /** `default` when confirming loses nothing (a warning, not a deletion). */
     confirmVariant?: "default" | "destructive";
@@ -28,6 +36,8 @@ type ConfirmDialogProperties = {
     open: boolean;
     /** The confirmed action is running: both buttons are disabled. */
     pending?: boolean;
+    /** `sm` (default) keeps 320 px and side-by-side buttons; `default` widens on desktop. */
+    size?: "default" | "sm";
     title: string;
 };
 
@@ -41,6 +51,10 @@ type ConfirmDialogProperties = {
  */
 export function ConfirmDialog({
     cancelLabel,
+    children,
+    className,
+    confirmDisabled = false,
+    confirmIcon,
     confirmLabel,
     confirmVariant = "destructive",
     description,
@@ -48,6 +62,7 @@ export function ConfirmDialog({
     onConfirm,
     open,
     pending = false,
+    size = "sm",
     title,
 }: ConfirmDialogProperties) {
     return (
@@ -59,19 +74,22 @@ export function ConfirmDialog({
             }}
             open={open}
         >
-            <AlertDialogContent size="sm">
-                <AlertDialogHeader>
-                    <AlertDialogTitle>{title}</AlertDialogTitle>
+            <AlertDialogContent className={className} size={size}>
+                <AlertDialogHeader className="min-w-0">
+                    <AlertDialogTitle className="max-w-full wrap-anywhere">
+                        {title}
+                    </AlertDialogTitle>
                     <AlertDialogDescription>
                         {description}
                     </AlertDialogDescription>
                 </AlertDialogHeader>
+                {children}
                 <AlertDialogFooter>
                     <AlertDialogCancel disabled={pending}>
                         {cancelLabel}
                     </AlertDialogCancel>
                     <AlertDialogAction
-                        disabled={pending}
+                        disabled={pending || confirmDisabled}
                         onClick={() => {
                             // The button stays clickable through the exit
                             // animation; a click then must not run the action again.
@@ -81,7 +99,9 @@ export function ConfirmDialog({
                     >
                         {pending ? (
                             <Spinner data-icon="inline-start" />
-                        ) : undefined}
+                        ) : (
+                            confirmIcon
+                        )}
                         {confirmLabel}
                     </AlertDialogAction>
                 </AlertDialogFooter>

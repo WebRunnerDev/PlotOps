@@ -21,18 +21,9 @@ import {
 } from "@/features/projects/model/use-projects";
 import { ConnectProjectRepository } from "@/features/projects/ui/connect-project-repository";
 import { cn } from "@/shared/lib/utils";
-import {
-    AlertDialog,
-    AlertDialogAction,
-    AlertDialogCancel,
-    AlertDialogContent,
-    AlertDialogDescription,
-    AlertDialogFooter,
-    AlertDialogHeader,
-    AlertDialogTitle,
-} from "@/shared/shadcn/ui/alert-dialog";
 import { Button } from "@/shared/shadcn/ui/button";
 import { Spinner } from "@/shared/shadcn/ui/spinner";
+import { ConfirmDialog } from "@/shared/ui/confirm-dialog";
 
 type ProjectRepositoriesSettingsProperties = {
     /** Owner/Admin — link and unlink (ADR 0035). */
@@ -328,45 +319,30 @@ function UnlinkRepositoryDialog({
     };
 
     return (
-        <AlertDialog
-            onOpenChange={(open) => {
-                if (!open) onClose();
+        <ConfirmDialog
+            cancelLabel={t("boards.cancel")}
+            confirmDisabled={counting}
+            confirmIcon={<Trash2 data-icon="inline-start" />}
+            confirmLabel={t("settings.repository.unlinkConfirm")}
+            description={
+                counting
+                    ? t("settings.repository.unlinkCounting")
+                    : linkCount.isError
+                      ? t("settings.repository.unlinkCountFailed")
+                      : t("settings.repository.unlinkDescription", {
+                            count: linkCount.data ?? 0,
+                        })
+            }
+            onCancel={onClose}
+            onConfirm={() => {
+                void handleUnlink();
             }}
             open={Boolean(repository)}
-        >
-            <AlertDialogContent>
-                <AlertDialogHeader>
-                    <AlertDialogTitle>
-                        {t("settings.repository.unlinkTitle", {
-                            repository: repository?.github_full_name ?? "",
-                        })}
-                    </AlertDialogTitle>
-                    <AlertDialogDescription>
-                        {counting
-                            ? t("settings.repository.unlinkCounting")
-                            : linkCount.isError
-                              ? t("settings.repository.unlinkCountFailed")
-                              : t("settings.repository.unlinkDescription", {
-                                    count: linkCount.data ?? 0,
-                                })}
-                    </AlertDialogDescription>
-                </AlertDialogHeader>
-                <AlertDialogFooter>
-                    <AlertDialogCancel>{t("boards.cancel")}</AlertDialogCancel>
-                    <AlertDialogAction
-                        disabled={counting || remove.isPending}
-                        onClick={() => void handleUnlink()}
-                        variant="destructive"
-                    >
-                        {remove.isPending ? (
-                            <Spinner data-icon="inline-start" />
-                        ) : (
-                            <Trash2 data-icon="inline-start" />
-                        )}
-                        {t("settings.repository.unlinkConfirm")}
-                    </AlertDialogAction>
-                </AlertDialogFooter>
-            </AlertDialogContent>
-        </AlertDialog>
+            pending={remove.isPending}
+            size="default"
+            title={t("settings.repository.unlinkTitle", {
+                repository: repository?.github_full_name ?? "",
+            })}
+        />
     );
 }

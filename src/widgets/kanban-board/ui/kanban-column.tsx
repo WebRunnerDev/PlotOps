@@ -20,16 +20,6 @@ import {
     type TaskCardEpic,
 } from "@/features/tasks";
 import { cn } from "@/shared/lib/utils";
-import {
-    AlertDialog,
-    AlertDialogAction,
-    AlertDialogCancel,
-    AlertDialogContent,
-    AlertDialogDescription,
-    AlertDialogFooter,
-    AlertDialogHeader,
-    AlertDialogTitle,
-} from "@/shared/shadcn/ui/alert-dialog";
 import { Button } from "@/shared/shadcn/ui/button";
 import { Input } from "@/shared/shadcn/ui/input";
 import { Label } from "@/shared/shadcn/ui/label";
@@ -39,6 +29,7 @@ import {
     SelectItem,
     SelectTrigger,
 } from "@/shared/shadcn/ui/select";
+import { ConfirmDialog } from "@/shared/ui/confirm-dialog";
 
 import { KanbanAddTask } from "./kanban-add-task";
 import { KanbanColumnTasks } from "./kanban-column-tasks";
@@ -412,66 +403,53 @@ export function KanbanColumn({
                 </div>
             </section>
 
-            <AlertDialog onOpenChange={setDeleteOpen} open={deleteOpen}>
-                <AlertDialogContent className="sm:max-w-sm" size="sm">
-                    <AlertDialogHeader>
-                        <AlertDialogTitle>
-                            {t("columns.deleteTitle", { name: label })}
-                        </AlertDialogTitle>
-                        <AlertDialogDescription>
-                            {tasks.length > 0
-                                ? t("columns.deleteWithTasksDescription", {
-                                      count: tasks.length,
-                                  })
-                                : t("columns.deleteEmptyDescription")}
-                        </AlertDialogDescription>
-                    </AlertDialogHeader>
-
-                    <div className="flex flex-col gap-2">
-                        <Label htmlFor={`move-tasks-${status}`}>
-                            {t("columns.moveTasksTo")}
-                        </Label>
-                        <Select
-                            onValueChange={(value) => {
-                                if (typeof value === "string") {
-                                    setMoveTo(value);
-                                }
-                            }}
-                            value={moveTo}
+            <ConfirmDialog
+                cancelLabel={t("columns.deleteCancel")}
+                className="sm:max-w-sm"
+                confirmDisabled={!moveTo}
+                confirmLabel={t("columns.deleteConfirm")}
+                description={
+                    tasks.length > 0
+                        ? t("columns.deleteWithTasksDescription", {
+                              count: tasks.length,
+                          })
+                        : t("columns.deleteEmptyDescription")
+                }
+                onCancel={() => setDeleteOpen(false)}
+                onConfirm={() => {
+                    void handleConfirmDelete();
+                }}
+                open={deleteOpen}
+                title={t("columns.deleteTitle", { name: label })}
+            >
+                <div className="flex flex-col gap-2">
+                    <Label htmlFor={`move-tasks-${status}`}>
+                        {t("columns.moveTasksTo")}
+                    </Label>
+                    <Select
+                        onValueChange={(value) => {
+                            if (typeof value === "string") {
+                                setMoveTo(value);
+                            }
+                        }}
+                        value={moveTo}
+                    >
+                        <SelectTrigger
+                            className="w-full"
+                            id={`move-tasks-${status}`}
                         >
-                            <SelectTrigger
-                                className="w-full"
-                                id={`move-tasks-${status}`}
-                            >
-                                <span>{moveToColumnName}</span>
-                            </SelectTrigger>
-                            <SelectContent alignItemWithTrigger={false}>
-                                {otherColumns.map((column) => (
-                                    <SelectItem
-                                        key={column.id}
-                                        value={column.id}
-                                    >
-                                        {columnDisplayName(column, t)}
-                                    </SelectItem>
-                                ))}
-                            </SelectContent>
-                        </Select>
-                    </div>
-
-                    <AlertDialogFooter>
-                        <AlertDialogCancel>
-                            {t("columns.deleteCancel")}
-                        </AlertDialogCancel>
-                        <AlertDialogAction
-                            disabled={!moveTo}
-                            onClick={handleConfirmDelete}
-                            variant="destructive"
-                        >
-                            {t("columns.deleteConfirm")}
-                        </AlertDialogAction>
-                    </AlertDialogFooter>
-                </AlertDialogContent>
-            </AlertDialog>
+                            <span>{moveToColumnName}</span>
+                        </SelectTrigger>
+                        <SelectContent alignItemWithTrigger={false}>
+                            {otherColumns.map((column) => (
+                                <SelectItem key={column.id} value={column.id}>
+                                    {columnDisplayName(column, t)}
+                                </SelectItem>
+                            ))}
+                        </SelectContent>
+                    </Select>
+                </div>
+            </ConfirmDialog>
         </>
     );
 }

@@ -85,11 +85,27 @@ const publicApiMessage =
     "Import another slice through its public API — `@/features/x` (model, api, lib), `@/features/x/ui` (components) or `@/entities/x` — not its internals.";
 
 /**
+ * A confirm is `ConfirmDialog` (TASK-276): it ignores a click during the exit
+ * animation, so the action can't run twice. Only `src/shared` builds on the
+ * primitives.
+ */
+const ALERT_DIALOG_OUTSIDE_SHARED = {
+    message:
+        "Ask with ConfirmDialog from @/shared/ui/confirm-dialog: content, an icon or a confirm that waits on a choice go in its props (children, confirmIcon, confirmDisabled).",
+    name: "@/shared/shadcn/ui/alert-dialog",
+};
+
+/**
  * Other slices only via their public API; a slice's own files stay free.
  * A feature has two entry points: `index.ts` (model, api, lib — no React UI) and
  * `ui/index.ts` (components), so pure code never loads another slice's UI.
+ * `extraPaths` defaults to the paths only `src/shared` may import.
  */
-function publicApiOnly(own, extraPatterns = []) {
+function publicApiOnly(
+    own,
+    extraPatterns = [],
+    extraPaths = [ALERT_DIALOG_OUTSIDE_SHARED]
+) {
     const group = ["@/features/*/**", "@/entities/*/**", "!@/features/*/ui"];
     if (own) group.push(`!@/${own}/**`);
     const paths = own
@@ -110,7 +126,7 @@ function publicApiOnly(own, extraPatterns = []) {
         "no-restricted-imports": [
             "error",
             {
-                paths,
+                paths: [...paths, ...extraPaths],
                 patterns: [
                     { group, message: publicApiMessage },
                     ...extraPatterns,
@@ -248,6 +264,11 @@ export default config(
             ],
             ...publicApiOnly(),
         },
+    },
+    {
+        files: ["src/shared/**/*.{ts,tsx}"],
+        ignores: TEST_FILES,
+        rules: publicApiOnly(undefined, [], []),
     },
     ...["features", "entities"].flatMap((layer) =>
         sliceDirectories(layer).map((slice) => ({

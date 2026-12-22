@@ -6,18 +6,9 @@ import { toast } from "sonner";
 import { useTeamAccess } from "@/features/teams/model/use-team-access";
 import { useTeam } from "@/features/teams/model/use-team-members";
 import { useDeleteTeam } from "@/features/teams/model/use-teams";
-import {
-    AlertDialog,
-    AlertDialogAction,
-    AlertDialogCancel,
-    AlertDialogContent,
-    AlertDialogDescription,
-    AlertDialogFooter,
-    AlertDialogHeader,
-    AlertDialogTitle,
-} from "@/shared/shadcn/ui/alert-dialog";
 import { Button } from "@/shared/shadcn/ui/button";
 import { Spinner } from "@/shared/shadcn/ui/spinner";
+import { ConfirmDialog } from "@/shared/ui/confirm-dialog";
 
 type TeamDangerZoneProperties = {
     /** Projects still in the Team; `undefined` while they load. */
@@ -96,44 +87,20 @@ export function TeamDangerZone({
                 </div>
             </section>
 
-            <AlertDialog
-                onOpenChange={(open) => {
-                    if (!open && !deleteTeam.isPending) {
-                        setConfirmOpen(false);
-                    }
+            <ConfirmDialog
+                cancelLabel={t("teamSettings.deleteCancel")}
+                confirmLabel={t("teamSettings.deleteConfirm")}
+                description={t("teamSettings.deleteDescription", {
+                    name: team?.name ?? "",
+                })}
+                onCancel={() => setConfirmOpen(false)}
+                onConfirm={() => {
+                    void handleConfirmDelete();
                 }}
                 open={confirmOpen}
-            >
-                <AlertDialogContent size="sm">
-                    <AlertDialogHeader>
-                        <AlertDialogTitle>
-                            {t("teamSettings.deleteTitle")}
-                        </AlertDialogTitle>
-                        <AlertDialogDescription>
-                            {t("teamSettings.deleteDescription", {
-                                name: team?.name ?? "",
-                            })}
-                        </AlertDialogDescription>
-                    </AlertDialogHeader>
-                    <AlertDialogFooter>
-                        <AlertDialogCancel disabled={deleteTeam.isPending}>
-                            {t("teamSettings.deleteCancel")}
-                        </AlertDialogCancel>
-                        <AlertDialogAction
-                            disabled={deleteTeam.isPending}
-                            onClick={() => {
-                                void handleConfirmDelete();
-                            }}
-                            variant="destructive"
-                        >
-                            {deleteTeam.isPending ? (
-                                <Spinner data-icon="inline-start" />
-                            ) : null}
-                            {t("teamSettings.deleteConfirm")}
-                        </AlertDialogAction>
-                    </AlertDialogFooter>
-                </AlertDialogContent>
-            </AlertDialog>
+                pending={deleteTeam.isPending}
+                title={t("teamSettings.deleteTitle")}
+            />
         </>
     );
 }
