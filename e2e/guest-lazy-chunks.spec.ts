@@ -1,4 +1,10 @@
-import { expect, type Page, type Route, test } from "@playwright/test";
+import {
+    test as base,
+    type BrowserContext,
+    expect,
+    type Page,
+    type Route,
+} from "@playwright/test";
 
 import { boardCard, enterGuestDemo } from "./helpers/guest-watch";
 
@@ -11,6 +17,50 @@ const DRAWER_CHUNK = /\/assets\/task-drawer-[^/]+\.js$/;
 
 const CHUNK_FAILED_TEXT = "Couldn't load this part of PlotOps";
 
+/** Marks a tab that already has the copied Guest Session. */
+const GUEST_SESSION_COPIED = "e2e-guest-session-copied";
+
+const test = base.extend<{
+    /**
+     * Starts the demo in `page` and returns a blank page of the same Guest
+     * Session in a new browser context: no chunk the demo has loaded is
+     * cached there. Not a reload or a second tab: WebKit serves a chunk the
+     * context has loaded from its memory cache, past `page.route` (BUG-353).
+     * The context gets the config's `use` options (baseURL, device, locale)
+     * as `page` does, and closes when the test ends.
+     */
+    demoInNewContext: () => Promise<Page>;
+}>({
+    demoInNewContext: async ({ browser, page }, use) => {
+        const contexts: BrowserContext[] = [];
+        await use(async () => {
+            await enterGuestDemo(page);
+            // The Guest Session lives in the tab's sessionStorage: carry all
+            // of it.
+            const guestSession = await page.evaluate(() =>
+                Object.entries(sessionStorage)
+            );
+            const context = await browser.newContext();
+            contexts.push(context);
+            const tab = await context.newPage();
+            // Init scripts rerun on every navigation: copy once, so a reload
+            // keeps the state the tab has made since.
+            await tab.addInitScript(
+                ({ entries, marker }) => {
+                    if (sessionStorage.getItem(marker) !== null) return;
+                    for (const [key, value] of entries) {
+                        sessionStorage.setItem(key, value);
+                    }
+                    sessionStorage.setItem(marker, "1");
+                },
+                { entries: guestSession, marker: GUEST_SESSION_COPIED }
+            );
+            return tab;
+        });
+        for (const context of contexts) await context.close();
+    },
+});
+
 function countRequests(page: Page, chunk: RegExp): () => number {
     let count = 0;
     page.on("request", (request) => {
@@ -19,33 +69,12 @@ function countRequests(page: Page, chunk: RegExp): () => number {
     return () => count;
 }
 
-/**
- * Starts the demo in `page` and returns a new, blank tab of the same Guest
- * Session: no chunk the demo has loaded is in it yet. Not a reload: WebKit
- * keeps a tab's chunks in its memory cache across a reload and serves them
- * from there, past `page.route` (BUG-353).
- */
-async function demoInNewTab(page: Page): Promise<Page> {
-    await enterGuestDemo(page);
-    // The Guest Session lives in the tab's sessionStorage: carry all of it.
-    const guestSession = await page.evaluate(() =>
-        Object.entries(sessionStorage)
-    );
-    const tab = await page.context().newPage();
-    await tab.addInitScript((entries) => {
-        for (const [key, value] of entries) sessionStorage.setItem(key, value);
-    }, guestSession);
-    return tab;
-}
-
-/** /notifications in a new tab of the demo: no Board has brought the drawer's code. */
-async function openNotificationsInNewTab(page: Page): Promise<Page> {
-    const tab = await demoInNewTab(page);
+/** Opens /notifications in `tab`: no Board there has brought the drawer's code. */
+async function openNotifications(tab: Page): Promise<void> {
     await tab.goto("/notifications");
     await expect(tab.getByTestId("notifications-search")).toBeVisible({
         timeout: 30_000,
     });
-    return tab;
 }
 
 async function openTask(page: Page, taskKey: string) {
@@ -229,10 +258,11 @@ test.describe("Lazy editor, diff and route chunks", () => {
     });
 
     test("Reset demo says so when the seed cannot be loaded", async ({
+        demoInNewContext,
         page,
     }) => {
-        // A new tab has not loaded the seed the demo started from.
-        const tab = await demoInNewTab(page);
+        // A new context has not loaded the seed the demo started from.
+        const tab = await demoInNewContext();
         await tab.route(SEED_CHUNK, (route) => route.abort());
         await tab.goto(page.url());
         await expect(boardCard(tab, "FEAT-1")).toBeVisible({
@@ -283,10 +313,13 @@ test.describe("Lazy editor, diff and route chunks", () => {
     });
 
     test("a page without a Board downloads the Task drawer on the first peek", async ({
-        page,
+        demoInNewContext,
     }) => {
-        const tab = await openNotificationsInNewTab(page);
+        const tab = await demoInNewContext();
+        // Counted from before the page loads: a download at load is not the
+        // peek's.
         const drawerRequests = countRequests(tab, DRAWER_CHUNK);
+        await openNotifications(tab);
         await tab.waitForLoadState("networkidle");
         expect(drawerRequests()).toBe(0);
 
@@ -300,9 +333,10 @@ test.describe("Lazy editor, diff and route chunks", () => {
     });
 
     test("the first peek shows a loading panel while the Task drawer downloads", async ({
-        page,
+        demoInNewContext,
     }) => {
-        const tab = await openNotificationsInNewTab(page);
+        const tab = await demoInNewContext();
+        await openNotifications(tab);
         const heldRequests: Route[] = [];
         await tab.route(DRAWER_CHUNK, (route) => {
             heldRequests.push(route);
@@ -326,9 +360,10 @@ test.describe("Lazy editor, diff and route chunks", () => {
     });
 
     test("a failed Task drawer chunk on peek shows a reload prompt that closes", async ({
-        page,
+        demoInNewContext,
     }) => {
-        const tab = await openNotificationsInNewTab(page);
+        const tab = await demoInNewContext();
+        await openNotifications(tab);
         await tab.route(DRAWER_CHUNK, (route) => route.abort());
 
         await peekTask(tab, "FEAT-2");
