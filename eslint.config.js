@@ -19,7 +19,7 @@ import fileSizeCeilings from "./config/file-size-ceilings.json" with { type: "js
  * feature up (or the dependency down); to add a feature, give it a layer.
  */
 const FEATURE_LAYERS = [
-    ["guest-mode", "legal", "whats-new"],
+    ["guest-mode", "legal", "mcp-showcase", "whats-new"],
     ["auth", "boards", "flow-reports"],
     ["teams"],
     ["git-integration"],

@@ -14,6 +14,7 @@ import {
 import { useTranslation } from "react-i18next";
 
 import { LegalFooterLinks } from "@/features/legal/ui";
+import { McpAboutSection } from "@/features/mcp-showcase/ui";
 import { PLOTOPS_VERSION } from "@/shared/config/app-version";
 import {
     PLOTOPS_GITHUB_URL,
@@ -120,6 +121,8 @@ function AboutPage() {
                     ))}
                 </ul>
             </section>
+
+            <McpAboutSection />
 
             <section
                 aria-labelledby="about-features-heading"
