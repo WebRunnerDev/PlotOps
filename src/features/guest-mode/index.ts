@@ -46,3 +46,4 @@ export type {
     GuestTaskWatch,
     GuestTeam,
 } from "./model/types";
+export { useStartGuestDemo } from "./model/use-start-guest-demo";

@@ -10,6 +10,7 @@ export { guestActionPolicy } from "./lib/guest-action-policy";
 export type { GuestActionPolicy } from "./lib/guest-action-policy";
 export { isProfileGateRequired } from "./lib/guest-profile-gate";
 export type { ProfileGateInput } from "./lib/guest-profile-gate";
+export { mainAppRouteGate } from "./lib/main-app-route-gate";
 export { requireAuthSession } from "./lib/require-auth-session";
 export { rewriteAuthEntryLocation } from "./lib/rewrite-auth-entry-location";
 export {
