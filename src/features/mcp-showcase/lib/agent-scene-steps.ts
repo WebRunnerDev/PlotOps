@@ -1,20 +1,34 @@
 /**
  * The agent scene (TASK-354) plays a loop: a person asks an AI agent for a
  * Task, the agent calls the PlotOps MCP tools, and the Task appears on a Board
- * and moves. Each step keeps what the earlier ones showed.
+ * and moves. A tool call is two steps: the call goes out (`…Call`), then it
+ * returns and the Board shows its result. Each step keeps what the earlier
+ * ones showed.
  */
-export const AGENT_SCENE_STEPS = ["ask", "create", "move", "reply"] as const;
+export const AGENT_SCENE_STEPS = [
+    "ask",
+    "createCall",
+    "created",
+    "moveCall",
+    "moved",
+    "reply",
+] as const;
 
 export type AgentSceneStep = (typeof AGENT_SCENE_STEPS)[number];
 
 /** The step reduced motion shows: the whole story, still. */
 export const AGENT_SCENE_LAST_STEP: AgentSceneStep = "reply";
 
+/** The Task the agent files in the scene; the About section names it too. */
+export const SCENE_TASK_KEY = "BUG-42";
+
 const STEP_MS: Record<AgentSceneStep, number> = {
-    ask: 1600,
-    create: 1800,
-    move: 1800,
-    reply: 3200,
+    ask: 2800,
+    createCall: 750,
+    created: 1500,
+    moveCall: 750,
+    moved: 1500,
+    reply: 3600,
 };
 
 export function agentSceneStepMs(step: AgentSceneStep): number {

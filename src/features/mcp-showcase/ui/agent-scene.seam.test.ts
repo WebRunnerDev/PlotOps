@@ -35,7 +35,13 @@ describe("agent scene", () => {
 
     it("holds the card's room in a column the card is not in", () => {
         expect(scene).toMatch(
-            /<div\s+className=\{cn\(TASK_CARD_CLASS, "invisible"\)\}\s*>\s*\{card\}/
+            /<div\s+className=\{cn\(\s*TASK_CARD_CLASS,\s*"invisible"\s*\)\}\s*>\s*\{card\}/
+        );
+    });
+
+    it("holds a typed line's room with its whole text under the typed part", () => {
+        expect(scene).toMatch(
+            /<span className="invisible">\{text\}<\/span>\s*<span>\s*\{typed\}/
         );
     });
 });
