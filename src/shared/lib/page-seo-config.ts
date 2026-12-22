@@ -38,6 +38,12 @@ export function buildAppShellSeo(
     };
 }
 
+/**
+ * Head for the landing page and the auth pages. `/` and `/sign-in` render the
+ * same page, so `/sign-in` names `/` as its canonical and only `/` is in
+ * `public/sitemap.xml`. The landing page is titled for search (the product
+ * and what it is), not with the sign-in copy.
+ */
 export function buildAuthPageSeo(
     path: AuthPageSeoPath,
     titleKey: "signInTitle" | "signUpTitle",
@@ -45,8 +51,11 @@ export function buildAuthPageSeo(
 ): PageSeo {
     return {
         description: t("marketing.seoDescription"),
-        path,
-        title: `${t(titleKey)} — ${PLOTOPS_SITE_NAME} · ${PLOTOPS_SITE_TAGLINE}`,
+        path: path === "/sign-in" ? "/" : path,
+        title:
+            path === "/"
+                ? `${PLOTOPS_SITE_NAME} — ${t("marketing.seoTitle")}`
+                : `${t(titleKey)} — ${PLOTOPS_SITE_NAME} · ${PLOTOPS_SITE_TAGLINE}`,
     };
 }
 

@@ -1,10 +1,6 @@
-import {
-    PLOTOPS_OG_IMAGE_URL,
-    PLOTOPS_SITE_NAME,
-    PLOTOPS_SITE_ORIGIN,
-} from "@/shared/config/site";
+import { PLOTOPS_OG_IMAGE_URL, PLOTOPS_SITE_NAME } from "@/shared/config/site";
 
-import type { PageSeo } from "./seo";
+import { canonicalUrlForPath, type PageSeo } from "./seo";
 
 /** Merges SSG body markup and per-route SEO into the Vite HTML shell. */
 export function patchPrerenderedHtml(
@@ -12,8 +8,7 @@ export function patchPrerenderedHtml(
     appHtml: string,
     seo: PageSeo
 ): string {
-    const path = seo.path ?? "/";
-    const canonicalUrl = canonicalUrlForPath(path);
+    const canonicalUrl = canonicalUrlForPath(seo.path ?? "/");
     const robots = seo.noindex ? "noindex, nofollow" : "index, follow";
 
     let html = template.replace(
@@ -45,10 +40,6 @@ export function patchPrerenderedHtml(
     html = upsertLinkHtml(html, "alternate", canonicalUrl, "x-default");
 
     return html;
-}
-
-function canonicalUrlForPath(path: string): string {
-    return `${PLOTOPS_SITE_ORIGIN}${path === "/" ? "/" : path}`;
 }
 
 function escapeHtml(value: string): string {
