@@ -11,7 +11,6 @@ import {
     useProject,
     useProjectAccess,
     useProjectMembers,
-    useProjectOwnerProfile,
 } from "@/features/projects";
 import {
     clearCreateTaskDraft,
@@ -27,6 +26,7 @@ import {
     useTaskDrawerPreferencesStore,
 } from "@/features/tasks";
 import { TaskQuickAddChips } from "@/features/tasks/ui";
+import { useTeamOwnerProfile } from "@/features/teams";
 import { blurLeftWindow } from "@/shared/lib/is-window-blur";
 import { Badge } from "@/shared/shadcn/ui/badge";
 import { Button } from "@/shared/shadcn/ui/button";
@@ -77,7 +77,9 @@ export function KanbanAddTask({
     const board = boards.find((item) => item.id === boardId);
     const { data: project } = useProject(projectId);
     const { data: members = [] } = useProjectMembers(projectId);
-    const { data: ownerProfile } = useProjectOwnerProfile(project?.owner_id);
+    const { data: ownerProfile } = useTeamOwnerProfile(
+        guest ? undefined : project?.owner_id
+    );
 
     const defaults = useMemo(() => {
         const teamPeopleCount = guest

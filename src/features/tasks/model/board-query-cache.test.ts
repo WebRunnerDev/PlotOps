@@ -153,6 +153,21 @@ describe("board workspace query cache seam", () => {
         );
     });
 
+    it("marks every Team Tasks list stale with the Tasks slice", async () => {
+        const queryClient = new QueryClient();
+        const teamKey = taskKeys.team("team_1");
+        const otherTeamKey = taskKeys.team("team_2");
+        queryClient.setQueryData(teamKey, tasks);
+        queryClient.setQueryData(otherTeamKey, []);
+
+        await invalidateTasksSlice(queryClient, projectId);
+
+        expect(queryClient.getQueryState(teamKey)?.isInvalidated).toBe(true);
+        expect(queryClient.getQueryState(otherTeamKey)?.isInvalidated).toBe(
+            true
+        );
+    });
+
     it("writes optimistic Task updates into the tasks cache only", () => {
         const queryClient = new QueryClient();
 

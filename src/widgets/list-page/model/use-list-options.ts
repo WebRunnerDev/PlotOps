@@ -21,7 +21,6 @@ import { LIST_BACKLOG_SPRINT, LIST_UNASSIGNED } from "@/features/list";
 import {
     useProject,
     useProjectMembers,
-    useProjectOwnerProfile,
     useProjectPeople,
 } from "@/features/projects";
 import {
@@ -35,6 +34,7 @@ import {
     useProjectEpics,
     useProjectTasks,
 } from "@/features/tasks";
+import { useTeamOwnerProfile } from "@/features/teams";
 import {
     type QueryLoad,
     type QueryLoadView,
@@ -156,7 +156,7 @@ export function useListOptions(projectId: string): ListOptions {
     const guest = isGuest();
     const { data: project } = useProject(projectId);
     const membersQuery = useProjectMembers(projectId);
-    const ownerQuery = useProjectOwnerProfile(
+    const ownerQuery = useTeamOwnerProfile(
         guest ? undefined : project?.owner_id
     );
     // Guest people come from the sandbox at once; real ones from two queries.
