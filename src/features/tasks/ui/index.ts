@@ -3,11 +3,7 @@ export { BoardHideCompletedControl } from "./board-hide-completed-control";
 export { BoardSortControl } from "./board-sort-control";
 export { BoardSubtaskVisibilityControl } from "./board-subtask-visibility-control";
 export { BoardTaskFiltersBar } from "./board-task-filters";
-export type {
-    BoardFilterBoard,
-    BoardFilterEpic,
-    BoardFilterPerson,
-} from "./board-task-filters";
+export type { BoardFilterBoard, BoardFilterPerson } from "./board-task-filters";
 export { BoardTaskSelectionBar } from "./board-task-selection-bar";
 export { BoardTaskToolbar } from "./board-task-toolbar";
 export { DeadlineCalendar } from "./deadline-calendar";
