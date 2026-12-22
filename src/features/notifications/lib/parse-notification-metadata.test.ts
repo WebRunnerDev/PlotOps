@@ -38,7 +38,7 @@ describe("parseNotificationMetadata", () => {
         ["subtask_change", { action: "moved", actor, subtaskKey: "T-1" }],
         ["board_move", { actor, fromBoard: "Dev", toBoard: { id: "b2" } }],
     ])(
-        "drops %s fields of the wrong shape and keeps the Actor",
+        "keeps only the Actor of %s metadata with a field of the wrong shape",
         (kind, metadata) => {
             expect(parseNotificationMetadata(kind, metadata)).toEqual({
                 actor,
@@ -69,13 +69,14 @@ describe("parseNotificationMetadata", () => {
         );
     });
 
-    it("keeps every Guest seed Notification's metadata as seeded", () => {
-        for (const row of GUEST_DEMO_SEED.notifications) {
-            expect(parseNotificationMetadata(row.kind, row.metadata)).toEqual(
-                row.metadata
-            );
+    it.each(
+        GUEST_DEMO_SEED.notifications.map((row) => [row.kind, row.metadata])
+    )(
+        "keeps the Guest seed %s Notification's metadata as seeded",
+        (kind, metadata) => {
+            expect(parseNotificationMetadata(kind, metadata)).toEqual(metadata);
         }
-    });
+    );
 });
 
 describe("readNotificationMetadata", () => {
