@@ -1,18 +1,10 @@
 import type { TFunction } from "i18next";
 
-import type {
-    AssigneeChangeMetadata,
-    AuthorChangeMetadata,
-    BoardMoveMetadata,
-    DeadlineChangeMetadata,
-    MentionMetadata,
-    Notification,
-    PriorityChangeMetadata,
-    StatusChangeMetadata,
-    SubtaskChangeMetadata,
-} from "@/features/notifications/model/types";
+import type { Notification } from "@/features/notifications/model/types";
 
 import { statusReferenceLabel } from "@/entities/board-column";
+
+import { readNotificationMetadata } from "./parse-notification-metadata";
 
 export function formatNotificationContext(
     notification: Notification,
@@ -24,13 +16,16 @@ export function formatNotificationContext(
     }
 
     if (notification.kind === "assignee_change") {
-        const metadata = notification.metadata as AssigneeChangeMetadata;
-        if (metadata.audience === "previous_assignee") {
+        const metadata = readNotificationMetadata(
+            "assignee_change",
+            notification.metadata
+        );
+        if (metadata?.audience === "previous_assignee") {
             // Recipient-facing copy — viewer is the previous Assignee.
             return t("notifications.kinds.assigneeRemoved");
         }
-        const to = metadata.assignee?.name;
-        const from = metadata.previousAssignee?.name;
+        const to = metadata?.assignee?.name;
+        const from = metadata?.previousAssignee?.name;
         if (from && to) {
             return t("notifications.kinds.assigneeChangeFromDetail", {
                 from,
@@ -47,9 +42,12 @@ export function formatNotificationContext(
     }
 
     if (notification.kind === "author_change") {
-        const metadata = notification.metadata as AuthorChangeMetadata;
-        const to = metadata.author?.name;
-        const from = metadata.previousAuthor?.name;
+        const metadata = readNotificationMetadata(
+            "author_change",
+            notification.metadata
+        );
+        const to = metadata?.author.name;
+        const from = metadata?.previousAuthor?.name;
         if (from && to) {
             return t("notifications.kinds.authorChangeFromDetail", {
                 from,
@@ -63,11 +61,14 @@ export function formatNotificationContext(
     }
 
     if (notification.kind === "board_move") {
-        const metadata = notification.metadata as BoardMoveMetadata;
-        const fromBoard = metadata.fromBoard?.name;
-        const toBoard = metadata.toBoard?.name;
-        const fromStatus = statusReferenceLabel(metadata.fromStatus, t);
-        const toStatus = statusReferenceLabel(metadata.toStatus, t);
+        const metadata = readNotificationMetadata(
+            "board_move",
+            notification.metadata
+        );
+        const fromBoard = metadata?.fromBoard.name;
+        const toBoard = metadata?.toBoard.name;
+        const fromStatus = statusReferenceLabel(metadata?.fromStatus, t);
+        const toStatus = statusReferenceLabel(metadata?.toStatus, t);
         if (fromBoard && toBoard && fromStatus && toStatus) {
             return t("notifications.kinds.boardMoveStatusDetail", {
                 fromBoard,
@@ -86,9 +87,12 @@ export function formatNotificationContext(
     }
 
     if (notification.kind === "deadline_change") {
-        const metadata = notification.metadata as DeadlineChangeMetadata;
-        const from = metadata.from;
-        const to = metadata.to;
+        const metadata = readNotificationMetadata(
+            "deadline_change",
+            notification.metadata
+        );
+        const from = metadata?.from;
+        const to = metadata?.to;
         if (from && to) {
             return t("notifications.kinds.deadlineChangeDetail", { from, to });
         }
@@ -104,18 +108,21 @@ export function formatNotificationContext(
     }
 
     if (notification.kind === "mention") {
-        const metadata = notification.metadata as MentionMetadata;
-        const name = metadata.actor?.name;
-        if (name && metadata.source === "comment") {
+        const metadata = readNotificationMetadata(
+            "mention",
+            notification.metadata
+        );
+        const name = metadata?.actor?.name;
+        if (name && metadata?.source === "comment") {
             return t("notifications.kinds.mentionCommentDetail", { name });
         }
-        if (name && metadata.source === "description") {
+        if (name && metadata?.source === "description") {
             return t("notifications.kinds.mentionDescriptionDetail", { name });
         }
-        if (metadata.source === "comment") {
+        if (metadata?.source === "comment") {
             return t("notifications.kinds.mentionComment");
         }
-        if (metadata.source === "description") {
+        if (metadata?.source === "description") {
             return t("notifications.kinds.mentionDescription");
         }
         return t("notifications.kinds.mention");
@@ -137,30 +144,39 @@ export function formatNotificationContext(
     }
 
     if (notification.kind === "subtask_change") {
-        const metadata = notification.metadata as SubtaskChangeMetadata;
-        const key = metadata.subtaskKey;
-        if (key && metadata.action === "created") {
+        const metadata = readNotificationMetadata(
+            "subtask_change",
+            notification.metadata
+        );
+        const key = metadata?.subtaskKey;
+        if (key && metadata?.action === "created") {
             return t("notifications.kinds.subtaskChangeCreatedDetail", { key });
         }
-        if (key && metadata.action === "closed") {
+        if (key && metadata?.action === "closed") {
             return t("notifications.kinds.subtaskChangeClosedDetail", { key });
         }
         return t("notifications.kinds.subtaskChange");
     }
 
     if (notification.kind === "priority_change") {
-        const metadata = notification.metadata as PriorityChangeMetadata;
-        const from = priorityLabel(metadata.from, t);
-        const to = priorityLabel(metadata.to, t);
+        const metadata = readNotificationMetadata(
+            "priority_change",
+            notification.metadata
+        );
+        const from = priorityLabel(metadata?.from, t);
+        const to = priorityLabel(metadata?.to, t);
         if (from && to) {
             return t("notifications.kinds.priorityChangeDetail", { from, to });
         }
         return t("notifications.kinds.priorityChange");
     }
 
-    const metadata = notification.metadata as StatusChangeMetadata;
-    const from = statusReferenceLabel(metadata.from, t);
-    const to = statusReferenceLabel(metadata.to, t);
+    const metadata = readNotificationMetadata(
+        "status_change",
+        notification.metadata
+    );
+    const from = statusReferenceLabel(metadata?.from, t);
+    const to = statusReferenceLabel(metadata?.to, t);
     if (from && to) {
         return t("notifications.kinds.statusChangeDetail", { from, to });
     }
