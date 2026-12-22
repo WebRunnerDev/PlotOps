@@ -39,8 +39,13 @@ test.describe("Routes load on intent (TASK-213)", () => {
         await link.click();
 
         await expect(page).toHaveURL(/\/backlog/);
+        // A table row: only the Backlog has one. The key's text alone also
+        // matches the phone list, hidden here, and the Board's card while it
+        // is still on screen.
         await expect(
-            page.getByText(GUEST_SEEDED_TASK_KEY, { exact: true }).first()
+            page.getByRole("row").filter({
+                has: page.getByText(GUEST_SEEDED_TASK_KEY, { exact: true }),
+            })
         ).toBeVisible({
             timeout: 15_000,
         });
