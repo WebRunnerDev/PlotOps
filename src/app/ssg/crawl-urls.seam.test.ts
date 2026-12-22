@@ -7,11 +7,9 @@ import path from "node:path";
 import { describe, expect, it } from "vitest";
 
 import { initSsgI18n } from "@/app/ssg/i18n";
-import {
-    PLOTOPS_PUBLIC_PATHS,
-    PLOTOPS_SITE_ORIGIN,
-} from "@/shared/config/site";
+import { PLOTOPS_PUBLIC_PATHS } from "@/shared/config/site";
 import { getPublicPageSeo } from "@/shared/lib/public-page-seo";
+import { canonicalUrlForPath } from "@/shared/lib/seo";
 
 initSsgI18n();
 
@@ -34,24 +32,23 @@ describe("crawl URLs", () => {
         ].map((match) => match[1]);
 
         expect(sitemapUrls.toSorted()).toEqual(
-            canonicalPaths
-                .map((canonical) => `${PLOTOPS_SITE_ORIGIN}${canonical}`)
-                .toSorted()
+            canonicalPaths.map((page) => canonicalUrlForPath(page)).toSorted()
         );
     });
 
-    it.each(canonicalPaths.filter((canonical) => canonical !== "/"))(
-        "names %s without a trailing slash",
-        (canonical) => {
-            expect(canonical).not.toMatch(/\/$/);
+    it.each(canonicalPaths.filter((page) => page !== "/"))(
+        "names the trailing-slash URL the Worker serves %s at",
+        (page) => {
+            expect(canonicalUrlForPath(page)).toMatch(new RegExp(`${page}/$`));
         }
     );
 
-    it("serves a prerendered page at its path without a trailing slash", () => {
-        // `/x/index.html` answers `/x` with 200 only under
-        // drop-trailing-slash; auto-trailing-slash redirects `/x` to `/x/`.
+    it("keeps the Worker serving a prerendered page at its trailing-slash URL", () => {
+        // auto-trailing-slash serves `/x/index.html` at `/x/` and redirects
+        // `/x` there. Flipping it to drop-trailing-slash would loop for every
+        // browser that cached prod's uncached 308 `/x` → `/x/`.
         expect(read("workers/web/wrangler.toml")).toMatch(
-            /^html_handling = "drop-trailing-slash"$/m
+            /^html_handling = "auto-trailing-slash"$/m
         );
     });
 

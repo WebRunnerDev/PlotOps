@@ -6,9 +6,12 @@
   `scripts/ssg.mjs`): `/`, `/sign-in`, `/sign-up`, `/privacy`, `/terms`, `/whats-new`. Each has
   its own title, description, canonical, Open Graph and hreflang (`src/shared/lib/seo-html.ts`).
 - **The URL a page names is the URL that answers 200.** The frontend Worker serves `/x/index.html`
-  at `/x` and redirects `/x/` to `/x` (`html_handling = "drop-trailing-slash"`,
-  `workers/web/wrangler.toml`). Before TASK-358 it was the other way round, so every public page but
-  `/` named a canonical that redirected, and every such sitemap URL read as "Page with redirect".
+  at `/x/` and redirects `/x` there with a 308 (`html_handling = "auto-trailing-slash"`,
+  `workers/web/wrangler.toml`), so canonical, og:url, hreflang and the sitemap name `/x/`
+  (`canonicalUrlForPath`, `src/shared/lib/seo.ts`). Before TASK-358 they named `/x`, which
+  redirects, and Search Console reads each such URL as "Page with redirect". The redirect itself
+  stays: prod sends it without Cache-Control, browsers keep it, and flipping it to `/x/` → `/x`
+  would loop for them.
 - **`/sign-in` is the same page as `/`**, so it names `/` as canonical and only `/` is in the
   sitemap. `/` is titled for search: "PlotOps — Git-native трекер проектов: канбан, GitHub и CI/CD".
 - **`public/sitemap.xml`** lists the canonical URL of each public page;

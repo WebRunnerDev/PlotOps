@@ -1,5 +1,6 @@
 import {
     PLOTOPS_OG_IMAGE_URL,
+    PLOTOPS_PUBLIC_PATHS,
     PLOTOPS_SITE_NAME,
     PLOTOPS_SITE_ORIGIN,
 } from "@/shared/config/site";
@@ -14,10 +15,11 @@ export type PageSeo = {
     title: string;
 };
 
+const prerenderedPaths = new Set<string>(PLOTOPS_PUBLIC_PATHS);
+
 /** Imperatively sync document head tags for SPA route changes. */
 export function applyPageSeo(seo: PageSeo) {
-    const path = seo.path ?? "/";
-    const canonicalUrl = `${PLOTOPS_SITE_ORIGIN}${path === "/" ? "/" : path}`;
+    const canonicalUrl = canonicalUrlForPath(seo.path ?? "/");
     const robots = seo.noindex ? "noindex, nofollow" : "index, follow";
 
     document.title = seo.title;
@@ -34,6 +36,22 @@ export function applyPageSeo(seo: PageSeo) {
     upsertMeta("name", "twitter:title", seo.title);
     upsertMeta("name", "twitter:description", seo.description);
     upsertMeta("name", "twitter:image", PLOTOPS_OG_IMAGE_URL);
+}
+
+/**
+ * Absolute canonical URL of a page: the URL that answers 200. A prerendered
+ * page lives at `/x/index.html`, which the frontend Worker serves at `/x/`
+ * and reaches from `/x` by a 308 (`html_handling = "auto-trailing-slash"`,
+ * workers/web/wrangler.toml), so its canonical, og:url, hreflang and sitemap
+ * entry carry the slash. Search Console drops a canonical or sitemap URL
+ * that redirects. The redirect stays: prod has sent `/x` → `/x/` without
+ * Cache-Control, browsers keep it, and the reverse one would loop for them.
+ */
+export function canonicalUrlForPath(path: string): string {
+    if (path === "/") return `${PLOTOPS_SITE_ORIGIN}/`;
+    return prerenderedPaths.has(path)
+        ? `${PLOTOPS_SITE_ORIGIN}${path}/`
+        : `${PLOTOPS_SITE_ORIGIN}${path}`;
 }
 
 function upsertCanonical(href: string) {

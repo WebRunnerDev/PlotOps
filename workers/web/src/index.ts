@@ -11,7 +11,7 @@
  * by default, and are set back here so prod keeps the status codes and cache
  * headers it had:
  * - the trailing-slash and `.html` redirects of `html_handling` are 307 on
- *   Workers and 308 on Pages (`/sign-in/` → `/sign-in`); `_redirects` holds
+ *   Workers and 308 on Pages (`/sign-in` → `/sign-in/`); `_redirects` holds
  *   only 200 rewrites (src/app/spa-redirects.seam.test.ts), so every 307 here
  *   is one of those;
  * - a not-found page is `no-store` on Pages, revalidate-every-time on Workers.

@@ -2,13 +2,13 @@
 # (https://developers.cloudflare.com/workers/static-assets/redirects/). The
 # Worker (workers/web/) runs first and passes each request to
 # env.ASSETS.fetch, which still applies this file; `html_handling` and
-# `not_found_handling` are in workers/web/wrangler.toml.
+# `not_found_handling` in workers/web/wrangler.toml keep what Pages did.
 #
 # Prerendered public pages (scripts/ssg.mjs, PLOTOPS_PUBLIC_PATHS) need no
-# rule: `/x/index.html` is served for `/x` and `/x/` gets a 308 to `/x`
-# (drop-trailing-slash; the platform answers 307, the Worker turns it into
-# 308). A rule `/x  /x/index.html  200` loops on that pretty-URL redirect, so
-# it is ignored (wrangler warns "Infinite loop detected").
+# rule: `/x/index.html` is served for `/x/` and `/x` gets a 308 to `/x/` (the
+# platform answers 307; the Worker turns it into the 308 Pages sent). A rule
+# `/x/  /x/index.html  200` loops on that pretty-URL redirect, so it is
+# ignored (wrangler warns "Infinite loop detected").
 
 # SPA routes are rewritten with 200 to the SPA shell. Without a rule the
 # platform serves 404.html (the same shell) with HTTP 404 — the app still
