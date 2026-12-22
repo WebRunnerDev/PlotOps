@@ -59,3 +59,4 @@ users notice, add a bilingual (EN + RU) note file to `src/features/whats-new/upc
 - A component reads a lookup once into a local (`const selected = list.find(…)`, `const locale = appLocale()`) and uses that local everywhere in the render.
 - A ternary or `??` chain whose cases one plainer expression already maps is written as that expression: `options.values[field] ?? []`, not `field === "label" ? labels : (options.values[field] ?? [])`.
 - Export only what another file imports (a test counts); a type that only spells out its module's own signature stays local. No lint catches this: `import-x/no-unused-modules` needs an `.eslintrc`.
+- A commit or PR text states a cause or a user-visible effect as fact only when a test or a run on the base branch showed it; otherwise it says "likely".
