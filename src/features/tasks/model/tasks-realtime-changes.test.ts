@@ -702,6 +702,27 @@ describe("applyTaskRealtimeChanges", () => {
         expect(hasTasksInvalidated()).toBe(true);
     });
 
+    it("marks every Team Tasks list stale on a Task event, not on a Git link event", async () => {
+        const a = task("a");
+        seedBoard(boardA, [a]);
+        const teamKey = taskKeys.team("team-1");
+        queryClient.setQueryData(teamKey, []);
+        const teamInvalidated = () =>
+            queryClient.getQueryState(teamKey)?.isInvalidated ?? false;
+
+        await apply([
+            {
+                event: "DELETE",
+                kind: "git-link",
+                linkId: "link-1",
+            },
+        ]);
+        expect(teamInvalidated()).toBe(false);
+
+        await apply([update(a, 0, { title: "Renamed" })]);
+        expect(teamInvalidated()).toBe(true);
+    });
+
     it("refreshes the drawer of the changed Task and of Tasks linked to it, no other", async () => {
         const a = task("a");
         seedBoard(boardA, [a]);

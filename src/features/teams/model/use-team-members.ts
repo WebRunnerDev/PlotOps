@@ -27,8 +27,10 @@ import { teamKeys } from "@/features/teams/model/query-keys";
 import { supabase } from "@/shared/api/supabase";
 
 /**
- * Team membership changes also stale caches outside `teams` (Project members
- * and lists). The caller wires that refresh — `teams` does not import `projects`.
+ * Team membership changes also stale the Team's Projects (their `owner_id`
+ * is the Team Owner) and the Project lists. The caller wires that refresh —
+ * `teams` does not import `projects`. Project members need none: they are
+ * read from `teamKeys.members`.
  */
 export type TeamMembershipChangeOptions = {
     onMembershipChanged?: () => void;

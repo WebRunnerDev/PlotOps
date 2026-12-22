@@ -4,11 +4,9 @@ import { useTranslation } from "react-i18next";
 import { formatProfileDisplayName } from "@/features/auth";
 import { isGuest } from "@/features/guest-mode";
 import { listGuestProjectPeople } from "@/features/projects/api/guest-project-people";
-import {
-    useProjectMembers,
-    useProjectOwnerProfile,
-} from "@/features/projects/model/use-project-members";
+import { useProjectMembers } from "@/features/projects/model/use-project-members";
 import { useProject } from "@/features/projects/model/use-projects";
+import { useTeamOwnerProfile } from "@/features/teams";
 
 export type ProjectPerson = {
     avatarUrl?: string;
@@ -26,7 +24,7 @@ export function useProjectPeople(projectId: string): ProjectPerson[] {
     const { data: project } = useProject(projectId);
     const { data: membersData } = useProjectMembers(projectId);
     const members = membersData ?? EMPTY_MEMBERS;
-    const { data: ownerProfile } = useProjectOwnerProfile(
+    const { data: ownerProfile } = useTeamOwnerProfile(
         guest ? undefined : project?.owner_id
     );
 
