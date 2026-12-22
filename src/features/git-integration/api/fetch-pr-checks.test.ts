@@ -186,3 +186,60 @@ describe("fetchPullRequestChecks live PR state", () => {
         expect(result.pr).toEqual({ baseRef: "release", state: "merged" });
     });
 });
+
+describe("fetchPullRequestChecks unexpected responses", () => {
+    afterEach(() => {
+        vi.unstubAllGlobals();
+    });
+
+    it("rejects a check run without an id with an error naming the check-runs path and the field", async () => {
+        vi.stubGlobal(
+            "fetch",
+            vi
+                .fn()
+                .mockResolvedValueOnce(
+                    jsonResponse({
+                        body: null,
+                        created_at: "2026-07-28T10:00:00.000Z",
+                        draft: false,
+                        head: { ref: "feature/demo", sha: "abc123" },
+                        html_url: "https://github.com/org/repo/pull/42",
+                        merged_at: null,
+                        number: 42,
+                        state: "open",
+                        title: "Demo",
+                        updated_at: "2026-07-28T11:00:00.000Z",
+                    })
+                )
+                .mockResolvedValueOnce(
+                    jsonResponse({
+                        check_runs: [
+                            {
+                                completed_at: null,
+                                conclusion: null,
+                                details_url: null,
+                                html_url: "https://github.com/org/repo/runs/1",
+                                name: "CI / test",
+                                started_at: null,
+                                status: "queued",
+                            },
+                        ],
+                        total_count: 1,
+                    })
+                )
+        );
+
+        const error: unknown = await fetchPullRequestChecks(
+            "org/repo",
+            42,
+            "ghp_secret"
+        ).catch((error_: unknown) => error_);
+
+        expect(error).toMatchObject({
+            name: "GitHubUnexpectedResponseError",
+            path: "/repos/org/repo/commits/abc123/check-runs",
+        });
+        expect(String(error)).toContain("check_runs.0.id");
+        expect(String(error)).not.toContain("ghp_secret");
+    });
+});

@@ -1,5 +1,6 @@
 import { unzipSync } from "fflate";
 import i18next from "i18next";
+import { z } from "zod";
 
 import type {
     BuildJob,
@@ -20,6 +21,7 @@ import {
 } from "@/features/ci-cd/model/builds-page";
 import { deriveBuildsStats } from "@/features/ci-cd/model/builds-stats";
 import { mapActionsStatus } from "@/features/ci-cd/model/map-actions-status";
+import { readGitHubResponse } from "@/features/git-integration";
 
 const GITHUB_API = "https://api.github.com";
 const STREAM_CHUNK_MS = 16;
@@ -31,36 +33,43 @@ const GITHUB_HEADERS = (token: string) => ({
     "X-GitHub-Api-Version": "2022-11-28",
 });
 
-type RawJob = {
-    conclusion: null | string;
-    id: number;
-    name: string;
-    status: string;
-};
+/**
+ * The Actions REST fields the builds page reads; nullable and optional follow
+ * GitHub's OpenAPI description, so a documented answer is never refused.
+ */
+const jobsSchema = z.object({
+    jobs: z.array(
+        z.object({
+            conclusion: z.string().nullable(),
+            id: z.number(),
+            name: z.string(),
+            status: z.string(),
+        })
+    ),
+});
 
-type RawJobsResponse = {
-    jobs: RawJob[];
-    total_count: number;
-};
+const workflowRun = z.object({
+    conclusion: z.string().nullish(),
+    created_at: z.string(),
+    display_title: z.string(),
+    head_branch: z.string().nullable(),
+    head_sha: z.string(),
+    html_url: z.string(),
+    id: z.number(),
+    name: z.string().nullish(),
+    path: z.string(),
+    status: z.string().nullable(),
+    updated_at: z.string(),
+});
 
-type RawWorkflowRun = {
-    conclusion: null | string | undefined;
-    created_at: string;
-    display_title: string;
-    head_branch: string;
-    head_sha: string;
-    html_url: string;
-    id: number;
-    name: null | string;
-    path: string;
-    status: string;
-    updated_at: string;
-};
+const workflowRunsSchema = z.object({
+    total_count: z.number(),
+    workflow_runs: z.array(workflowRun),
+});
 
-type RawWorkflowRunsResponse = {
-    total_count: number;
-    workflow_runs: RawWorkflowRun[];
-};
+type RawJob = z.infer<typeof jobsSchema>["jobs"][number];
+
+type RawWorkflowRun = z.infer<typeof workflowRun>;
 
 export class CiCdMissingTokenError extends Error {
     constructor() {
@@ -234,9 +243,10 @@ async function fetchLatestBranchRun(
     token: string,
     branch: string
 ): Promise<ProjectBuild | undefined> {
-    const raw = await githubJson<RawWorkflowRunsResponse>(
+    const raw = await githubJson(
         `/repos/${repository.fullName}/actions/runs`,
         token,
+        workflowRunsSchema,
         { branch, per_page: "1" }
     );
     const run = raw.workflow_runs[0];
@@ -249,9 +259,10 @@ async function fetchRunCount(
     token: string,
     status?: string
 ): Promise<number> {
-    const raw = await githubJson<RawWorkflowRunsResponse>(
+    const raw = await githubJson(
         `/repos/${repoFullName}/actions/runs`,
         token,
+        workflowRunsSchema,
         status ? { per_page: "1", status } : { per_page: "1" }
     );
     return raw.total_count;
@@ -262,19 +273,21 @@ async function fetchRunJobs(
     runId: string,
     token: string
 ): Promise<BuildJob[]> {
-    const raw = await githubJson<RawJobsResponse>(
+    const raw = await githubJson(
         `/repos/${repoFullName}/actions/runs/${runId}/jobs`,
         token,
+        jobsSchema,
         { per_page: "100" }
     );
     return raw.jobs.map((job) => mapJob(job));
 }
 
-async function githubJson<T>(
+async function githubJson<Schema extends z.ZodType>(
     path: string,
     token: string,
+    schema: Schema,
     parameters?: Record<string, string>
-): Promise<T> {
+): Promise<z.output<Schema>> {
     const url = new URL(`${GITHUB_API}${path}`);
     if (parameters) {
         for (const [key, value] of Object.entries(parameters)) {
@@ -292,7 +305,7 @@ async function githubJson<T>(
         throw new Error(`GitHub API ${response.status}: ${path}`);
     }
 
-    return response.json() as Promise<T>;
+    return readGitHubResponse(response, path, schema);
 }
 
 /**
@@ -367,9 +380,10 @@ export const githubActionsBuilds: BuildsForProject = {
         const page = Math.max(1, options?.page ?? 1);
         const perPage = Math.max(1, options?.perPage ?? BUILDS_PAGE_SIZE);
 
-        const raw = await githubJson<RawWorkflowRunsResponse>(
+        const raw = await githubJson(
             `/repos/${repository.fullName}/actions/runs`,
             token,
+            workflowRunsSchema,
             {
                 page: String(page),
                 per_page: String(perPage),

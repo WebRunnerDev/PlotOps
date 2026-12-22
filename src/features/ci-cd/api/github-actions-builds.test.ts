@@ -26,6 +26,7 @@ import {
     stripLogTimestamp,
     unzipJobLogs,
 } from "@/features/ci-cd/api/github-actions-builds";
+import { GitHubUnexpectedResponseError } from "@/features/git-integration";
 
 function createMemoryStorage(): Storage {
     const store = new Map<string, string>();
@@ -491,5 +492,74 @@ describe("getBuildsStats", () => {
 
         expect(stats.defaultBranchBuild).toBeUndefined();
         expect(fetchMock).toHaveBeenCalledTimes(3);
+    });
+});
+
+describe("listBuilds response shape", () => {
+    const run = {
+        conclusion: null,
+        created_at: "2026-07-24T10:00:00.000Z",
+        display_title: "feat: login",
+        head_branch: "feature/login",
+        head_sha: "deadbeef",
+        html_url: "https://github.com/org/repo/actions/runs/100",
+        id: 100,
+        name: "CI",
+        path: ".github/workflows/ci.yml",
+        status: "queued",
+        updated_at: "2026-07-24T10:01:00.000Z",
+    };
+
+    beforeEach(() => {
+        vi.stubGlobal("localStorage", createMemoryStorage());
+        clearGitHubAccessToken();
+        setGitHubAccessToken("token", "user-1");
+    });
+
+    afterEach(() => {
+        clearGitHubAccessToken();
+        vi.unstubAllGlobals();
+    });
+
+    it("reads a run whose branch and status GitHub sends as null", async () => {
+        vi.stubGlobal(
+            "fetch",
+            vi.fn(() =>
+                Promise.resolve(
+                    jsonResponse({
+                        total_count: 1,
+                        workflow_runs: [
+                            { ...run, head_branch: null, status: null },
+                        ],
+                    })
+                )
+            )
+        );
+
+        const page = await githubActionsBuilds.listBuilds(REPOSITORY);
+
+        expect(page.builds).toMatchObject([{ branch: "—", id: "100" }]);
+    });
+
+    it("rejects a run whose id is not a number with an error naming the runs path and the field", async () => {
+        vi.stubGlobal(
+            "fetch",
+            vi.fn(() =>
+                Promise.resolve(
+                    jsonResponse({
+                        total_count: 1,
+                        workflow_runs: [{ ...run, id: "100" }],
+                    })
+                )
+            )
+        );
+
+        const error: unknown = await githubActionsBuilds
+            .listBuilds(REPOSITORY)
+            .catch((error_: unknown) => error_);
+
+        expect(error).toBeInstanceOf(GitHubUnexpectedResponseError);
+        expect(error).toMatchObject({ path: "/repos/org/repo/actions/runs" });
+        expect(String(error)).toContain("workflow_runs.0.id");
     });
 });
