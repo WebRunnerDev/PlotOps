@@ -8,7 +8,8 @@ export type AssigneeChangeMetadata = {
 };
 
 export type AssignmentMetadata = {
-    assignee: { id: string; name: string };
+    /** Absent on Guest seed rows, which carry only the Actor. */
+    assignee?: { id: string; name: string };
     previousAssignee?: null | { id: string; name: string };
     source?: "app" | "github_webhook";
 };
@@ -41,7 +42,8 @@ export type DeadlineChangeMetadata = {
 
 /** Always-on Mention — source is Description vs Comment (not app/webhook). */
 export type MentionMetadata = {
-    actor: { id: string; name: string };
+    /** Not guaranteed by the jsonb row: read it as `actor?.name`. */
+    actor?: { id: string; name: string };
     commentId?: string;
     source: MentionSource;
 };

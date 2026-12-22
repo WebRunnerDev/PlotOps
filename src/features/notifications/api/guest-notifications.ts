@@ -1,7 +1,6 @@
 import type {
     Notification,
     NotificationKind,
-    NotificationMetadata,
 } from "@/features/notifications/model/types";
 
 import {
@@ -11,6 +10,7 @@ import {
 } from "@/features/guest-mode";
 import { notificationSearchCopy } from "@/features/notifications/api/notification-search-copy";
 import { expandNotificationSearchQuery } from "@/features/notifications/lib/expand-notification-search-query";
+import { parseNotificationMetadata } from "@/features/notifications/lib/parse-notification-metadata";
 import { resolveNotificationActor } from "@/features/notifications/lib/resolve-notification-actor";
 
 export function countGuestUnreadNotifications(projectId?: string): number {
@@ -107,7 +107,7 @@ export function markGuestNotificationsUnread(notificationIds: string[]): void {
 }
 
 function mapNotification(row: GuestNotification): Notification {
-    const metadata = row.metadata as NotificationMetadata;
+    const metadata = parseNotificationMetadata(row.kind, row.metadata);
     return {
         actor: resolveNotificationActor({ metadata }),
         createdAt: row.createdAt,

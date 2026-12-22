@@ -1,7 +1,6 @@
-import type {
-    MentionMetadata,
-    Notification,
-} from "@/features/notifications/model/types";
+import type { Notification } from "@/features/notifications/model/types";
+
+import { readNotificationMetadata } from "./parse-notification-metadata";
 
 /** Comment id to focus when opening a Comment Mention Notification. */
 export function focusCommentIdFromNotification(
@@ -11,13 +10,10 @@ export function focusCommentIdFromNotification(
         return undefined;
     }
 
-    const metadata = notification.metadata as MentionMetadata;
-    if (metadata.source !== "comment") {
+    const metadata = readNotificationMetadata("mention", notification.metadata);
+    if (metadata?.source !== "comment") {
         return undefined;
     }
 
-    const commentId = metadata.commentId;
-    return typeof commentId === "string" && commentId.length > 0
-        ? commentId
-        : undefined;
+    return metadata.commentId || undefined;
 }
