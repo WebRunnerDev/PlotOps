@@ -7,6 +7,13 @@ import type { ToolInput } from "./tool-input.ts";
  * result text. It imports no tool module. Imports between tool modules go one
  * way: tools.ts registers task-content.ts's tools and uses its Task content
  * view, and task-content.ts imports nothing from tools.ts.
+ *
+ * A new or changed handler reads its arguments as the parsed type of its
+ * schema, `z.infer<typeof input>` of the tool's `input`, not as
+ * `Record<string, unknown>` re-narrowed by hand with optionalString or
+ * requireString: there a field the schema and the handler disagree on turns
+ * into undefined or null at runtime instead of failing to compile. The
+ * existing handlers move to this in a follow-up.
  */
 export type ToolContext = {
     clientId: null | string;
