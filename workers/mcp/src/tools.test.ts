@@ -1768,3 +1768,227 @@ describe("Task keys as agents pass them (BUG-309)", () => {
         expect(fake.rpcs).toEqual([]);
     });
 });
+
+describe("tools without other coverage", () => {
+    const LINK_ID = "66666666-6666-4666-8666-666666666666";
+    const OTHER_BOARD_ID = "77777777-7777-4777-8777-777777777777";
+
+    it("whoami returns the signed-in user, email and OAuth client", async () => {
+        const result = await callTool(
+            "whoami",
+            {},
+            {
+                clientId: "client-1",
+                supabase: {} as never,
+                user: { email: "ada@example.test", id: "user-1" } as never,
+            }
+        );
+
+        expect(JSON.parse(result.text)).toEqual({
+            client_id: "client-1",
+            email: "ada@example.test",
+            user_id: "user-1",
+        });
+    });
+
+    it.each([
+        { expected: 40, limit: undefined },
+        { expected: 100, limit: 500 },
+        { expected: 1, limit: 0 },
+        { expected: 7, limit: 7 },
+    ])(
+        "list_projects with limit $limit asks for $expected projects by name",
+        async ({ expected, limit }) => {
+            const fake = scriptedSupabase({
+                projects: [{ id: PROJECT_ID, name: "Web" }],
+            });
+            const result = await callTool(
+                "list_projects",
+                limit === undefined ? {} : { limit },
+                contextWith(fake.supabase)
+            );
+
+            expect(JSON.parse(result.text)).toEqual({
+                projects: [{ id: PROJECT_ID, name: "Web" }],
+            });
+            expect(fake.queries[0]!.filters).toEqual([
+                ["order", "name"],
+                ["limit", expected],
+            ]);
+        }
+    );
+
+    it("list_boards groups each board's columns under it, a board without columns gets none", async () => {
+        const fake = scriptedSupabase({
+            board_columns: [
+                {
+                    board_id: BOARD_ID,
+                    id: "todo",
+                    is_done: false,
+                    name: "To Do",
+                    position: 0,
+                },
+                {
+                    board_id: BOARD_ID,
+                    id: "done",
+                    is_done: true,
+                    name: "Done",
+                    position: 1,
+                },
+            ],
+            boards: [
+                { id: BOARD_ID, name: "Dev", position: 0 },
+                { id: OTHER_BOARD_ID, name: "Bugs", position: 1 },
+            ],
+        });
+        const result = await callTool(
+            "list_boards",
+            { project_id: PROJECT_ID },
+            contextWith(fake.supabase)
+        );
+
+        expect(JSON.parse(result.text)).toEqual({
+            boards: [
+                {
+                    columns: [
+                        {
+                            id: "todo",
+                            is_done: false,
+                            name: "To Do",
+                            position: 0,
+                        },
+                        {
+                            id: "done",
+                            is_done: true,
+                            name: "Done",
+                            position: 1,
+                        },
+                    ],
+                    id: BOARD_ID,
+                    name: "Dev",
+                    position: 0,
+                },
+                {
+                    columns: [],
+                    id: OTHER_BOARD_ID,
+                    name: "Bugs",
+                    position: 1,
+                },
+            ],
+        });
+        expect(fake.queries[0]!.filters).toContainEqual([
+            "eq",
+            "project_id",
+            PROJECT_ID,
+        ]);
+        expect(fake.queries[1]!.filters).toContainEqual([
+            "in",
+            "board_id",
+            [BOARD_ID, OTHER_BOARD_ID],
+        ]);
+    });
+
+    it("list_boards of a project without boards does not read columns", async () => {
+        const fake = scriptedSupabase({ boards: [] });
+        const result = await callTool(
+            "list_boards",
+            { project_id: PROJECT_ID },
+            contextWith(fake.supabase)
+        );
+
+        expect(JSON.parse(result.text)).toEqual({ boards: [] });
+        expect(fake.calls).toEqual([
+            "select boards id, name, position, project_id, is_development",
+        ]);
+    });
+
+    it("list_boards requires a UUID project_id", async () => {
+        await expect(
+            callTool(
+                "list_boards",
+                { project_id: "web" },
+                contextWith(scriptedSupabase({}).supabase)
+            )
+        ).rejects.toBeInstanceOf(ToolInputError);
+    });
+
+    const EPICS = [
+        { archived_at: null, id: PARENT_ID, title: "Live" },
+        {
+            archived_at: "2026-12-01T00:00:00Z",
+            id: OTHER_PARENT_ID,
+            title: "Archived",
+        },
+    ];
+
+    it.each([
+        { expected: ["Live"], include_archived: undefined },
+        { expected: ["Live", "Archived"], include_archived: true },
+    ])(
+        "list_epics with include_archived $include_archived returns $expected",
+        async ({ expected, include_archived }) => {
+            const fake = scriptedSupabase(
+                {},
+                { rpcData: { project_epics: EPICS } }
+            );
+            const result = await callTool(
+                "list_epics",
+                include_archived === undefined
+                    ? { project_id: PROJECT_ID }
+                    : { include_archived, project_id: PROJECT_ID },
+                contextWith(fake.supabase)
+            );
+
+            const { epics } = JSON.parse(result.text) as {
+                epics: { title: string }[];
+            };
+            expect(epics.map((epic) => epic.title)).toEqual(expected);
+            expect(fake.rpcs).toEqual([
+                { args: { p_project_id: PROJECT_ID }, fn: "project_epics" },
+            ]);
+        }
+    );
+
+    it("unlink_tasks deletes the link through delete_task_link", async () => {
+        const fake = scriptedSupabase({});
+        const result = await callTool(
+            "unlink_tasks",
+            { link_id: LINK_ID },
+            contextWith(fake.supabase)
+        );
+
+        expect(JSON.parse(result.text)).toEqual({
+            deleted: true,
+            link_id: LINK_ID,
+        });
+        expect(result).toMatchObject({
+            resourceId: LINK_ID,
+            resourceType: "task_link",
+        });
+        expect(fake.rpcs).toEqual([
+            { args: { p_link_id: LINK_ID }, fn: "delete_task_link" },
+        ]);
+    });
+
+    it("unlink_tasks passes on the database refusal", async () => {
+        const fake = scriptedSupabase(
+            {},
+            {
+                rpcErrors: {
+                    delete_task_link: {
+                        code: "42501",
+                        message: "Contributor+ can unlink Tasks",
+                    },
+                },
+            }
+        );
+
+        await expect(
+            callTool(
+                "unlink_tasks",
+                { link_id: LINK_ID },
+                contextWith(fake.supabase)
+            )
+        ).rejects.toThrow("Contributor+ can unlink Tasks");
+    });
+});
