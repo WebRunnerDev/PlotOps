@@ -7,6 +7,7 @@ import {
 } from "@playwright/test";
 
 import { boardCard, enterGuestDemo } from "./helpers/guest-watch";
+import { afterNextPaint } from "./helpers/settle";
 
 const EDITOR_CHUNK = /\/assets\/rich-text-editor-[^/]+\.js$/;
 const DIFF_CHUNK = /\/assets\/pr-diff-dialog-[^/]+\.js$/;
@@ -233,8 +234,13 @@ test.describe("Lazy editor, diff and route chunks", () => {
         ).toBeVisible();
 
         for (const route of heldRequests) await route.continue();
-        // Long enough for a started demo to leave for its Board.
-        await page.waitForTimeout(1000);
+        // A started demo writes its Session and leaves for its Board once the
+        // seed chunk has loaded.
+        for (const route of heldRequests) {
+            const response = await route.request().response();
+            await response?.finished();
+        }
+        await afterNextPaint(page);
 
         await expect(page).toHaveURL(/\/sign-up/);
         expect(

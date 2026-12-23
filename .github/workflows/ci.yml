@@ -145,7 +145,11 @@ jobs:
               if: failure()
               with:
                   name: playwright-report-${{ matrix.browser }}
-                  path: playwright-report/
+                  # The `github` reporter writes no HTML report: the failed
+                  # tests' traces are in test-results/.
+                  path: |
+                      playwright-report/
+                      test-results/
                   retention-days: 7
 
     # One stable check named `e2e` on top of the per-browser jobs, like `vitest`:

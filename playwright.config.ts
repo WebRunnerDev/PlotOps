@@ -22,13 +22,15 @@ export default defineConfig({
         },
     ],
     reporter: process.env.CI ? "github" : "list",
-    retries: process.env.CI ? 2 : 0,
+    // No retries: a test that passes only on a retry is a failure to fix, not
+    // to hide (TASK-297).
+    retries: 0,
     testDir: "./e2e",
     timeout: 60_000,
     use: {
         baseURL: previewOrigin,
         locale: "en-US",
-        trace: "on-first-retry",
+        trace: "retain-on-failure",
     },
     webServer: useDevelopmentServer
         ? undefined

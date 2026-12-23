@@ -76,7 +76,9 @@ test.describe("Description survives a slow details load", () => {
         await expect(page.getByTestId("task-watchers")).toHaveCount(0, {
             timeout: 15_000,
         });
-        // Give a wrong save time to land before reading the row.
+        // A save that must not happen has no event to wait for: give a wrong
+        // one time to land before reading the row.
+        // eslint-disable-next-line no-restricted-properties
         await page.waitForTimeout(1500);
 
         expect(

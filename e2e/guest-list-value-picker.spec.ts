@@ -1,6 +1,7 @@
 import { expect, type Page, test } from "@playwright/test";
 
 import { enterGuestDemo } from "./helpers/guest-watch";
+import { animationsFinished } from "./helpers/settle";
 
 const GUEST_SESSION_KEY = "plotops_guest_session";
 
@@ -34,6 +35,9 @@ async function openListPicker(page: Page, name: string) {
     const popover = page.locator('[data-slot="popover-content"]');
     const list = popover.getByRole("list", { name: "Values" });
     await expect(list).toBeVisible();
+    // The popover opens with a zoom and a slide: measured before they end,
+    // it is a few pixels short of its size (TASK-297).
+    await animationsFinished(popover);
     return { list, popover, trigger };
 }
 
