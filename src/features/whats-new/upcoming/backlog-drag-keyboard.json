@@ -2,13 +2,13 @@
     "changes": [
         {
             "kind": "new",
-            "en": "Tasks and statuses on the Board, and Tasks in the Backlog, now move from the keyboard: Space picks one up, the arrow keys move it, Space drops it and Escape cancels.",
-            "ru": "Задачи и статусы на доске и задачи в бэклоге теперь переносятся с клавиатуры: Пробел берёт, стрелки двигают, Пробел отпускает, Escape отменяет."
+            "en": "Tasks and statuses on the Board, and Tasks in the Backlog, now move from the keyboard: Space picks one up, the arrow keys move it, Space drops it, and Escape or Tab cancels.",
+            "ru": "Задачи и статусы на доске и задачи в бэклоге теперь переносятся с клавиатуры: Пробел берёт, стрелки двигают, Пробел отпускает, Escape или Tab отменяет."
         },
         {
             "kind": "fixed",
-            "en": "A Task picked up in the Backlog near the edge of the window and let go where it was stays in its Sprint instead of landing in the next one.",
-            "ru": "Задача, взятая в бэклоге у края окна и отпущенная там же, остаётся в своём спринте, а не попадает в следующий."
+            "en": "A Task picked up in the Backlog near the edge of the window and let go where it was picked up stays in its Sprint, also after the page has started to scroll, instead of landing in another one.",
+            "ru": "Задача, взятая в бэклоге у края окна и отпущенная там же, остаётся в своём спринте, даже если страница уже начала прокручиваться, а не попадает в другой."
         }
     ]
 }
