@@ -11,6 +11,10 @@
         "close": "Close"
     },
     "loading": "Loading",
+    "offline": {
+        "notice": "No connection. Data will load when it's back."
+    },
+    "skipToContent": "Skip to content",
     "toasts": {
         "region": "Notifications",
         "dismiss": "Dismiss notification"
@@ -49,6 +53,10 @@
         "allProjects": "All projects",
         "create": "Create project",
         "label": "Switch project"
+    },
+    "teamSwitcher": {
+        "allTeams": "All teams",
+        "label": "Switch team"
     },
     "notifications": {
         "allProjects": "All projects",

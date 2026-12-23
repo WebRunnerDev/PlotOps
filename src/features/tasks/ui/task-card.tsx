@@ -42,6 +42,7 @@ import { TASK_CARD_OPEN_ATTRIBUTE } from "@/features/tasks/ui/task-card-open-foc
 import { useTaskRepositoryNames } from "@/features/tasks/ui/task-repository-names";
 import { TASK_TYPE_ICON } from "@/features/tasks/ui/task-type-icon";
 import { appLocale } from "@/shared/lib/app-locale";
+import { KEYBOARD_DRAG_HANDLE_ATTRIBUTE } from "@/shared/lib/keyboard-drag";
 import { cn } from "@/shared/lib/utils";
 import { Avatar, AvatarFallback, AvatarImage } from "@/shared/shadcn/ui/avatar";
 import { Badge } from "@/shared/shadcn/ui/badge";
@@ -73,6 +74,18 @@ const PR_STATE_ICON: Record<TaskPullRequest["state"], LucideIcon> = {
 
 type TaskCardProperties = {
     epic?: TaskCardEpic;
+    /**
+     * Makes the open button the card's keyboard drag handle: Space on it
+     * picks the card up (`HandleKeyboardSensor`), and it is described by the
+     * drag instructions, the element with this id (TASK-255).
+     */
+    keyboardDragDescribedBy?: string;
+    /**
+     * Gets the open button as the drag's activator: after a keyboard drop
+     * into another column dnd-kit gives focus back to it, not to the card's
+     * first focusable element, the selection checkbox (TASK-255).
+     */
+    keyboardDragHandleRef?: (node: HTMLElement | null) => void;
     labels: ProjectLabel[];
     /**
      * Makes the title the card's open button, named with the key, title,
@@ -100,6 +113,8 @@ type TaskCardSelection = {
 
 export function TaskCard({
     epic,
+    keyboardDragDescribedBy,
+    keyboardDragHandleRef,
     labels,
     onOpenKeyDown,
     onOpenKeyUp,
@@ -154,23 +169,36 @@ export function TaskCard({
                                     selection &&
                                         (showSelectionControl
                                             ? "pointer-events-none opacity-0"
-                                            : "group-hover/task:opacity-0 group-focus-within/task:opacity-0")
+                                            : "group-hover/task:opacity-0 group-focus-within/task:opacity-0 pointer-coarse:opacity-0")
                                 )}
                             />
                             {selection ? (
                                 <span
                                     className={cn(
-                                        // Expand hit target beyond the 14px icon so taps
-                                        // near the checkbox don't arm card drag (~44px).
+                                        // Expand hit target beyond the 14px icon (~44px):
+                                        // taps near the checkbox toggle it, never arm card
+                                        // drag or open the card. Shown on touch screens,
+                                        // which have no hover, in place of the type icon.
                                         "absolute -inset-3 z-10 flex min-h-11 min-w-11 cursor-pointer items-center justify-center transition-opacity",
                                         showSelectionControl
                                             ? "opacity-100"
-                                            : "pointer-events-none opacity-0 group-hover/task:pointer-events-auto group-hover/task:opacity-100 group-focus-within/task:pointer-events-auto group-focus-within/task:opacity-100"
+                                            : "pointer-events-none opacity-0 group-hover/task:pointer-events-auto group-hover/task:opacity-100 group-focus-within/task:pointer-events-auto group-focus-within/task:opacity-100 pointer-coarse:pointer-events-auto pointer-coarse:opacity-100"
                                     )}
                                     data-no-card-open
                                     data-no-dnd=""
                                     onClick={(event) => {
                                         event.preventDefault();
+                                        event.stopPropagation();
+                                        // A click on the Checkbox toggles it itself.
+                                        if (
+                                            event.target === event.currentTarget
+                                        ) {
+                                            selection.onCheckedChange();
+                                        }
+                                    }}
+                                    // Two quick taps would reach the card as a
+                                    // double-click and open it.
+                                    onDoubleClick={(event) => {
                                         event.stopPropagation();
                                     }}
                                     onPointerDown={(event) => {
@@ -253,7 +281,7 @@ export function TaskCard({
                                                 ),
                                             })}
                                             className={cn(
-                                                "inline-flex shrink-0 cursor-pointer items-center gap-1 text-code outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring",
+                                                "inline-flex shrink-0 cursor-pointer items-center gap-1 text-code outline-none hover:underline focus-visible:ring-3 focus-visible:ring-ring/50",
                                                 PR_STATE_CLASS[prBadge.pr.state]
                                             )}
                                             href={prBadge.pr.url}
@@ -293,11 +321,16 @@ export function TaskCard({
                         // opens the Task or toggles selection and skips the
                         // click that ends a drag.
                         <button
+                            aria-describedby={keyboardDragDescribedBy}
                             aria-label={taskCardAccessibleName(task, t)}
                             className="block w-full cursor-[inherit] text-left outline-none"
                             {...{ [TASK_CARD_OPEN_ATTRIBUTE]: "" }}
+                            {...(keyboardDragDescribedBy
+                                ? { [KEYBOARD_DRAG_HANDLE_ATTRIBUTE]: "" }
+                                : undefined)}
                             onKeyDown={onOpenKeyDown}
                             onKeyUp={onOpenKeyUp}
+                            ref={keyboardDragHandleRef}
                             type="button"
                         >
                             <span className="line-clamp-3">{task.title}</span>
@@ -448,7 +481,7 @@ function AggregatePrBadge({
                 <TooltipTrigger
                     aria-label={label}
                     className={cn(
-                        "inline-flex shrink-0 cursor-default items-center gap-1 text-code outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                        "inline-flex shrink-0 cursor-default items-center gap-1 text-code outline-none focus-visible:ring-3 focus-visible:ring-ring/50",
                         PR_STATE_CLASS[badge.state]
                     )}
                     render={<span tabIndex={0} />}

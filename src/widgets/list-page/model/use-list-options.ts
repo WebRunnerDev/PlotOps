@@ -21,7 +21,6 @@ import { LIST_BACKLOG_SPRINT, LIST_UNASSIGNED } from "@/features/list";
 import {
     useProject,
     useProjectMembers,
-    useProjectOwnerProfile,
     useProjectPeople,
 } from "@/features/projects";
 import {
@@ -35,6 +34,7 @@ import {
     useProjectEpics,
     useProjectTasks,
 } from "@/features/tasks";
+import { useTeamOwnerProfile } from "@/features/teams";
 import {
     type QueryLoad,
     type QueryLoadView,
@@ -69,8 +69,8 @@ export type ListOptions = {
     liveLoad: QueryLoadView<string>["kind"];
     /**
      * Whether the values are all here, still on their way or failed: until
-     * `ready`, no "Unknown" and no "nothing to choose". Columns are not
-     * counted: their hook reports no load yet (TASK-322).
+     * `ready`, no "Unknown" and no "nothing to choose". The columns count
+     * too (TASK-322).
      */
     load: QueryLoadView<string>["kind"];
     /** Asks again for the values that failed. */
@@ -133,7 +133,8 @@ export function useListOptions(projectId: string): ListOptions {
     const { t } = useTranslation("board");
     const boardsQuery = useProjectBoards(projectId);
     const boards = boardsQuery.data ?? NO_BOARDS;
-    const columnsByBoardId = useColumnsByBoardId(projectId, boards);
+    const columnsApi = useColumnsByBoardId(projectId, boards);
+    const { columnsByBoardId } = columnsApi;
     const people = useProjectPeople(projectId);
     const labelsApi = useProjectLabels(projectId);
     const labels = labelsApi.labels;
@@ -155,7 +156,7 @@ export function useListOptions(projectId: string): ListOptions {
     const guest = isGuest();
     const { data: project } = useProject(projectId);
     const membersQuery = useProjectMembers(projectId);
-    const ownerQuery = useProjectOwnerProfile(
+    const ownerQuery = useTeamOwnerProfile(
         guest ? undefined : project?.owner_id
     );
     // Guest people come from the sandbox at once; real ones from two queries.
@@ -176,6 +177,7 @@ export function useListOptions(projectId: string): ListOptions {
 
     const load = resolveQueryLoadView({
         boards: toQueryLoad(boardsQuery),
+        columns: columnsApi.load,
         epics: toQueryLoad(epicsQuery),
         fields: fieldsApi.load,
         labels: labelsApi.load,
@@ -185,6 +187,7 @@ export function useListOptions(projectId: string): ListOptions {
     }).kind;
     // Every query's own refetch: the hooks' objects change on each render.
     const refetchBoards = boardsQuery.refetch;
+    const refetchColumns = columnsApi.refetch;
     const refetchEpics = epicsQuery.refetch;
     const refetchTasks = tasksQuery.refetch;
     const refetchFields = fieldsApi.refetch;
@@ -193,6 +196,7 @@ export function useListOptions(projectId: string): ListOptions {
     const refetchMembers = membersQuery.refetch;
     const refetchOwner = ownerQuery.refetch;
     const boardsFailed = boardsQuery.isError;
+    const columnsFailed = columnsApi.load.isError;
     const epicsFailed = epicsQuery.isError;
     const tasksFailed = tasksQuery.isError;
     const fieldsFailed = fieldsApi.load.isError;
@@ -201,6 +205,7 @@ export function useListOptions(projectId: string): ListOptions {
     const ownerFailed = ownerQuery.isError;
     const retry = useCallback(() => {
         if (boardsFailed) void refetchBoards();
+        if (columnsFailed) void refetchColumns();
         if (epicsFailed) void refetchEpics();
         if (tasksFailed) void refetchTasks();
         if (fieldsFailed) void refetchFields();
@@ -210,12 +215,14 @@ export function useListOptions(projectId: string): ListOptions {
         refetchSprints();
     }, [
         boardsFailed,
+        columnsFailed,
         epicsFailed,
         fieldsFailed,
         labelsFailed,
         membersFailed,
         ownerFailed,
         refetchBoards,
+        refetchColumns,
         refetchEpics,
         refetchFields,
         refetchLabels,

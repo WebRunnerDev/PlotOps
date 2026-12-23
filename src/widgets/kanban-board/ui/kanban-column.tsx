@@ -3,7 +3,7 @@ import { useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import { useQueryClient } from "@tanstack/react-query";
 import { CheckCircle2, GripVertical, Trash2 } from "lucide-react";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 
@@ -19,17 +19,8 @@ import {
     type SubtaskProgress,
     type TaskCardEpic,
 } from "@/features/tasks";
+import { KEYBOARD_DRAG_HANDLE_ATTRIBUTE } from "@/shared/lib/keyboard-drag";
 import { cn } from "@/shared/lib/utils";
-import {
-    AlertDialog,
-    AlertDialogAction,
-    AlertDialogCancel,
-    AlertDialogContent,
-    AlertDialogDescription,
-    AlertDialogFooter,
-    AlertDialogHeader,
-    AlertDialogTitle,
-} from "@/shared/shadcn/ui/alert-dialog";
 import { Button } from "@/shared/shadcn/ui/button";
 import { Input } from "@/shared/shadcn/ui/input";
 import { Label } from "@/shared/shadcn/ui/label";
@@ -39,6 +30,7 @@ import {
     SelectItem,
     SelectTrigger,
 } from "@/shared/shadcn/ui/select";
+import { ConfirmDialog } from "@/shared/ui/confirm-dialog";
 
 import { KanbanAddTask } from "./kanban-add-task";
 import { KanbanColumnTasks } from "./kanban-column-tasks";
@@ -97,11 +89,14 @@ export function KanbanColumn({
     const canManage = isSettled && canManageBoard;
     const canSelectForArchive = isSettled && canDeleteTasks;
 
+    // The status handle's own drag instructions: the Board's describe a
+    // card, which Enter opens (TASK-255).
+    const handleHintId = useId();
     const {
-        attributes,
         isDragging,
         isOver,
         listeners,
+        setActivatorNodeRef,
         setNodeRef,
         transform,
         transition,
@@ -116,7 +111,6 @@ export function KanbanColumn({
             id: columnTaskDropId(status),
         });
 
-    // eslint-disable-next-line unicorn/no-null -- what a ref callback gets
     const [taskList, setTaskList] = useState<HTMLDivElement | null>(null);
     const taskListReference = useCallback(
         (node: HTMLDivElement | null) => {
@@ -266,14 +260,24 @@ export function KanbanColumn({
             >
                 <header className="flex items-center gap-1.5 border-b border-border px-2.5 py-2">
                     {canManage ? (
+                        // The keyboard drag handle: Space picks the column
+                        // up, the arrow keys move it, and focus comes back
+                        // to it after the drop (TASK-255). Not dnd-kit's
+                        // attributes: their role description is English,
+                        // and a button needs no role.
                         <button
+                            aria-describedby={handleHintId}
                             aria-label={t("columns.dragAria")}
-                            className="flex size-7 shrink-0 cursor-grab touch-none items-center justify-center rounded-none text-muted-foreground outline-none transition-colors duration-150 ease-[var(--ease-out-quart)] hover:bg-primary/10 hover:text-primary focus-visible:ring-2 focus-visible:ring-ring active:cursor-grabbing"
+                            className="flex size-7 shrink-0 cursor-grab touch-none items-center justify-center rounded-none text-muted-foreground outline-none transition-colors duration-150 ease-[var(--ease-out-quart)] hover:bg-primary/10 hover:text-primary focus-visible:ring-3 focus-visible:ring-ring/50 active:cursor-grabbing"
                             type="button"
-                            {...attributes}
+                            {...{ [KEYBOARD_DRAG_HANDLE_ATTRIBUTE]: "" }}
                             {...listeners}
+                            ref={setActivatorNodeRef}
                         >
                             <GripVertical aria-hidden className="size-3.5" />
+                            <span hidden id={handleHintId}>
+                                {t("dnd.statusInstructions")}
+                            </span>
                         </button>
                     ) : undefined}
 
@@ -315,7 +319,7 @@ export function KanbanColumn({
                         />
                     ) : canManage ? (
                         <button
-                            className="min-w-0 flex-1 truncate rounded-none px-1 py-0.5 text-left text-meta font-medium outline-none transition-colors duration-150 ease-[var(--ease-out-quart)] hover:bg-primary/10 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+                            className="min-w-0 flex-1 truncate rounded-none px-1 py-0.5 text-left text-meta font-medium outline-none transition-colors duration-150 ease-[var(--ease-out-quart)] hover:bg-primary/10 hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50"
                             onClick={() => setIsEditing(true)}
                             type="button"
                         >
@@ -338,7 +342,7 @@ export function KanbanColumn({
                             }
                             aria-pressed={isDone}
                             className={cn(
-                                "size-7 shrink-0 rounded-none opacity-0 transition-opacity group-focus-within/column:opacity-100 group-hover/column:opacity-100 focus-visible:opacity-100",
+                                "size-7 shrink-0 rounded-none opacity-0 transition-opacity group-focus-within/column:opacity-100 group-hover/column:opacity-100 focus-visible:opacity-100 pointer-coarse:opacity-100",
                                 isDone
                                     ? "text-success opacity-100"
                                     : "text-muted-foreground hover:bg-primary/10 hover:text-primary"
@@ -359,7 +363,7 @@ export function KanbanColumn({
                     {canManage ? (
                         <Button
                             aria-label={t("columns.deleteAria")}
-                            className="size-7 shrink-0 rounded-none text-muted-foreground opacity-0 transition-opacity group-focus-within/column:opacity-100 group-hover/column:opacity-100 hover:bg-primary/10 hover:text-primary focus-visible:opacity-100"
+                            className="size-7 shrink-0 rounded-none text-muted-foreground opacity-0 transition-opacity group-focus-within/column:opacity-100 group-hover/column:opacity-100 hover:bg-primary/10 hover:text-primary focus-visible:opacity-100 pointer-coarse:opacity-100"
                             onClick={handleDeleteClick}
                             size="icon-sm"
                             type="button"
@@ -412,66 +416,51 @@ export function KanbanColumn({
                 </div>
             </section>
 
-            <AlertDialog onOpenChange={setDeleteOpen} open={deleteOpen}>
-                <AlertDialogContent className="sm:max-w-sm" size="sm">
-                    <AlertDialogHeader>
-                        <AlertDialogTitle>
-                            {t("columns.deleteTitle", { name: label })}
-                        </AlertDialogTitle>
-                        <AlertDialogDescription>
-                            {tasks.length > 0
-                                ? t("columns.deleteWithTasksDescription", {
-                                      count: tasks.length,
-                                  })
-                                : t("columns.deleteEmptyDescription")}
-                        </AlertDialogDescription>
-                    </AlertDialogHeader>
-
-                    <div className="flex flex-col gap-2">
-                        <Label htmlFor={`move-tasks-${status}`}>
-                            {t("columns.moveTasksTo")}
-                        </Label>
-                        <Select
-                            onValueChange={(value) => {
-                                if (typeof value === "string") {
-                                    setMoveTo(value);
-                                }
-                            }}
-                            value={moveTo}
+            <ConfirmDialog
+                cancelLabel={t("columns.deleteCancel")}
+                className="sm:max-w-sm"
+                confirmDisabled={!moveTo}
+                confirmLabel={t("columns.deleteConfirm")}
+                description={
+                    tasks.length > 0
+                        ? t("columns.deleteWithTasksDescription", {
+                              count: tasks.length,
+                          })
+                        : t("columns.deleteEmptyDescription")
+                }
+                onCancel={() => setDeleteOpen(false)}
+                onConfirm={handleConfirmDelete}
+                open={deleteOpen}
+                title={t("columns.deleteTitle", { name: label })}
+            >
+                <div className="flex flex-col gap-2">
+                    <Label htmlFor={`move-tasks-${status}`}>
+                        {t("columns.moveTasksTo")}
+                    </Label>
+                    <Select
+                        onValueChange={(value) => {
+                            if (typeof value === "string") {
+                                setMoveTo(value);
+                            }
+                        }}
+                        value={moveTo}
+                    >
+                        <SelectTrigger
+                            className="w-full"
+                            id={`move-tasks-${status}`}
                         >
-                            <SelectTrigger
-                                className="w-full"
-                                id={`move-tasks-${status}`}
-                            >
-                                <span>{moveToColumnName}</span>
-                            </SelectTrigger>
-                            <SelectContent alignItemWithTrigger={false}>
-                                {otherColumns.map((column) => (
-                                    <SelectItem
-                                        key={column.id}
-                                        value={column.id}
-                                    >
-                                        {columnDisplayName(column, t)}
-                                    </SelectItem>
-                                ))}
-                            </SelectContent>
-                        </Select>
-                    </div>
-
-                    <AlertDialogFooter>
-                        <AlertDialogCancel>
-                            {t("columns.deleteCancel")}
-                        </AlertDialogCancel>
-                        <AlertDialogAction
-                            disabled={!moveTo}
-                            onClick={handleConfirmDelete}
-                            variant="destructive"
-                        >
-                            {t("columns.deleteConfirm")}
-                        </AlertDialogAction>
-                    </AlertDialogFooter>
-                </AlertDialogContent>
-            </AlertDialog>
+                            <span>{moveToColumnName}</span>
+                        </SelectTrigger>
+                        <SelectContent alignItemWithTrigger={false}>
+                            {otherColumns.map((column) => (
+                                <SelectItem key={column.id} value={column.id}>
+                                    {columnDisplayName(column, t)}
+                                </SelectItem>
+                            ))}
+                        </SelectContent>
+                    </Select>
+                </div>
+            </ConfirmDialog>
         </>
     );
 }

@@ -2,6 +2,7 @@
 // is imported on its own rather than through the `@/features/auth` barrel.
 // eslint-disable-next-line no-restricted-imports
 import "@/features/auth/lib/oauth-boot-snapshot";
+import { MotionConfig } from "motion/react";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import "react-loading-skeleton/dist/skeleton.css";
@@ -29,9 +30,13 @@ if (!rootElement) {
 void i18nReady.then(() => {
     createRoot(rootElement).render(
         <StrictMode>
-            <AuthProvider queryClient={queryClient}>
-                <AppRouter />
-            </AuthProvider>
+            {/* With "reduce motion" on, motion jumps position, size and
+                transform to their end; opacity still fades. */}
+            <MotionConfig reducedMotion="user">
+                <AuthProvider queryClient={queryClient}>
+                    <AppRouter />
+                </AuthProvider>
+            </MotionConfig>
         </StrictMode>
     );
 });

@@ -44,13 +44,14 @@ const AUTH_ERROR_STATUS_KEYS: Record<number, string> = {
 
 export function getAuthErrorKey(error: AuthError): string {
     const code = error.code?.toLowerCase();
-    if (code && AUTH_ERROR_CODE_KEYS[code]) {
-        return AUTH_ERROR_CODE_KEYS[code];
-    }
+    const codeKey = code ? AUTH_ERROR_CODE_KEYS[code] : undefined;
+    if (codeKey) return codeKey;
 
-    if (error.status != undefined && AUTH_ERROR_STATUS_KEYS[error.status]) {
-        return AUTH_ERROR_STATUS_KEYS[error.status];
-    }
+    const statusKey =
+        error.status == undefined
+            ? undefined
+            : AUTH_ERROR_STATUS_KEYS[error.status];
+    if (statusKey) return statusKey;
 
     const message = error.message.toLowerCase();
 

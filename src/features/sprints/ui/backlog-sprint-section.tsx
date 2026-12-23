@@ -12,6 +12,7 @@ import type { Sprint } from "@/features/sprints/model/types";
 
 import { isTaskEstimate } from "@/entities/task";
 import { todayIsoDate } from "@/features/sprints/api/sprints-api";
+import { sprintDropId } from "@/features/sprints/lib/backlog-drop-target";
 import { formatSprintSizeLabel } from "@/features/sprints/lib/format-sprint-size-label";
 import { buildSprintReportSummary } from "@/features/sprints/model/build-sprint-report-summary";
 import { formatSprintDateRange } from "@/features/sprints/model/format-sprint-dates";
@@ -26,7 +27,6 @@ import {
 } from "@/features/sprints/ui/sprint-lifecycle-dialogs";
 import { SprintStateBadge } from "@/features/sprints/ui/sprint-state-badge";
 import {
-    sprintDropId,
     sprintHeadingId,
     sprintSectionId,
     SprintTaskTable,
@@ -124,7 +124,7 @@ export function BacklogSprintSection({
     const unestimatedChip =
         onFilterUnestimated && unestimatedCount > 0 ? (
             <button
-                className="border border-dashed border-warning/60 px-1.5 py-px text-meta text-warning transition-colors hover:bg-warning/10 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                className="border border-dashed border-warning/60 px-1.5 py-px text-meta text-warning transition-colors hover:bg-warning/10 focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
                 onClick={onFilterUnestimated}
                 type="button"
             >

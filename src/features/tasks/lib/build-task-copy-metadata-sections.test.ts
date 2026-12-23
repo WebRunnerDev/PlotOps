@@ -105,6 +105,6 @@ describe("buildTaskCopyMetadataSections", () => {
             ],
         });
 
-        expect(section.value).toBe("TASK-2 Title TASK-2");
+        expect(section?.value).toBe("TASK-2 Title TASK-2");
     });
 });

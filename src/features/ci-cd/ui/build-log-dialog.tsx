@@ -246,7 +246,7 @@ export function BuildLogDialog({
                                                 aria-pressed={selected}
                                                 className={cn(
                                                     "flex min-w-0 max-w-full items-center gap-1.5 border border-border border-l-2 px-2 py-1 text-left text-ui transition-colors",
-                                                    "hover:bg-muted/60 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ring",
+                                                    "hover:bg-muted/60 focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-inset focus-visible:ring-ring/50",
                                                     STATUS_BORDER[job.status],
                                                     selected
                                                         ? "bg-muted text-foreground"

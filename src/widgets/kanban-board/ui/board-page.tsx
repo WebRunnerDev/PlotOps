@@ -98,9 +98,20 @@ export function BoardPage({ boardId, projectId }: BoardPageProperties) {
         );
     }
 
+    // The Board switcher stays: the way to another Board of the Project.
     if (presence.kind === "board-not-found") {
         return (
             <div className="flex flex-col gap-4 p-4">
+                <BoardSwitcher
+                    boardId={boardId}
+                    canManage={isSettled && canManageBoard}
+                    projectId={projectId}
+                    repositories={
+                        project && projectHasGithubRepo(project.github_repo_id)
+                            ? toBoardSettingsRepositories(project.repositories)
+                            : []
+                    }
+                />
                 <Alert variant="destructive">
                     <AlertDescription>{t("boardNotFound")}</AlertDescription>
                 </Alert>
@@ -175,7 +186,7 @@ export function BoardPage({ boardId, projectId }: BoardPageProperties) {
                                         >
                                             {chip.url ? (
                                                 <a
-                                                    className="inline-flex h-8 min-w-0 items-center gap-1.5 border border-transparent px-1.5 text-code text-muted-foreground transition-colors duration-150 ease-[var(--ease-out-quart)] hover:border-border hover:bg-primary/5 hover:text-primary focus-visible:ring-2 focus-visible:ring-ring"
+                                                    className="inline-flex h-8 min-w-0 items-center gap-1.5 border border-transparent px-1.5 text-code text-muted-foreground transition-colors duration-150 ease-[var(--ease-out-quart)] hover:border-border hover:bg-primary/5 hover:text-primary focus-visible:ring-3 focus-visible:ring-ring/50"
                                                     href={chip.url}
                                                     rel="noreferrer noopener"
                                                     target="_blank"
@@ -204,7 +215,7 @@ export function BoardPage({ boardId, projectId }: BoardPageProperties) {
                         </div>
                         {showNewTaskCta ? (
                             <Button
-                                className="ml-auto min-h-9 min-w-0 shrink rounded-none focus-visible:ring-2 sm:min-h-0"
+                                className="ml-auto min-h-9 min-w-0 shrink rounded-none sm:min-h-0"
                                 onClick={() =>
                                     setOpenCreateTaskRequestKey(
                                         (key) => key + 1

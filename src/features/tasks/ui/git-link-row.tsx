@@ -188,7 +188,7 @@ export function GitLinkRow({
                     {pr ? (
                         <a
                             className={cn(
-                                "inline-flex min-w-0 items-center gap-1.5 rounded-sm text-ui underline-offset-4 outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring",
+                                "inline-flex min-w-0 items-center gap-1.5 rounded-sm text-ui underline-offset-4 outline-none hover:underline focus-visible:ring-3 focus-visible:ring-ring/50",
                                 PR_STATE_CLASS[prState ?? pr.state]
                             )}
                             href={pr.url}

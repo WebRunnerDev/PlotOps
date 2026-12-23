@@ -1,15 +1,11 @@
-import type { LucideIcon } from "lucide-react";
-
-import { ArrowRight, Ban, CircleCheck, Link2, Plus, XIcon } from "lucide-react";
+import { Plus } from "lucide-react";
 import { useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 
 import type { Task, TaskLinkKind, TaskLinkPeer } from "@/entities/task";
-import type { BoardColumn } from "@/features/boards";
 import type { TaskDetailsState } from "@/features/tasks/lib/resolve-task-details-state";
 
-import { columnDisplayName } from "@/entities/board-column";
 import { useTasksUiStore } from "@/entities/task";
 import {
     useBoardColumns,
@@ -19,7 +15,6 @@ import {
 import { useProjectLabels } from "@/features/labels";
 import { useProjectPeople } from "@/features/projects";
 import { collectTaskLinkCandidates } from "@/features/tasks/lib/collect-task-link-candidates";
-import { isLinkPeerDone } from "@/features/tasks/lib/is-link-peer-done";
 import { taskLinkEndpoints } from "@/features/tasks/lib/task-link-endpoints";
 import { TASK_LINK_ERROR } from "@/features/tasks/lib/task-structure";
 import { TASK_TITLE_MAX_LENGTH } from "@/features/tasks/model/constants";
@@ -27,10 +22,12 @@ import { useCreateTask } from "@/features/tasks/model/use-create-task";
 import { useProjectTasks } from "@/features/tasks/model/use-project-tasks";
 import { useTaskLinkMutations } from "@/features/tasks/model/use-task-link-mutations";
 import { TaskCandidatesLoad } from "@/features/tasks/ui/task-candidates-load";
+import { LinkGroup } from "@/features/tasks/ui/task-link-group";
 import { TaskSearchPicker } from "@/features/tasks/ui/task-search-picker";
-import { toQueryLoad } from "@/shared/lib/query-load-view";
-import { cn } from "@/shared/lib/utils";
-import { Badge } from "@/shared/shadcn/ui/badge";
+import {
+    resolveQueryLoadView,
+    toQueryLoad,
+} from "@/shared/lib/query-load-view";
 import { Button } from "@/shared/shadcn/ui/button";
 import { Input } from "@/shared/shadcn/ui/input";
 import {
@@ -44,8 +41,6 @@ import { Skeleton } from "@/shared/shadcn/ui/skeleton";
 type AddKind = "blocked_by" | "blocks" | "relates_to";
 
 type AddMode = "create" | "link";
-
-type LinkTone = "blockedBy" | "blocks" | "relates" | "resolvedBlocker";
 
 type TaskLinksSectionProperties = {
     boardId: string;
@@ -78,11 +73,18 @@ export function TaskLinksSection({
         () => projectTasksQuery.data ?? [],
         [projectTasksQuery.data]
     );
-    const { data: boards = [] } = useProjectBoards(projectId);
+    const boardsQuery = useProjectBoards(projectId);
+    const boards = boardsQuery.data ?? NO_BOARDS;
     const { labels } = useProjectLabels(projectId);
     const people = useProjectPeople(projectId);
     // One columns request for the Project, not one per Board (TASK-200).
-    const columnsByBoardId = useColumnsByBoardId(projectId, boards);
+    const columnsApi = useColumnsByBoardId(projectId, boards);
+    const { columnsByBoardId } = columnsApi;
+    // A peer's status needs its Board in the list and that Board's columns.
+    const columnsLoad = resolveQueryLoadView({
+        boards: toQueryLoad(boardsQuery),
+        columns: columnsApi.load,
+    }).kind;
     const selectTask = useTasksUiStore((state) => state.selectTask);
     const [open, setOpen] = useState(false);
     const [addKind, setAddKind] = useState<AddKind>("relates_to");
@@ -421,6 +423,7 @@ export function TaskLinksSection({
             <LinkGroup
                 canEdit={canEdit}
                 columnsByBoardId={columnsByBoardId}
+                columnsLoad={columnsLoad}
                 onOpen={selectTask}
                 onRemove={removeLink}
                 peers={blockedBy}
@@ -430,6 +433,7 @@ export function TaskLinksSection({
             <LinkGroup
                 canEdit={canEdit}
                 columnsByBoardId={columnsByBoardId}
+                columnsLoad={columnsLoad}
                 onOpen={selectTask}
                 onRemove={removeLink}
                 peers={blocks}
@@ -439,6 +443,7 @@ export function TaskLinksSection({
             <LinkGroup
                 canEdit={canEdit}
                 columnsByBoardId={columnsByBoardId}
+                columnsLoad={columnsLoad}
                 onOpen={selectTask}
                 onRemove={removeLink}
                 peers={related}
@@ -449,46 +454,7 @@ export function TaskLinksSection({
     );
 }
 
-const LINK_TONE: Record<
-    LinkTone,
-    {
-        accent: string;
-        header: string;
-        icon: LucideIcon;
-        iconClass: string;
-        row: string;
-    }
-> = {
-    blockedBy: {
-        accent: "before:bg-destructive",
-        header: "text-destructive",
-        icon: Ban,
-        iconClass: "text-destructive",
-        row: "border-destructive/25 bg-destructive/5 hover:bg-destructive/10",
-    },
-    blocks: {
-        accent: "before:bg-amber-500",
-        header: "text-amber-600 dark:text-amber-400",
-        icon: ArrowRight,
-        iconClass: "text-amber-600 dark:text-amber-400",
-        row: "border-amber-500/25 bg-amber-500/5 hover:bg-amber-500/10",
-    },
-    relates: {
-        accent: "before:bg-muted-foreground",
-        header: "text-foreground",
-        icon: Link2,
-        iconClass: "text-muted-foreground",
-        row: "border-border bg-muted/30 hover:bg-muted/60",
-    },
-    // A blocker in a Done column: it no longer blocks (BUG-299).
-    resolvedBlocker: {
-        accent: "before:bg-muted-foreground/40",
-        header: "text-muted-foreground",
-        icon: CircleCheck,
-        iconClass: "text-muted-foreground",
-        row: "border-border bg-muted/20 hover:bg-muted/50",
-    },
-};
+const NO_BOARDS: never[] = [];
 
 function isAddFormInteractionTarget(
     relatedTarget: EventTarget | null,
@@ -508,148 +474,6 @@ function isAddFormInteractionTarget(
         relatedTarget.closest("[data-slot=combobox-content]") ||
         relatedTarget.closest("[data-slot=dropdown-menu-content]")
     );
-}
-
-function LinkGroup({
-    canEdit,
-    columnsByBoardId,
-    onOpen,
-    onRemove,
-    peers,
-    title,
-    tone,
-}: {
-    canEdit: boolean;
-    columnsByBoardId: ReadonlyMap<string, BoardColumn[]>;
-    onOpen: (taskId: string) => void;
-    onRemove: (peer: TaskLinkPeer) => Promise<void>;
-    peers: TaskLinkPeer[];
-    title: string;
-    tone: LinkTone;
-}) {
-    const { t } = useTranslation("board");
-    const isResolved = (peer: TaskLinkPeer) =>
-        tone === "blockedBy" && isLinkPeerDone(columnsByBoardId, peer);
-    const allResolved =
-        peers.length > 0 && peers.every((peer) => isResolved(peer));
-    const style = LINK_TONE[allResolved ? "resolvedBlocker" : tone];
-    const Icon = style.icon;
-
-    if (peers.length === 0) return;
-
-    return (
-        <div className="flex flex-col gap-1.5">
-            <span
-                className={cn(
-                    "flex items-center gap-1.5 text-meta font-medium",
-                    style.header
-                )}
-            >
-                <Icon
-                    aria-hidden
-                    className={cn("size-3.5 shrink-0", style.iconClass)}
-                />
-                <span>{title}</span>
-                <Badge
-                    className="rounded-sm px-1.5 font-mono"
-                    variant="secondary"
-                >
-                    {peers.length}
-                </Badge>
-            </span>
-            <ul className="flex flex-col gap-1">
-                {peers.map((peer) => {
-                    const resolved = isResolved(peer);
-                    const rowStyle = resolved
-                        ? LINK_TONE.resolvedBlocker
-                        : style;
-                    return (
-                        <li
-                            className="flex min-w-0 items-center gap-1"
-                            key={peer.id}
-                        >
-                            <button
-                                className={cn(
-                                    "relative flex min-w-0 flex-1 items-center gap-2 overflow-hidden rounded-none border px-2 py-1.5 pl-3 text-left outline-none before:absolute before:inset-y-0 before:left-0 before:w-0.5 focus-visible:ring-2 focus-visible:ring-ring",
-                                    rowStyle.accent,
-                                    rowStyle.row
-                                )}
-                                onClick={() => {
-                                    onOpen(peer.otherId);
-                                }}
-                                title={
-                                    resolved
-                                        ? t("taskLinks.blockerDone")
-                                        : undefined
-                                }
-                                type="button"
-                            >
-                                <Badge
-                                    className="max-w-24 shrink-0 truncate rounded-sm font-mono"
-                                    variant="outline"
-                                >
-                                    {peer.otherKey}
-                                </Badge>
-                                <span
-                                    className={cn(
-                                        "min-w-0 truncate text-ui",
-                                        resolved &&
-                                            "text-muted-foreground line-through"
-                                    )}
-                                >
-                                    {peer.otherTitle}
-                                </span>
-                                {resolved ? (
-                                    <span className="sr-only">
-                                        {t("taskLinks.blockerDone")}
-                                    </span>
-                                ) : undefined}
-                                <span
-                                    className="max-w-28 shrink-0 truncate text-meta text-muted-foreground"
-                                    title={t("fields.status")}
-                                >
-                                    {resolveLinkPeerStatusName(
-                                        columnsByBoardId,
-                                        peer,
-                                        t
-                                    )}
-                                </span>
-                            </button>
-                            {canEdit ? (
-                                <Button
-                                    aria-label={t("taskLinks.remove", {
-                                        key: peer.otherKey,
-                                    })}
-                                    className="size-8 shrink-0"
-                                    onClick={() => {
-                                        void onRemove(peer);
-                                    }}
-                                    size="icon"
-                                    type="button"
-                                    variant="ghost"
-                                >
-                                    <XIcon className="size-4" />
-                                </Button>
-                            ) : undefined}
-                        </li>
-                    );
-                })}
-            </ul>
-        </div>
-    );
-}
-
-function resolveLinkPeerStatusName(
-    columnsByBoardId: ReadonlyMap<string, BoardColumn[]>,
-    peer: Pick<TaskLinkPeer, "otherBoardId" | "otherStatus">,
-    t: (key: string) => string
-): string {
-    if (!peer.otherStatus) return peer.otherStatus;
-    const columns = columnsByBoardId.get(peer.otherBoardId) ?? [];
-    const column = columns.find(
-        (candidate) => candidate.id === peer.otherStatus
-    );
-    return column ? columnDisplayName(column, t) : peer.otherStatus;
 }
 
 function taskLinkErrorMessage(

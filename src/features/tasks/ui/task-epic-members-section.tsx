@@ -5,7 +5,6 @@ import { toast } from "sonner";
 
 import type { Task } from "@/entities/task";
 
-import { columnDisplayName } from "@/entities/board-column";
 import { useTasksUiStore } from "@/entities/task";
 import {
     useBoardColumns,
@@ -14,6 +13,7 @@ import {
 } from "@/features/boards";
 import { useProjectLabels } from "@/features/labels";
 import { useProjectPeople } from "@/features/projects";
+import { resolveColumnStatus } from "@/features/tasks/lib/column-status";
 import {
     EPIC_RULE_TOAST_KEY,
     epicRefusalFromError,
@@ -26,13 +26,20 @@ import { useCreateTask } from "@/features/tasks/model/use-create-task";
 import { useProjectEpics } from "@/features/tasks/model/use-project-epics";
 import { useProjectTasks } from "@/features/tasks/model/use-project-tasks";
 import { useUpdateTask } from "@/features/tasks/model/use-update-task";
+import { ColumnStatusLabel } from "@/features/tasks/ui/column-status-label";
 import { TaskSearchPicker } from "@/features/tasks/ui/task-search-picker";
 import { TaskTypeIcon } from "@/features/tasks/ui/task-type-icon";
+import {
+    resolveQueryLoadView,
+    toQueryLoad,
+} from "@/shared/lib/query-load-view";
 import { cn } from "@/shared/lib/utils";
 import { Button } from "@/shared/shadcn/ui/button";
 import { Input } from "@/shared/shadcn/ui/input";
 
 type AddMode = "create" | "link" | null;
+
+const NO_BOARDS: never[] = [];
 
 /**
  * Tasks in an Epic (all Boards) with rollup progress — the Epic drawer's
@@ -59,11 +66,18 @@ export function TaskEpicMembersSection({
     const { columns } = useBoardColumns(projectId, boardId);
     const { data: projectTasks = [] } = useProjectTasks(projectId);
     const { epicsById } = useProjectEpics(projectId);
-    const { data: boards = [] } = useProjectBoards(projectId);
+    const boardsQuery = useProjectBoards(projectId);
+    const boards = boardsQuery.data ?? NO_BOARDS;
     const { labels } = useProjectLabels(projectId);
     const people = useProjectPeople(projectId);
     const selectTask = useTasksUiStore((state) => state.selectTask);
-    const columnsByBoardId = useColumnsByBoardId(projectId, boards);
+    const columnsApi = useColumnsByBoardId(projectId, boards);
+    const { columnsByBoardId } = columnsApi;
+    // A member's status needs its Board in the list and that Board's columns.
+    const columnsLoad = resolveQueryLoadView({
+        boards: toQueryLoad(boardsQuery),
+        columns: columnsApi.load,
+    }).kind;
     const [addMode, setAddMode] = useState<AddMode>(null);
     const [title, setTitle] = useState("");
     const [isSubmitting, setIsSubmitting] = useState(false);
@@ -239,11 +253,13 @@ export function TaskEpicMembersSection({
             ) : (
                 <ul className="flex flex-col gap-1">
                     {members.map((member) => {
-                        const memberColumns =
-                            columnsByBoardId.get(member.boardId) ?? [];
-                        const column = memberColumns.find(
-                            (item) => item.id === member.status
+                        const status = resolveColumnStatus(
+                            columnsByBoardId,
+                            columnsLoad,
+                            member
                         );
+                        const isDone =
+                            status.kind === "column" && status.column.isDone;
                         return (
                             <li
                                 className="group/member flex min-w-0 items-center gap-1"
@@ -251,7 +267,7 @@ export function TaskEpicMembersSection({
                             >
                                 <button
                                     aria-label={member.key}
-                                    className="flex min-w-0 flex-1 items-center gap-2 rounded-none border border-border px-2 py-1.5 text-left outline-none transition-colors duration-150 hover:bg-muted/60 focus-visible:ring-2 focus-visible:ring-ring active:bg-muted"
+                                    className="flex min-w-0 flex-1 items-center gap-2 rounded-none border border-border px-2 py-1.5 text-left outline-none transition-colors duration-150 hover:bg-muted/60 focus-visible:ring-3 focus-visible:ring-ring/50 active:bg-muted"
                                     onClick={() => selectTask(member.id)}
                                     type="button"
                                 >
@@ -265,27 +281,24 @@ export function TaskEpicMembersSection({
                                     <span
                                         className={cn(
                                             "min-w-0 flex-1 truncate text-ui",
-                                            column?.isDone &&
+                                            isDone &&
                                                 "text-muted-foreground line-through"
                                         )}
                                     >
                                         {member.title}
                                     </span>
-                                    <span
+                                    <ColumnStatusLabel
                                         className="max-w-28 shrink-0 truncate text-meta text-muted-foreground"
-                                        title={t("fields.status")}
-                                    >
-                                        {column
-                                            ? columnDisplayName(column, t)
-                                            : member.status}
-                                    </span>
+                                        status={status}
+                                        storedStatus={member.status}
+                                    />
                                 </button>
                                 {canEdit && !isArchived ? (
                                     <Button
                                         aria-label={t("epics.removeFromEpic", {
                                             key: member.key,
                                         })}
-                                        className="shrink-0 rounded-none text-muted-foreground opacity-0 transition-opacity group-hover/member:opacity-100 focus-visible:opacity-100"
+                                        className="shrink-0 rounded-none text-muted-foreground opacity-0 transition-opacity group-hover/member:opacity-100 focus-visible:opacity-100 pointer-coarse:opacity-100"
                                         onClick={() => {
                                             updateTaskDetails(member.id, {
                                                 epicId: null,

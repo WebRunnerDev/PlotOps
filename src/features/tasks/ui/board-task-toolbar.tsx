@@ -84,6 +84,7 @@ export function BoardTaskToolbar({
                         className="pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-muted-foreground"
                     />
                     <Input
+                        aria-label={t("list.searchLabel")}
                         className="rounded-none border-primary/25 bg-input/30 pl-8 font-mono text-code shadow-none focus-visible:border-primary/50"
                         onChange={(event) => {
                             onSearchQueryChange(event.target.value);

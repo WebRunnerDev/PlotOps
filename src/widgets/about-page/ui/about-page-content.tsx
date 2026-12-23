@@ -1,4 +1,4 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { Link } from "@tanstack/react-router";
 import {
     Bell,
     Columns3,
@@ -14,16 +14,13 @@ import {
 import { useTranslation } from "react-i18next";
 
 import { LegalFooterLinks } from "@/features/legal/ui";
+import { McpAboutSection } from "@/features/mcp-showcase/ui";
 import { PLOTOPS_VERSION } from "@/shared/config/app-version";
 import {
     PLOTOPS_GITHUB_URL,
     PLOTOPS_LICENSE,
 } from "@/shared/config/open-source";
 import { Button } from "@/shared/shadcn/ui/button";
-
-export const Route = createFileRoute("/(main)/about")({
-    component: AboutPage,
-});
 
 const FEATURES = [
     { icon: Columns3, key: "kanban" },
@@ -41,7 +38,12 @@ const FEATURES = [
 
 const PILLAR_KEYS = new Set(["cicd", "git", "kanban"]);
 
-function AboutPage() {
+/**
+ * The About page's text, one for both frames: inside the app chrome for a
+ * signed-in user or a Guest, and in the public frame for everyone else and
+ * the prerender (`/about`).
+ */
+export function AboutPageContent() {
     const { t } = useTranslation("about");
     const pillars = FEATURES.filter((feature) => PILLAR_KEYS.has(feature.key));
     const also = FEATURES.filter((feature) => !PILLAR_KEYS.has(feature.key));
@@ -71,7 +73,7 @@ function AboutPage() {
                     </span>
                     <span aria-hidden>·</span>
                     <Link
-                        className="underline underline-offset-2 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                        className="underline underline-offset-2 hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
                         to="/whats-new"
                     >
                         {t("whatsNew:menuLabel")}
@@ -120,6 +122,8 @@ function AboutPage() {
                     ))}
                 </ul>
             </section>
+
+            <McpAboutSection />
 
             <section
                 aria-labelledby="about-features-heading"

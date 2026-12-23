@@ -304,7 +304,13 @@ export function TeamMembersList({
                                             }}
                                             value={member.role}
                                         >
-                                            <SelectTrigger className="h-8 w-40">
+                                            <SelectTrigger
+                                                aria-label={t(
+                                                    "members.roleOf",
+                                                    { name }
+                                                )}
+                                                className="h-8 w-40"
+                                            >
                                                 <SelectValue>
                                                     {(value) =>
                                                         typeof value ===
@@ -393,9 +399,7 @@ export function TeamMembersList({
                         name: memberAction.name,
                     })}
                     onCancel={() => setMemberActionOpen(false)}
-                    onConfirm={() => {
-                        void runMemberAction(memberAction);
-                    }}
+                    onConfirm={() => runMemberAction(memberAction)}
                     open={memberActionOpen}
                     pending={memberActionPending}
                     title={t(memberActionCopy.title, {

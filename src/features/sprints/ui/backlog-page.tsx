@@ -81,16 +81,6 @@ export function BacklogPage({ boardId, projectId }: BacklogPageProperties) {
     ).length;
     const planningSprints = [...actives, ...drafts];
 
-    if (load.kind === "boardNotFound") {
-        return (
-            <BacklogPageFrame>
-                <Alert variant="destructive">
-                    <AlertDescription>{t("boardNotFound")}</AlertDescription>
-                </Alert>
-            </BacklogPageFrame>
-        );
-    }
-
     const refetchers = {
         boards: boardsQuery.refetch,
         columns: columnsApi.refetch,
@@ -109,7 +99,8 @@ export function BacklogPage({ boardId, projectId }: BacklogPageProperties) {
                 projectId={projectId}
                 sprintCount={planningSprints.length}
             >
-                {load.kind === "error" ? null : (
+                {load.kind === "error" ||
+                load.kind === "boardNotFound" ? null : (
                     <BacklogFilterBar
                         backlogFilters={backlogFilters}
                         boardId={boardId}
@@ -117,6 +108,13 @@ export function BacklogPage({ boardId, projectId }: BacklogPageProperties) {
                     />
                 )}
             </BacklogHeader>
+
+            {/* The header keeps the Board switcher, the way to another Board. */}
+            {load.kind === "boardNotFound" ? (
+                <Alert className="rounded-none" variant="destructive">
+                    <AlertDescription>{t("boardNotFound")}</AlertDescription>
+                </Alert>
+            ) : null}
 
             {load.kind === "error" ? (
                 <div className="relative flex flex-col items-start gap-4">

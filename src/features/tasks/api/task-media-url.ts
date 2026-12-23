@@ -1,5 +1,9 @@
 import type { ImageSourceResolver } from "@/shared/ui/rich-text-editor";
 
+import {
+    TASK_MEDIA_BUCKET,
+    taskMediaPathFromUrl,
+} from "@/features/tasks/lib/task-media-path";
 import { supabase } from "@/shared/api/supabase";
 
 /**
@@ -7,16 +11,9 @@ import { supabase } from "@/shared/api/supabase";
  * stable reference URL; the browser loads a short-lived signed URL, which
  * Storage issues only to members of the Task's Project.
  */
-export const TASK_MEDIA_BUCKET = "task-media";
-
 export const TASK_MEDIA_SIGNED_URL_TTL_SECONDS = 60 * 60;
 // Re-sign before expiry so a freshly rendered <img> never gets a dying URL.
 const REFRESH_MARGIN_MS = 5 * 60 * 1000;
-
-// `public` is the pre-BUG-170 form still found in stored HTML; `sign` covers a
-// signed URL that was copied into content.
-const TASK_MEDIA_URL =
-    /\/storage\/v1\/object\/(?:authenticated|public|sign)\/task-media\/([^?#]+)/;
 
 export type SignTaskMediaPaths = (
     paths: string[],
@@ -111,17 +108,6 @@ export function createTaskMediaSigner({
     };
 
     return { resolver, signPath };
-}
-
-/** The object path of a task-media URL, or `null` for any other URL. */
-export function taskMediaPathFromUrl(url: string): null | string {
-    const match = TASK_MEDIA_URL.exec(url);
-    if (!match) return null;
-    try {
-        return decodeURIComponent(match[1]);
-    } catch {
-        return null;
-    }
 }
 
 /** The URL stored in content for an uploaded object. Needs auth to load. */

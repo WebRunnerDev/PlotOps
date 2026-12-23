@@ -22,28 +22,17 @@ import type { Project } from "@/features/projects";
 import {
     countCapCustomFields,
     CUSTOM_FIELD_DEFINITIONS_CAP,
-    CUSTOM_FIELD_TASK_TYPES,
     customFieldDisplayName,
     isSystemCustomField,
     sortCustomFieldsByPosition,
 } from "@/features/custom-fields/model/constants";
 import { useCustomFieldValueUsage } from "@/features/custom-fields/model/use-custom-field-value-usage";
 import { useProjectCustomFields } from "@/features/custom-fields/model/use-project-custom-fields";
+import { AppliesToEditor } from "@/features/custom-fields/ui/applies-to-editor";
 import { useProjects } from "@/features/projects";
 import { Alert, AlertDescription } from "@/shared/shadcn/ui/alert";
-import {
-    AlertDialog,
-    AlertDialogAction,
-    AlertDialogCancel,
-    AlertDialogContent,
-    AlertDialogDescription,
-    AlertDialogFooter,
-    AlertDialogHeader,
-    AlertDialogTitle,
-} from "@/shared/shadcn/ui/alert-dialog";
 import { Badge } from "@/shared/shadcn/ui/badge";
 import { Button } from "@/shared/shadcn/ui/button";
-import { Checkbox } from "@/shared/shadcn/ui/checkbox";
 import {
     Dialog,
     DialogClose,
@@ -69,6 +58,7 @@ import {
     SelectValue,
 } from "@/shared/shadcn/ui/select";
 import { Spinner } from "@/shared/shadcn/ui/spinner";
+import { ConfirmDialog } from "@/shared/ui/confirm-dialog";
 
 const EMPTY_USAGE: CustomFieldValueUsage[] = [];
 const TASKS_PAGE_SIZE = 5;
@@ -310,6 +300,7 @@ export function ProjectCustomFieldsSettings({
                     <div className="relative">
                         <Search className="pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-muted-foreground" />
                         <Input
+                            aria-label={t("customFieldSettings.searchLabel")}
                             className="pl-8"
                             onChange={(event) =>
                                 setSearchQuery(event.target.value)
@@ -354,49 +345,6 @@ export function ProjectCustomFieldsSettings({
                 </div>
             )}
         </section>
-    );
-}
-
-function AppliesToEditor({
-    disabled,
-    onToggle,
-    selected,
-}: {
-    disabled?: boolean;
-    onToggle: (type: CustomFieldTaskType) => void;
-    selected: CustomFieldTaskType[];
-}) {
-    const { t } = useTranslation("board");
-
-    return (
-        <fieldset className="flex flex-col gap-2">
-            <legend className="text-meta text-muted-foreground">
-                {t("customFieldSettings.appliesTo")}
-            </legend>
-            <div className="flex flex-wrap gap-3">
-                {CUSTOM_FIELD_TASK_TYPES.map((type) => {
-                    const checked = selected.includes(type);
-                    return (
-                        <label
-                            className="flex items-center gap-2 text-ui"
-                            key={type}
-                        >
-                            <Checkbox
-                                checked={checked}
-                                disabled={
-                                    disabled ||
-                                    (checked && selected.length === 1)
-                                }
-                                onCheckedChange={() => onToggle(type)}
-                            />
-                            <span className="font-mono text-code">
-                                {t(`customFieldSettings.types.${type}`)}
-                            </span>
-                        </label>
-                    );
-                })}
-            </div>
-        </fieldset>
     );
 }
 
@@ -618,147 +566,117 @@ function FieldRow({
 
             {isSystem ? undefined : (
                 <>
-                    <AlertDialog onOpenChange={setDeleteOpen} open={deleteOpen}>
-                        <AlertDialogContent
-                            className={
-                                usageCount > 0 ? "sm:max-w-md" : undefined
-                            }
-                            size="sm"
-                        >
-                            <AlertDialogHeader>
-                                <AlertDialogTitle>
-                                    {t("customFieldSettings.deleteTitle", {
-                                        name,
-                                    })}
-                                </AlertDialogTitle>
-                                <AlertDialogDescription>
-                                    {usageKnown
-                                        ? usageCount > 0
-                                            ? t(
-                                                  "customFieldSettings.deleteWithValues",
-                                                  {
-                                                      count: usageCount,
-                                                  }
-                                              )
-                                            : t(
-                                                  "customFieldSettings.deleteEmpty"
-                                              )
-                                        : t(
-                                              "customFieldSettings.usageLoadFailed"
-                                          )}
-                                </AlertDialogDescription>
-                            </AlertDialogHeader>
-
-                            {usageCount > 0 ? (
-                                <div className="flex flex-col gap-2">
-                                    <ul className="flex flex-col gap-1">
-                                        {pageTasks.map((task) => (
-                                            <li
-                                                className="flex items-center gap-2 rounded-md bg-muted/40 px-2 py-1.5 text-sm"
-                                                key={`${task.taskId}-${task.fieldId}`}
-                                            >
-                                                <button
-                                                    className="min-w-0 flex-1 truncate text-left hover:underline"
-                                                    onClick={() =>
-                                                        openTask(task)
-                                                    }
-                                                    type="button"
-                                                >
-                                                    {task.title}
-                                                </button>
-                                                {task.archivedAt ? (
-                                                    <Badge
-                                                        className="shrink-0 font-mono text-[0.625rem]"
-                                                        variant="outline"
-                                                    >
-                                                        {t("archive.badge")}
-                                                    </Badge>
-                                                ) : undefined}
-                                                <span className="shrink-0 font-mono text-[0.625rem] text-muted-foreground">
-                                                    {task.taskKey}
-                                                </span>
-                                                <Button
-                                                    aria-label={t(
-                                                        "archive.view"
-                                                    )}
-                                                    onClick={() =>
-                                                        openTask(task)
-                                                    }
-                                                    size="icon-sm"
-                                                    type="button"
-                                                    variant="ghost"
-                                                >
-                                                    <PanelBottom className="size-3.5" />
-                                                </Button>
-                                            </li>
-                                        ))}
-                                    </ul>
-
-                                    {totalTaskPages > 1 ? (
-                                        <div className="flex items-center justify-between">
-                                            <Button
-                                                aria-label={t(
-                                                    "customFieldSettings.prevPage"
-                                                )}
-                                                disabled={taskPage === 0}
-                                                onClick={() =>
-                                                    setTaskPage((page) =>
-                                                        Math.max(0, page - 1)
-                                                    )
-                                                }
-                                                size="icon-sm"
+                    <ConfirmDialog
+                        cancelLabel={t("customFieldSettings.cancel")}
+                        className={usageCount > 0 ? "sm:max-w-md" : undefined}
+                        confirmDisabled={!usageKnown}
+                        confirmLabel={t("customFieldSettings.delete")}
+                        description={
+                            usageKnown
+                                ? usageCount > 0
+                                    ? t(
+                                          "customFieldSettings.deleteWithValues",
+                                          {
+                                              count: usageCount,
+                                          }
+                                      )
+                                    : t("customFieldSettings.deleteEmpty")
+                                : t("customFieldSettings.usageLoadFailed")
+                        }
+                        onCancel={() => setDeleteOpen(false)}
+                        onConfirm={handleConfirmDelete}
+                        open={deleteOpen}
+                        title={t("customFieldSettings.deleteTitle", { name })}
+                    >
+                        {usageCount > 0 ? (
+                            <div className="flex flex-col gap-2">
+                                <ul className="flex flex-col gap-1">
+                                    {pageTasks.map((task) => (
+                                        <li
+                                            className="flex items-center gap-2 rounded-md bg-muted/40 px-2 py-1.5 text-sm"
+                                            key={`${task.taskId}-${task.fieldId}`}
+                                        >
+                                            <button
+                                                className="min-w-0 flex-1 truncate text-left hover:underline"
+                                                onClick={() => openTask(task)}
                                                 type="button"
-                                                variant="outline"
                                             >
-                                                <ChevronLeft className="size-4" />
-                                            </Button>
-                                            <span className="text-meta text-muted-foreground">
-                                                {t("customFieldSettings.page", {
-                                                    page: taskPage + 1,
-                                                    total: totalTaskPages,
-                                                })}
+                                                {task.title}
+                                            </button>
+                                            {task.archivedAt ? (
+                                                <Badge
+                                                    className="shrink-0 font-mono text-[0.625rem]"
+                                                    variant="outline"
+                                                >
+                                                    {t("archive.badge")}
+                                                </Badge>
+                                            ) : undefined}
+                                            <span className="shrink-0 font-mono text-[0.625rem] text-muted-foreground">
+                                                {task.taskKey}
                                             </span>
                                             <Button
-                                                aria-label={t(
-                                                    "customFieldSettings.nextPage"
-                                                )}
-                                                disabled={
-                                                    taskPage >=
-                                                    totalTaskPages - 1
-                                                }
-                                                onClick={() =>
-                                                    setTaskPage((page) =>
-                                                        Math.min(
-                                                            totalTaskPages - 1,
-                                                            page + 1
-                                                        )
-                                                    )
-                                                }
+                                                aria-label={t("archive.view")}
+                                                onClick={() => openTask(task)}
                                                 size="icon-sm"
                                                 type="button"
-                                                variant="outline"
+                                                variant="ghost"
                                             >
-                                                <ChevronRight className="size-4" />
+                                                <PanelBottom className="size-3.5" />
                                             </Button>
-                                        </div>
-                                    ) : undefined}
-                                </div>
-                            ) : undefined}
+                                        </li>
+                                    ))}
+                                </ul>
 
-                            <AlertDialogFooter>
-                                <AlertDialogCancel>
-                                    {t("customFieldSettings.cancel")}
-                                </AlertDialogCancel>
-                                <AlertDialogAction
-                                    disabled={!usageKnown}
-                                    onClick={() => void handleConfirmDelete()}
-                                    variant="destructive"
-                                >
-                                    {t("customFieldSettings.delete")}
-                                </AlertDialogAction>
-                            </AlertDialogFooter>
-                        </AlertDialogContent>
-                    </AlertDialog>
+                                {totalTaskPages > 1 ? (
+                                    <div className="flex items-center justify-between">
+                                        <Button
+                                            aria-label={t(
+                                                "customFieldSettings.prevPage"
+                                            )}
+                                            disabled={taskPage === 0}
+                                            onClick={() =>
+                                                setTaskPage((page) =>
+                                                    Math.max(0, page - 1)
+                                                )
+                                            }
+                                            size="icon-sm"
+                                            type="button"
+                                            variant="outline"
+                                        >
+                                            <ChevronLeft className="size-4" />
+                                        </Button>
+                                        <span className="text-meta text-muted-foreground">
+                                            {t("customFieldSettings.page", {
+                                                page: taskPage + 1,
+                                                total: totalTaskPages,
+                                            })}
+                                        </span>
+                                        <Button
+                                            aria-label={t(
+                                                "customFieldSettings.nextPage"
+                                            )}
+                                            disabled={
+                                                taskPage >= totalTaskPages - 1
+                                            }
+                                            onClick={() =>
+                                                setTaskPage((page) =>
+                                                    Math.min(
+                                                        totalTaskPages - 1,
+                                                        page + 1
+                                                    )
+                                                )
+                                            }
+                                            size="icon-sm"
+                                            type="button"
+                                            variant="outline"
+                                        >
+                                            <ChevronRight className="size-4" />
+                                        </Button>
+                                    </div>
+                                ) : undefined}
+                            </div>
+                        ) : undefined}
+                    </ConfirmDialog>
 
                     <Dialog onOpenChange={setTransferOpen} open={transferOpen}>
                         <DialogContent>

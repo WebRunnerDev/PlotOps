@@ -212,16 +212,20 @@ export function useProjectLabels(projectId: string) {
         labels,
         /** The Labels request for `resolveQueryLoadView` (`@/shared/lib/query-load-view`). */
         load: toQueryLoad(labelsQuery),
+        /** `unchanged`: no such Label here, or it is already in that Project. */
         moveLabelToProject: async (
             labelId: string,
             targetProjectId: string
-        ) => {
+        ): Promise<"duplicate" | "moved" | "unchanged"> => {
             const label = labels.find((item) => item.id === labelId);
-            if (!label || label.projectId === targetProjectId) return;
+            if (!label || label.projectId === targetProjectId) {
+                return "unchanged";
+            }
             try {
                 await moveLabelMutation.mutateAsync({ label, targetProjectId });
+                return "moved";
             } catch (error) {
-                if (isUniqueViolation(error)) return null;
+                if (isUniqueViolation(error)) return "duplicate";
                 throw error;
             }
         },

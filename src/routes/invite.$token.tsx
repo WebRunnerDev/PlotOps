@@ -8,11 +8,9 @@ import { useAuth } from "@/features/auth";
 import {
     acceptInviteByToken,
     claimInviteByToken,
+    countJoinedTeams,
     getInviteByToken,
     type InvitePreview,
-} from "@/features/projects";
-import {
-    countJoinedTeams,
     TEAM_MEMBERSHIPS_CAP,
     useTeams,
 } from "@/features/teams";

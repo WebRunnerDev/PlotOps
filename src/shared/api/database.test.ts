@@ -2,7 +2,7 @@ import { describe, expectTypeOf, it } from "vitest";
 
 import type { Database } from "@/shared/api/database";
 
-// Type-level spec, checked by `npm run typecheck` (tsconfig.app.json covers
+// Type-level spec, checked by `npm run typecheck` (tsconfig.app.test.json covers
 // src tests); at runtime `expectTypeOf` is a no-op.
 
 type Functions = Database["public"]["Functions"];

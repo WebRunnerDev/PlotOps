@@ -87,7 +87,7 @@ export function BacklogFilterBar({
                         {t("sprints.filterUnestimatedActive")}
                         <button
                             aria-label={t("sprints.filterUnestimatedClear")}
-                            className="text-muted-foreground hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                            className="text-muted-foreground hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
                             onClick={() => setOnlyUnestimated(false)}
                             type="button"
                         >

@@ -19,7 +19,7 @@ import {
     byNewestFirst,
     type TaskOrderColumns,
 } from "@/features/tasks/lib/task-order";
-import { invalidateBoardHasTasks } from "@/features/tasks/model/board-query-cache";
+import { invalidateCrossBoardTasks } from "@/features/tasks/model/board-query-cache";
 
 export type ApplyTaskRealtimeChangesOptions = {
     /** Read Tasks again by id: one request for the whole run. */
@@ -305,7 +305,7 @@ export async function applyTaskRealtimeChanges(
     if (epicsChanged) refetchEpics(queryClient, projectId);
     invalidateDetails(queryClient, projectId, detailsIds);
     if (changes.some((change) => change.kind === "task")) {
-        void invalidateBoardHasTasks(queryClient, projectId);
+        void invalidateCrossBoardTasks(queryClient, projectId);
     }
 }
 

@@ -1,0 +1,9 @@
+{
+    "changes": [
+        {
+            "kind": "improved",
+            "en": "While a Board loads, its placeholder repeats the loaded Board's toolbar, statuses and cards, so the page shifts less when they appear.",
+            "ru": "Пока доска загружается, заглушка повторяет её панель, статусы и карточки, и страница меньше сдвигается, когда они появляются."
+        }
+    ]
+}

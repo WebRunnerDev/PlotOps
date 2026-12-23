@@ -1,7 +1,11 @@
 import type { QueryClient } from "@tanstack/react-query";
 import type { ReactNode } from "react";
 
-import { createRootRouteWithContext, Outlet } from "@tanstack/react-router";
+import {
+    createRootRouteWithContext,
+    Outlet,
+    useRouterState,
+} from "@tanstack/react-router";
 import { TanStackRouterDevtools } from "@tanstack/react-router-devtools";
 
 import type { AuthContextValue } from "@/features/auth";
@@ -15,10 +19,26 @@ export type RouterContext = {
     queryClient: QueryClient;
 };
 
+/**
+ * Pages that put a top bar before their own `<main>`: the `(main)` layout,
+ * and `/about` in both its frames (the app chrome, and the public header).
+ */
+const OWN_MAIN_ROUTE_IDS = new Set<string>(["/(main)", "/about"]);
+
 function RootChrome({ children }: { children: ReactNode }) {
+    // One main landmark per page, and not around a top bar: those pages
+    // render their own; every other page (sign-in, invite, legal) gets it here.
+    const ownMain = useRouterState({
+        select: (state) =>
+            state.matches.some((match) =>
+                OWN_MAIN_ROUTE_IDS.has(match.routeId)
+            ),
+    });
+    const Landmark = ownMain ? "div" : "main";
+
     return (
         <>
-            <main className="min-h-screen">
+            <Landmark className="min-h-screen">
                 <div className="min-h-screen">{children}</div>
                 <GridPattern
                     className={cn(
@@ -30,7 +50,7 @@ function RootChrome({ children }: { children: ReactNode }) {
                     x={-1}
                     y={-1}
                 />
-            </main>
+            </Landmark>
             <TanStackRouterDevtools />
         </>
     );

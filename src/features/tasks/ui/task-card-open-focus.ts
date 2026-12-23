@@ -11,4 +11,4 @@ export const TASK_CARD_OPEN_ATTRIBUTE = "data-task-card-open";
  * Tailwind finds the classes; a test keeps the two in step.
  */
 export const TASK_CARD_OPEN_FOCUS_RING_CLASS =
-    "has-[[data-task-card-open]:focus-visible]:ring-2 has-[[data-task-card-open]:focus-visible]:ring-inset has-[[data-task-card-open]:focus-visible]:ring-ring";
+    "has-[[data-task-card-open]:focus-visible]:ring-3 has-[[data-task-card-open]:focus-visible]:ring-inset has-[[data-task-card-open]:focus-visible]:ring-ring/50";

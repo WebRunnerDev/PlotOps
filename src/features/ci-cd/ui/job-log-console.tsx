@@ -394,7 +394,7 @@ const LogGroupBlock = memo(function LogGroupBlock({
                 className={cn(
                     ROW,
                     "w-full border-b border-border/30 text-left transition-colors",
-                    "hover:bg-muted/50 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring",
+                    "hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-inset focus-visible:ring-ring/50",
                     expanded && "bg-muted/30",
                     failed && "text-red-300"
                 )}

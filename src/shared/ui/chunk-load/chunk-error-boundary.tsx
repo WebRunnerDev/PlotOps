@@ -20,13 +20,16 @@ export class ChunkErrorBoundary extends Component<
     ChunkErrorBoundaryProperties,
     ChunkErrorBoundaryState
 > {
-    state: ChunkErrorBoundaryState = { error: undefined, hasError: false };
+    override state: ChunkErrorBoundaryState = {
+        error: undefined,
+        hasError: false,
+    };
 
     static getDerivedStateFromError(error: unknown): ChunkErrorBoundaryState {
         return { error, hasError: true };
     }
 
-    render() {
+    override render() {
         if (!this.state.hasError) return this.props.children;
         if (!isChunkLoadError(this.state.error)) throw this.state.error;
         return this.props.fallback;

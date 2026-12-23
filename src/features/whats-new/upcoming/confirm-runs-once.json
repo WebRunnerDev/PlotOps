@@ -1,0 +1,9 @@
+{
+    "changes": [
+        {
+            "kind": "fixed",
+            "en": "A double click on Delete in a confirmation no longer runs the deletion twice, and both buttons wait while it runs.",
+            "ru": "Двойной клик по «Удалить» в окне подтверждения больше не запускает удаление дважды, а обе кнопки ждут, пока оно идёт."
+        }
+    ]
+}

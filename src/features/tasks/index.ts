@@ -5,8 +5,15 @@ export {
     doneColumnIdSet,
     hideCompletedBoardTasks,
 } from "./lib/board-completed-visibility";
-export { columnTaskDropId } from "./lib/board-drop-target-id";
-export { resolveCardEpic, withoutEpics } from "./lib/board-epics";
+export {
+    columnTaskDropId,
+    resolveBoardDropTargetId,
+} from "./lib/board-drop-target-id";
+export {
+    epicsForBoardFilter,
+    resolveCardEpic,
+    withoutEpics,
+} from "./lib/board-epics";
 export type { TaskCardEpic } from "./lib/board-epics";
 export {
     subtaskProgressByParentId,

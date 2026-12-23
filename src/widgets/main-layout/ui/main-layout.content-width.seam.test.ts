@@ -22,7 +22,7 @@ const CONTENT_MAX_WIDTH = "max-w-6xl";
  */
 const ATMOSPHERE_DEFAULT_PAGES = [
     "src/features/projects/ui/teams-page.tsx",
-    "src/routes/(main)/about.tsx",
+    "src/widgets/about-page/ui/about-page-content.tsx",
     "src/routes/(main)/settings.tsx",
     "src/routes/(main)/teams/$teamId/settings.tsx",
 ] as const;
@@ -40,7 +40,7 @@ describe("MainLayout content width seam", () => {
 
         expect(source).toMatch(
             new RegExp(
-                String.raw`mx-auto w-full ${CONTENT_MAX_WIDTH} \[view-transition-name:main-content\]`
+                String.raw`layoutMode === "default" && "mx-auto w-full ${CONTENT_MAX_WIDTH}"`
             )
         );
         expect(source).not.toMatch(
@@ -69,5 +69,15 @@ describe("MainLayout content width seam", () => {
             expect(source, relativePath).toMatch(new RegExp(CONTENT_MAX_WIDTH));
             expect(source, relativePath).not.toMatch(/max-w-5xl/);
         }
+    });
+});
+
+describe("MainLayout offline notice", () => {
+    // TopBar is `sticky top-0`: a notice after it would scroll away with the
+    // page while TopBar stays.
+    it("sticks the one offline notice to the viewport right under the top bar", () => {
+        expect(read("src/widgets/main-layout/ui/main-layout.tsx")).toMatch(
+            /<div className="sticky top-0 z-40 shrink-0">\s*<TopBar \/>\s*<OfflineNotice \/>\s*<\/div>/
+        );
     });
 });

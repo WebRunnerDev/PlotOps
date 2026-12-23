@@ -149,7 +149,7 @@ describe("What's new public route", () => {
         expect(PLOTOPS_PUBLIC_PATHS).toContain("/whats-new");
         expect(read("public/robots.txt")).toMatch(/Allow: \/whats-new/);
         expect(read("public/sitemap.xml")).toMatch(
-            /<loc>https:\/\/plotops\.webrunner\.dev\/whats-new<\/loc>/
+            /<loc>https:\/\/plotops\.webrunner\.dev\/whats-new\/<\/loc>/
         );
         // The static assets (Workers; Pages before) serve the prerendered
         // file themselves; a rule would shadow it.
@@ -160,6 +160,8 @@ describe("What's new public route", () => {
         expect(read("src/widgets/top-bar/ui/user-menu.tsx")).toMatch(
             /to: "\/whats-new"/
         );
-        expect(read("src/routes/(main)/about.tsx")).toMatch(/to="\/whats-new"/);
+        expect(
+            read("src/widgets/about-page/ui/about-page-content.tsx")
+        ).toMatch(/to="\/whats-new"/);
     });
 });

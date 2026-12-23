@@ -19,8 +19,8 @@ function memoryStorage(
 ): Pick<Storage, "getItem" | "key" | "length"> {
     const keys = Object.keys(entries);
     return {
-        getItem: (key) => entries[key] ?? undefined,
-        key: (index) => keys[index] ?? undefined,
+        getItem: (key) => entries[key] ?? null,
+        key: (index) => keys[index] ?? null,
         length: keys.length,
     };
 }

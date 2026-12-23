@@ -1,0 +1,9 @@
+{
+    "changes": [
+        {
+            "kind": "improved",
+            "en": "A screen reader now names the new Comment, reply and Comment edit fields, which it used to read out without a name.",
+            "ru": "Скринридер теперь называет поля нового комментария, ответа и редактирования комментария — раньше он читал их без названия."
+        }
+    ]
+}

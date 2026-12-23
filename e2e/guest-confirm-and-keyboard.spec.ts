@@ -6,6 +6,7 @@ import {
     openSeededTaskDrawer,
     postTaskComment,
 } from "./helpers/guest-watch";
+import { afterNextPaint } from "./helpers/settle";
 
 /** Seeded title of FEAT-1 (Sprint 14, first row). */
 const SEEDED_TASK_TITLE = "Wire guest sign-in CTA";
@@ -16,9 +17,8 @@ const SEEDED_TASK_TITLE = "Wire guest sign-in CTA";
  * releasing, so the release click lands on the row itself. Asserts the Task
  * did not open.
  *
- * The press lands in the key cell's padding, not on its text: the drag
- * re-renders the cell's content, and Chromium drops the click when the
- * pressed node is gone, which would hide the bug.
+ * The press lands on the key's text: the drag keeps the cell's content
+ * (BUG-208), so the release click reaches the row through it.
  */
 async function cancelDragAndReleaseOverRow(
     page: Page
@@ -33,17 +33,14 @@ async function cancelDragAndReleaseOverRow(
     await expect(title).toBeVisible({ timeout: 30_000 });
     const row = page.locator("tr", { has: title });
     const keyCell = row.getByText(GUEST_SEEDED_TASK_KEY, { exact: true });
-    const keyTd = row.locator("td").filter({
-        has: page.getByText(GUEST_SEEDED_TASK_KEY, { exact: true }),
-    });
     await row.evaluate((element) => {
         element.scrollIntoView({ block: "center" });
     });
     await keyCell.hover();
-    const box = await keyTd.boundingBox();
-    if (!box) throw new Error("Task key cell has no bounding box");
+    const box = await keyCell.boundingBox();
+    if (!box) throw new Error("Task key has no bounding box");
 
-    const x = box.x + 3;
+    const x = box.x + box.width / 2;
     const y = box.y + box.height / 2;
     await page.mouse.move(x, y);
     await page.mouse.down();
@@ -53,10 +50,13 @@ async function cancelDragAndReleaseOverRow(
     await page.keyboard.press("Escape");
     await expect(row).not.toHaveClass(/opacity-40/);
     await page.mouse.move(x, y, { steps: 4 });
+    // The hold is the input under test (a press longer than dnd-kit's 50 ms
+    // click guard), not a wait for the page.
+    // eslint-disable-next-line no-restricted-properties
     await page.waitForTimeout(300);
     await page.mouse.up();
-    // Give a wrongly opened drawer time to put ?task= in the URL.
-    await page.waitForTimeout(500);
+    // A wrongly opened drawer puts ?task= in the URL by then.
+    await afterNextPaint(page);
     await expect(page).not.toHaveURL(/[?&]task=/);
 
     return { keyCell, title };

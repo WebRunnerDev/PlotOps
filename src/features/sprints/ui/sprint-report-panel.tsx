@@ -548,7 +548,7 @@ function TaskReference({
     if (!onOpenTask) return content;
     return (
         <button
-            className="min-w-0 truncate text-left hover:text-primary focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+            className="min-w-0 truncate text-left hover:text-primary focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
             onClick={() => {
                 onOpenTask(taskId);
             }}

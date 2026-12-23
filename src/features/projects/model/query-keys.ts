@@ -1,7 +1,9 @@
 export const projectKeys = {
     all: ["projects"] as const,
     detail: (projectId: string) =>
-        [...projectKeys.all, "detail", projectId] as const,
+        [...projectKeys.details(), projectId] as const,
+    /** Every Project's detail query, with the queries nested under it. */
+    details: () => [...projectKeys.all, "detail"] as const,
     githubAppStatus: (projectId: string) =>
         [...projectKeys.detail(projectId), "github-app-status"] as const,
     githubRepos: (userId: string) =>
@@ -12,8 +14,6 @@ export const projectKeys = {
     /** Teams the Project may move to (`list_project_move_targets`). */
     moveTargets: (projectId: string) =>
         [...projectKeys.detail(projectId), "move-targets"] as const,
-    myMembership: (projectId: string, userId: string | undefined) =>
-        [...projectKeys.detail(projectId), "my-membership", userId] as const,
     repositoryGitLinkCount: (repositoryId: string) =>
         [...projectKeys.all, "repository-git-links", repositoryId] as const,
 };

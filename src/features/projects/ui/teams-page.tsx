@@ -5,6 +5,8 @@ import { useTranslation } from "react-i18next";
 import Skeleton from "react-loading-skeleton";
 
 import { useAuth } from "@/features/auth";
+import { useIsGuest } from "@/features/guest-mode";
+import { GuestMcpCard } from "@/features/mcp-showcase/ui";
 import { buildHomeAllProjects } from "@/features/projects/model/build-home-all-projects";
 import { useProjects } from "@/features/projects/model/use-projects";
 import { ProjectCard } from "@/features/projects/ui/project-card";
@@ -39,6 +41,7 @@ export function TeamsPage() {
     const { t } = useTranslation("home");
     const navigate = useNavigate();
     const { user } = useAuth();
+    const guest = useIsGuest();
     const [isCreateOpen, setIsCreateOpen] = useState(false);
     const [view, setView] = useState<HomeView>("teams");
     const {
@@ -152,6 +155,10 @@ export function TeamsPage() {
                     ) : undefined}
                 </div>
             </header>
+
+            {guest ? (
+                <GuestMcpCard className="relative motion-reveal [animation-delay:200ms]" />
+            ) : undefined}
 
             <div className="relative flex min-w-0 flex-col gap-4">
                 {isLoading && (

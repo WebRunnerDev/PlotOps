@@ -5,7 +5,7 @@ import { useTranslation } from "react-i18next";
 
 import type { EpicColor, ProjectEpic } from "@/entities/task";
 
-import { epicDropId } from "@/features/sprints/ui/sprint-task-table";
+import { epicDropId } from "@/features/sprints/lib/backlog-drop-target";
 import {
     EPIC_COLOR_SWATCH_CLASS,
     EPIC_COLORS,
@@ -151,7 +151,7 @@ export function BacklogEpicsPanel({
             <header className="flex min-w-0 items-center justify-between gap-3 border-b border-border/80 px-3 py-3 sm:px-4">
                 <button
                     aria-expanded={open}
-                    className="group flex min-w-0 items-center gap-2 text-left transition-colors duration-300 ease-(--ease-out-expo) hover:text-primary focus-visible:ring-2 focus-visible:ring-ring"
+                    className="group flex min-w-0 items-center gap-2 text-left transition-colors duration-300 ease-(--ease-out-expo) hover:text-primary focus-visible:ring-3 focus-visible:ring-ring/50"
                     onClick={() => setOpen((value) => !value)}
                     type="button"
                 >
@@ -345,7 +345,7 @@ function EpicRow({
         >
             <button
                 aria-pressed={selected}
-                className="flex min-w-0 flex-1 flex-col gap-1.5 text-left outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                className="flex min-w-0 flex-1 flex-col gap-1.5 text-left outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
                 onClick={onToggleFilter}
                 title={t("epics.filterByEpic", { title: epic.title })}
                 type="button"
@@ -425,7 +425,7 @@ function FilterRow({
         <li className={cn(selected && "bg-primary/8")}>
             <button
                 aria-pressed={selected}
-                className="flex w-full min-w-0 items-center gap-2 px-3 py-2 text-left text-ui text-muted-foreground transition-colors duration-300 ease-(--ease-out-expo) outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring aria-pressed:font-medium aria-pressed:text-foreground sm:px-4"
+                className="flex w-full min-w-0 items-center gap-2 px-3 py-2 text-left text-ui text-muted-foreground transition-colors duration-300 ease-(--ease-out-expo) outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 aria-pressed:font-medium aria-pressed:text-foreground sm:px-4"
                 onClick={onClick}
                 type="button"
             >

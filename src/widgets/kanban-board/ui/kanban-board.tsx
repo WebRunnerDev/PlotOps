@@ -6,8 +6,6 @@ import {
     DragOverlay,
     type DragStartEvent,
     type DropAnimation,
-    useSensor,
-    useSensors,
 } from "@dnd-kit/core";
 import {
     horizontalListSortingStrategy,
@@ -37,6 +35,7 @@ import {
     DEFAULT_BOARD_SORT,
     doneColumnIdSet,
     EMPTY_BOARD_FILTERS,
+    epicsForBoardFilter,
     filterTasks,
     filterTasksBySearchQuery,
     hideCompletedBoardTasks,
@@ -53,7 +52,6 @@ import {
     withoutEpics,
 } from "@/features/tasks";
 import {
-    type BoardFilterEpic,
     BoardTaskSelectionBar,
     BoardTaskToolbar,
     TaskCard,
@@ -67,16 +65,10 @@ import {
     resolveCrossColumnDragTaskIds,
 } from "@/widgets/kanban-board/lib/selection-drag";
 import { boardCollisionDetection } from "@/widgets/kanban-board/model/board-collision-detection";
-import {
-    BoardMouseSensor,
-    BoardTouchSensor,
-} from "@/widgets/kanban-board/model/board-pointer-sensor";
 import { isBoardTaskViewRestricted } from "@/widgets/kanban-board/model/is-board-task-view-restricted";
-import {
-    resolveBoardMouseActivation,
-    resolveBoardTouchActivation,
-} from "@/widgets/kanban-board/model/resolve-board-drag-activation";
 import { useBoardCardMaps } from "@/widgets/kanban-board/model/use-board-card-maps";
+import { useBoardDragSetup } from "@/widgets/kanban-board/model/use-board-drag-setup";
+import { useEscapeClearsSelection } from "@/widgets/kanban-board/model/use-escape-clears-selection";
 
 import { BoardLoading } from "./board-loading";
 import { KanbanColumn } from "./kanban-column";
@@ -213,24 +205,7 @@ export function KanbanBoard({
         syncBoardSelection(boardId);
     }, [boardId, syncBoardSelection]);
 
-    useEffect(() => {
-        const onKeyDown = (event: KeyboardEvent) => {
-            if (event.key === "Escape") {
-                clearBoardSelection();
-            }
-        };
-        globalThis.addEventListener("keydown", onKeyDown);
-        return () => globalThis.removeEventListener("keydown", onKeyDown);
-    }, [clearBoardSelection]);
-
-    const sensors = useSensors(
-        useSensor(BoardMouseSensor, {
-            activationConstraint: resolveBoardMouseActivation(),
-        }),
-        useSensor(BoardTouchSensor, {
-            activationConstraint: resolveBoardTouchActivation(),
-        })
-    );
+    useEscapeClearsSelection(clearBoardSelection, activeTask ?? activeColumn);
 
     const { columns } = columnsApi;
     const { labels } = labelsApi;
@@ -243,17 +218,26 @@ export function KanbanBoard({
     } = useMoveTasks(projectId, boardId);
     // Epics live in the Backlog Epics panel, never as Kanban cards.
     const tasks = useMemo(() => withoutEpics(tasksApi.tasks), [tasksApi.tasks]);
-    const epicFilterOptions = useMemo<BoardFilterEpic[]>(
+    // Tasks in the Board's Sprint scope, before the toolbar filters.
+    const scopedTasks = useMemo(
         () =>
-            epics
-                .filter((epic) => epic.archivedAt === undefined)
-                .map((epic) => ({
-                    color: epic.color,
-                    id: epic.id,
-                    key: epic.key,
-                    title: epic.title,
-                })),
-        [epics]
+            filterLiveBoardTasks({
+                activeSprintIds: filteredActiveSprintIds,
+                scope: effectiveBoardSprintScope,
+                sprints,
+                tasks,
+            }),
+        [effectiveBoardSprintScope, filteredActiveSprintIds, sprints, tasks]
+    );
+    // ProjectEpic already carries the filter's color / id / key / title.
+    const epicFilterOptions = useMemo(
+        () =>
+            epicsForBoardFilter({
+                epics,
+                selectedIds: filters.epicIds ?? [],
+                tasks: scopedTasks,
+            }),
+        [epics, filters.epicIds, scopedTasks]
     );
     const columnIds = columns.map((column) => column.id);
     const canEdit = isSettled && canEditTasks;
@@ -287,13 +271,7 @@ export function KanbanBoard({
     const doneColumnIds = useMemo(() => doneColumnIdSet(columns), [columns]);
 
     const filteredTasks = useMemo(() => {
-        const scoped = filterLiveBoardTasks({
-            activeSprintIds: filteredActiveSprintIds,
-            scope: effectiveBoardSprintScope,
-            sprints,
-            tasks,
-        });
-        const filtered = filterTasks(scoped, filters);
+        const filtered = filterTasks(scopedTasks, filters);
         const visible = visibleBoardTasks(filtered, hideSubtasks);
         const withoutCompleted = hideCompletedBoardTasks(
             visible,
@@ -303,14 +281,11 @@ export function KanbanBoard({
         return filterTasksBySearchQuery(withoutCompleted, searchQuery);
     }, [
         doneColumnIds,
-        effectiveBoardSprintScope,
-        filteredActiveSprintIds,
         filters,
         hideCompleted,
         hideSubtasks,
+        scopedTasks,
         searchQuery,
-        sprints,
-        tasks,
     ]);
 
     const displayedTasks = useMemo(
@@ -394,6 +369,7 @@ export function KanbanBoard({
 
     const selectionIdsForBoard =
         selectionBoardId === boardId ? selectedIds : new Set<string>();
+    const drag = useBoardDragSetup(columns, tasks, selectionIdsForBoard);
     const selectionDragging = isSelectionDrag({
         draggedTaskId: activeTask?.id,
         selectedIds: selectionIdsForBoard,
@@ -589,12 +565,13 @@ export function KanbanBoard({
                 </div>
 
                 <DndContext
+                    accessibility={drag.accessibility}
                     collisionDetection={boardCollisionDetection}
                     onDragCancel={handleDragCancel}
                     onDragEnd={handleDragEnd}
                     onDragOver={handleDragOver}
                     onDragStart={handleDragStart}
-                    sensors={sensors}
+                    sensors={drag.sensors}
                 >
                     <SortableContext
                         items={columnIds}

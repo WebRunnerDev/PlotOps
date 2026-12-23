@@ -160,6 +160,7 @@
         "eyebrow": "Git-native трекер проектов",
         "title": "От доски к пайплайну",
         "description": "Задачи привязаны к веткам. PR и Actions — не уходя с доски.",
+        "seoTitle": "Git-native трекер проектов: канбан, GitHub и CI/CD",
         "seoDescription": "PlotOps — git-native трекер проектов с канбан-доской, просмотром PR и diff в приложении и дашбордом CI/CD. Войдите или попробуйте демо без регистрации.",
         "features": {
             "kanban": "Git-канбан",

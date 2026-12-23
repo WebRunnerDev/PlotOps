@@ -4,7 +4,6 @@ import {
     createTaskMediaSigner,
     type SignTaskMediaPaths,
     TASK_MEDIA_SIGNED_URL_TTL_SECONDS,
-    taskMediaPathFromUrl,
     taskMediaReferenceUrl,
 } from "./task-media-url";
 
@@ -34,26 +33,6 @@ function signer(now = () => 0) {
     );
     return { sign, ...createTaskMediaSigner({ now, sign }) };
 }
-
-describe("taskMediaPathFromUrl", () => {
-    it("reads the path from the reference, legacy public and signed forms", () => {
-        expect(
-            taskMediaPathFromUrl(`${BASE}/authenticated/task-media/${PATH}`)
-        ).toBe(PATH);
-        expect(taskMediaPathFromUrl(`${BASE}/public/task-media/${PATH}`)).toBe(
-            PATH
-        );
-        expect(taskMediaPathFromUrl(signedUrl(PATH))).toBe(PATH);
-    });
-
-    it("ignores other buckets and hosts' images", () => {
-        expect(
-            taskMediaPathFromUrl(`${BASE}/public/avatars/${PATH}`)
-        ).toBeNull();
-        expect(taskMediaPathFromUrl("https://example.com/a.png")).toBeNull();
-        expect(taskMediaPathFromUrl("blob:https://app/123")).toBeNull();
-    });
-});
 
 describe("taskMediaReferenceUrl", () => {
     it("points at the authenticated endpoint, not the public one", () => {

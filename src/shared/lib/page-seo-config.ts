@@ -18,6 +18,14 @@ type AuthPageSeoPath = Extract<
     "/" | "/sign-in" | "/sign-up"
 >;
 
+export function buildAboutPageSeo(t: TFunction<"about">): PageSeo {
+    return {
+        description: t("seo.description"),
+        path: "/about",
+        title: withSiteSuffix(t("seo.title")),
+    };
+}
+
 /**
  * Head for authenticated SPA routes.
  *
@@ -38,6 +46,12 @@ export function buildAppShellSeo(
     };
 }
 
+/**
+ * Head for the landing page and the auth pages. `/` and `/sign-in` render the
+ * same page, so `/sign-in` names `/` as its canonical and only `/` is in
+ * `public/sitemap.xml`. The landing page is titled for search (the product
+ * and what it is), not with the sign-in copy.
+ */
 export function buildAuthPageSeo(
     path: AuthPageSeoPath,
     titleKey: "signInTitle" | "signUpTitle",
@@ -45,8 +59,11 @@ export function buildAuthPageSeo(
 ): PageSeo {
     return {
         description: t("marketing.seoDescription"),
-        path,
-        title: `${t(titleKey)} — ${PLOTOPS_SITE_NAME} · ${PLOTOPS_SITE_TAGLINE}`,
+        path: path === "/sign-in" ? "/" : path,
+        title:
+            path === "/"
+                ? `${PLOTOPS_SITE_NAME} — ${t("marketing.seoTitle")}`
+                : withSiteSuffix(t(titleKey)),
     };
 }
 
@@ -66,7 +83,7 @@ export function buildLegalPageSeo(
     return {
         description: t(descriptionKey),
         path,
-        title: `${t(titleKey)} — ${PLOTOPS_SITE_NAME} · ${PLOTOPS_SITE_TAGLINE}`,
+        title: withSiteSuffix(t(titleKey)),
     };
 }
 
@@ -74,6 +91,11 @@ export function buildWhatsNewPageSeo(t: TFunction<"whatsNew">): PageSeo {
     return {
         description: t("seo.description"),
         path: "/whats-new",
-        title: `${t("seo.title")} — ${PLOTOPS_SITE_NAME} · ${PLOTOPS_SITE_TAGLINE}`,
+        title: withSiteSuffix(t("seo.title")),
     };
+}
+
+/** A public page's title: its own words, then the site's name and tagline. */
+function withSiteSuffix(pageTitle: string): string {
+    return `${pageTitle} — ${PLOTOPS_SITE_NAME} · ${PLOTOPS_SITE_TAGLINE}`;
 }

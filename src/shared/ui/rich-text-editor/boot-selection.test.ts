@@ -1,7 +1,7 @@
 import { Editor } from "@tiptap/core";
-import Image from "@tiptap/extension-image";
+import { Image } from "@tiptap/extension-image";
 import { NodeSelection } from "@tiptap/pm/state";
-import StarterKit from "@tiptap/starter-kit";
+import { StarterKit } from "@tiptap/starter-kit";
 import { describe, expect, it } from "vitest";
 
 import { clearBootNodeSelection } from "@/shared/ui/rich-text-editor/boot-selection";

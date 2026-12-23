@@ -6,6 +6,20 @@ import type {
 import { expiresAtFromTtl, MEMBER_ROLES } from "@/features/teams/model/access";
 import { supabase } from "@/shared/api/supabase";
 
+/** An invite as `get_team_invite_by_token` shows it on the invite page. */
+export type InvitePreview = {
+    claimed_by_me: boolean;
+    email_matches: boolean;
+    expires_at: null | string;
+    id: string;
+    is_claimed: boolean;
+    kind: TeamInviteKind;
+    role: ProjectMemberRole;
+    status: TeamInviteStatus;
+    team_id: string;
+    team_name: string;
+};
+
 export type ProfileSnippet = {
     avatar_url: null | string;
     first_name: null | string;
@@ -91,6 +105,14 @@ const INVITE_SELECT = `
     last_name
   )
 `;
+
+export async function acceptInviteByToken(token: string) {
+    return supabase.rpc("accept_team_invite", { p_token: token });
+}
+
+export async function claimInviteByToken(token: string) {
+    return supabase.rpc("claim_team_invite", { p_token: token });
+}
 
 export async function confirmTeamInvite(inviteId: string, userId: string) {
     return supabase.rpc("confirm_team_invite", {
@@ -207,6 +229,10 @@ export async function fetchTeamMembers(teamId: string) {
             mapMember(row as Record<string, unknown>)
         ),
     };
+}
+
+export async function getInviteByToken(token: string) {
+    return supabase.rpc("get_team_invite_by_token", { p_token: token });
 }
 
 export function inviteUrl(token: string) {

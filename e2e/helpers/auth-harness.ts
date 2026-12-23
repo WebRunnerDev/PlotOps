@@ -7,6 +7,8 @@ import {
 } from "@playwright/test";
 import { execFileSync } from "node:child_process";
 
+import { afterNextPaint } from "./settle";
+
 /**
  * Auth Playwright harness against local Supabase seed
  * (`supabase/seed-e2e-auth.sql`). Users A (Owner), B (Viewer), C (Contributor).
@@ -85,15 +87,16 @@ export async function addManagedWatcher(
     await expect(existing).toBeVisible({ timeout: 15_000 });
 }
 
-/** TipTap surface inside the root Comment composer. Drawer must be open. */
+/** The root Comment composer's editor. Drawer must be open. */
 export function authCommentComposerEditor(page: Page): Locator {
-    return page.locator("[data-comment-composer] .ProseMirror").first();
+    return page.getByRole("textbox", {
+        name: /^(New comment|Новый комментарий)$/,
+    });
 }
 
-/** TipTap surface for the Task Description field. Drawer must be open. */
+/** The Task Description editor. Drawer must be open. */
 export function authDescriptionEditor(page: Page): Locator {
-    // RichTextEditor puts `id` on the ProseMirror node itself (not a wrapper).
-    return page.locator("#task-description");
+    return page.getByRole("textbox", { name: /^(Description|Описание)$/ });
 }
 
 export function authE2ESkipReason(): string {
@@ -132,7 +135,16 @@ export async function closeAuthTaskDrawer(page: Page): Promise<void> {
     // Blur editors first so Drawer onOpenChange does not persist a no-op
     // Description normalize as `description_change` for Watchers.
     await page.locator("body").click({ position: { x: 8, y: 8 } });
-    await page.waitForTimeout(300);
+    await expect
+        .poll(() =>
+            page.evaluate(
+                () =>
+                    document.activeElement instanceof HTMLElement &&
+                    document.activeElement.isContentEditable
+            )
+        )
+        .toBe(false);
+    await afterNextPaint(page);
 
     for (let attempt = 0; attempt < 3; attempt++) {
         if (!/[?&]task=/i.test(page.url())) break;
@@ -257,7 +269,10 @@ export async function expectNotificationCopy(
         }
 
         const preview = await openAuthNotificationsBell(page);
-        const match = preview.getByText(copy).first();
+        const match = preview
+            .getByRole("listitem")
+            .filter({ hasText: copy })
+            .first();
         try {
             await expect(match).toBeVisible({ timeout: 8000 });
             return preview;
@@ -422,7 +437,10 @@ export async function postCommentMentioning(
         page.getByText(/Comment posted|Комментарий добавлен/i)
     ).toBeVisible({ timeout: 15_000 });
     await expect(
-        page.locator(`[data-comment-id] .ProseMirror`, { hasText: marker })
+        page
+            .locator("[data-comment-id]")
+            .getByRole("textbox")
+            .filter({ hasText: marker })
     ).toBeVisible({ timeout: 15_000 });
     await Promise.all([mentionFanOut, watcherFanOut]);
     return marker;
@@ -442,7 +460,10 @@ export async function postPlainComment(
         page.getByText(/Comment posted|Комментарий добавлен/i)
     ).toBeVisible({ timeout: 15_000 });
     await expect(
-        page.locator(`[data-comment-id] .ProseMirror`, { hasText: body })
+        page
+            .locator("[data-comment-id]")
+            .getByRole("textbox")
+            .filter({ hasText: body })
     ).toBeVisible({ timeout: 15_000 });
 }
 

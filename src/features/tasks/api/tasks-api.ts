@@ -145,7 +145,7 @@ async function fetchListTaskById(taskId: string): Promise<Task> {
     const [task] = await mapListTaskRows([data as DatabaseBoardTask], {
         taskId,
     });
-    return task;
+    return task ?? Promise.reject(new Error(`Task ${taskId} was not mapped`));
 }
 
 /**

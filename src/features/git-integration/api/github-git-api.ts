@@ -1,3 +1,24 @@
+import { z } from "zod";
+
+import {
+    checkRunsSchema,
+    collaboratorsSchema,
+    commitSchema,
+    commitWithFilesSchema,
+    mergeResultSchema,
+    prFileSchema,
+    pullRequestHeadSchema,
+    pullRequestReviewersSchema,
+    pullRequestSchema,
+    type RawCheckRun,
+    type RawCommit,
+    type RawPrFile,
+    type RawPullRequest,
+    type RawReviewer,
+    requestedReviewersSchema,
+    reviewSchema,
+} from "@/features/git-integration/api/github-git-schemas";
+import { readGitHubResponse } from "@/features/git-integration/api/read-github-response";
 import { mapCheckRollup } from "@/features/git-integration/lib/map-check-rollup";
 
 const GITHUB_API = "https://api.github.com";
@@ -61,7 +82,7 @@ export type GitCheckRun = {
     completedAt: null | string;
     conclusion: GitCheckConclusion | null;
     detailsUrl: null | string;
-    htmlUrl: string;
+    htmlUrl: null | string;
     id: number;
     name: string;
     startedAt: null | string;
@@ -193,16 +214,6 @@ export type PullRequestReviewerCandidatesResult = {
     requestedLogins: string[];
 };
 
-export type RawCommitPayload = {
-    author: null | { avatar_url: string; login: string };
-    commit: {
-        author: null | { date: string; name: string };
-        message: string;
-    };
-    html_url: string;
-    sha: string;
-};
-
 export type ReopenPullRequestInput = {
     prNumber: number;
     repoFullName: string;
@@ -228,52 +239,6 @@ type GithubFetchOptions = {
     method?: string;
     parameters?: Record<string, string>;
     signal?: AbortSignal;
-};
-
-type RawCheckRunPayload = {
-    completed_at: null | string;
-    conclusion: null | string;
-    details_url: null | string;
-    html_url: string;
-    id: number;
-    name: string;
-    started_at: null | string;
-    status: string;
-};
-
-type RawCheckRunsResponse = {
-    check_runs: RawCheckRunPayload[];
-    total_count: number;
-};
-
-type RawPrFilePayload = {
-    additions: number;
-    blob_url: string;
-    deletions: number;
-    filename: string;
-    patch?: string;
-    previous_filename?: string;
-    status: string;
-};
-
-type RawPrPayload = {
-    base?: { ref: string };
-    body: null | string;
-    created_at: string;
-    draft: boolean;
-    head: { ref: string; sha: string };
-    html_url: string;
-    mergeable?: boolean | null;
-    merged_at: null | string;
-    number: number;
-    state: string;
-    title: string;
-    updated_at: string;
-};
-
-type RawReviewerPayload = {
-    avatar_url?: null | string;
-    login: string;
 };
 
 export class GitHubApiError extends Error {
@@ -309,14 +274,10 @@ export function approvePrErrorKind(error: unknown): ApprovePrErrorKind {
 export async function approvePullRequest(
     input: ApprovePullRequestInput
 ): Promise<ApprovePullRequestResult> {
-    type RawReviewPayload = {
-        id: number;
-        state: string;
-    };
-
-    return githubFetch<RawReviewPayload>(
+    return githubFetch(
         `/repos/${input.repoFullName}/pulls/${input.prNumber}/reviews`,
         input.token,
+        reviewSchema,
         {
             body: {
                 ...(input.body === undefined ? {} : { body: input.body }),
@@ -331,9 +292,10 @@ export async function approvePullRequest(
 export async function closePullRequest(
     input: ClosePullRequestInput
 ): Promise<GitPullRequest> {
-    const pr = await githubFetch<RawPrPayload>(
+    const pr = await githubFetch(
         `/repos/${input.repoFullName}/pulls/${input.prNumber}`,
         input.token,
+        pullRequestSchema,
         {
             body: { state: "closed" },
             method: "PATCH",
@@ -347,9 +309,10 @@ export async function closePullRequest(
 export async function createPullRequest(
     input: CreatePullRequestInput
 ): Promise<GitPullRequest> {
-    const pr = await githubFetch<RawPrPayload>(
+    const pr = await githubFetch(
         `/repos/${input.repoFullName}/pulls`,
         input.token,
+        pullRequestSchema,
         {
             body: {
                 base: input.base,
@@ -372,9 +335,10 @@ export async function fetchBranchCommits(
     token: string,
     perPage = 20
 ): Promise<GitCommit[]> {
-    const raw = await githubFetch<RawCommitPayload[]>(
+    const raw = await githubFetch(
         `/repos/${repoFullName}/commits`,
         token,
+        z.array(commitSchema),
         { parameters: { per_page: String(perPage), sha: branchName } }
     );
 
@@ -388,9 +352,10 @@ export async function fetchBranchPullRequests(
     token: string
 ): Promise<GitPullRequest[]> {
     const [owner] = repoFullName.split("/");
-    const raw = await githubFetch<RawPrPayload[]>(
+    const raw = await githubFetch(
         `/repos/${repoFullName}/pulls`,
         token,
+        z.array(pullRequestSchema),
         {
             parameters: {
                 head: `${owner}:${branchName}`,
@@ -410,9 +375,10 @@ export async function fetchCommitBySha(
     token: string,
     signal?: AbortSignal
 ): Promise<GitCommit> {
-    const raw = await githubFetch<RawCommitPayload>(
+    const raw = await githubFetch(
         `/repos/${repoFullName}/commits/${encodeURIComponent(sha)}`,
         token,
+        commitSchema,
         { signal }
     );
 
@@ -426,13 +392,10 @@ export async function fetchCommitFiles(
     token: string,
     signal?: AbortSignal
 ): Promise<PullRequestFilesResult> {
-    type RawCommitWithFiles = RawCommitPayload & {
-        files?: RawPrFilePayload[];
-    };
-
-    const raw = await githubFetch<RawCommitWithFiles>(
+    const raw = await githubFetch(
         `/repos/${repoFullName}/commits/${encodeURIComponent(sha)}`,
         token,
+        commitWithFilesSchema,
         { signal }
     );
 
@@ -474,9 +437,10 @@ export async function fetchPullRequest(
     token: string,
     signal?: AbortSignal
 ): Promise<GitPullRequest> {
-    const pr = await githubFetch<RawPrPayload>(
+    const pr = await githubFetch(
         `/repos/${repoFullName}/pulls/${prNumber}`,
         token,
+        pullRequestSchema,
         { signal }
     );
 
@@ -493,9 +457,10 @@ export async function fetchPullRequestChecks(
     token: string,
     signal?: AbortSignal
 ): Promise<PullRequestChecksResult> {
-    const pr = await githubFetch<RawPrPayload>(
+    const pr = await githubFetch(
         `/repos/${repoFullName}/pulls/${prNumber}`,
         token,
+        pullRequestHeadSchema,
         { signal }
     );
     const sha = pr.head.sha;
@@ -503,9 +468,10 @@ export async function fetchPullRequestChecks(
     let truncated = false;
 
     for (let page = 1; page <= PR_CHECKS_MAX_PAGES; page += 1) {
-        const raw = await githubFetch<RawCheckRunsResponse>(
+        const raw = await githubFetch(
             `/repos/${repoFullName}/commits/${encodeURIComponent(sha)}/check-runs`,
             token,
+            checkRunsSchema,
             {
                 parameters: {
                     page: String(page),
@@ -544,9 +510,10 @@ export async function fetchPullRequestCommits(
     const commits: GitCommit[] = [];
     let truncated = false;
     for (let page = 1; page <= PR_COMMITS_MAX_PAGES; page += 1) {
-        const raw = await githubFetch<RawCommitPayload[]>(
+        const raw = await githubFetch(
             `/repos/${repoFullName}/pulls/${prNumber}/commits`,
             token,
+            z.array(commitSchema),
             {
                 parameters: {
                     page: String(page),
@@ -577,9 +544,10 @@ export async function fetchPullRequestFiles(
     const files: GitPrFile[] = [];
     let truncated = false;
     for (let page = 1; page <= PR_FILES_MAX_PAGES; page += 1) {
-        const raw = await githubFetch<RawPrFilePayload[]>(
+        const raw = await githubFetch(
             `/repos/${repoFullName}/pulls/${prNumber}/files`,
             token,
+            z.array(prFileSchema),
             {
                 parameters: {
                     page: String(page),
@@ -611,14 +579,10 @@ export async function fetchPullRequestReviewerCandidates(
     token: string,
     signal?: AbortSignal
 ): Promise<PullRequestReviewerCandidatesResult> {
-    type RawPrReviewersPayload = {
-        requested_reviewers?: RawReviewerPayload[];
-        user?: null | { login: string };
-    };
-
-    const pr = await githubFetch<RawPrReviewersPayload>(
+    const pr = await githubFetch(
         `/repos/${repoFullName}/pulls/${prNumber}`,
         token,
+        pullRequestReviewersSchema,
         { signal }
     );
     const candidates: GitHubReviewer[] = [];
@@ -626,9 +590,10 @@ export async function fetchPullRequestReviewerCandidates(
 
     try {
         for (let page = 1; page <= REVIEWER_CANDIDATES_MAX_PAGES; page += 1) {
-            const raw = await githubFetch<RawReviewerPayload[]>(
+            const raw = await githubFetch(
                 `/repos/${repoFullName}/collaborators`,
                 token,
+                collaboratorsSchema,
                 {
                     parameters: {
                         page: String(page),
@@ -665,11 +630,17 @@ export async function fetchPullRequestReviewerCandidates(
     };
 }
 
-export async function githubFetch<T>(
+/**
+ * One GitHub REST call, its body checked against `schema`: an answer of
+ * another shape throws `GitHubUnexpectedResponseError`. A 204 is checked as
+ * no body, so a call that expects one passes `z.undefined()`.
+ */
+export async function githubFetch<Schema extends z.ZodType>(
     path: string,
     token: string,
+    schema: Schema,
     options?: GithubFetchOptions
-): Promise<T> {
+): Promise<z.output<Schema>> {
     const url = new URL(`${GITHUB_API}${path}`);
     if (options?.parameters) {
         for (const [key, value] of Object.entries(options.parameters)) {
@@ -700,11 +671,7 @@ export async function githubFetch<T>(
         );
     }
 
-    if (response.status === 204) {
-        return undefined as T;
-    }
-
-    return response.json() as Promise<T>;
+    return readGitHubResponse(response, path, schema);
 }
 
 export function gitHubWriteErrorKind(error: unknown): GitHubWriteErrorKind {
@@ -747,7 +714,7 @@ export function livePullRequestState(pr: GitPullRequest): LivePullRequestState {
     };
 }
 
-export function mapCommit(raw: RawCommitPayload): GitCommit {
+export function mapCommit(raw: RawCommit): GitCommit {
     return {
         author: {
             avatar_url: raw.author?.avatar_url ?? null,
@@ -795,9 +762,10 @@ export async function mergeOpenPullRequest(
 export async function mergePullRequest(
     input: MergePullRequestInput
 ): Promise<MergePullRequestResult> {
-    return githubFetch<MergePullRequestResult>(
+    return githubFetch(
         `/repos/${input.repoFullName}/pulls/${input.prNumber}/merge`,
         input.token,
+        mergeResultSchema,
         {
             body: {
                 ...(input.commitTitle === undefined
@@ -814,9 +782,10 @@ export async function mergePullRequest(
 export async function reopenPullRequest(
     input: ReopenPullRequestInput
 ): Promise<GitPullRequest> {
-    const pr = await githubFetch<RawPrPayload>(
+    const pr = await githubFetch(
         `/repos/${input.repoFullName}/pulls/${input.prNumber}`,
         input.token,
+        pullRequestSchema,
         {
             body: { state: "open" },
             method: "PATCH",
@@ -830,13 +799,10 @@ export async function reopenPullRequest(
 export async function requestPullRequestReviewers(
     input: RequestPullRequestReviewersInput
 ): Promise<RequestPullRequestReviewersResult> {
-    type RawRequestedReviewersPayload = {
-        requested_reviewers?: RawReviewerPayload[];
-    };
-
-    const pr = await githubFetch<RawRequestedReviewersPayload>(
+    const pr = await githubFetch(
         `/repos/${input.repoFullName}/pulls/${input.prNumber}/requested_reviewers`,
         input.token,
+        requestedReviewersSchema,
         {
             body: { reviewers: input.reviewers },
             method: "POST",
@@ -887,7 +853,7 @@ function mapCheckConclusion(value: null | string): GitCheckConclusion | null {
     }
 }
 
-function mapCheckRun(raw: RawCheckRunPayload): GitCheckRun {
+function mapCheckRun(raw: RawCheckRun): GitCheckRun {
     return {
         completedAt: raw.completed_at,
         conclusion: mapCheckConclusion(raw.conclusion),
@@ -916,7 +882,7 @@ function mapCheckStatus(value: string): GitCheckStatus {
     }
 }
 
-function mapPrFile(raw: RawPrFilePayload): GitPrFile {
+function mapPrFile(raw: RawPrFile): GitPrFile {
     return {
         additions: raw.additions,
         blob_url: raw.blob_url,
@@ -928,24 +894,24 @@ function mapPrFile(raw: RawPrFilePayload): GitPrFile {
     };
 }
 
-function mapPullRequest(pr: RawPrPayload): GitPullRequest {
+function mapPullRequest(pr: RawPullRequest): GitPullRequest {
     return {
         base_ref: pr.base?.ref,
         body: pr.body,
         created_at: pr.created_at,
-        draft: pr.draft,
+        draft: pr.draft ?? false,
         head_ref: pr.head.ref,
-        mergeable: pr.mergeable === undefined ? null : pr.mergeable,
+        mergeable: pr.mergeable ?? null,
         merged_at: pr.merged_at,
         number: pr.number,
-        state: pr.state as GitPullRequest["state"],
+        state: pr.state,
         title: pr.title,
         updated_at: pr.updated_at,
         url: pr.html_url,
     };
 }
 
-function mapReviewer(raw: RawReviewerPayload): GitHubReviewer {
+function mapReviewer(raw: RawReviewer): GitHubReviewer {
     return {
         avatar_url: raw.avatar_url ?? null,
         login: raw.login,

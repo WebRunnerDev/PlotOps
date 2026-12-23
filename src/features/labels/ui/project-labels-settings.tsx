@@ -17,28 +17,18 @@ import type {
 } from "@/features/labels/model/types";
 import type { Project } from "@/features/projects";
 
+import { normalizeHex } from "@/features/labels/lib/normalize-hex";
 import {
     getLabelChipProperties,
     getLabelDotProperties,
-    isValidHexColor,
     LABEL_COLORS,
-    LABEL_DOT_CLASS,
 } from "@/features/labels/model/constants";
 import { useLabelTaggedTasks } from "@/features/labels/model/use-label-tagged-tasks";
 import { useProjectLabels } from "@/features/labels/model/use-project-labels";
+import { LabelColorPicker } from "@/features/labels/ui/label-color-picker";
 import { useProjects } from "@/features/projects";
 import { cn } from "@/shared/lib/utils";
 import { Alert, AlertDescription } from "@/shared/shadcn/ui/alert";
-import {
-    AlertDialog,
-    AlertDialogAction,
-    AlertDialogCancel,
-    AlertDialogContent,
-    AlertDialogDescription,
-    AlertDialogFooter,
-    AlertDialogHeader,
-    AlertDialogTitle,
-} from "@/shared/shadcn/ui/alert-dialog";
 import { Badge } from "@/shared/shadcn/ui/badge";
 import { Button } from "@/shared/shadcn/ui/button";
 import {
@@ -50,11 +40,6 @@ import {
     DialogHeader,
     DialogTitle,
 } from "@/shared/shadcn/ui/dialog";
-import {
-    DropdownMenu,
-    DropdownMenuContent,
-    DropdownMenuTrigger,
-} from "@/shared/shadcn/ui/dropdown-menu";
 import {
     Empty,
     EmptyDescription,
@@ -71,25 +56,12 @@ import {
     SelectValue,
 } from "@/shared/shadcn/ui/select";
 import { Spinner } from "@/shared/shadcn/ui/spinner";
+import { ConfirmDialog } from "@/shared/ui/confirm-dialog";
 
 const EMPTY_TASKS: LabelTaggedTask[] = [];
 const TASKS_PAGE_SIZE = 5;
 
 type LabelActions = ReturnType<typeof useProjectLabels>;
-
-type LabelColorPickerProperties = {
-    allowCustom?: boolean;
-    customDraft?: string;
-    label?: string;
-    onCustomApply?: () => void;
-    onCustomDraftChange?: (value: string) => void;
-    onOpenChange: (open: boolean) => void;
-    onSelectPreset: (color: LabelColor) => void;
-    open: boolean;
-    selectedColor?: LabelColor;
-    selectedCustom?: string;
-    swatchClassName?: string;
-};
 
 type LabelRowProperties = {
     label: ProjectLabel;
@@ -225,8 +197,11 @@ export function ProjectLabelsSettings({
                         />
                     </div>
                     <div className="flex flex-col gap-1.5">
-                        <Label>{t("labelSettings.color")}</Label>
+                        <Label htmlFor="new-label-color">
+                            {t("labelSettings.color")}
+                        </Label>
                         <LabelColorPicker
+                            id="new-label-color"
                             label={t("labelSettings.color")}
                             onOpenChange={setColorOpen}
                             onSelectPreset={setNewColor}
@@ -298,6 +273,7 @@ export function ProjectLabelsSettings({
                             className="pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-muted-foreground"
                         />
                         <Input
+                            aria-label={t("labelSettings.searchLabel")}
                             className="pl-8"
                             onChange={(event) =>
                                 setSearchQuery(event.target.value)
@@ -334,112 +310,6 @@ export function ProjectLabelsSettings({
                 </div>
             )}
         </section>
-    );
-}
-
-function LabelColorPicker({
-    allowCustom = false,
-    customDraft = "#6366f1",
-    label,
-    onCustomApply,
-    onCustomDraftChange,
-    onOpenChange,
-    onSelectPreset,
-    open,
-    selectedColor,
-    selectedCustom,
-    swatchClassName = "size-8 rounded-sm",
-}: LabelColorPickerProperties) {
-    const { t } = useTranslation("board");
-    const swatch = selectedCustom
-        ? { style: { backgroundColor: selectedCustom } }
-        : selectedColor
-          ? { className: LABEL_DOT_CLASS[selectedColor] }
-          : { className: LABEL_DOT_CLASS.blue };
-
-    return (
-        <DropdownMenu onOpenChange={onOpenChange} open={open}>
-            <DropdownMenuTrigger
-                aria-label={label ?? t("labelSettings.changeColor")}
-                className={cn(
-                    "shrink-0 cursor-pointer border border-border outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                    swatchClassName
-                )}
-            >
-                <span
-                    aria-hidden
-                    className={cn("block size-full", swatch.className)}
-                    style={swatch.style}
-                />
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="start" className="w-auto min-w-0">
-                <div className="flex flex-col gap-2 p-1">
-                    <div className="grid grid-cols-5 gap-1">
-                        {LABEL_COLORS.map((color) => (
-                            <button
-                                aria-label={color}
-                                className={cn(
-                                    "flex size-8 items-center justify-center rounded-md outline-none hover:bg-foreground/5 focus-visible:ring-2 focus-visible:ring-ring",
-                                    !selectedCustom &&
-                                        color === selectedColor &&
-                                        "bg-foreground/10"
-                                )}
-                                key={color}
-                                onClick={() => {
-                                    onSelectPreset(color);
-                                    onOpenChange(false);
-                                }}
-                                type="button"
-                            >
-                                <span
-                                    className={cn(
-                                        "size-3.5 rounded-full",
-                                        LABEL_DOT_CLASS[color]
-                                    )}
-                                />
-                            </button>
-                        ))}
-                    </div>
-
-                    {allowCustom ? (
-                        <>
-                            <div className="h-px bg-foreground/10" />
-                            <p className="px-0.5 text-meta text-muted-foreground">
-                                {t("labelSettings.customColor")}
-                            </p>
-                            <div className="flex items-center gap-1.5">
-                                <Input
-                                    aria-label={t(
-                                        "labelSettings.customColorHex"
-                                    )}
-                                    className="h-8 w-24 min-w-0 sm:w-28 font-mono text-sm"
-                                    onChange={(event) =>
-                                        onCustomDraftChange?.(
-                                            event.target.value
-                                        )
-                                    }
-                                    onKeyDown={(event) => {
-                                        if (event.key === "Enter") {
-                                            event.preventDefault();
-                                            onCustomApply?.();
-                                        }
-                                    }}
-                                    placeholder="#6366f1"
-                                    value={customDraft}
-                                />
-                                <Button
-                                    disabled={!normalizeHex(customDraft)}
-                                    onClick={onCustomApply}
-                                    type="button"
-                                >
-                                    {t("labelSettings.customColorApply")}
-                                </Button>
-                            </div>
-                        </>
-                    ) : undefined}
-                </div>
-            </DropdownMenuContent>
-        </DropdownMenu>
     );
 }
 
@@ -578,10 +448,10 @@ function LabelRow({
 
         try {
             const result = await moveLabelToProject(label.id, targetProjectId);
-            if (result === null) {
+            if (result === "duplicate") {
                 toast.error(t("labelSettings.transferDuplicate"));
-                return;
             }
+            if (result !== "moved") return;
             toast.success(
                 t("labelSettings.moved", {
                     name: label.name,
@@ -679,140 +549,121 @@ function LabelRow({
                 <X className="size-3.5" />
             </Button>
 
-            <AlertDialog onOpenChange={setDeleteOpen} open={deleteOpen}>
-                <AlertDialogContent
-                    className={usageCount > 0 ? "sm:max-w-md" : undefined}
-                    size="sm"
-                >
-                    <AlertDialogHeader>
-                        <AlertDialogTitle>
-                            {t("labelSettings.deleteTitle", {
-                                name: label.name,
-                            })}
-                        </AlertDialogTitle>
-                        <AlertDialogDescription>
-                            {usageKnown
-                                ? hasArchivedUsage
-                                    ? t("labelSettings.deleteWithArchived", {
-                                          archived: archivedUsageCount,
-                                          count: usageCount,
-                                      })
-                                    : usageCount > 0
-                                      ? t("labelSettings.deleteWithTasks", {
-                                            count: usageCount,
-                                        })
-                                      : t("labelSettings.deleteEmpty")
-                                : t("labelSettings.usageLoadFailed")}
-                        </AlertDialogDescription>
-                    </AlertDialogHeader>
-
-                    {usageCount > 0 ? (
-                        <div className="flex flex-col gap-2">
-                            <ul className="flex flex-col gap-1">
-                                {pageTasks.map((task) => (
-                                    <li
-                                        className="flex items-center gap-2 rounded-md bg-muted/40 px-2 py-1.5 text-sm"
-                                        key={task.id}
-                                    >
-                                        <span
-                                            aria-hidden
-                                            className={cn(
-                                                "size-2 shrink-0 rounded-full",
-                                                triggerDot.className
-                                            )}
-                                            style={triggerDot.style}
-                                        />
-                                        <button
-                                            className="min-w-0 flex-1 truncate text-left hover:underline"
-                                            onClick={() => openTask(task)}
-                                            type="button"
-                                        >
-                                            {task.title}
-                                        </button>
-                                        {task.archivedAt ? (
-                                            <Badge
-                                                className="shrink-0 font-mono text-[0.625rem]"
-                                                variant="outline"
-                                            >
-                                                {t("archive.badge")}
-                                            </Badge>
-                                        ) : undefined}
-                                        <span className="shrink-0 font-mono text-[0.625rem] text-muted-foreground">
-                                            {task.key}
-                                        </span>
-                                        <Button
-                                            aria-label={t("archive.view")}
-                                            onClick={() => openTask(task)}
-                                            size="icon-sm"
-                                            type="button"
-                                            variant="ghost"
-                                        >
-                                            <PanelBottom className="size-3.5" />
-                                        </Button>
-                                    </li>
-                                ))}
-                            </ul>
-
-                            {totalTaskPages > 1 ? (
-                                <div className="flex items-center justify-between">
-                                    <Button
-                                        aria-label={t("labelSettings.prevPage")}
-                                        disabled={taskPage === 0}
-                                        onClick={() =>
-                                            setTaskPage((page) =>
-                                                Math.max(0, page - 1)
-                                            )
-                                        }
-                                        size="icon-sm"
+            <ConfirmDialog
+                cancelLabel={t("labelSettings.cancel")}
+                className={usageCount > 0 ? "sm:max-w-md" : undefined}
+                confirmDisabled={destructiveBlocked}
+                confirmLabel={t("labelSettings.delete")}
+                description={
+                    usageKnown
+                        ? hasArchivedUsage
+                            ? t("labelSettings.deleteWithArchived", {
+                                  archived: archivedUsageCount,
+                                  count: usageCount,
+                              })
+                            : usageCount > 0
+                              ? t("labelSettings.deleteWithTasks", {
+                                    count: usageCount,
+                                })
+                              : t("labelSettings.deleteEmpty")
+                        : t("labelSettings.usageLoadFailed")
+                }
+                onCancel={() => setDeleteOpen(false)}
+                onConfirm={handleConfirmDelete}
+                open={deleteOpen}
+                title={t("labelSettings.deleteTitle", { name: label.name })}
+            >
+                {usageCount > 0 ? (
+                    <div className="flex flex-col gap-2">
+                        <ul className="flex flex-col gap-1">
+                            {pageTasks.map((task) => (
+                                <li
+                                    className="flex items-center gap-2 rounded-md bg-muted/40 px-2 py-1.5 text-sm"
+                                    key={task.id}
+                                >
+                                    <span
+                                        aria-hidden
+                                        className={cn(
+                                            "size-2 shrink-0 rounded-full",
+                                            triggerDot.className
+                                        )}
+                                        style={triggerDot.style}
+                                    />
+                                    <button
+                                        className="min-w-0 flex-1 truncate text-left hover:underline"
+                                        onClick={() => openTask(task)}
                                         type="button"
-                                        variant="outline"
                                     >
-                                        <ChevronLeft className="size-4" />
-                                    </Button>
-                                    <span className="text-meta text-muted-foreground">
-                                        {t("labelSettings.page", {
-                                            page: taskPage + 1,
-                                            total: totalTaskPages,
-                                        })}
+                                        {task.title}
+                                    </button>
+                                    {task.archivedAt ? (
+                                        <Badge
+                                            className="shrink-0 font-mono text-[0.625rem]"
+                                            variant="outline"
+                                        >
+                                            {t("archive.badge")}
+                                        </Badge>
+                                    ) : undefined}
+                                    <span className="shrink-0 font-mono text-[0.625rem] text-muted-foreground">
+                                        {task.key}
                                     </span>
                                     <Button
-                                        aria-label={t("labelSettings.nextPage")}
-                                        disabled={
-                                            taskPage >= totalTaskPages - 1
-                                        }
-                                        onClick={() =>
-                                            setTaskPage((page) =>
-                                                Math.min(
-                                                    totalTaskPages - 1,
-                                                    page + 1
-                                                )
-                                            )
-                                        }
+                                        aria-label={t("archive.view")}
+                                        onClick={() => openTask(task)}
                                         size="icon-sm"
                                         type="button"
-                                        variant="outline"
+                                        variant="ghost"
                                     >
-                                        <ChevronRight className="size-4" />
+                                        <PanelBottom className="size-3.5" />
                                     </Button>
-                                </div>
-                            ) : undefined}
-                        </div>
-                    ) : undefined}
+                                </li>
+                            ))}
+                        </ul>
 
-                    <AlertDialogFooter>
-                        <AlertDialogCancel>
-                            {t("labelSettings.cancel")}
-                        </AlertDialogCancel>
-                        <AlertDialogAction
-                            disabled={destructiveBlocked}
-                            onClick={handleConfirmDelete}
-                            variant="destructive"
-                        >
-                            {t("labelSettings.delete")}
-                        </AlertDialogAction>
-                    </AlertDialogFooter>
-                </AlertDialogContent>
-            </AlertDialog>
+                        {totalTaskPages > 1 ? (
+                            <div className="flex items-center justify-between">
+                                <Button
+                                    aria-label={t("labelSettings.prevPage")}
+                                    disabled={taskPage === 0}
+                                    onClick={() =>
+                                        setTaskPage((page) =>
+                                            Math.max(0, page - 1)
+                                        )
+                                    }
+                                    size="icon-sm"
+                                    type="button"
+                                    variant="outline"
+                                >
+                                    <ChevronLeft className="size-4" />
+                                </Button>
+                                <span className="text-meta text-muted-foreground">
+                                    {t("labelSettings.page", {
+                                        page: taskPage + 1,
+                                        total: totalTaskPages,
+                                    })}
+                                </span>
+                                <Button
+                                    aria-label={t("labelSettings.nextPage")}
+                                    disabled={taskPage >= totalTaskPages - 1}
+                                    onClick={() =>
+                                        setTaskPage((page) =>
+                                            Math.min(
+                                                totalTaskPages - 1,
+                                                page + 1
+                                            )
+                                        )
+                                    }
+                                    size="icon-sm"
+                                    type="button"
+                                    variant="outline"
+                                >
+                                    <ChevronRight className="size-4" />
+                                </Button>
+                            </div>
+                        ) : undefined}
+                    </div>
+                ) : undefined}
+            </ConfirmDialog>
 
             <Dialog onOpenChange={setTransferOpen} open={transferOpen}>
                 <DialogContent>
@@ -892,15 +743,4 @@ function LabelRow({
             </Dialog>
         </li>
     );
-}
-
-/** Normalize a hex string to lowercase `#rrggbb`, expanding shorthand. Returns undefined if invalid. */
-function normalizeHex(value: string): string | undefined {
-    const trimmed = value.trim().toLowerCase();
-    if (!isValidHexColor(trimmed)) return undefined;
-    if (trimmed.length === 4) {
-        const [, r, g, b] = trimmed;
-        return `#${r}${r}${g}${g}${b}${b}`;
-    }
-    return trimmed;
 }

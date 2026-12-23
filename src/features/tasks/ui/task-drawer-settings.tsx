@@ -136,7 +136,7 @@ export function TaskDrawerSettings() {
                                     aria-checked={selected}
                                     className={cn(
                                         "group relative flex min-w-0 flex-col items-center gap-2.5 border px-2 py-3 transition-[color,background-color,border-color,transform] duration-300 ease-(--ease-out-expo)",
-                                        "focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
+                                        "focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none",
                                         selected
                                             ? "border-primary/50 bg-primary/8 text-foreground shadow-[inset_0_-2px_0_0_var(--primary)]"
                                             : "border-border bg-background/40 text-muted-foreground hover:border-border hover:bg-muted/30 hover:text-foreground"

@@ -47,13 +47,12 @@ import {
     scopeUnit,
 } from "@/features/sprints/ui/sprint-measure-text";
 import { SprintStateBadge } from "@/features/sprints/ui/sprint-state-badge";
+import { EmptyActive } from "@/features/sprints/ui/sprints-page-empty-active";
+import { SprintsPageTabs } from "@/features/sprints/ui/sprints-page-tabs";
 import { useBoardTasks, withoutEpics } from "@/features/tasks";
 import { TaskDrawer } from "@/features/tasks/ui";
 import { appLocale } from "@/shared/lib/app-locale";
-import {
-    resolveQueryLoadView,
-    toQueryLoad,
-} from "@/shared/lib/query-load-view";
+import { toQueryLoad } from "@/shared/lib/query-load-view";
 import { useRetryFocus } from "@/shared/lib/use-retry-focus";
 import { cn } from "@/shared/lib/utils";
 import { Alert, AlertDescription } from "@/shared/shadcn/ui/alert";
@@ -107,15 +106,18 @@ export function SprintsPage({
 
     const selectTask = useTasksUiStore((state) => state.selectTask);
 
+    const board = {
+        boardFound: (boardsQuery.data ?? []).some(
+            (candidate) => candidate.id === boardId
+        ),
+        boards: toQueryLoad(boardsQuery),
+    };
     // The Flow tab reads only the Board columns; its charts load their own data.
     const load =
         view === "flow"
-            ? resolveQueryLoadView({ columns: columnsApi.load })
+            ? resolveSprintsPageLoad({ ...board, columns: columnsApi.load })
             : resolveSprintsPageLoad({
-                  boardFound: (boardsQuery.data ?? []).some(
-                      (board) => board.id === boardId
-                  ),
-                  boards: toQueryLoad(boardsQuery),
+                  ...board,
                   columns: columnsApi.load,
                   sprints: toQueryLoad(sprintsQuery),
                   tasks: tasksApi.load,
@@ -133,11 +135,14 @@ export function SprintsPage({
             subtitle={view === "flow" ? undefined : t("sprintsPage.subtitle")}
             title={t(view === "flow" ? "flow.title" : "sprintsPage.title")}
         >
-            <SprintsPageTabs
-                boardId={boardId}
-                projectId={projectId}
-                view={view}
-            />
+            {/* The tabs would only lead to the missing Board again. */}
+            {load.kind === "boardNotFound" ? null : (
+                <SprintsPageTabs
+                    boardId={boardId}
+                    projectId={projectId}
+                    view={view}
+                />
+            )}
         </SprintsPageHeader>
     );
 
@@ -183,9 +188,11 @@ export function SprintsPage({
         );
     }
 
+    // The header keeps the Board switcher, the way to another Board.
     if (load.kind === "boardNotFound") {
         return (
             <SprintsPageFrame>
+                {header}
                 <Alert variant="destructive">
                     <AlertDescription>{t("boardNotFound")}</AlertDescription>
                 </Alert>
@@ -413,7 +420,7 @@ function ActiveSprintHealthCard({
                     <div className="flex min-w-0 flex-wrap items-center gap-2">
                         <h3 className="min-w-0 truncate text-h3">
                             <Link
-                                className="hover:text-primary focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                                className="hover:text-primary focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
                                 params={reportParameters}
                                 to="/projects/$projectId/boards/$boardId/sprints/$sprintId"
                             >
@@ -536,40 +543,6 @@ function ActiveSprintHealthCard({
                 tasks={members}
             />
         </article>
-    );
-}
-
-function EmptyActive({
-    boardId,
-    hasDrafts,
-    projectId,
-}: {
-    boardId: string;
-    hasDrafts: boolean;
-    projectId: string;
-}) {
-    const { t } = useTranslation("board");
-    return (
-        <div className="flex flex-col items-start gap-3 border border-dashed border-primary/30 bg-card/40 px-4 py-6">
-            <p className="text-ui text-muted-foreground">
-                {t(
-                    hasDrafts
-                        ? "sprintsPage.noActiveWithDrafts"
-                        : "sprintsPage.noActive"
-                )}
-            </p>
-            <Link
-                className={cn(
-                    buttonVariants({ size: "sm", variant: "outline" }),
-                    "rounded-none"
-                )}
-                params={{ boardId, projectId }}
-                to="/projects/$projectId/boards/$boardId/backlog"
-            >
-                {t("sprintsPage.goToBacklog")}
-                <ArrowRight data-icon="inline-end" />
-            </Link>
-        </div>
     );
 }
 
@@ -707,7 +680,7 @@ function SprintHistoryTable({
                                 <td className="px-3 py-2">
                                     <div className="flex min-w-0 flex-wrap items-center gap-2">
                                         <Link
-                                            className="font-medium hover:text-primary focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                                            className="font-medium hover:text-primary focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
                                             params={{
                                                 boardId,
                                                 projectId,
@@ -771,45 +744,5 @@ function SprintHistoryTable({
                 </tbody>
             </table>
         </div>
-    );
-}
-
-function SprintsPageTabs({
-    boardId,
-    projectId,
-    view,
-}: {
-    boardId: string;
-    projectId: string;
-    view: SprintsPageView;
-}) {
-    const { t } = useTranslation("board");
-    const tabs = [
-        { label: t("sprintsPage.tabSprints"), view: "sprints" as const },
-        { label: t("sprintsPage.tabFlow"), view: "flow" as const },
-    ];
-    return (
-        <nav aria-label={t("sprintsPage.tabsLabel")} className="flex gap-1">
-            {tabs.map((tab) => {
-                const current = tab.view === view;
-                return (
-                    <Link
-                        aria-current={current ? "page" : undefined}
-                        className={cn(
-                            "-mb-px border-b-2 px-3 py-1.5 text-ui transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
-                            current
-                                ? "border-primary text-foreground"
-                                : "border-transparent text-muted-foreground hover:text-foreground"
-                        )}
-                        key={tab.view}
-                        params={{ boardId, projectId }}
-                        search={tab.view === "flow" ? { view: "flow" } : {}}
-                        to="/projects/$projectId/boards/$boardId/sprints"
-                    >
-                        {tab.label}
-                    </Link>
-                );
-            })}
-        </nav>
     );
 }

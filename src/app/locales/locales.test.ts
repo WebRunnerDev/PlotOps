@@ -18,6 +18,16 @@
 // (`teamFullFailed`), not `failed<What>` or `<what>Error`; a key that already
 // uses the suffix for something else is renamed with it.
 //
+// Rule: a thing the UI already names (a column, field, button or page) is
+// named in other copy through the same key (`board:columns.inProgress`), not
+// a second string: two strings drift, and one screen then names it two ways.
+//
+// Rule: EN copy writes a CONTEXT.md term as CONTEXT.md does, capitalised:
+// Task, Sprint, Backlog, Epic, Board ("to a Sprint, the Backlog or an Epic",
+// not "to a sprint"). RU copy writes them in lower case («спринт»,
+// «задача»). No test checks it: older EN copy says "task" or "sprint" in
+// some 350 strings, which a check would have to list as exceptions.
+//
 // Rule: a guard that derives its expectations from another source lists the
 // shapes it parses and fails on any input it cannot classify, instead of
 // skipping it. Here: the plural shapes `cutAtNumber` lists.
@@ -161,7 +171,7 @@ function isPlural(group: PluralGroup): boolean {
 }
 
 function leadingWords(text: string): string[] {
-    return LEADING_WORDS.exec(text)?.[1].split(/\s+/) ?? [];
+    return LEADING_WORDS.exec(text)?.[1]?.split(/\s+/) ?? [];
 }
 
 /** Plural bases missing a form the language needs, as `ns:base_form`. */
@@ -190,7 +200,7 @@ function numbersDisagreeingWithWord(): string[] {
         [...strings(resources.ru[ns])].flatMap(([key, values]) =>
             values.flatMap((value) =>
                 [...value.matchAll(VARIABLE_BEFORE_WORD)].flatMap((match) => {
-                    const [, name, word] = match;
+                    const [, name = "", word = ""] = match;
                     if (NOT_A_COUNT_VARIABLES.has(name)) return [];
                     if (!NUMBER_VARIABLES.has(name)) {
                         return [`${ns}:${key} {{${name}}} is in neither list`];
@@ -267,7 +277,9 @@ function strings(bundle: Bundle, prefix = ""): Map<string, string[]> {
 function variables(values: string[]): string {
     const names = new Set<string>();
     for (const value of values) {
-        for (const match of value.matchAll(VARIABLE)) names.add(match[1]);
+        for (const [, name] of value.matchAll(VARIABLE)) {
+            if (name) names.add(name);
+        }
     }
     return [...names].toSorted().join(", ");
 }
@@ -288,13 +300,14 @@ function variables(values: string[]): string {
  */
 function withoutCountedWords(forms: string[]): string[] | undefined {
     const cut = cutAtNumber(forms);
-    if (!cut || new Set(cut.map((parts) => parts.length)).size > 1) {
+    const first = cut?.[0];
+    if (!cut || !first || new Set(cut.map((parts) => parts.length)).size > 1) {
         return undefined;
     }
-    const countedAt = cut[0].map((_, index) => {
+    const countedAt = first.map((_, index) => {
         const adjectives = Math.min(
             ...cut.map((parts) => {
-                const words = leadingWords(parts[index]);
+                const words = leadingWords(parts[index] ?? "");
                 const noun = words.findIndex(
                     (word) => !ADJECTIVE_ENDING.test(word)
                 );
@@ -308,7 +321,7 @@ function withoutCountedWords(forms: string[]): string[] | undefined {
             .map((part, index) => {
                 if (index === 0) return part;
                 const words = Math.min(
-                    countedAt[index],
+                    countedAt[index] ?? 0,
                     leadingWords(part).length
                 );
                 if (words === 0) return part;

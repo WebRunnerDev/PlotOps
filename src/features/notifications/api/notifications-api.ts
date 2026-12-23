@@ -1,21 +1,13 @@
 import type {
-    AssigneeChangeMetadata,
-    AssignmentMetadata,
-    AuthorChangeMetadata,
-    BoardMoveMetadata,
-    DeadlineChangeMetadata,
-    MentionMetadata,
     Notification,
     NotificationKind,
-    NotificationMetadata,
-    PriorityChangeMetadata,
-    StatusChangeMetadata,
     TaskWatcher,
 } from "@/features/notifications/model/types";
 
 import { formatProfileDisplayName } from "@/features/auth";
 import { notificationSearchCopy } from "@/features/notifications/api/notification-search-copy";
 import { expandNotificationSearchQuery } from "@/features/notifications/lib/expand-notification-search-query";
+import { parseNotificationMetadata } from "@/features/notifications/lib/parse-notification-metadata";
 import { resolveNotificationActor } from "@/features/notifications/lib/resolve-notification-actor";
 import { getSessionUser } from "@/shared/api/session-user";
 import { supabase } from "@/shared/api/supabase";
@@ -232,48 +224,9 @@ export async function removeTaskWatch(input: {
     if (error) throw error;
 }
 
-function mapNotificationMetadata(
-    kind: NotificationKind,
-    metadata: unknown
-): NotificationMetadata {
-    if (!metadata || typeof metadata !== "object") {
-        return {};
-    }
-
-    switch (kind) {
-        case "assignee_change": {
-            return metadata as AssigneeChangeMetadata;
-        }
-        case "assignment": {
-            return metadata as AssignmentMetadata;
-        }
-        case "author_change": {
-            return metadata as AuthorChangeMetadata;
-        }
-        case "board_move": {
-            return metadata as BoardMoveMetadata;
-        }
-        case "deadline_change": {
-            return metadata as DeadlineChangeMetadata;
-        }
-        case "mention": {
-            return metadata as MentionMetadata;
-        }
-        case "priority_change": {
-            return metadata as PriorityChangeMetadata;
-        }
-        case "status_change": {
-            return metadata as StatusChangeMetadata;
-        }
-        default: {
-            return metadata as Record<string, unknown>;
-        }
-    }
-}
-
 function mapNotificationRow(row: DatabaseNotificationRow): Notification {
     const kind = row.kind as NotificationKind;
-    const metadata = mapNotificationMetadata(kind, row.metadata ?? {});
+    const metadata = parseNotificationMetadata(kind, row.metadata);
     return {
         actor: resolveNotificationActor({
             actorId: row.actor_id,

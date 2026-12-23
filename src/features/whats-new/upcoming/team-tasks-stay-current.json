@@ -1,0 +1,9 @@
+{
+    "changes": [
+        {
+            "kind": "fixed",
+            "en": "Team Tasks no longer shows a Task as it was before you changed, moved, archived or deleted it.",
+            "ru": "«Задачи команды» больше не показывают задачу такой, какой она была до того, как вы её изменили, перенесли, архивировали или удалили."
+        }
+    ]
+}

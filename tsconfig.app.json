@@ -7,7 +7,7 @@
         "target": "es2023",
         "lib": ["ES2023", "DOM"],
         "module": "esnext",
-        "types": ["vite/client", "node"],
+        "types": ["vite/client"],
         "allowArbitraryExtensions": true,
         "resolveJsonModule": true,
         "skipLibCheck": true,
@@ -28,7 +28,16 @@
         "noUnusedLocals": true,
         "noUnusedParameters": true,
         "erasableSyntaxOnly": true,
-        "noFallthroughCasesInSwitch": true
+        "noFallthroughCasesInSwitch": true,
+        "noUncheckedIndexedAccess": true,
+        "noImplicitReturns": true,
+        "noImplicitOverride": true
     },
-    "include": ["src"]
+    "include": ["src"],
+    /* Tests read files and paths with node APIs: tsconfig.app.test.json. */
+    "exclude": [
+        "src/**/*.test.ts",
+        "src/**/*.test.tsx",
+        "src/**/*.test-helper.ts"
+    ]
 }

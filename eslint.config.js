@@ -19,7 +19,7 @@ import fileSizeCeilings from "./config/file-size-ceilings.json" with { type: "js
  * feature up (or the dependency down); to add a feature, give it a layer.
  */
 const FEATURE_LAYERS = [
-    ["guest-mode", "legal", "whats-new"],
+    ["guest-mode", "legal", "mcp-showcase", "whats-new"],
     ["auth", "boards", "flow-reports"],
     ["teams"],
     ["git-integration"],
@@ -85,11 +85,39 @@ const publicApiMessage =
     "Import another slice through its public API — `@/features/x` (model, api, lib), `@/features/x/ui` (components) or `@/entities/x` — not its internals.";
 
 /**
+ * A confirm is `ConfirmDialog` (TASK-276): it ignores a click during the exit
+ * animation and holds its buttons while an async action runs, so the action
+ * can't run twice. Only `src/shared` builds on the primitives, by any path.
+ */
+const alertDialogMessage =
+    "Ask with ConfirmDialog from @/shared/ui/confirm-dialog: content, an icon or a confirm that waits on a choice go in its props (children, confirmIcon, confirmDisabled).";
+const ALERT_DIALOG_OUTSIDE_SHARED = {
+    paths: [
+        { message: alertDialogMessage, name: "@base-ui/react/alert-dialog" },
+    ],
+    patterns: [
+        // The alias and any relative path to the shadcn file.
+        { group: ["**/shadcn/ui/alert-dialog"], message: alertDialogMessage },
+        // The shadcn barrel re-exports it.
+        {
+            importNamePattern: "^AlertDialog",
+            message: alertDialogMessage,
+            regex: "^@/shared/shadcn$",
+        },
+    ],
+};
+
+/**
  * Other slices only via their public API; a slice's own files stay free.
  * A feature has two entry points: `index.ts` (model, api, lib — no React UI) and
  * `ui/index.ts` (components), so pure code never loads another slice's UI.
+ * `sharedOnly` holds the imports only `src/shared` may use.
  */
-function publicApiOnly(own, extraPatterns = []) {
+function publicApiOnly(
+    own,
+    extraPatterns = [],
+    sharedOnly = ALERT_DIALOG_OUTSIDE_SHARED
+) {
     const group = ["@/features/*/**", "@/entities/*/**", "!@/features/*/ui"];
     if (own) group.push(`!@/${own}/**`);
     const paths = own
@@ -110,10 +138,11 @@ function publicApiOnly(own, extraPatterns = []) {
         "no-restricted-imports": [
             "error",
             {
-                paths,
+                paths: [...paths, ...sharedOnly.paths],
                 patterns: [
                     { group, message: publicApiMessage },
                     ...extraPatterns,
+                    ...sharedOnly.patterns,
                 ],
             },
         ],
@@ -149,6 +178,33 @@ const noRpcCasts = (nullableFix) => ({
     ],
 });
 
+/**
+ * DESIGN.md (Accessibility): every focus ring is 3px of the ring colour at
+ * half strength, with no offset, as on the Button and Input primitives.
+ */
+const focusRingRules = [
+    // `focus-visible]` too: a ring drawn by a parent, `has-[…:focus-visible]:`
+    String.raw`Literal[value=/focus-visible\]?:(ring-(2|offset)|outline-2)/]`,
+    String.raw`TemplateElement[value.raw=/focus-visible\]?:(ring-(2|offset)|outline-2)/]`,
+].map((selector) => ({
+    message:
+        "Focus rings follow DESIGN.md: `focus-visible:ring-3 focus-visible:ring-ring/50` (add `ring-inset` where the ring would be clipped), no ring-2, ring-offset or outline-2.",
+    selector,
+}));
+
+/**
+ * DESIGN.md (Accessibility): a control revealed on hover has no hover on a
+ * touch screen, so it also shows under `pointer-coarse:`.
+ */
+const hoverRevealRules = [
+    String.raw`Literal[value=/^(?!.*pointer-coarse:opacity-100)(?=.*(^| )opacity-0( |$))(?=.*group-hover[^ ]*:opacity-100)/]`,
+    String.raw`TemplateElement[value.raw=/^(?!.*pointer-coarse:opacity-100)(?=.*(^| )opacity-0( |$))(?=.*group-hover[^ ]*:opacity-100)/]`,
+].map((selector) => ({
+    message:
+        "A control shown only on `group-hover:` is invisible on touch screens: add `pointer-coarse:opacity-100` (and `pointer-coarse:pointer-events-auto` if it is click-through until hover).",
+    selector,
+}));
+
 const sliceDirectories = (layer) =>
     readdirSync(new URL(`src/${layer}`, import.meta.url), {
         withFileTypes: true,
@@ -171,7 +227,10 @@ export default config(
             "supabase/functions/_shared/database.types.ts",
             // Upstream shadcn primitives — keep stock formatting
             "src/shared/shadcn/ui/**",
-            // Bklit chart primitives — keep stock formatting
+            // Bklit chart primitives, vendored and partly edited here. Not
+            // linted until they move to shared/vendor and are cleaned up:
+            // renaming their props and types to the rules would rewrite
+            // code that is about to move anyway.
             "src/components/**",
         ],
     },
@@ -190,7 +249,13 @@ export default config(
     unicorn.configs["flat/recommended"],
     {
         rules: {
-            "unicorn/no-null": "warn",
+            // TypeScript already checks member access on a default import
+            // (typescript-eslint's advice for import-x); i18next's default
+            // instance is meant to be used this way.
+            "import-x/no-named-as-default-member": "off",
+            // Supabase rows, React state and the DB read null for "no value";
+            // undefined would drop a field from a write instead of clearing it.
+            "unicorn/no-null": "off",
         },
         settings: {
             "import-x/resolver": {
@@ -198,6 +263,7 @@ export default config(
                     noWarnOnMultipleProjects: true,
                     project: [
                         "./tsconfig.app.json",
+                        "./tsconfig.app.test.json",
                         "./tsconfig.node.json",
                         "./tsconfig.mcp.json",
                     ],
@@ -221,6 +287,11 @@ export default config(
             ],
             ...publicApiOnly(),
         },
+    },
+    {
+        files: ["src/shared/**/*.{ts,tsx}"],
+        ignores: TEST_FILES,
+        rules: publicApiOnly(undefined, [], { paths: [], patterns: [] }),
     },
     ...["features", "entities"].flatMap((layer) =>
         sliceDirectories(layer).map((slice) => ({
@@ -290,15 +361,36 @@ export default config(
             ],
         },
     },
+    {
+        // TASK-297: a fixed wait makes a test slow when the page is fast and
+        // flaky when it is slow.
+        files: ["e2e/**/*.ts"],
+        rules: {
+            "no-restricted-properties": [
+                "error",
+                {
+                    message:
+                        "Wait for a state instead: expect(...) on the element or URL, a request's response(), animationsFinished(), or afterNextPaint() before a check that something did not happen (e2e/helpers/settle.ts).",
+                    property: "waitForTimeout",
+                },
+            ],
+        },
+    },
     // The only `no-restricted-syntax` configs, on disjoint files: a later one
     // for the same files would replace these selectors, so add selectors to
     // `noRpcCasts` instead.
     {
         // Both type the client with src/shared/api/database.ts
         files: ["src/**/*.{ts,tsx}", "workers/**/*.ts"],
-        rules: noRpcCasts(
-            "add it to NullableRpcFields (src/shared/api/database.ts)"
-        ),
+        rules: {
+            "no-restricted-syntax": [
+                ...noRpcCasts(
+                    "add it to NullableRpcFields (src/shared/api/database.ts)"
+                )["no-restricted-syntax"],
+                ...focusRingRules,
+                ...hoverRevealRules,
+            ],
+        },
     },
     {
         // Typed with the raw generated file: no override layer here yet

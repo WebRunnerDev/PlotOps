@@ -160,6 +160,7 @@ export function ConnectProjectRepository({
     return (
         <div className="flex flex-col gap-3">
             <Input
+                aria-label={t("settings.repository.searchReposLabel")}
                 onChange={(event) => setSearch(event.target.value)}
                 placeholder={t("settings.repository.searchRepos")}
                 type="search"

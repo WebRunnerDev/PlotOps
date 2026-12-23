@@ -1,6 +1,9 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { isGitHubApiError } from "@/features/git-integration";
+import {
+    GitHubUnexpectedResponseError,
+    isGitHubApiError,
+} from "@/features/git-integration";
 import { fetchRepoCollaborators } from "@/features/projects/api/github-api";
 
 afterEach(() => {
@@ -91,5 +94,46 @@ describe("fetchRepoCollaborators", () => {
             "tok"
         ).catch((error_: unknown) => error_);
         expect(isGitHubApiError(error) && error.status).toBe(403);
+    });
+
+    it("rejects a collaborator without a login with an error naming the collaborators path and the field", async () => {
+        vi.stubGlobal(
+            "fetch",
+            vi.fn(async () => ({
+                json: async () => [{ avatar_url: "", id: 11 }],
+                ok: true,
+            }))
+        );
+
+        const error: unknown = await fetchRepoCollaborators(
+            "acme",
+            "widgets",
+            "tok"
+        ).catch((error_: unknown) => error_);
+
+        expect(error).toBeInstanceOf(GitHubUnexpectedResponseError);
+        expect(error).toMatchObject({
+            path: "/repos/acme/widgets/collaborators",
+        });
+        expect(String(error)).toContain("0.login");
+    });
+
+    it("leaves a collaborator without email when their profile's email is not text", async () => {
+        vi.stubGlobal(
+            "fetch",
+            vi.fn(async (input: RequestInfo | URL) => ({
+                json: async () =>
+                    String(input).includes("/collaborators")
+                        ? [{ id: 22, login: "bob" }]
+                        : { email: 42 },
+                ok: true,
+            }))
+        );
+
+        const result = await fetchRepoCollaborators("acme", "widgets", "tok");
+
+        expect(result).toEqual([
+            { avatarUrl: "", email: null, id: 22, login: "bob" },
+        ]);
     });
 });

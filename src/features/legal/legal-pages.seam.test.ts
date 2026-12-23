@@ -43,7 +43,7 @@ describe("legal pages seam", () => {
         const footer = read(
             "src/widgets/auth-page-shell/ui/auth-open-source-footer.tsx"
         );
-        const about = read("src/routes/(main)/about.tsx");
+        const about = read("src/widgets/about-page/ui/about-page-content.tsx");
         const links = read("src/features/legal/ui/legal-footer-links.tsx");
 
         expect(footer).toMatch(/LegalFooterLinks compact/);

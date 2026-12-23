@@ -11,6 +11,11 @@ describe("board multi-select archive seams", () => {
             path.join(dirname, "kanban-board.tsx"),
             "utf8"
         );
+        // The Board's sensors live in its drag setup hook.
+        const dragSetup = fs.readFileSync(
+            path.join(dirname, "../model/use-board-drag-setup.ts"),
+            "utf8"
+        );
         const card = fs.readFileSync(
             path.join(dirname, "draggable-task-card.tsx"),
             "utf8"
@@ -43,11 +48,12 @@ describe("board multi-select archive seams", () => {
         expect(selectionBar).not.toMatch(/w-\[100cqw\]/);
 
         expect(board).toMatch(/syncBoardSelection/);
-        expect(board).toMatch(/Escape/);
+        expect(board).toMatch(/useEscapeClearsSelection\(clearBoardSelection,/);
         expect(board).toMatch(/moveTasksToColumn/);
         expect(board).toMatch(/resolveCrossColumnDragTaskIds/);
-        expect(board).toMatch(/BoardMouseSensor/);
-        expect(board).toMatch(/BoardTouchSensor/);
+        expect(board).toMatch(/useBoardDragSetup/);
+        expect(dragSetup).toMatch(/BoardMouseSensor/);
+        expect(dragSetup).toMatch(/BoardTouchSensor/);
         expect(card).toMatch(/gateDragListeners/);
         expect(card).toMatch(/toggleTask/);
         expect(card).toMatch(/selectionActive/);

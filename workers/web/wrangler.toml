@@ -38,7 +38,10 @@ binding = "ASSETS"
 # (docs/CLOUDFLARE.md).
 run_worker_first = true
 # Pages' defaults: /x/index.html serves /x/ and /x redirects to /x/, and the
-# top-level 404.html is the not-found page (HTTP 404).
+# top-level 404.html is the not-found page (HTTP 404). Canonicals and
+# sitemap.xml name the `/x/` URL (canonicalUrlForPath, src/shared/lib/seo.ts).
+# Do not flip to drop-trailing-slash: browsers keep prod's uncached 308
+# `/x` → `/x/`, and the reverse redirect would loop for them (TASK-358).
 html_handling = "auto-trailing-slash"
 not_found_handling = "404-page"
 

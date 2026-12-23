@@ -2,7 +2,11 @@ import { describe, expect, it } from "vitest";
 
 import type { ProjectEpic, Task } from "@/entities/task";
 
-import { resolveCardEpic, withoutEpics } from "./board-epics";
+import {
+    epicsForBoardFilter,
+    resolveCardEpic,
+    withoutEpics,
+} from "./board-epics";
 import {
     EMPTY_BOARD_FILTERS,
     filterTasks,
@@ -90,5 +94,50 @@ describe("filterTasks epics", () => {
             epicIds: [NO_EPIC_FILTER],
         });
         expect(result.map((item) => item.id)).toEqual(["loose"]);
+    });
+});
+
+describe("epicsForBoardFilter", () => {
+    const open = { ...epic, id: "open", isDone: false };
+    const doneWithTasks = { ...epic, id: "done-busy", isDone: true };
+    const doneEmpty = { ...epic, id: "done-empty", isDone: true };
+    const archived = {
+        ...epic,
+        archivedAt: "2026-12-01T00:00:00.000Z",
+        id: "archived",
+    };
+    const epics = [open, doneWithTasks, doneEmpty, archived];
+    const boardTasks = [
+        task("a", { epicId: "done-busy" }),
+        task("b", { epicId: "archived" }),
+    ];
+    const ids = (selectedIds: readonly string[] = [], tasks = boardTasks) =>
+        epicsForBoardFilter({ epics, selectedIds, tasks }).map(
+            (item) => item.id
+        );
+
+    it("keeps an open Epic with no Task on the Board", () => {
+        expect(ids()).toContain("open");
+    });
+
+    it("keeps a done Epic that still has a Task on the Board", () => {
+        expect(ids()).toContain("done-busy");
+    });
+
+    it("keeps a done Epic reached through a Subtask's Parent", () => {
+        const subtaskOnly = [task("s", { parentEpicId: "done-busy" })];
+        expect(ids([], subtaskOnly)).toContain("done-busy");
+    });
+
+    it("drops a done Epic with no Task on the Board", () => {
+        expect(ids()).not.toContain("done-empty");
+    });
+
+    it("keeps a done Epic the filter has picked, so it can be cleared", () => {
+        expect(ids(["done-empty"])).toContain("done-empty");
+    });
+
+    it("drops an archived Epic even with a Task on the Board", () => {
+        expect(ids()).not.toContain("archived");
     });
 });

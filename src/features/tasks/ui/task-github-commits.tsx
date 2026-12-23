@@ -126,7 +126,7 @@ export function TaskGithubCommits({
             defaultOpen
         >
             <div className="flex items-center justify-between gap-2">
-                <CollapsibleTrigger className="group flex min-w-0 items-center gap-1.5 rounded-sm text-left outline-none focus-visible:ring-2 focus-visible:ring-ring">
+                <CollapsibleTrigger className="group flex min-w-0 items-center gap-1.5 rounded-sm text-left outline-none focus-visible:ring-3 focus-visible:ring-ring/50">
                     <ChevronRight
                         aria-hidden
                         className="size-3.5 shrink-0 text-muted-foreground transition-transform group-data-panel-open:rotate-90"
@@ -163,7 +163,7 @@ export function TaskGithubCommits({
                         >
                             {row.url ? (
                                 <a
-                                    className="shrink-0 rounded-sm font-mono text-code text-muted-foreground underline-offset-4 outline-none hover:text-primary hover:underline focus-visible:ring-2 focus-visible:ring-ring"
+                                    className="shrink-0 rounded-sm font-mono text-code text-muted-foreground underline-offset-4 outline-none hover:text-primary hover:underline focus-visible:ring-3 focus-visible:ring-ring/50"
                                     href={row.url}
                                     rel="noreferrer"
                                     target="_blank"
