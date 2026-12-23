@@ -587,6 +587,9 @@ const SPRINT_ID = "33333333-3333-4333-8333-333333333333";
 const OTHER_SPRINT_ID = "36363636-3636-4636-8636-363636363636";
 const DRAFT_SPRINT_ID = "37373737-3737-4737-8737-373737373737";
 const LABEL_ID = "44444444-4444-4444-8444-444444444444";
+/** The Epic badge colours, as the app offers them. */
+const EPIC_COLOR_LIST =
+    "blue, gray, green, orange, pink, purple, red, teal, yellow";
 
 /** Boards on which `sprint_id: "active"` names no single Sprint. */
 const SPRINT_ACTIVE_REFUSALS = [
@@ -2081,6 +2084,76 @@ describe("tool input checked against the tool's schema", () => {
             expect(fake.calls).toEqual([]);
         }
     );
+
+    it.each([
+        {
+            arguments_: {
+                board_id: BOARD_ID,
+                epic_color: "violet",
+                task_type: "epic",
+                title: "Hi",
+            },
+            message: `epic_color must be one of ${EPIC_COLOR_LIST}`,
+            tool: "create_task",
+        },
+        {
+            arguments_: { epic_color: "violet", task_id: TASK_ID },
+            message: `epic_color must be one of ${EPIC_COLOR_LIST}, or null`,
+            tool: "update_task",
+        },
+    ])(
+        "$tool refuses an epic_color outside the colours, naming them, before any query",
+        async ({ arguments_, message, tool }) => {
+            const fake = scriptedSupabase({});
+            await expect(
+                callTool(tool, arguments_, contextWith(fake.supabase))
+            ).rejects.toThrow(new ToolInputError(message));
+            expect(fake.calls).toEqual([]);
+        }
+    );
+
+    it.each([
+        {
+            field: "epic_color",
+            message: `epic_color must be one of ${EPIC_COLOR_LIST}, or null`,
+        },
+        {
+            field: "parent_id",
+            message:
+                "parent_id must not be empty; null turns a Subtask back into a root task",
+        },
+        {
+            field: "sprint_id",
+            message:
+                "sprint_id must not be empty; null moves the Task to the Backlog",
+        },
+    ])(
+        'update_task refuses $field given as "", before any query',
+        async ({ field, message }) => {
+            const fake = scriptedSupabase({ tasks: [{ id: TASK_ID }] });
+            await expect(
+                callTool(
+                    "update_task",
+                    { [field]: "", task_id: TASK_ID },
+                    contextWith(fake.supabase)
+                )
+            ).rejects.toThrow(new ToolInputError(message));
+            expect(fake.calls).toEqual([]);
+        }
+    );
+
+    it("update_task epic_color null clears the Epic's colour", async () => {
+        const fake = scriptedSupabase({ tasks: [{ id: TASK_ID }] });
+        await callTool(
+            "update_task",
+            { epic_color: null, task_id: TASK_ID },
+            contextWith(fake.supabase)
+        );
+        expect(fake.rpcs[0]).toMatchObject({
+            args: { p_patch: { epic_color: null } },
+            fn: "update_task_details",
+        });
+    });
 
     it("refuses list_boards without project_id as required, before any query", async () => {
         const fake = scriptedSupabase({});

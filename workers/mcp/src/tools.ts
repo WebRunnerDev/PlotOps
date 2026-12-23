@@ -66,6 +66,8 @@ const EPIC_COLORS = new Set([
     "teal",
     "yellow",
 ]);
+/** create_task's refusal of a colour outside EPIC_COLORS; update_task adds ", or null". */
+const EPIC_COLOR_REFUSAL = `epic_color must be one of ${[...EPIC_COLORS].join(", ")}`;
 
 // One literal string, not a joined array: supabase-js parses a literal select
 // against the schema, so a renamed column fails typecheck.
@@ -205,7 +207,7 @@ async function createTask(
     const epicColor = optionalString(arguments_.epic_color)?.trim();
     if (epicColor) {
         if (!EPIC_COLORS.has(epicColor)) {
-            throw new ToolInputError("epic_color is invalid");
+            throw new ToolInputError(EPIC_COLOR_REFUSAL);
         }
         options.epic_color = epicColor;
     }
@@ -235,8 +237,8 @@ async function createTask(
     if (arguments_.deadline != undefined) {
         options.deadline = deadlineOf(arguments_.deadline);
     }
-    if (arguments_.estimate != undefined) {
-        options.estimate = estimateOf(arguments_.estimate);
+    if (typeof arguments_.estimate === "number") {
+        options.estimate = arguments_.estimate;
     }
 
     // Last, after every local check: the only read before the RPC.
@@ -344,16 +346,6 @@ function escapeIlike(value: string): string {
         .replaceAll("\\", "\\\\")
         .replaceAll("%", String.raw`\%`)
         .replaceAll("_", String.raw`\_`);
-}
-
-/** Fibonacci estimate, or a ToolInputError naming the allowed points. */
-function estimateOf(value: unknown): number {
-    if (typeof value !== "number" || !ESTIMATES.has(value)) {
-        throw new ToolInputError(
-            `estimate must be one of ${[...ESTIMATES].join(", ")}`
-        );
-    }
-    return value;
 }
 
 async function getTask(
@@ -1472,15 +1464,11 @@ async function updateTask(
             continue;
         }
         if (field === "epic_color") {
-            if (value === null || value === "") {
-                patch.epic_color = null;
-            } else {
-                const color = requireString(value, "epic_color");
-                if (!EPIC_COLORS.has(color)) {
-                    throw new ToolInputError("epic_color is invalid");
-                }
-                patch.epic_color = color;
+            const color = optionalString(value)?.trim();
+            if (value !== null && !EPIC_COLORS.has(color ?? "")) {
+                throw new ToolInputError(`${EPIC_COLOR_REFUSAL}, or null`);
             }
+            patch.epic_color = color ?? null;
             continue;
         }
         if (field === "deadline") {
@@ -1488,7 +1476,7 @@ async function updateTask(
             continue;
         }
         if (field === "estimate") {
-            patch.estimate = value === null ? null : estimateOf(value);
+            patch.estimate = typeof value === "number" ? value : null;
         }
     }
 
@@ -1500,8 +1488,13 @@ async function updateTask(
     let nextSprint: null | string | undefined;
     if ("sprint_id" in arguments_) {
         const value = arguments_.sprint_id;
+        if (value === "") {
+            throw new ToolInputError(
+                "sprint_id must not be empty; null moves the Task to the Backlog"
+            );
+        }
         nextSprint =
-            value === null || value === ""
+            value === null
                 ? null
                 : value === ACTIVE_SPRINT
                   ? ACTIVE_SPRINT
@@ -1510,8 +1503,13 @@ async function updateTask(
 
     let nextParent: null | string | undefined;
     if ("parent_id" in arguments_) {
+        if (arguments_.parent_id === "") {
+            throw new ToolInputError(
+                "parent_id must not be empty; null turns a Subtask back into a root task"
+            );
+        }
         nextParent =
-            arguments_.parent_id === null || arguments_.parent_id === ""
+            arguments_.parent_id === null
                 ? null
                 : requireUuid(arguments_.parent_id, "parent_id");
         if (nextParent === taskId) {
