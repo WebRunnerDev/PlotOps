@@ -19,9 +19,7 @@ function memoryStorage(
 ): Pick<Storage, "getItem" | "key" | "length"> {
     const keys = Object.keys(entries);
     return {
-        // eslint-disable-next-line unicorn/no-null -- Storage answers null
         getItem: (key) => entries[key] ?? null,
-        // eslint-disable-next-line unicorn/no-null -- Storage answers null
         key: (index) => keys[index] ?? null,
         length: keys.length,
     };

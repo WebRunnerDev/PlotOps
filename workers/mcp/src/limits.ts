@@ -19,13 +19,13 @@ export const MAX_CUSTOM_FIELD_VALUE_LENGTH = 8192;
 export const MAX_LIST_OFFSET = 10_000;
 
 /** A list's limit: the one given (its input bounds it), else DEFAULT_LIST_LIMIT. */
-export function listLimitOf(raw: unknown): number {
-    return typeof raw === "number" ? raw : DEFAULT_LIST_LIMIT;
+export function listLimitOf(raw: number | undefined): number {
+    return raw ?? DEFAULT_LIST_LIMIT;
 }
 
 /** A list's offset: the one given (its input bounds it), else 0. */
-export function listOffsetOf(raw: unknown): number {
-    return typeof raw === "number" ? raw : 0;
+export function listOffsetOf(raw: number | undefined): number {
+    return raw ?? 0;
 }
 
 export function utf8ByteLength(value: string): number {
