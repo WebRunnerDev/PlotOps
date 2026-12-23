@@ -580,11 +580,6 @@ async function archiveTask(
             arguments_.task_ids.map((id) => requireUuid(id, "task_ids[]"))
         ),
     ];
-    if (taskIds.length > MAX_ARCHIVE_BATCH) {
-        throw new ToolInputError(
-            `task_ids holds at most ${MAX_ARCHIVE_BATCH} Tasks`
-        );
-    }
     const { data: count, error } = await context.supabase.rpc("archive_tasks", {
         p_task_ids: taskIds,
     });

@@ -1115,6 +1115,20 @@ describe("archive, restore and own comments (#518)", () => {
         expect(fake.rpcs).toEqual([]);
     });
 
+    it("archive_task refuses 101 Task ids before any call", async () => {
+        const fake = scriptedSupabase({});
+        await expect(
+            callTool(
+                "archive_task",
+                { task_ids: Array.from({ length: 101 }, () => TASK_ID) },
+                contextWith(fake.supabase)
+            )
+        ).rejects.toThrow(
+            "task_ids must be an array of 1 to 100 strings, not an array"
+        );
+        expect(fake.rpcs).toEqual([]);
+    });
+
     it("restore_task puts the Task back on its Board, at the end of its column", async () => {
         const fake = scriptedSupabase({
             board_columns: [{ id: "todo" }, { id: "done" }],
