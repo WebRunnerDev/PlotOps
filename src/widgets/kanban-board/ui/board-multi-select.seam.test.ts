@@ -48,9 +48,7 @@ describe("board multi-select archive seams", () => {
         expect(selectionBar).not.toMatch(/w-\[100cqw\]/);
 
         expect(board).toMatch(/syncBoardSelection/);
-        expect(board).toMatch(
-            /useEscapeClearsSelection\(clearBoardSelection\)/
-        );
+        expect(board).toMatch(/useEscapeClearsSelection\(clearBoardSelection,/);
         expect(board).toMatch(/moveTasksToColumn/);
         expect(board).toMatch(/resolveCrossColumnDragTaskIds/);
         expect(board).toMatch(/useBoardDragSetup/);

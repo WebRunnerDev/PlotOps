@@ -13,7 +13,7 @@ test.describe("Backlog drag from the keyboard (TASK-255)", () => {
         const title = await openBacklog(page);
 
         await expect(title).toHaveAccessibleDescription(
-            /To pick up a task, press Space/
+            /^To pick up a Task, press Space\. Move it with the arrow keys to a Sprint, the Backlog or an Epic, .*Escape or Tab to cancel\./
         );
     });
 
@@ -26,7 +26,7 @@ test.describe("Backlog drag from the keyboard (TASK-255)", () => {
         await pickUp(page, "FEAT-1");
         await page.keyboard.press("ArrowDown");
         await expect(dragLiveRegion(page)).toContainText(
-            "FEAT-1 is over sprint “Sprint 15"
+            "Moving FEAT-1 over Sprint “Sprint 15"
         );
         await page.keyboard.press("Space");
 
@@ -47,7 +47,7 @@ test.describe("Backlog drag from the keyboard (TASK-255)", () => {
         await title.focus();
         await pickUp(page, "FEAT-1");
         await page.keyboard.press("ArrowDown");
-        await expect(dragLiveRegion(page)).toContainText("FEAT-1 is over");
+        await expect(dragLiveRegion(page)).toContainText("Moving FEAT-1 over");
         await page.keyboard.press("Space");
 
         const moved = sprintSection(page, /^Sprint 15/).getByRole("button", {
@@ -58,6 +58,46 @@ test.describe("Backlog drag from the keyboard (TASK-255)", () => {
         await expect(moved).toBeFocused();
     });
 
+    test("a row taken to the next Sprint and back is said to be back at the start", async ({
+        page,
+    }) => {
+        const title = await openBacklog(page);
+
+        await title.focus();
+        await pickUp(page, "FEAT-1");
+        await page.keyboard.press("ArrowDown");
+        await expect(dragLiveRegion(page)).toContainText(
+            "Moving FEAT-1 over Sprint “Sprint 15"
+        );
+        await page.keyboard.press("ArrowUp");
+
+        await expect(dragLiveRegion(page)).toContainText(
+            "Moving FEAT-1: back at the start."
+        );
+        await page.keyboard.press("Escape");
+    });
+
+    test("picking up one of several selected rows names how many more move", async ({
+        page,
+    }) => {
+        const title = await openBacklog(page);
+        const sprint = sprintSection(page, /^Sprint 14/);
+        for (const key of ["FEAT-1", "FEAT-2"]) {
+            await sprint
+                .locator("tr", { hasText: key })
+                .getByRole("checkbox")
+                .check();
+        }
+
+        await title.focus();
+        await pickUp(page, "FEAT-1 and 1 more");
+        await page.keyboard.press("Escape");
+
+        await expect(dragLiveRegion(page)).toContainText(
+            "Cancelled moving FEAT-1 and 1 more."
+        );
+    });
+
     test("Escape leaves a row picked up from the keyboard in its Sprint", async ({
         page,
     }) => {
@@ -66,10 +106,10 @@ test.describe("Backlog drag from the keyboard (TASK-255)", () => {
         await title.focus();
         await pickUp(page, "FEAT-1");
         await page.keyboard.press("ArrowDown");
-        await expect(dragLiveRegion(page)).toContainText("FEAT-1 is over");
+        await expect(dragLiveRegion(page)).toContainText("Moving FEAT-1 over");
         await page.keyboard.press("Escape");
         await expect(dragLiveRegion(page)).toContainText(
-            "Moving FEAT-1 was cancelled."
+            "Cancelled moving FEAT-1."
         );
 
         await expect(
@@ -103,7 +143,7 @@ test.describe("Backlog drag from the keyboard on a narrow screen (TASK-255)", ()
         await pickUp(page, "FEAT-1");
         await page.keyboard.press("ArrowDown");
         await expect(dragLiveRegion(page)).toContainText(
-            "FEAT-1 is over sprint “Sprint 15"
+            "Moving FEAT-1 over Sprint “Sprint 15"
         );
         await page.keyboard.press("Space");
 

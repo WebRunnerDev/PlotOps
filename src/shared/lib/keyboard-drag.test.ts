@@ -4,12 +4,27 @@ import { describe, expect, it } from "vitest";
 
 import { dragAnnouncements, shouldCancelOpenKeyUpClick } from "./keyboard-drag";
 
-function active(id: string, home?: string): Active {
+function active(id: string, home?: string, count?: number): Active {
     return {
-        data: { current: { home } },
+        data: { current: { count, home } },
         id,
         rect: { current: { initial: null, translated: null } },
     };
+}
+
+function announcementsOfOneDrag() {
+    return dragAnnouncements({
+        countOf: (item) =>
+            (item.data.current?.count as number | undefined) ?? 1,
+        // A Backlog row starts in its Sprint; a Board card in its own place.
+        homeOf: (item) =>
+            (item.data.current?.home as string | undefined) ?? item.id,
+        memory: { leftHome: false, startPlace: undefined },
+        nameOf: (id) => `name-${id}`,
+        placeOf: (item) => item.data.current?.status,
+        t,
+        targetOf: (id) => `target-${id}`,
+    });
 }
 
 function over(id: string): Over {
@@ -26,12 +41,7 @@ function t(key: string, options?: Record<string, unknown>) {
     return `${key} ${JSON.stringify(options)}`;
 }
 
-const announcements = dragAnnouncements({
-    homeOf: (item) => item.data.current?.home as string | undefined,
-    nameOf: (id) => `name-${id}`,
-    t,
-    targetOf: (id) => `target-${id}`,
-});
+const announcements = announcementsOfOneDrag();
 
 describe("dragAnnouncements", () => {
     it("says what was picked up", () => {
@@ -40,10 +50,62 @@ describe("dragAnnouncements", () => {
         );
     });
 
-    it("says nothing new over the item's own place", () => {
+    it("says nothing new over the item's own place right after pick-up", () => {
+        const drag = announcementsOfOneDrag();
+        drag.onDragStart({ active: active("a") });
         expect(
-            announcements.onDragOver({ active: active("a"), over: over("a") })
+            drag.onDragOver({ active: active("a"), over: over("a") })
         ).toBeUndefined();
+    });
+
+    it("says the item is back when the drag returns to its own place", () => {
+        const drag = announcementsOfOneDrag();
+        drag.onDragStart({ active: active("a") });
+        drag.onDragOver({ active: active("a"), over: over("b") });
+        expect(drag.onDragOver({ active: active("a"), over: over("a") })).toBe(
+            'dnd.backHome {"name":"name-a"}'
+        );
+    });
+
+    it("says the item is back when the drag returns to the place it started in", () => {
+        const drag = announcementsOfOneDrag();
+        const row = active("a", "sprint-1");
+        drag.onDragStart({ active: row });
+        drag.onDragOver({ active: row, over: over("sprint-2") });
+        expect(drag.onDragOver({ active: row, over: over("sprint-1") })).toBe(
+            'dnd.backHome {"name":"name-a"}'
+        );
+    });
+
+    // A Board card moved into another status is over its own place there.
+    it("says nothing new over the item's own place in another status", () => {
+        const drag = announcementsOfOneDrag();
+        const card = active("a");
+        drag.onDragStart({ active: card });
+        drag.onDragOver({ active: card, over: over("b") });
+        const moved = { ...card, data: { current: { status: "done" } } };
+        expect(
+            drag.onDragOver({ active: moved, over: over("a") })
+        ).toBeUndefined();
+    });
+
+    it("says nothing new over its own place right after a second pick-up", () => {
+        const drag = announcementsOfOneDrag();
+        drag.onDragStart({ active: active("a") });
+        drag.onDragOver({ active: active("a"), over: over("b") });
+        drag.onDragCancel({ active: active("a"), over: null });
+        drag.onDragStart({ active: active("a") });
+        expect(
+            drag.onDragOver({ active: active("a"), over: over("a") })
+        ).toBeUndefined();
+    });
+
+    it("names the dragged item and how many more move with it", () => {
+        expect(
+            announcements.onDragStart({ active: active("a", undefined, 3) })
+        ).toBe(
+            String.raw`dnd.pickedUp {"name":"dnd.several {\"count\":2,\"name\":\"name-a\"}"}`
+        );
     });
 
     it("says nothing new over the place the drag started in", () => {

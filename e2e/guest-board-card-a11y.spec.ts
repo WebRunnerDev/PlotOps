@@ -67,14 +67,14 @@ test.describe("Kanban card for screen readers", () => {
         await enterGuestDemo(page);
 
         await expect(seededCard(page)).toHaveAccessibleDescription(
-            /To pick up a task or a status, press Space/
+            /^To pick up a Task, press Space\..*Escape or Tab to cancel\. Enter opens the Task\.$/
         );
         await seededCard(page).focus();
         await pickUp(page, GUEST_SEEDED_TASK_KEY);
         await page.keyboard.press("Escape");
 
         await expect(dragLiveRegion(page)).toContainText(
-            `Moving ${GUEST_SEEDED_TASK_KEY} was cancelled.`
+            `Cancelled moving ${GUEST_SEEDED_TASK_KEY}.`
         );
         await expect(page).not.toHaveURL(/[?&]task=/);
     });

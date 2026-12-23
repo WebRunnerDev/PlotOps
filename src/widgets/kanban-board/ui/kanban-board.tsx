@@ -205,7 +205,7 @@ export function KanbanBoard({
         syncBoardSelection(boardId);
     }, [boardId, syncBoardSelection]);
 
-    const dragInProgress = useEscapeClearsSelection(clearBoardSelection);
+    useEscapeClearsSelection(clearBoardSelection, activeTask ?? activeColumn);
 
     const { columns } = columnsApi;
     const { labels } = labelsApi;
@@ -362,23 +362,20 @@ export function KanbanBoard({
         });
     }, [columns, openCreateTaskRequestKey]);
 
-    const { accessibility, sensors } = useBoardDragSetup({ columns, tasks });
-
     const clearActiveDrag = () => {
-        dragInProgress.current = false;
         setActiveTask(undefined);
         setActiveColumn(undefined);
     };
 
     const selectionIdsForBoard =
         selectionBoardId === boardId ? selectedIds : new Set<string>();
+    const drag = useBoardDragSetup(columns, tasks, selectionIdsForBoard);
     const selectionDragging = isSelectionDrag({
         draggedTaskId: activeTask?.id,
         selectedIds: selectionIdsForBoard,
     });
 
     const handleDragStart = (event: DragStartEvent) => {
-        dragInProgress.current = true;
         const type = event.active.data.current?.type as DragType | undefined;
 
         if (type === "column") {
@@ -568,13 +565,13 @@ export function KanbanBoard({
                 </div>
 
                 <DndContext
-                    accessibility={accessibility}
+                    accessibility={drag.accessibility}
                     collisionDetection={boardCollisionDetection}
                     onDragCancel={handleDragCancel}
                     onDragEnd={handleDragEnd}
                     onDragOver={handleDragOver}
                     onDragStart={handleDragStart}
-                    sensors={sensors}
+                    sensors={drag.sensors}
                 >
                     <SortableContext
                         items={columnIds}

@@ -13,6 +13,7 @@ import {
     type Over,
     type UniqueIdentifier,
 } from "@dnd-kit/core";
+import { useState } from "react";
 
 /**
  * Keyboard drag on the Board and in the Backlog (TASK-255): Space on a drag
@@ -31,6 +32,9 @@ export const KEYBOARD_DRAG_CODES: KeyboardCodes = {
 };
 
 const [keyboardActivator] = KeyboardSensor.activators;
+
+/** Whether the current drag has been away from where it started, and where that was. */
+type DragAnnouncementMemory = { leftHome: boolean; startPlace: unknown };
 
 type Translate = (key: string, options?: Record<string, unknown>) => string;
 
@@ -59,48 +63,75 @@ export class HandleKeyboardSensor extends KeyboardSensor {
 
 /**
  * What a screen reader hears during a drag, in the app's language (dnd-kit's
- * own are English). `nameOf` names what is dragged, `targetOf` where it is.
- * `homeOf` is where a drag starts when that is not the dragged item's own
- * drop target (a Backlog row starts in its Sprint): over it, as right after
- * pick-up, nothing new is said, as "Picked up" said it; dnd-kit then leaves
- * the last announcement in place.
+ * own are English). `nameOf` names what is dragged, `targetOf` where it is;
+ * `countOf` says how many items move with the drag (a selection), named as
+ * the dragged one "and N more". `homeOf` is where a drag starts when that is
+ * not the dragged item's own drop target (a Backlog row starts in its
+ * Sprint). Over home right after pick-up nothing new is said, as "Picked
+ * up" said it; back over home after leaving it, the item is said to be back.
+ * `placeOf` tells where home is when it moves with the item: a Board card
+ * moved into another status is over its own place there, which is not where
+ * it began, so nothing new is said (what it is over was said).
+ *
+ * dnd-kit reads the announcements a render builds, so whether the drag has
+ * left home is kept in `memory`, an object that outlives renders
+ * (`useDragAnnouncementMemory`).
  */
 export function dragAnnouncements({
+    countOf = () => 1,
     homeOf = (active) => active.id,
+    memory,
     nameOf,
+    placeOf = () => {},
     t,
     targetOf,
 }: {
+    countOf?: (active: Active) => number;
     homeOf?: (active: Active) => undefined | UniqueIdentifier;
+    memory: DragAnnouncementMemory;
     nameOf: (id: UniqueIdentifier) => string | undefined;
+    placeOf?: (active: Active) => unknown;
     t: Translate;
     targetOf: (id: UniqueIdentifier) => string | undefined;
 }): Announcements {
-    const name = (id: UniqueIdentifier) => nameOf(id) ?? String(id);
+    const name = (active: Active) => {
+        const own = nameOf(active.id) ?? String(active.id);
+        const more = countOf(active) - 1;
+        return more > 0 ? t("dnd.several", { count: more, name: own }) : own;
+    };
     const target = (id: UniqueIdentifier) => targetOf(id) ?? String(id);
     const isHome = (active: Active, over: null | Over) =>
-        over !== null && (over.id === active.id || over.id === homeOf(active));
+        over !== null && over.id === homeOf(active);
     return {
         onDragCancel: ({ active }) =>
-            t("dnd.cancelled", { name: name(active.id) }),
+            t("dnd.cancelled", { name: name(active) }),
         onDragEnd: ({ active, over }) =>
             over && !isHome(active, over)
                 ? t("dnd.droppedAt", {
-                      name: name(active.id),
+                      name: name(active),
                       target: target(over.id),
                   })
-                : t("dnd.dropped", { name: name(active.id) }),
+                : t("dnd.dropped", { name: name(active) }),
         onDragOver: ({ active, over }) => {
-            if (isHome(active, over)) return;
+            if (isHome(active, over)) {
+                if (placeOf(active) !== memory.startPlace) return;
+                if (!memory.leftHome) return;
+                memory.leftHome = false;
+                return t("dnd.backHome", { name: name(active) });
+            }
+            memory.leftHome = true;
             return over
                 ? t("dnd.over", {
-                      name: name(active.id),
+                      name: name(active),
                       target: target(over.id),
                   })
-                : t("dnd.overNothing", { name: name(active.id) });
+                : t("dnd.overNothing", { name: name(active) });
         },
-        onDragStart: ({ active }) =>
-            t("dnd.pickedUp", { name: name(active.id) }),
+        onDragStart: ({ active }) => {
+            memory.leftHome = false;
+            memory.startPlace = placeOf(active);
+            return t("dnd.pickedUp", { name: name(active) });
+        },
     };
 }
 
@@ -153,13 +184,6 @@ export function dropTargetKeyboardCoordinates(
     };
 }
 
-export function isKeyboardDragHandle(target: EventTarget | null): boolean {
-    return (
-        target instanceof Element &&
-        target.hasAttribute(KEYBOARD_DRAG_HANDLE_ATTRIBUTE)
-    );
-}
-
 /**
  * Space clicks a button on key up, and Firefox does so even when key down
  * was cancelled. A keyboard drag handle opens its Task or picks it up on key
@@ -172,11 +196,27 @@ export function shouldCancelOpenKeyUpClick(event: { key: string }): boolean {
     return event.key === " ";
 }
 
+/** A `memory` for `dragAnnouncements` that lasts as long as the component. */
+export function useDragAnnouncementMemory(): DragAnnouncementMemory {
+    const [memory] = useState<DragAnnouncementMemory>(() => ({
+        leftHome: false,
+        startPlace: undefined,
+    }));
+    return memory;
+}
+
 function isArrowKey(code: string): boolean {
     return (
         code === KeyboardCode.Down ||
         code === KeyboardCode.Left ||
         code === KeyboardCode.Right ||
         code === KeyboardCode.Up
+    );
+}
+
+function isKeyboardDragHandle(target: EventTarget | null): boolean {
+    return (
+        target instanceof Element &&
+        target.hasAttribute(KEYBOARD_DRAG_HANDLE_ATTRIBUTE)
     );
 }

@@ -45,19 +45,23 @@
         "empty": "No tasks"
     },
     "dnd": {
-        "boardInstructions": "To pick up a task or a status, press Space. Move it with the arrow keys, then press Space to drop it or Escape to cancel. Enter opens the task.",
-        "backlogInstructions": "To pick up a task, press Space. Move it with the arrow keys to a sprint, the Backlog or an epic, then press Space to drop it or Escape to cancel. Enter opens the task.",
+        "boardInstructions": "To pick up a Task, press Space. Move it with the arrow keys: up and down within its status, left and right to another status. Press Space to drop it, or Escape or Tab to cancel. Enter opens the Task.",
+        "statusInstructions": "To pick up a status, press Space. Move it with the left and right arrow keys, then press Space to drop it, or Escape or Tab to cancel.",
+        "backlogInstructions": "To pick up a Task, press Space. Move it with the arrow keys to a Sprint, the Backlog or an Epic, then press Space to drop it, or Escape or Tab to cancel. Enter opens the Task.",
         "pickedUp": "Picked up {{name}}.",
-        "over": "{{name}} is over {{target}}.",
-        "overNothing": "{{name}} is not over a place to drop it.",
-        "droppedAt": "{{name}} was dropped on {{target}}.",
-        "dropped": "{{name}} was dropped.",
-        "cancelled": "Moving {{name}} was cancelled.",
+        "over": "Moving {{name}} over {{target}}.",
+        "overNothing": "Moving {{name}}: no place to drop here.",
+        "backHome": "Moving {{name}}: back at the start.",
+        "droppedAt": "Dropped {{name}} on {{target}}.",
+        "dropped": "Dropped {{name}}.",
+        "cancelled": "Cancelled moving {{name}}.",
+        "several_one": "{{name}} and {{count}} more",
+        "several_other": "{{name}} and {{count}} more",
         "statusName": "status “{{name}}”",
         "status": "status “{{name}}”",
         "taskInStatus": "{{key}} in status “{{status}}”",
-        "sprint": "sprint “{{name}}”",
-        "epic": "epic “{{name}}”"
+        "sprint": "Sprint “{{name}}”",
+        "epic": "Epic “{{name}}”"
     },
     "tasks": {
         "add": "Add task",

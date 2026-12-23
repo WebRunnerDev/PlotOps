@@ -3,7 +3,7 @@ import { useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import { useQueryClient } from "@tanstack/react-query";
 import { CheckCircle2, GripVertical, Trash2 } from "lucide-react";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 
@@ -89,8 +89,10 @@ export function KanbanColumn({
     const canManage = isSettled && canManageBoard;
     const canSelectForArchive = isSettled && canDeleteTasks;
 
+    // The status handle's own drag instructions: the Board's describe a
+    // card, which Enter opens (TASK-255).
+    const handleHintId = useId();
     const {
-        attributes,
         isDragging,
         isOver,
         listeners,
@@ -265,7 +267,7 @@ export function KanbanColumn({
                         // attributes: their role description is English,
                         // and a button needs no role.
                         <button
-                            aria-describedby={attributes["aria-describedby"]}
+                            aria-describedby={handleHintId}
                             aria-label={t("columns.dragAria")}
                             className="flex size-7 shrink-0 cursor-grab touch-none items-center justify-center rounded-none text-muted-foreground outline-none transition-colors duration-150 ease-[var(--ease-out-quart)] hover:bg-primary/10 hover:text-primary focus-visible:ring-3 focus-visible:ring-ring/50 active:cursor-grabbing"
                             type="button"
@@ -274,6 +276,9 @@ export function KanbanColumn({
                             ref={setActivatorNodeRef}
                         >
                             <GripVertical aria-hidden className="size-3.5" />
+                            <span hidden id={handleHintId}>
+                                {t("dnd.statusInstructions")}
+                            </span>
                         </button>
                     ) : undefined}
 

@@ -59,6 +59,7 @@ import {
     dropTargetKeyboardCoordinates,
     HandleKeyboardSensor,
     KEYBOARD_DRAG_CODES,
+    useDragAnnouncementMemory,
 } from "@/shared/lib/keyboard-drag";
 
 const backlogCollisionDetection: CollisionDetection = (collisionArguments) => {
@@ -154,12 +155,17 @@ export function BacklogPlanner({
             keyboardCodes: KEYBOARD_DRAG_CODES,
         })
     );
+    const announcementMemory = useDragAnnouncementMemory();
     const keyboardDragHint = t("dnd.backlogInstructions");
     const accessibility = {
         announcements: dragAnnouncements({
+            countOf: (active) =>
+                (active.data.current as BacklogTaskDragData | undefined)
+                    ?.taskIds.length ?? 1,
             homeOf: (active) =>
                 (active.data.current as BacklogTaskDragData | undefined)
                     ?.sourceContainerId,
+            memory: announcementMemory,
             ...backlogDragNames({
                 epics: epicsById,
                 sprints: planningSprints,

@@ -62,11 +62,11 @@ test.describe("Board drag from the keyboard (TASK-255)", () => {
         await pickUp(page, first);
         await page.keyboard.press("ArrowDown");
         await expect(dragLiveRegion(page)).toContainText(
-            `${first} is over ${second}`
+            `Moving ${first} over ${second}`
         );
         await page.keyboard.press("Space");
         await expect(dragLiveRegion(page)).toContainText(
-            `${first} was dropped on ${second}`
+            `Dropped ${first} on ${second}`
         );
 
         await expect
@@ -89,10 +89,12 @@ test.describe("Board drag from the keyboard (TASK-255)", () => {
         await boardCard(page, first).focus();
         await pickUp(page, first);
         await page.keyboard.press("ArrowDown");
-        await expect(dragLiveRegion(page)).toContainText(`${first} is over`);
+        await expect(dragLiveRegion(page)).toContainText(
+            `Moving ${first} over`
+        );
         await page.keyboard.press("Escape");
         await expect(dragLiveRegion(page)).toContainText(
-            `Moving ${first} was cancelled.`
+            `Cancelled moving ${first}.`
         );
 
         expect(await cardKeys(column)).toEqual(before);
@@ -111,18 +113,38 @@ test.describe("Board drag from the keyboard (TASK-255)", () => {
             .locator(`section[data-column-id="${first}"]`)
             .getByRole("button", { name: "Drag to reorder status" });
         await expect(handle).toHaveAccessibleDescription(
-            /To pick up a task or a status, press Space/
+            /^To pick up a status, press Space\. Move it with the left and right arrow keys/
         );
+        await expect(handle).not.toHaveAccessibleDescription(/Enter opens/);
         await handle.focus();
         await pickUp(page, "status");
         await page.keyboard.press("ArrowRight");
-        await expect(dragLiveRegion(page)).toContainText("is over status");
+        await expect(dragLiveRegion(page)).toContainText("over status");
         await page.keyboard.press("Space");
-        await expect(dragLiveRegion(page)).toContainText("was dropped on");
+        await expect(dragLiveRegion(page)).toContainText("Dropped status");
 
         await expect
             .poll(() => columnIds(page))
             .toEqual([second, first, ...before.slice(2)]);
+    });
+
+    test("a card taken down and back up is said to be back at the start", async ({
+        page,
+    }) => {
+        await enterGuestDemo(page);
+
+        await boardCard(page, GUEST_SEEDED_TASK_KEY).focus();
+        await pickUp(page, GUEST_SEEDED_TASK_KEY);
+        await page.keyboard.press("ArrowDown");
+        await expect(dragLiveRegion(page)).toContainText(
+            `Moving ${GUEST_SEEDED_TASK_KEY} over`
+        );
+        await page.keyboard.press("ArrowUp");
+
+        await expect(dragLiveRegion(page)).toContainText(
+            `Moving ${GUEST_SEEDED_TASK_KEY}: back at the start.`
+        );
+        await page.keyboard.press("Escape");
     });
 
     test("a card dropped from the keyboard in the next column keeps focus on its open button", async ({
@@ -142,10 +164,12 @@ test.describe("Board drag from the keyboard (TASK-255)", () => {
         await pickUp(page, GUEST_SEEDED_TASK_KEY);
         await page.keyboard.press("ArrowRight");
         await expect(dragLiveRegion(page)).toContainText(
-            `${GUEST_SEEDED_TASK_KEY} is over`
+            `Moving ${GUEST_SEEDED_TASK_KEY} over`
         );
         await page.keyboard.press("Space");
-        await expect(dragLiveRegion(page)).toContainText("was dropped");
+        await expect(dragLiveRegion(page)).toContainText(
+            `Dropped ${GUEST_SEEDED_TASK_KEY}`
+        );
 
         await expect.poll(columnOf).not.toBe(startColumn);
         await expect(card).toBeFocused();
@@ -164,9 +188,9 @@ test.describe("Board drag from the keyboard (TASK-255)", () => {
         await handle.focus();
         await pickUp(page, "status");
         await page.keyboard.press("ArrowRight");
-        await expect(dragLiveRegion(page)).toContainText("is over status");
+        await expect(dragLiveRegion(page)).toContainText("over status");
         await page.keyboard.press("Space");
-        await expect(dragLiveRegion(page)).toContainText("was dropped on");
+        await expect(dragLiveRegion(page)).toContainText("Dropped status");
 
         await expect.poll(() => columnIds(page)).toContain(first);
         await expect
@@ -192,7 +216,7 @@ test.describe("Board selection while a drag is cancelled (TASK-255)", () => {
         await pickUp(page, GUEST_SEEDED_TASK_KEY);
         await page.keyboard.press("Escape");
         await expect(dragLiveRegion(page)).toContainText(
-            `Moving ${GUEST_SEEDED_TASK_KEY} was cancelled.`
+            `Cancelled moving ${GUEST_SEEDED_TASK_KEY}.`
         );
 
         await expect(selectCheckbox(page, "FEAT-2")).toBeChecked();
@@ -219,7 +243,7 @@ test.describe("Board selection while a drag is cancelled (TASK-255)", () => {
         await page.keyboard.press("Escape");
         await page.mouse.up();
         await expect(dragLiveRegion(page)).toContainText(
-            `Moving ${GUEST_SEEDED_TASK_KEY} was cancelled.`
+            `Cancelled moving ${GUEST_SEEDED_TASK_KEY}.`
         );
 
         await expect(selectCheckbox(page, "FEAT-2")).toBeChecked();

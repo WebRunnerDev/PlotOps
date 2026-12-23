@@ -29,7 +29,7 @@ describe("backlogDragNames", () => {
     });
 
     it.each([
-        ["en", "sprint “Sprint 15 — Polish”"],
+        ["en", "Sprint “Sprint 15 — Polish”"],
         ["ru", "спринт «Sprint 15 — Polish»"],
     ] as const)("names a Sprint under the drag in %s", (lng, expected) => {
         expect(names(lng).targetOf(sprintDropId("s15"))).toBe(expected);
@@ -43,7 +43,7 @@ describe("backlogDragNames", () => {
     });
 
     it.each([
-        ["en", "epic “Guest onboarding”"],
+        ["en", "Epic “Guest onboarding”"],
         ["ru", "эпик «Guest onboarding»"],
     ] as const)("names an Epic under the drag in %s", (lng, expected) => {
         expect(names(lng).targetOf(epicDropId("e1"))).toBe(expected);
