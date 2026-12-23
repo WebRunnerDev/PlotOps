@@ -1,9 +1,0 @@
-{
-    "changes": [
-        {
-            "kind": "new",
-            "en": "The About page shows what an AI agent does with PlotOps over MCP, with a short animation, and the demo home page links to it.",
-            "ru": "Страница «О проекте» показывает, что ИИ-агент делает в PlotOps через MCP, с короткой анимацией, а главная страница демо ведёт туда."
-        }
-    ]
-}

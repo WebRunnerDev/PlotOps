@@ -1,9 +1,0 @@
-{
-    "changes": [
-        {
-            "kind": "improved",
-            "en": "An AI assistant connected over MCP now gets a clear error naming the field when it sends a value of the wrong type or a field a tool does not take, instead of having it silently ignored.",
-            "ru": "ИИ-ассистент, подключённый по MCP, теперь получает понятную ошибку с именем поля, если передал значение не того типа или поле, которого инструмент не принимает, — раньше такое молча игнорировалось."
-        }
-    ]
-}
