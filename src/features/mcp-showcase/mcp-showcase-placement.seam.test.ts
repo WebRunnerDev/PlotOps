@@ -22,9 +22,9 @@ describe("MCP showcase placement", () => {
     });
 
     it("puts the MCP section on the About page", () => {
-        expect(read("src/routes/(main)/about.tsx")).toMatch(
-            /<McpAboutSection \/>/
-        );
+        expect(
+            read("src/widgets/about-page/ui/about-page-content.tsx")
+        ).toMatch(/<McpAboutSection \/>/);
     });
 
     it("links the demo card to the About section's anchor", () => {

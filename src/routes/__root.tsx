@@ -19,17 +19,22 @@ export type RouterContext = {
     queryClient: QueryClient;
 };
 
-/** The `(main)` layout: it puts its top bar before its own `<main>`. */
-const APP_SHELL_ROUTE_ID = "/(main)";
+/**
+ * Pages that put a top bar before their own `<main>`: the `(main)` layout,
+ * and `/about` in both its frames (the app chrome, and the public header).
+ */
+const OWN_MAIN_ROUTE_IDS = new Set<string>(["/(main)", "/about"]);
 
 function RootChrome({ children }: { children: ReactNode }) {
-    // One main landmark per page, and not around a top bar: the app shell
-    // renders its own; every other page (sign-in, invite, legal) gets it here.
-    const inAppShell = useRouterState({
+    // One main landmark per page, and not around a top bar: those pages
+    // render their own; every other page (sign-in, invite, legal) gets it here.
+    const ownMain = useRouterState({
         select: (state) =>
-            state.matches.some((match) => match.routeId === APP_SHELL_ROUTE_ID),
+            state.matches.some((match) =>
+                OWN_MAIN_ROUTE_IDS.has(match.routeId)
+            ),
     });
-    const Landmark = inAppShell ? "div" : "main";
+    const Landmark = ownMain ? "div" : "main";
 
     return (
         <>

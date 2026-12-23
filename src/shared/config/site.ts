@@ -17,6 +17,7 @@ export const PLOTOPS_PUBLIC_PATHS = [
     "/privacy",
     "/terms",
     "/whats-new",
+    "/about",
 ] as const;
 
 export type PlotOpsPublicPath = (typeof PLOTOPS_PUBLIC_PATHS)[number];

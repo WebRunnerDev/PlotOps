@@ -1,4 +1,4 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { Link } from "@tanstack/react-router";
 import {
     Bell,
     Columns3,
@@ -22,10 +22,6 @@ import {
 } from "@/shared/config/open-source";
 import { Button } from "@/shared/shadcn/ui/button";
 
-export const Route = createFileRoute("/(main)/about")({
-    component: AboutPage,
-});
-
 const FEATURES = [
     { icon: Columns3, key: "kanban" },
     { icon: GitBranch, key: "git" },
@@ -42,7 +38,12 @@ const FEATURES = [
 
 const PILLAR_KEYS = new Set(["cicd", "git", "kanban"]);
 
-function AboutPage() {
+/**
+ * The About page's text, one for both frames: inside the app chrome for a
+ * signed-in user or a Guest, and in the public frame for everyone else and
+ * the prerender (`/about`).
+ */
+export function AboutPageContent() {
     const { t } = useTranslation("about");
     const pillars = FEATURES.filter((feature) => PILLAR_KEYS.has(feature.key));
     const also = FEATURES.filter((feature) => !PILLAR_KEYS.has(feature.key));

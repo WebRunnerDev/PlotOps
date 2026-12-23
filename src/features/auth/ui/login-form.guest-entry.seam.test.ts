@@ -6,16 +6,17 @@ import { describe, expect, it } from "vitest";
 const dirname = path.dirname(fileURLToPath(import.meta.url));
 
 describe("LoginForm Guest Session entry seam", () => {
-    it("starts a Guest Session from Try demo without remote password sign-in", () => {
+    // What a demo start does is `useStartGuestDemo`'s, tested with the hook.
+    it("starts the demo through the shared demo start, without remote password sign-in", () => {
         const source = readFileSync(
             path.join(dirname, "login-form.tsx"),
             "utf8"
         );
 
-        expect(source).toMatch(/startGuestSession/);
-        expect(source).toMatch(/GUEST_DEMO_BOARD_ID/);
-        expect(source).toMatch(/GUEST_DEMO_PROJECT_ID/);
+        expect(source).toMatch(/useStartGuestDemo\(\)/);
+        expect(source).toMatch(/guestDemo\.start\(\)/);
         expect(source).toMatch(/leaveGuestSession/);
+        expect(source).not.toMatch(/startGuestSession/);
         expect(source).not.toMatch(/getGuestCredentials/);
         expect(source).not.toMatch(/signInWithPassword\(\s*getGuest/);
     });

@@ -1,5 +1,5 @@
 import { Link, useNavigate, useRouter } from "@tanstack/react-router";
-import { type FormEvent, useEffect, useRef, useState } from "react";
+import { type FormEvent, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import {
@@ -18,20 +18,14 @@ import {
 } from "@/features/auth/lib/safe-app-redirect";
 import { useAuth } from "@/features/auth/model/use-auth";
 import { AuthPanel } from "@/features/auth/ui/auth-panel";
-import {
-    GUEST_DEMO_BOARD_ID,
-    GUEST_DEMO_PROJECT_ID,
-    leaveGuestSession,
-    startGuestSession,
-} from "@/features/guest-mode";
-import { isChunkLoadError } from "@/shared/lib/chunk-load-error";
+import { leaveGuestSession, useStartGuestDemo } from "@/features/guest-mode";
+import { GuestDemoStartFailure } from "@/features/guest-mode/ui";
 import { safeGetItem, safeRemoveItem } from "@/shared/lib/safe-storage";
 import { Alert, AlertDescription } from "@/shared/shadcn/ui/alert";
 import { Button } from "@/shared/shadcn/ui/button";
 import { Input } from "@/shared/shadcn/ui/input";
 import { Label } from "@/shared/shadcn/ui/label";
 import { Separator } from "@/shared/shadcn/ui/separator";
-import { ChunkLoadFailed } from "@/shared/ui/chunk-load";
 
 import { AuthTurnstile, requiresTurnstileToken } from "./auth-turnstile";
 import {
@@ -57,9 +51,7 @@ export function LoginForm({ redirectTo }: LoginFormProperties = {}) {
     const [oauthLoading, setOauthLoading] =
         useState<OAuthProviderLoading>(null);
     const [isEmailLoading, setIsEmailLoading] = useState(false);
-    const [isGuestLoading, setIsGuestLoading] = useState(false);
-    const [hasDemoLoadFailed, setHasDemoLoadFailed] = useState(false);
-    const guestStartReference = useRef<AbortController | null>(null);
+    const guestDemo = useStartGuestDemo();
     const [captchaToken, setCaptchaToken] = useState<null | string>(null);
     const [turnstileResetKey, setTurnstileResetKey] = useState(0);
     const [rateLimitedUntil, setRateLimitedUntil] = useState<null | number>(
@@ -71,16 +63,11 @@ export function LoginForm({ redirectTo }: LoginFormProperties = {}) {
 
     const safeRedirect = parseSafeAppRedirect(redirectTo);
     const hideGuestDemo = isOAuthConsentRedirect(safeRedirect);
-    const isBusy = Boolean(oauthLoading) || isEmailLoading || isGuestLoading;
+    const isBusy = Boolean(oauthLoading) || isEmailLoading || guestDemo.loading;
     const isRateLimited =
         rateLimitedUntil != undefined && Date.now() < rateLimitedUntil;
     const turnstileRequired = requiresTurnstileToken();
     const captchaReady = !turnstileRequired || Boolean(captchaToken);
-
-    const clearAuthLoading = () => {
-        setIsEmailLoading(false);
-        setIsGuestLoading(false);
-    };
 
     const resetTurnstile = () => {
         setCaptchaToken(null);
@@ -96,9 +83,6 @@ export function LoginForm({ redirectTo }: LoginFormProperties = {}) {
         resetTurnstile();
         setError(t(getAuthErrorKey(authError)));
     };
-
-    // Leaving the form gives up a demo whose seed is still loading.
-    useEffect(() => () => guestStartReference.current?.abort(), []);
 
     useEffect(() => {
         if (rateLimitedUntil == undefined || Date.now() >= rateLimitedUntil) {
@@ -129,7 +113,7 @@ export function LoginForm({ redirectTo }: LoginFormProperties = {}) {
                 to: "/invite/$token",
             }).catch(() => {
                 setAwaitingRedirect(false);
-                clearAuthLoading();
+                setIsEmailLoading(false);
                 setError(t("errors.generic"));
             });
             return;
@@ -142,7 +126,7 @@ export function LoginForm({ redirectTo }: LoginFormProperties = {}) {
 
         void navigate({ to: "/home" }).catch(() => {
             setAwaitingRedirect(false);
-            clearAuthLoading();
+            setIsEmailLoading(false);
             setError(t("errors.generic"));
         });
     }, [awaitingRedirect, navigate, router, safeRedirect, t, user]);
@@ -152,7 +136,7 @@ export function LoginForm({ redirectTo }: LoginFormProperties = {}) {
 
         const timer = globalThis.setTimeout(() => {
             setAwaitingRedirect(false);
-            clearAuthLoading();
+            setIsEmailLoading(false);
             setError(t("errors.sessionTimeout"));
         }, REDIRECT_TIMEOUT_MS);
 
@@ -219,33 +203,7 @@ export function LoginForm({ redirectTo }: LoginFormProperties = {}) {
 
     const handleGuestLogin = async () => {
         setError(null);
-        setHasDemoLoadFailed(false);
-        setIsGuestLoading(true);
-        const guestStart = new AbortController();
-        guestStartReference.current = guestStart;
-
-        try {
-            const identity = await startGuestSession(guestStart.signal);
-            if (!identity) {
-                setIsGuestLoading(false);
-                return;
-            }
-            safeRemoveItem("sessionStorage", "plotops_pending_invite");
-            void navigate({
-                params: {
-                    boardId: GUEST_DEMO_BOARD_ID,
-                    projectId: GUEST_DEMO_PROJECT_ID,
-                },
-                to: "/projects/$projectId/boards/$boardId",
-            }).catch(() => {
-                setIsGuestLoading(false);
-                setError(t("errors.generic"));
-            });
-        } catch (error_) {
-            setIsGuestLoading(false);
-            if (isChunkLoadError(error_)) setHasDemoLoadFailed(true);
-            else setError(t("errors.generic"));
-        }
+        await guestDemo.start();
     };
 
     return (
@@ -259,7 +217,9 @@ export function LoginForm({ redirectTo }: LoginFormProperties = {}) {
                     <AlertDescription>{error}</AlertDescription>
                 </Alert>
             ) : undefined}
-            {hasDemoLoadFailed ? <ChunkLoadFailed /> : undefined}
+            {guestDemo.failure ? (
+                <GuestDemoStartFailure failure={guestDemo.failure} />
+            ) : undefined}
 
             <div className="flex flex-col gap-3">
                 <OAuthSignInButtons
@@ -279,7 +239,7 @@ export function LoginForm({ redirectTo }: LoginFormProperties = {}) {
                         type="button"
                         variant="secondary"
                     >
-                        {isGuestLoading ? t("tryDemoLoading") : t("tryDemo")}
+                        {guestDemo.loading ? t("tryDemoLoading") : t("tryDemo")}
                     </Button>
                 )}
             </div>

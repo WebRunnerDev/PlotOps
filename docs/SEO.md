@@ -3,7 +3,7 @@
 ## What the site serves
 
 - **Prerendered public pages** (`PLOTOPS_PUBLIC_PATHS` in `src/shared/config/site.ts`, built by
-  `scripts/ssg.mjs`): `/`, `/sign-in`, `/sign-up`, `/privacy`, `/terms`, `/whats-new`. Each has
+  `scripts/ssg.mjs`): `/`, `/sign-in`, `/sign-up`, `/privacy`, `/terms`, `/whats-new`, `/about`. Each has
   its own title, description, canonical, Open Graph and hreflang (`src/shared/lib/seo-html.ts`).
 - **The URL a page names is the URL that answers 200.** The frontend Worker serves `/x/index.html`
   at `/x/` and redirects `/x` there with a 308 (`html_handling = "auto-trailing-slash"`,
@@ -19,7 +19,10 @@
 - **`public/robots.txt`**: the public pages are open, the app routes closed. Search engines and AI
   search may read the site; crawlers that train AI models get `Disallow: /`, as on webrunner.dev.
 - **JSON-LD** `WebApplication` in `index.html`, on every prerendered page.
-- App routes (`/home`, `/projects/*`, `/about`, …) are the SPA shell behind sign-in or the guest demo;
+- **`/about` has two frames.** Without access to the app (and in the prerender) it opens in a
+  public frame with «Войти» and «Попробовать демо»; a signed-in user or a Guest reads it inside the
+  app chrome. A session that has died is signed out and gets the public frame, not `/sign-in`. The landing page links it in the auth shell's footer, so a crawler reaches it.
+- App routes (`/home`, `/projects/*`, …) are the SPA shell behind sign-in or the guest demo;
   they are not meant for the index.
 
 ## Search Console and Bing (for the owner)
@@ -32,9 +35,9 @@ no `google-site-verification` TXT record, so Google has probably never been told
 2. Cloudflare dashboard → `webrunner.dev` → DNS → Add record: type TXT, name `@`, content the
    `google-site-verification=…` value. Back in Search Console → Verify.
 3. Search Console → Sitemaps → submit `https://plotops.webrunner.dev/sitemap.xml`. It should read
-   Success with 5 URLs.
+   Success with 6 URLs.
 4. URL Inspection → `https://plotops.webrunner.dev/` → Request indexing. Then the same for
-   `/whats-new`.
+   `/whats-new/` and `/about/`.
 5. [Bing Webmaster Tools](https://www.bing.com/webmasters) → Import from Google Search Console
    (Bing also feeds DuckDuckGo and Yandex reads its own: [Yandex Webmaster](https://webmaster.yandex.com)
    verifies by a TXT record the same way as step 2).

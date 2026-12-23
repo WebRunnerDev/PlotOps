@@ -65,5 +65,12 @@
     "stackTitle": "Stack",
     "stack": "Vite · React 19 · TanStack Router & Query · Tailwind 4 · shadcn/ui · Supabase · GitHub API",
     "openSource": "Open source ({{license}})",
-    "viewOnGitHub": "View on GitHub"
+    "viewOnGitHub": "View on GitHub",
+    "publicHeader": {
+        "tryDemo": "Try demo"
+    },
+    "seo": {
+        "title": "About: Git, CI, MCP",
+        "description": "PlotOps is an open-source, git-native project tracker: a kanban Board tied to branches and PRs, a CI/CD dashboard, Sprints, Teams, and an MCP server that lets an AI agent run Tasks from chat."
+    }
 }

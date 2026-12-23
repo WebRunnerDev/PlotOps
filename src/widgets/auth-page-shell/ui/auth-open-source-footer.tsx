@@ -1,3 +1,4 @@
+import { Link } from "@tanstack/react-router";
 import { ExternalLink } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
@@ -13,11 +14,14 @@ type AuthOpenSourceFooterProperties = {
     className?: string;
 };
 
-/** MIT + GitHub line for the auth shell — not an OAuth control. */
+/**
+ * MIT + GitHub line for the auth shell — not an OAuth control. It also links
+ * the About page, so a crawler on the landing page reaches it.
+ */
 export function AuthOpenSourceFooter({
     className,
 }: AuthOpenSourceFooterProperties) {
-    const { t } = useTranslation("auth");
+    const { t } = useTranslation(["auth", "common"]);
 
     return (
         <footer
@@ -46,6 +50,13 @@ export function AuthOpenSourceFooter({
                 {t("openSource.github")}
                 <ExternalLink data-icon="inline-end" />
             </Button>
+            <span aria-hidden="true">·</span>
+            <Link
+                className="underline underline-offset-2 hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
+                to="/about"
+            >
+                {t("common:aboutPlotOps")}
+            </Link>
             <span aria-hidden="true">·</span>
             <LegalFooterLinks compact />
         </footer>

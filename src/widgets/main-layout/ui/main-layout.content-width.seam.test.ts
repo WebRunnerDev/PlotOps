@@ -22,7 +22,7 @@ const CONTENT_MAX_WIDTH = "max-w-6xl";
  */
 const ATMOSPHERE_DEFAULT_PAGES = [
     "src/features/projects/ui/teams-page.tsx",
-    "src/routes/(main)/about.tsx",
+    "src/widgets/about-page/ui/about-page-content.tsx",
     "src/routes/(main)/settings.tsx",
     "src/routes/(main)/teams/$teamId/settings.tsx",
 ] as const;
