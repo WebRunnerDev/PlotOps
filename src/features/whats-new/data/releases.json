@@ -1,5 +1,117 @@
 [
     {
+        "id": "v1-10-0",
+        "version": "1.10.0",
+        "date": "2026-12-23",
+        "changes": [
+            {
+                "kind": "new",
+                "en": "The About PlotOps page opens without signing in: the sign-in page links to it, and it has Sign in and Try demo buttons.",
+                "ru": "Страница «О PlotOps» открывается без входа: на неё ведёт ссылка со страницы входа, а на ней есть кнопки «Войти» и «Попробовать демо»."
+            },
+            {
+                "kind": "new",
+                "en": "The Sprint burndown and burnup chart has Show as table, with each day's numbers for screen readers and exact reading.",
+                "ru": "У графика Burndown и Burnup спринта появилась кнопка «Показать таблицей»: числа по дням для скринридера и точного чтения."
+            },
+            {
+                "kind": "new",
+                "en": "The first Tab on a page shows Skip to content, which jumps past the top bar straight to the page.",
+                "ru": "Первое нажатие Tab на странице показывает ссылку «Перейти к содержимому»: она переносит мимо верхней панели сразу к странице."
+            },
+            {
+                "kind": "improved",
+                "en": "With reduced motion turned on in your system, PlotOps no longer slides or grows things into place, charts included.",
+                "ru": "Если в системе включено уменьшение движения, PlotOps больше не выдвигает и не растягивает элементы при появлении, графики тоже."
+            },
+            {
+                "kind": "improved",
+                "en": "Every focus ring now has the same width, and search fields and pickers in settings have names a screen reader reads out.",
+                "ru": "Рамка фокуса теперь везде одной толщины, а у полей поиска и списков выбора в настройках есть названия, которые читает скринридер."
+            },
+            {
+                "kind": "new",
+                "en": "Tasks and statuses on the Board, and Tasks in the Backlog, now move from the keyboard: Space picks one up, the arrow keys move it, Space drops it, and Escape or Tab cancels.",
+                "ru": "Задачи и статусы на доске и задачи в бэклоге теперь переносятся с клавиатуры: Пробел берёт, стрелки двигают, Пробел отпускает, Escape или Tab отменяет."
+            },
+            {
+                "kind": "fixed",
+                "en": "A Task picked up in the Backlog near the edge of the window and let go where it was picked up stays in its Sprint, also after the page has started to scroll, instead of landing in another one.",
+                "ru": "Задача, взятая в бэклоге у края окна и отпущенная там же, остаётся в своём спринте, даже если страница уже начала прокручиваться, а не попадает в другой."
+            },
+            {
+                "kind": "fixed",
+                "en": "The Board's Epic filter no longer lists done Epics, except one that still has Tasks on the Board, so you can follow it to the end of the Sprint.",
+                "ru": "Фильтр «Эпик» на доске больше не показывает завершённые эпики, кроме тех, у которых на доске ещё есть задачи, — их можно отслеживать до конца спринта."
+            },
+            {
+                "kind": "new",
+                "en": "A switcher next to the Team name in the top bar moves you to another Team or creates one, as the switcher next to the Project name does for Projects.",
+                "ru": "Переключатель рядом с названием команды в верхней панели переводит в другую команду или создаёт новую — так же, как переключатель рядом с названием проекта."
+            },
+            {
+                "kind": "improved",
+                "en": "On touch screens, buttons that appeared only on hover are always shown: “Remove project”, “Team settings”, a column's “Mark as Done column for Sprint Close” and “Delete status”, “Remove from this epic” on an Epic's Task, and the card's “Select task” checkbox in place of its type icon.",
+                "ru": "На сенсорных экранах всегда видны кнопки, которые появлялись только при наведении: «Удалить проект», «Настройки команды», у колонки — «Отметить как колонку Done для закрытия спринта» и «Удалить статус», у задачи эпика — «Убрать из эпика», а на карточке — чекбокс «Выбрать задачу» вместо значка типа."
+            },
+            {
+                "kind": "improved",
+                "en": "When a Board is not found, the Board, Backlog and Sprints pages keep the Board switcher, so you can open another Board from there.",
+                "ru": "Если доска не найдена, на страницах «Доска», «Бэклог» и «Спринты» остаётся переключатель «Доска»: из него можно открыть другую доску."
+            },
+            {
+                "kind": "new",
+                "en": "Without a connection, a bar under the top bar says so: the page waits and loads its data when the connection is back.",
+                "ru": "Без сети под верхней панелью появляется полоса: страница ждёт и загрузит данные, когда связь вернётся."
+            },
+            {
+                "kind": "improved",
+                "en": "While a Board loads, its placeholder repeats the loaded Board's toolbar, statuses and cards, so the page shifts less when they appear.",
+                "ru": "Пока доска загружается, заглушка повторяет её панель, статусы и карточки, и страница меньше сдвигается, когда они появляются."
+            },
+            {
+                "kind": "fixed",
+                "en": "While statuses are still loading, a Task's links no longer show a blocker as open, and the Task search with “Hide completed” waits for them instead of showing Done Tasks.",
+                "ru": "Пока статусы загружаются, связи задачи больше не показывают блокер открытым, а поиск задач со «Скрыть выполненные» ждёт их, а не показывает выполненные задачи."
+            },
+            {
+                "kind": "fixed",
+                "en": "A double click on Delete in a confirmation no longer runs the deletion twice, and both buttons wait while it runs.",
+                "ru": "Двойной клик по «Удалить» в окне подтверждения больше не запускает удаление дважды, а обе кнопки ждут, пока оно идёт."
+            },
+            {
+                "kind": "improved",
+                "en": "A screen reader now names the new Comment, reply and Comment edit fields, which it used to read out without a name.",
+                "ru": "Скринридер теперь называет поля нового комментария, ответа и редактирования комментария — раньше он читал их без названия."
+            },
+            {
+                "kind": "new",
+                "en": "The About page shows what an AI agent does with PlotOps over MCP, with a short animation, and the demo home page links to it.",
+                "ru": "Страница «О проекте» показывает, что ИИ-агент делает в PlotOps через MCP, с короткой анимацией, а главная страница демо ведёт туда."
+            },
+            {
+                "kind": "new",
+                "en": "An AI assistant connected over MCP can read a guide to PlotOps: Roles, Boards, Sprints, GitHub, and where each page and setting is.",
+                "ru": "ИИ-ассистент, подключённый по MCP, может прочитать справку по PlotOps: роли, доски, спринты, GitHub и где находится каждая страница и настройка."
+            },
+            {
+                "kind": "improved",
+                "en": "An AI assistant connected over MCP now gets a clear error naming the field when it sends a value of the wrong type or a field a tool does not take, instead of having it silently ignored.",
+                "ru": "ИИ-ассистент, подключённый по MCP, теперь получает понятную ошибку с именем поля, если передал значение не того типа или поле, которого инструмент не принимает, — раньше такое молча игнорировалось."
+            },
+            {
+                "kind": "improved",
+                "en": "An AI agent connected over MCP now reads a whole Task: it sees the images in the Description and Comments, and reads a long Description or Comment to the end instead of getting it cut off.",
+                "ru": "ИИ-агент, подключённый по MCP, теперь читает задачу целиком: видит картинки в описании и комментариях и дочитывает длинное описание или комментарий до конца, а не получает их обрезанными."
+            },
+            {
+                "kind": "fixed",
+                "en": "Team Tasks no longer shows a Task as it was before you changed, moved, archived or deleted it.",
+                "ru": "«Задачи команды» больше не показывают задачу такой, какой она была до того, как вы её изменили, перенесли, архивировали или удалили."
+            }
+        ]
+    },
+    {
         "id": "v1-9-1",
         "version": "1.9.1",
         "date": "2026-12-18",
