@@ -94,6 +94,7 @@ export function KanbanColumn({
         isDragging,
         isOver,
         listeners,
+        setActivatorNodeRef,
         setNodeRef,
         transform,
         transition,
@@ -259,9 +260,10 @@ export function KanbanColumn({
                 <header className="flex items-center gap-1.5 border-b border-border px-2.5 py-2">
                     {canManage ? (
                         // The keyboard drag handle: Space picks the column
-                        // up, the arrow keys move it (TASK-255). Not
-                        // dnd-kit's attributes: their role description is
-                        // English, and a button needs no role.
+                        // up, the arrow keys move it, and focus comes back
+                        // to it after the drop (TASK-255). Not dnd-kit's
+                        // attributes: their role description is English,
+                        // and a button needs no role.
                         <button
                             aria-describedby={attributes["aria-describedby"]}
                             aria-label={t("columns.dragAria")}
@@ -269,6 +271,7 @@ export function KanbanColumn({
                             type="button"
                             {...{ [KEYBOARD_DRAG_HANDLE_ATTRIBUTE]: "" }}
                             {...listeners}
+                            ref={setActivatorNodeRef}
                         >
                             <GripVertical aria-hidden className="size-3.5" />
                         </button>

@@ -2,7 +2,7 @@ import type { Active, Over } from "@dnd-kit/core";
 
 import { describe, expect, it } from "vitest";
 
-import { dragAnnouncements } from "./keyboard-drag";
+import { dragAnnouncements, shouldCancelOpenKeyUpClick } from "./keyboard-drag";
 
 function active(id: string, home?: string): Active {
     return {
@@ -90,4 +90,17 @@ describe("dragAnnouncements", () => {
             announcements.onDragCancel({ active: active("a"), over: null })
         ).toBe('dnd.cancelled {"name":"name-a"}');
     });
+});
+
+describe("shouldCancelOpenKeyUpClick", () => {
+    it("cancels the click Space makes on key up, after key down opened the Task or picked it up", () => {
+        expect(shouldCancelOpenKeyUpClick({ key: " " })).toBe(true);
+    });
+
+    it.each(["Enter", "Escape", "a"])(
+        "leaves key up of %s alone: it makes no click",
+        (key) => {
+            expect(shouldCancelOpenKeyUpClick({ key })).toBe(false);
+        }
+    );
 });

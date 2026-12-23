@@ -16,13 +16,11 @@ import {
     useBoardTaskSelectionStore,
 } from "@/features/tasks";
 import { TASK_CARD_OPEN_FOCUS_RING_CLASS, TaskCard } from "@/features/tasks/ui";
+import { shouldCancelOpenKeyUpClick } from "@/shared/lib/keyboard-drag";
 import { cn } from "@/shared/lib/utils";
 import { preloadRichTextEditor } from "@/shared/ui/rich-text-editor";
 import { gateDragListeners } from "@/widgets/kanban-board/model/gate-drag-pointer-down";
-import {
-    shouldCancelOpenKeyUpClick,
-    shouldOpenTaskFromKeyboard,
-} from "@/widgets/kanban-board/model/should-open-task-from-keyboard";
+import { shouldOpenTaskFromKeyboard } from "@/widgets/kanban-board/model/should-open-task-from-keyboard";
 import { shouldOpenTaskFromPointer } from "@/widgets/kanban-board/model/should-open-task-from-pointer";
 
 type DraggableTaskCardProperties = {
@@ -79,6 +77,7 @@ export const DraggableTaskCard = memo(function DraggableTaskCard({
         attributes,
         isDragging,
         listeners,
+        setActivatorNodeRef,
         setNodeRef,
         transform,
         transition,
@@ -261,6 +260,9 @@ export const DraggableTaskCard = memo(function DraggableTaskCard({
                 epic={epic}
                 keyboardDragDescribedBy={
                     canDrag ? attributes["aria-describedby"] : undefined
+                }
+                keyboardDragHandleRef={
+                    canDrag ? setActivatorNodeRef : undefined
                 }
                 labels={labels}
                 onOpenKeyDown={onOpenKeyDown}

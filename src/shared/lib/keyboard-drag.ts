@@ -160,6 +160,18 @@ export function isKeyboardDragHandle(target: EventTarget | null): boolean {
     );
 }
 
+/**
+ * Space clicks a button on key up, and Firefox does so even when key down
+ * was cancelled. A keyboard drag handle opens its Task or picks it up on key
+ * down, so its Space key up is cancelled: else that click reaches the card
+ * or row and opens the Task, or, with another card selected, toggles
+ * selection as well. Enter clicks on key down, which the handle's own key
+ * down handling already cancels.
+ */
+export function shouldCancelOpenKeyUpClick(event: { key: string }): boolean {
+    return event.key === " ";
+}
+
 function isArrowKey(code: string): boolean {
     return (
         code === KeyboardCode.Down ||

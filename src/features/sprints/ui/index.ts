@@ -7,7 +7,6 @@ export {
 } from "./sprint-lifecycle-dialogs";
 export { SprintReportPage } from "./sprint-report-page";
 export {
-    type BacklogTaskDragData,
     sprintHeadingId,
     sprintSectionId,
     SprintTaskTable,

@@ -114,4 +114,14 @@ describe("boardKeyboardCoordinates", () => {
             y: 160,
         });
     });
+
+    // The Board's drag overlay sits a few pixels left of the card it lifts:
+    // then the next card down in the same column is "to the right" of it.
+    it("moves a card to the next column on ArrowRight, not to the next card in its own column", () => {
+        const context = dragContext(cards, "a1");
+        const lifted = { ...context.collisionRect, left: -4, right: 196 };
+        expect(
+            press("ArrowRight", { ...context, collisionRect: lifted })
+        ).toEqual({ x: 220, y: 100 });
+    });
 });

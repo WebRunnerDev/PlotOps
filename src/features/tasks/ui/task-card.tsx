@@ -80,6 +80,12 @@ type TaskCardProperties = {
      * drag instructions, the element with this id (TASK-255).
      */
     keyboardDragDescribedBy?: string;
+    /**
+     * Gets the open button as the drag's activator: after a keyboard drop
+     * into another column dnd-kit gives focus back to it, not to the card's
+     * first focusable element, the selection checkbox (TASK-255).
+     */
+    keyboardDragHandleRef?: (node: HTMLElement | null) => void;
     labels: ProjectLabel[];
     /**
      * Makes the title the card's open button, named with the key, title,
@@ -108,6 +114,7 @@ type TaskCardSelection = {
 export function TaskCard({
     epic,
     keyboardDragDescribedBy,
+    keyboardDragHandleRef,
     labels,
     onOpenKeyDown,
     onOpenKeyUp,
@@ -323,6 +330,7 @@ export function TaskCard({
                                 : undefined)}
                             onKeyDown={onOpenKeyDown}
                             onKeyUp={onOpenKeyUp}
+                            ref={keyboardDragHandleRef}
                             type="button"
                         >
                             <span className="line-clamp-3">{task.title}</span>

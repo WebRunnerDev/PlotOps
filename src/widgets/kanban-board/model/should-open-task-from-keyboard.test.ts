@@ -1,9 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import {
-    shouldCancelOpenKeyUpClick,
-    shouldOpenTaskFromKeyboard,
-} from "./should-open-task-from-keyboard";
+import { shouldOpenTaskFromKeyboard } from "./should-open-task-from-keyboard";
 
 describe("shouldOpenTaskFromKeyboard", () => {
     const idle = { canDrag: false, isDragging: false };
@@ -39,17 +36,4 @@ describe("shouldOpenTaskFromKeyboard", () => {
     it("ignores other keys", () => {
         expect(shouldOpenTaskFromKeyboard({ key: "Escape" }, idle)).toBe(false);
     });
-});
-
-describe("shouldCancelOpenKeyUpClick", () => {
-    it("cancels the click Space makes on key up, after key down opened the Task or picked it up", () => {
-        expect(shouldCancelOpenKeyUpClick({ key: " " })).toBe(true);
-    });
-
-    it.each(["Enter", "Escape", "a"])(
-        "leaves key up of %s alone: it makes no click",
-        (key) => {
-            expect(shouldCancelOpenKeyUpClick({ key })).toBe(false);
-        }
-    );
 });

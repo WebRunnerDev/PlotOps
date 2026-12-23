@@ -16,14 +16,13 @@ import {
 import { Link } from "@tanstack/react-router";
 import { ArrowRight } from "lucide-react";
 import { useReducedMotion } from "motion/react";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 
 import type { EpicColor, Task, TaskEstimate } from "@/entities/task";
 import type { BoardColumn } from "@/features/boards";
 import type { Sprint } from "@/features/sprints/model/types";
-import type { BacklogTaskDragData } from "@/features/sprints/ui/sprint-task-table";
 
 import { useTasksUiStore } from "@/entities/task";
 import { useProjectLabels } from "@/features/labels";
@@ -37,6 +36,10 @@ import { sortBySprintPosition } from "@/features/sprints/lib/sort-by-sprint-posi
 import { useAutoScrollDeadZone } from "@/features/sprints/model/use-auto-scroll-dead-zone";
 import { useBacklogFilters } from "@/features/sprints/model/use-backlog-filters";
 import { useBacklogMoves } from "@/features/sprints/model/use-backlog-moves";
+import {
+    type BacklogTaskDragData,
+    focusBacklogTaskHandle,
+} from "@/features/sprints/model/use-backlog-task-drag";
 import { ActiveSprintJumpNav } from "@/features/sprints/ui/active-sprint-jump-nav";
 import { BacklogDragOverlay } from "@/features/sprints/ui/backlog-drag-overlay";
 import {
@@ -134,6 +137,11 @@ export function BacklogPlanner({
         backlogMoves;
     const [draggingTasks, setDraggingTasks] = useState<Task[]>([]);
     const autoScrollDeadZone = useAutoScrollDeadZone();
+    // A row dropped from the keyboard into another Sprint: its title gets
+    // focus back once the row shows up there (TASK-255).
+    const refocusAfterMove = useRef<
+        undefined | { sprintId: null | string; taskId: string }
+    >(undefined);
     const draggingTaskIds = draggingTasks.map((task) => task.id);
     const firstColumnId = columns[0]?.id;
 
@@ -184,6 +192,15 @@ export function BacklogPlanner({
         return map;
     }, [boardSort.field, planningSprints, visibleTasks]);
 
+    useEffect(() => {
+        const pending = refocusAfterMove.current;
+        if (!pending) return;
+        const task = tasks.find((item) => item.id === pending.taskId);
+        if ((task?.sprintId ?? null) !== pending.sprintId) return;
+        refocusAfterMove.current = undefined;
+        focusBacklogTaskHandle(pending.taskId);
+    }, [tasks]);
+
     const handleCreateEpic = async (title: string, color: EpicColor) => {
         if (!firstColumnId) return;
         try {
@@ -202,6 +219,7 @@ export function BacklogPlanner({
             BacklogTaskDragData | undefined;
         if (data?.type !== "backlog-task") return;
         autoScrollDeadZone.reset();
+        refocusAfterMove.current = undefined;
         const moved: Task[] = [];
         for (const id of data.taskIds) {
             const task = tasks.find((item) => item.id === id);
@@ -227,6 +245,12 @@ export function BacklogPlanner({
         if (!target) return;
         if (data.sourceContainerId === event.over?.id) return;
 
+        if (event.activatorEvent instanceof KeyboardEvent) {
+            refocusAfterMove.current = {
+                sprintId: target.sprintId,
+                taskId: data.taskId,
+            };
+        }
         void handleMoveMany(data.taskIds, target.sprintId);
     };
 

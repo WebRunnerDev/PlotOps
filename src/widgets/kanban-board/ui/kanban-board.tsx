@@ -68,6 +68,7 @@ import { boardCollisionDetection } from "@/widgets/kanban-board/model/board-coll
 import { isBoardTaskViewRestricted } from "@/widgets/kanban-board/model/is-board-task-view-restricted";
 import { useBoardCardMaps } from "@/widgets/kanban-board/model/use-board-card-maps";
 import { useBoardDragSetup } from "@/widgets/kanban-board/model/use-board-drag-setup";
+import { useEscapeClearsSelection } from "@/widgets/kanban-board/model/use-escape-clears-selection";
 
 import { BoardLoading } from "./board-loading";
 import { KanbanColumn } from "./kanban-column";
@@ -204,15 +205,7 @@ export function KanbanBoard({
         syncBoardSelection(boardId);
     }, [boardId, syncBoardSelection]);
 
-    useEffect(() => {
-        const onKeyDown = (event: KeyboardEvent) => {
-            if (event.key === "Escape") {
-                clearBoardSelection();
-            }
-        };
-        globalThis.addEventListener("keydown", onKeyDown);
-        return () => globalThis.removeEventListener("keydown", onKeyDown);
-    }, [clearBoardSelection]);
+    const dragInProgress = useEscapeClearsSelection(clearBoardSelection);
 
     const { columns } = columnsApi;
     const { labels } = labelsApi;
@@ -372,6 +365,7 @@ export function KanbanBoard({
     const { accessibility, sensors } = useBoardDragSetup({ columns, tasks });
 
     const clearActiveDrag = () => {
+        dragInProgress.current = false;
         setActiveTask(undefined);
         setActiveColumn(undefined);
     };
@@ -384,6 +378,7 @@ export function KanbanBoard({
     });
 
     const handleDragStart = (event: DragStartEvent) => {
+        dragInProgress.current = true;
         const type = event.active.data.current?.type as DragType | undefined;
 
         if (type === "column") {

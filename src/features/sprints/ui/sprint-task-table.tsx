@@ -1,7 +1,6 @@
 import {
     type DragStartEvent,
     useDndMonitor,
-    useDraggable,
     useDroppable,
 } from "@dnd-kit/core";
 import {
@@ -28,6 +27,11 @@ import {
     selectRowRange,
     toggleRowSelection,
 } from "@/features/sprints/model/backlog-row-selection";
+import {
+    BACKLOG_TASK_ID_ATTRIBUTE,
+    type BacklogTaskDragData,
+    useBacklogTaskDrag,
+} from "@/features/sprints/model/use-backlog-task-drag";
 import { BacklogEstimatePicker } from "@/features/sprints/ui/backlog-estimate-picker";
 import {
     formatDeadline,
@@ -37,7 +41,10 @@ import {
 } from "@/features/tasks";
 import { EpicBadge, TaskTypeIcon } from "@/features/tasks/ui";
 import { appLocale } from "@/shared/lib/app-locale";
-import { KEYBOARD_DRAG_HANDLE_ATTRIBUTE } from "@/shared/lib/keyboard-drag";
+import {
+    KEYBOARD_DRAG_HANDLE_ATTRIBUTE,
+    shouldCancelOpenKeyUpClick,
+} from "@/shared/lib/keyboard-drag";
 import { cn } from "@/shared/lib/utils";
 import { Avatar, AvatarFallback, AvatarImage } from "@/shared/shadcn/ui/avatar";
 import { Checkbox } from "@/shared/shadcn/ui/checkbox";
@@ -56,14 +63,6 @@ import { preloadRichTextEditor } from "@/shared/ui/rich-text-editor";
  * a Manager's row title button is described by them.
  */
 export const BACKLOG_KEYBOARD_DRAG_HINT_ID = "backlog-keyboard-drag-hint";
-
-export type BacklogTaskDragData = {
-    sourceContainerId: string;
-    taskId: string;
-    taskIds: string[];
-    tasks: Task[];
-    type: "backlog-task";
-};
 
 type SprintTaskTableProperties = {
     canManage: boolean;
@@ -126,14 +125,13 @@ const DRAG_RELEASE_MONITOR = { onDragStart: guardDragReleaseClick };
 
 /**
  * A keyboard drag handle: described by the drag instructions, and its Space
- * key up makes no click (Firefox clicks even when key down, which picked the
- * row up, was cancelled), which would open the Task.
+ * key up makes no click, which would open the Task.
  */
 const KEYBOARD_DRAG_HANDLE_PROPS = {
     "aria-describedby": BACKLOG_KEYBOARD_DRAG_HINT_ID,
     [KEYBOARD_DRAG_HANDLE_ATTRIBUTE]: "",
     onKeyUp: (event: React.KeyboardEvent) => {
-        if (event.key === " ") event.preventDefault();
+        if (shouldCancelOpenKeyUpClick(event)) event.preventDefault();
     },
 };
 
@@ -576,7 +574,7 @@ function DraggableTaskCard({
     row: Row<Task>;
     rowSelection: RowSelectionState;
 }) {
-    const { canDrag, isSelected, listeners, setNodeRef } = useTaskDrag({
+    const { canDrag, isSelected, listeners, setNodeRef } = useBacklogTaskDrag({
         canManage,
         containerId,
         draggableId: backlogCardDragId(row.id),
@@ -605,6 +603,7 @@ function DraggableTaskCard({
                 isSelected && "bg-muted/60"
             )}
             data-state={isSelected ? "selected" : undefined}
+            {...{ [BACKLOG_TASK_ID_ATTRIBUTE]: row.id }}
             onClick={(event) => {
                 if (isDragReleaseClick(event)) return;
                 const target = event.target;
@@ -703,7 +702,7 @@ function DraggableTaskRow({
     row: Row<Task>;
     rowSelection: RowSelectionState;
 }) {
-    const { canDrag, isSelected, listeners, setNodeRef } = useTaskDrag({
+    const { canDrag, isSelected, listeners, setNodeRef } = useBacklogTaskDrag({
         canManage,
         containerId,
         draggableId: row.id,
@@ -720,6 +719,7 @@ function DraggableTaskRow({
                 isSelected && "bg-muted/60"
             )}
             data-state={isSelected ? "selected" : undefined}
+            {...{ [BACKLOG_TASK_ID_ATTRIBUTE]: row.id }}
             onClick={(event) => {
                 if (isDragReleaseClick(event)) return;
                 const target = event.target;
@@ -801,48 +801,4 @@ function selectClickMode(
     if (event.shiftKey) return "range";
     if (event.ctrlKey || event.metaKey) return "toggle";
     return undefined;
-}
-
-function useTaskDrag({
-    canManage,
-    containerId,
-    draggableId,
-    row,
-    rowSelection,
-}: {
-    canManage: boolean;
-    containerId: string;
-    /** The row's Task id; the narrow-screen card's own (`backlogCardDragId`). */
-    draggableId: string;
-    row: Row<Task>;
-    rowSelection: RowSelectionState;
-}) {
-    const isSelected = row.getIsSelected();
-    const canDrag = canManage;
-    const selectedIds = Object.keys(rowSelection).filter(
-        (id) => rowSelection[id]
-    );
-    const dragTaskIds =
-        isSelected && selectedIds.length > 0 ? selectedIds : [row.id];
-    // dnd-kit's `attributes` (role="button", tabIndex) are left off: they made
-    // each row a focus stop wrapped around the title button (#440). That
-    // button is the row's keyboard drag handle instead (TASK-255).
-    const { listeners, setNodeRef } = useDraggable({
-        data: {
-            sourceContainerId: containerId,
-            taskId: row.id,
-            taskIds: dragTaskIds,
-            tasks: [row.original],
-            type: "backlog-task",
-        } satisfies BacklogTaskDragData,
-        disabled: !canDrag,
-        id: draggableId,
-    });
-
-    return {
-        canDrag,
-        isSelected,
-        listeners,
-        setNodeRef,
-    };
 }

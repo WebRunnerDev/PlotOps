@@ -22,10 +22,11 @@ export function boardKeyboardTargetTypes(
 
 /**
  * dnd-kit's sortable arrow-key moves, among `boardKeyboardTargetTypes`. Up
- * and Down stay in the dragged card's column, the one under its middle:
- * dnd-kit's own pick the nearest card above or below in any column, so the
- * last card of a short column went on to the next column's (and changed
- * status). Left and Right change column.
+ * and Down stay in the dragged card's column, the one under its middle;
+ * Left and Right go to another column. dnd-kit's own pick the nearest
+ * target that way in any column: Down at the end of a short column went on
+ * to the next column's card (and changed status), and Right, from a drag
+ * overlay a few pixels left of its card, to the next card down.
  */
 export const boardKeyboardCoordinates: KeyboardCoordinateGetter = (
     event,
@@ -48,9 +49,8 @@ export const boardKeyboardCoordinates: KeyboardCoordinateGetter = (
                 types.includes(
                     String(droppableContainers.get(id)?.data.current?.type)
                 ) &&
-                (!vertical ||
-                    middle === undefined ||
-                    (rect.left <= middle && middle <= rect.right))
+                (middle === undefined ||
+                    (rect.left <= middle && middle <= rect.right) === vertical)
         )
     );
     return sortableKeyboardCoordinates(event, {

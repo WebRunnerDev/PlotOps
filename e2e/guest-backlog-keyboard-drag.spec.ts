@@ -39,6 +39,25 @@ test.describe("Backlog drag from the keyboard (TASK-255)", () => {
         await expect(page).not.toHaveURL(/[?&]task=/);
     });
 
+    test("a row dropped from the keyboard in the next Sprint keeps focus on its title", async ({
+        page,
+    }) => {
+        const title = await openBacklog(page);
+
+        await title.focus();
+        await pickUp(page, "FEAT-1");
+        await page.keyboard.press("ArrowDown");
+        await expect(dragLiveRegion(page)).toContainText("FEAT-1 is over");
+        await page.keyboard.press("Space");
+
+        const moved = sprintSection(page, /^Sprint 15/).getByRole("button", {
+            exact: true,
+            name: SEEDED_TASK_TITLE,
+        });
+        await expect(moved).toBeVisible();
+        await expect(moved).toBeFocused();
+    });
+
     test("Escape leaves a row picked up from the keyboard in its Sprint", async ({
         page,
     }) => {
