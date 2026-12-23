@@ -1,3 +1,5 @@
+import { z } from "zod";
+
 import type { ToolContext, ToolDefinition, ToolResult } from "./tool-io.ts";
 
 import { jsonText } from "./tool-io.ts";
@@ -6,11 +8,7 @@ export const WHOAMI_TOOL: ToolDefinition = {
     description:
         "Return the signed-in PlotOps user id, email, and OAuth client id.",
     handler: whoami,
-    inputSchema: {
-        additionalProperties: false,
-        properties: {},
-        type: "object",
-    },
+    input: z.strictObject({}),
     name: "whoami",
     readOnly: true,
 };

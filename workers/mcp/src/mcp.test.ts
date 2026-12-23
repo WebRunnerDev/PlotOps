@@ -104,6 +104,27 @@ describe("MCP Streamable HTTP handler", () => {
         }
     });
 
+    it("answers a tool call with a field the tool does not take as invalid params, naming the field", async () => {
+        const response = await handleMcpPost(
+            JSON.stringify({
+                id: 4,
+                jsonrpc: "2.0",
+                method: "tools/call",
+                params: { arguments: { team_id: "t" }, name: "whoami" },
+            }),
+            fakeContext()
+        );
+
+        expect(await response.json()).toEqual({
+            error: {
+                code: -32_602,
+                message: "whoami takes no fields, not team_id",
+            },
+            id: 4,
+            jsonrpc: "2.0",
+        });
+    });
+
     it("sends a Task image as an MCP image block after the text", async () => {
         const storage = {
             from: () => ({

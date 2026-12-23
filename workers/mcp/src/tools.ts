@@ -1,3 +1,5 @@
+import { z } from "zod";
+
 import type { Json } from "../../../src/shared/api/database.types.ts";
 
 import { taskGitNaming } from "./git-naming.ts";
@@ -21,6 +23,7 @@ import {
     taskContentOf,
     taskPreviewOf,
 } from "./task-content.ts";
+import { inputJsonSchema, toolArgumentsOf } from "./tool-input.ts";
 import {
     asRecord,
     jsonText,
@@ -36,12 +39,12 @@ import {
 } from "./tool-io.ts";
 import { WHOAMI_TOOL } from "./whoami.ts";
 
-const TASK_TYPES = new Set(["bug", "epic", "story", "task"]);
-const PRIORITIES = new Set(["high", "low", "medium", "urgent"]);
+const TASK_TYPES = ["bug", "epic", "story", "task"] as const;
+const PRIORITIES = ["high", "low", "medium", "urgent"] as const;
 /** Fibonacci story points (ADR 0020); the DB check refuses anything else. */
 const ESTIMATES = new Set([1, 2, 3, 5, 8, 13, 21]);
 /** Label preset colours, as Project Settings offers them. */
-const LABEL_COLORS = new Set([
+const LABEL_COLORS = [
     "amber",
     "blue",
     "cyan",
@@ -51,7 +54,7 @@ const LABEL_COLORS = new Set([
     "pink",
     "purple",
     "red",
-]);
+] as const;
 const EPIC_COLORS = new Set([
     "blue",
     "gray",
@@ -105,7 +108,7 @@ const MAX_ARCHIVE_BATCH = 100;
 const COMMENT_NOT_YOURS =
     "Comment not found or not yours: only your own comments can be edited or deleted";
 
-const LINK_KINDS = new Set(["blocks", "relates_to"]);
+const LINK_KINDS = ["blocks", "relates_to"] as const;
 
 /**
  * Task descriptions and comments are edited in a Notion-like TipTap editor
@@ -176,24 +179,11 @@ async function createTask(
     const status = optionalString(arguments_.status)?.trim();
     if (status) options.status = status;
 
-    const taskType = optionalString(arguments_.task_type)?.trim();
-    if (taskType) {
-        if (!TASK_TYPES.has(taskType)) {
-            throw new ToolInputError("task_type is invalid");
-        }
-        options.task_type = taskType;
-    }
+    const taskType = optionalString(arguments_.task_type);
+    if (taskType) options.task_type = taskType;
 
     if (arguments_.priority !== undefined) {
-        if (arguments_.priority === null) {
-            options.priority = null;
-        } else {
-            const priority = requireString(arguments_.priority, "priority");
-            if (!PRIORITIES.has(priority)) {
-                throw new ToolInputError("priority is invalid");
-            }
-            options.priority = priority;
-        }
+        options.priority = optionalString(arguments_.priority) ?? null;
     }
 
     if (arguments_.assignee_id !== undefined) {
@@ -305,11 +295,6 @@ async function createLabel(
     const projectId = requireUuid(arguments_.project_id, "project_id");
     const name = requireString(arguments_.name, "name");
     const color = requireString(arguments_.color, "color");
-    if (!LABEL_COLORS.has(color)) {
-        throw new ToolInputError(
-            `color must be one of ${[...LABEL_COLORS].join(", ")}`
-        );
-    }
     const { data: label, error } = await context.supabase
         .from("labels")
         .insert({ color, name, project_id: projectId })
@@ -628,14 +613,8 @@ async function listTasks(
         throw new ToolInputError("Pass sprint_id or backlog, not both");
     }
     const labelId = optionalUuid(arguments_.label_id, "label_id");
-    const taskType = optionalString(arguments_.task_type)?.trim();
-    if (taskType && !TASK_TYPES.has(taskType)) {
-        throw new ToolInputError("task_type is invalid");
-    }
-    const priority = optionalString(arguments_.priority)?.trim();
-    if (priority && !PRIORITIES.has(priority)) {
-        throw new ToolInputError("priority is invalid");
-    }
+    const taskType = optionalString(arguments_.task_type);
+    const priority = optionalString(arguments_.priority);
 
     // The inner join keeps only Tasks carrying the Label; the select keeps
     // the list row type, the joined column is dropped from the result.
@@ -1046,9 +1025,6 @@ async function linkTasks(
     const sourceId = requireUuid(arguments_.source_task_id, "source_task_id");
     const targetId = requireUuid(arguments_.target_task_id, "target_task_id");
     const kind = requireString(arguments_.kind, "kind");
-    if (!LINK_KINDS.has(kind)) {
-        throw new ToolInputError("kind must be blocks or relates_to");
-    }
     if (sourceId === targetId) {
         throw new ToolInputError("A Task cannot link to itself");
     }
@@ -1249,16 +1225,7 @@ async function setCustomField(
 ): Promise<ToolResult> {
     const taskId = requireUuid(arguments_.task_id, "task_id");
     const fieldId = requireUuid(arguments_.field_id, "field_id");
-    if (arguments_.value !== null && typeof arguments_.value !== "string") {
-        throw new ToolInputError("value must be a string or null");
-    }
-    const raw = arguments_.value ?? "";
-    if (raw.length > MAX_CUSTOM_FIELD_VALUE_LENGTH) {
-        throw new ToolInputError(
-            `value must be at most ${MAX_CUSTOM_FIELD_VALUE_LENGTH} characters`
-        );
-    }
-    const value = raw.trim();
+    const value = optionalString(arguments_.value)?.trim() ?? "";
 
     const [tasks, fields] = await Promise.all([
         context.supabase
@@ -1490,37 +1457,22 @@ async function updateTask(
             continue;
         }
         if (field === "description") {
-            if (value != undefined && typeof value !== "string") {
-                throw new ToolInputError("description must be a string");
+            const description = optionalString(value) ?? null;
+            if (description !== null) {
+                if (description.length > MAX_DESCRIPTION_LENGTH) {
+                    throw new ToolInputError("description is too long");
+                }
+                assertRichText(description, "description");
             }
-            if (
-                typeof value === "string" &&
-                value.length > MAX_DESCRIPTION_LENGTH
-            ) {
-                throw new ToolInputError("description is too long");
-            }
-            if (typeof value === "string") assertRichText(value, "description");
-            patch.description = value ?? null;
+            patch.description = description;
             continue;
         }
         if (field === "priority") {
-            if (value === null || value === "") {
-                patch.priority = null;
-            } else {
-                const priority = requireString(value, "priority");
-                if (!PRIORITIES.has(priority)) {
-                    throw new ToolInputError("priority is invalid");
-                }
-                patch.priority = priority;
-            }
+            patch.priority = optionalString(value) ?? null;
             continue;
         }
         if (field === "task_type") {
-            const taskType = requireString(value, "task_type");
-            if (!TASK_TYPES.has(taskType)) {
-                throw new ToolInputError("task_type is invalid");
-            }
-            patch.task_type = taskType;
+            patch.task_type = requireString(value, "task_type");
             continue;
         }
         if (field === "assignee_id" || field === "epic_id") {
@@ -1671,11 +1623,17 @@ async function watchTask(
 
 const RICH_TEXT_SCHEMA_DESCRIPTION = `Rich text. ${RICH_TEXT_FORMAT_HINT}`;
 
-const ESTIMATE_SCHEMA = {
-    description: "Fibonacci story points (Manager+); null clears",
-    enum: [...ESTIMATES, null],
-    type: ["integer", "null"],
-};
+const ESTIMATE_INPUT = z
+    .literal([...ESTIMATES])
+    .nullable()
+    .describe("Fibonacci story points (Manager+); null clears")
+    .optional();
+
+const LIMIT_INPUT = z.int().min(1).max(MAX_LIST_LIMIT).optional();
+
+const OFFSET_INPUT = z.int().min(0).optional();
+
+const PRIORITY_INPUT = z.enum(PRIORITIES).nullable().optional();
 
 export const TOOLS: ToolDefinition[] = [
     WHOAMI_TOOL,
@@ -1683,13 +1641,7 @@ export const TOOLS: ToolDefinition[] = [
     {
         description: "List PlotOps projects the signed-in user can view.",
         handler: listProjects,
-        inputSchema: {
-            additionalProperties: false,
-            properties: {
-                limit: { maximum: MAX_LIST_LIMIT, minimum: 1, type: "integer" },
-            },
-            type: "object",
-        },
+        input: z.strictObject({ limit: LIMIT_INPUT }),
         name: "list_projects",
         readOnly: true,
     },
@@ -1697,14 +1649,7 @@ export const TOOLS: ToolDefinition[] = [
         description:
             "List boards in a project, including columns (id, name, is_done).",
         handler: listBoards,
-        inputSchema: {
-            additionalProperties: false,
-            properties: {
-                project_id: { type: "string" },
-            },
-            required: ["project_id"],
-            type: "object",
-        },
+        input: z.strictObject({ project_id: z.string() }),
         name: "list_boards",
         readOnly: true,
     },
@@ -1712,14 +1657,7 @@ export const TOOLS: ToolDefinition[] = [
         description:
             "List people in a project's team (owner and members, any role) with user_id, display name and role. Use user_id for assignee_id or @mentions.",
         handler: listMembers,
-        inputSchema: {
-            additionalProperties: false,
-            properties: {
-                project_id: { type: "string" },
-            },
-            required: ["project_id"],
-            type: "object",
-        },
+        input: z.strictObject({ project_id: z.string() }),
         name: "list_members",
         readOnly: true,
     },
@@ -1727,15 +1665,10 @@ export const TOOLS: ToolDefinition[] = [
         description:
             "List Epics in a project with progress (task_count, done_count, points). Use id as epic_id on create_task / update_task.",
         handler: listEpics,
-        inputSchema: {
-            additionalProperties: false,
-            properties: {
-                include_archived: { type: "boolean" },
-                project_id: { type: "string" },
-            },
-            required: ["project_id"],
-            type: "object",
-        },
+        input: z.strictObject({
+            include_archived: z.boolean().optional(),
+            project_id: z.string(),
+        }),
         name: "list_epics",
         readOnly: true,
     },
@@ -1743,14 +1676,7 @@ export const TOOLS: ToolDefinition[] = [
         description:
             "List a project's Labels (id, name, color, custom_color). Use id in label_ids on create_task / update_task, or label_id on list_tasks.",
         handler: listLabels,
-        inputSchema: {
-            additionalProperties: false,
-            properties: {
-                project_id: { type: "string" },
-            },
-            required: ["project_id"],
-            type: "object",
-        },
+        input: z.strictObject({ project_id: z.string() }),
         name: "list_labels",
         readOnly: true,
     },
@@ -1758,31 +1684,21 @@ export const TOOLS: ToolDefinition[] = [
         description:
             "Create a Label in a project (Manager+). Returns the Label with its id.",
         handler: createLabel,
-        inputSchema: {
-            additionalProperties: false,
-            properties: {
-                color: { enum: [...LABEL_COLORS], type: "string" },
-                name: { type: "string" },
-                project_id: { type: "string" },
-            },
-            required: ["project_id", "name", "color"],
-            type: "object",
-        },
+        input: z.strictObject({
+            color: z.enum(LABEL_COLORS),
+            name: z.string(),
+            project_id: z.string(),
+        }),
         name: "create_label",
         readOnly: false,
     },
     {
         description: `List a board's Sprints, newest first: id, name, state (draft / active / closed / canceled), starts_on, ends_on. At most ${MAX_LIST_LIMIT} per call: when ${MAX_LIST_LIMIT} come back, call again with offset for older ones. Use id as sprint_id on create_task, update_task or list_tasks. A Closed Sprint keeps its completed Tasks: list them with list_tasks sprint_id (incomplete ones were carried over to the Backlog or another Sprint). Creating, starting and closing Sprints stays in the app.`,
         handler: listSprints,
-        inputSchema: {
-            additionalProperties: false,
-            properties: {
-                board_id: { type: "string" },
-                offset: { minimum: 0, type: "integer" },
-            },
-            required: ["board_id"],
-            type: "object",
-        },
+        input: z.strictObject({
+            board_id: z.string(),
+            offset: OFFSET_INPUT,
+        }),
         name: "list_sprints",
         readOnly: true,
     },
@@ -1790,71 +1706,64 @@ export const TOOLS: ToolDefinition[] = [
         description:
             "List tasks. Filter by project, board, column status, assignee (UUID from list_members, me, or unassigned), parent (Subtasks of a task), epic (Tasks in an Epic), Sprint (sprint_id from list_sprints, or backlog), Label (label_id from list_labels), task_type, priority, and title/key search. Archived Tasks are left out unless include_archived is true.",
         handler: listTasks,
-        inputSchema: {
-            additionalProperties: false,
-            properties: {
-                assignee_id: { type: "string" },
-                backlog: {
-                    description:
-                        "Only Tasks in no Sprint (the Backlog). Not with sprint_id.",
-                    type: "boolean",
-                },
-                board_id: { type: "string" },
-                epic_id: {
-                    description: "Only Tasks that belong to this Epic",
-                    type: "string",
-                },
-                include_archived: { type: "boolean" },
-                label_id: {
-                    description: "Only Tasks carrying this Label",
-                    type: "string",
-                },
-                limit: { maximum: MAX_LIST_LIMIT, minimum: 1, type: "integer" },
-                offset: { minimum: 0, type: "integer" },
-                parent_id: {
-                    description: "Only Subtasks of this Parent Task",
-                    type: "string",
-                },
-                priority: { enum: [...PRIORITIES], type: "string" },
-                project_id: { type: "string" },
-                q: { type: "string" },
-                sprint_id: {
-                    description:
-                        "Only Tasks in this Sprint; for a Closed Sprint, the Tasks completed in it",
-                    type: "string",
-                },
-                status: {
-                    description: "Board column id",
-                    type: "string",
-                },
-                task_type: { enum: [...TASK_TYPES], type: "string" },
-            },
-            type: "object",
-        },
+        input: z.strictObject({
+            assignee_id: z.string().optional(),
+            backlog: z
+                .boolean()
+                .describe(
+                    "Only Tasks in no Sprint (the Backlog). Not with sprint_id."
+                )
+                .optional(),
+            board_id: z.string().optional(),
+            epic_id: z
+                .string()
+                .describe("Only Tasks that belong to this Epic")
+                .optional(),
+            include_archived: z.boolean().optional(),
+            label_id: z
+                .string()
+                .describe("Only Tasks carrying this Label")
+                .optional(),
+            limit: LIMIT_INPUT,
+            offset: OFFSET_INPUT,
+            parent_id: z
+                .string()
+                .describe("Only Subtasks of this Parent Task")
+                .optional(),
+            priority: z.enum(PRIORITIES).optional(),
+            project_id: z.string().optional(),
+            q: z.string().optional(),
+            sprint_id: z
+                .string()
+                .describe(
+                    "Only Tasks in this Sprint; for a Closed Sprint, the Tasks completed in it"
+                )
+                .optional(),
+            status: z.string().describe("Board column id").optional(),
+            task_type: z.enum(TASK_TYPES).optional(),
+        }),
         name: "list_tasks",
         readOnly: true,
     },
     {
         description: `Read one task with its comments, labels, custom_fields (those that apply to its type: field_id, name, value), watchers (user_id, name) and structured relations: parent, subtasks, epic (epic_tasks when the task is an Epic) and links (blocks / blocked_by / relates_to, each with link_id). Archived Tasks only with include_archived. Change history: get_task_activity. ${TASK_CONTENT_DESCRIPTION} ${GIT_NAMING_DESCRIPTION}`,
         handler: getTask,
-        inputSchema: {
-            additionalProperties: false,
-            properties: {
-                include_archived: {
-                    description:
-                        "Also find an archived Task (e.g. to restore_task it)",
-                    type: "boolean",
-                },
-                project_id: { type: "string" },
-                task_id: { type: "string" },
-                task_key: {
-                    description:
-                        "Task key such as BUG-12, in any case (bug-12 works too)",
-                    type: "string",
-                },
-            },
-            type: "object",
-        },
+        input: z.strictObject({
+            include_archived: z
+                .boolean()
+                .describe(
+                    "Also find an archived Task (e.g. to restore_task it)"
+                )
+                .optional(),
+            project_id: z.string().optional(),
+            task_id: z.string().optional(),
+            task_key: z
+                .string()
+                .describe(
+                    "Task key such as BUG-12, in any case (bug-12 works too)"
+                )
+                .optional(),
+        }),
         name: "get_task",
         readOnly: true,
     },
@@ -1862,129 +1771,119 @@ export const TOOLS: ToolDefinition[] = [
     {
         description: `Create a task on a board. Status defaults to the first column; type defaults to the board setting (for a Subtask, the setting of its parent's board); author is the signed-in user. Set relations with fields, not description text: assignee_id (list_members), epic_id (list_epics), parent_id (creates a Subtask on the parent's board in one step: status is kept in the parent's board column with the same id and name, else the same name, else the same id, else the first column; it joins the parent's open Sprint, or keeps sprint_id on the parent's board when the parent has none, so with parent_id pass sprint_id only for a parent without an open Sprint). Add blocks/relates_to links afterwards with link_tasks. The result's task.sprint is where it landed (null = Backlog). ${TASK_ECHO_DESCRIPTION} ${GIT_NAMING_DESCRIPTION}`,
         handler: createTask,
-        inputSchema: {
-            additionalProperties: false,
-            properties: {
-                assignee_id: {
-                    description: "user_id from list_members",
-                    type: ["string", "null"],
-                },
-                board_id: { type: "string" },
-                deadline: {
-                    description: "Date, YYYY-MM-DD",
-                    type: ["string", "null"],
-                },
-                description: {
-                    description: RICH_TEXT_SCHEMA_DESCRIPTION,
-                    type: "string",
-                },
-                epic_color: {
-                    description: `Badge colour, only for task_type epic: ${[...EPIC_COLORS].join(", ")}`,
-                    type: "string",
-                },
-                epic_id: {
-                    description:
-                        "Epic this task belongs to (id from list_epics). Not for Subtasks or Epics.",
-                    type: "string",
-                },
-                estimate: ESTIMATE_SCHEMA,
-                label_ids: {
-                    description: "Label ids from list_labels",
-                    items: { type: "string" },
-                    type: "array",
-                },
-                parent_id: {
-                    description:
-                        "Parent Task id: makes this a Subtask. Parent cannot be an Epic or a Subtask.",
-                    type: "string",
-                },
-                priority: {
-                    enum: [...PRIORITIES, null],
-                    type: ["string", "null"],
-                },
-                project_id: { type: "string" },
-                sprint_id: {
-                    description:
-                        "Draft or Active Sprint on this board (list_sprints), or \"active\" for the board's Active Sprint (refused with the choices when it has none or several). Omitted: the Backlog, or for a Subtask its parent's open Sprint. When it is unclear the work is for now, omit it, then tell the user where the Task landed (the result's task.sprint; null = Backlog) and that it can be moved to the Active Sprint.",
-                    type: "string",
-                },
-                status: { description: "Board column id", type: "string" },
-                task_type: { enum: [...TASK_TYPES], type: "string" },
-                title: { type: "string" },
-            },
-            required: ["board_id", "title"],
-            type: "object",
-        },
+        input: z.strictObject({
+            assignee_id: z
+                .string()
+                .nullable()
+                .describe("user_id from list_members")
+                .optional(),
+            board_id: z.string(),
+            deadline: z
+                .string()
+                .nullable()
+                .describe("Date, YYYY-MM-DD")
+                .optional(),
+            description: z
+                .string()
+                .describe(RICH_TEXT_SCHEMA_DESCRIPTION)
+                .optional(),
+            epic_color: z
+                .string()
+                .describe(
+                    `Badge colour, only for task_type epic: ${[...EPIC_COLORS].join(", ")}`
+                )
+                .optional(),
+            epic_id: z
+                .string()
+                .describe(
+                    "Epic this task belongs to (id from list_epics). Not for Subtasks or Epics."
+                )
+                .optional(),
+            estimate: ESTIMATE_INPUT,
+            label_ids: z
+                .array(z.string())
+                .describe("Label ids from list_labels")
+                .optional(),
+            parent_id: z
+                .string()
+                .describe(
+                    "Parent Task id: makes this a Subtask. Parent cannot be an Epic or a Subtask."
+                )
+                .optional(),
+            priority: PRIORITY_INPUT,
+            project_id: z.string().optional(),
+            sprint_id: z
+                .string()
+                .describe(
+                    "Draft or Active Sprint on this board (list_sprints), or \"active\" for the board's Active Sprint (refused with the choices when it has none or several). Omitted: the Backlog, or for a Subtask its parent's open Sprint. When it is unclear the work is for now, omit it, then tell the user where the Task landed (the result's task.sprint; null = Backlog) and that it can be moved to the Active Sprint."
+                )
+                .optional(),
+            status: z.string().describe("Board column id").optional(),
+            task_type: z.enum(TASK_TYPES).optional(),
+            title: z.string(),
+        }),
         name: "create_task",
         readOnly: false,
     },
     {
         description: `Update task fields (title, description, priority, deadline, assignee, type, estimate, epic, parent, labels, Sprint). Pass null to clear assignee_id, epic_id or parent_id; sprint_id null moves the task to the Backlog. Does not change status, author, or git/PR fields; use link_tasks for blocks/relates_to and set_custom_field for Custom fields. Returns the task. ${TASK_ECHO_DESCRIPTION}`,
         handler: updateTask,
-        inputSchema: {
-            additionalProperties: false,
-            properties: {
-                assignee_id: {
-                    description: "user_id from list_members; null unassigns",
-                    type: ["string", "null"],
-                },
-                deadline: { type: ["string", "null"] },
-                description: {
-                    description: RICH_TEXT_SCHEMA_DESCRIPTION,
-                    type: ["string", "null"],
-                },
-                epic_color: { type: ["string", "null"] },
-                epic_id: {
-                    description:
-                        "Epic id from list_epics; null removes the task from its Epic",
-                    type: ["string", "null"],
-                },
-                estimate: ESTIMATE_SCHEMA,
-                label_ids: {
-                    description:
-                        "Label ids from list_labels; replaces the task's Labels",
-                    items: { type: "string" },
-                    type: "array",
-                },
-                parent_id: {
-                    description:
-                        "Parent Task id (makes this a Subtask, moving it to the parent's board); null turns a Subtask back into a root task",
-                    type: ["string", "null"],
-                },
-                priority: {
-                    enum: [...PRIORITIES, null],
-                    type: ["string", "null"],
-                },
-                sprint_id: {
-                    description:
-                        "Manager+. Draft or Active Sprint on the task's board (list_sprints), or \"active\" for that board's Active Sprint (refused with the choices when it has none or several); null moves it to the Backlog. Not for Epics.",
-                    type: ["string", "null"],
-                },
-                task_id: { type: "string" },
-                task_type: { enum: [...TASK_TYPES], type: "string" },
-                title: { type: "string" },
-            },
-            required: ["task_id"],
-            type: "object",
-        },
+        input: z.strictObject({
+            assignee_id: z
+                .string()
+                .nullable()
+                .describe("user_id from list_members; null unassigns")
+                .optional(),
+            deadline: z.string().nullable().optional(),
+            description: z
+                .string()
+                .nullable()
+                .describe(RICH_TEXT_SCHEMA_DESCRIPTION)
+                .optional(),
+            epic_color: z.string().nullable().optional(),
+            epic_id: z
+                .string()
+                .nullable()
+                .describe(
+                    "Epic id from list_epics; null removes the task from its Epic"
+                )
+                .optional(),
+            estimate: ESTIMATE_INPUT,
+            label_ids: z
+                .array(z.string())
+                .describe(
+                    "Label ids from list_labels; replaces the task's Labels"
+                )
+                .optional(),
+            parent_id: z
+                .string()
+                .nullable()
+                .describe(
+                    "Parent Task id (makes this a Subtask, moving it to the parent's board); null turns a Subtask back into a root task"
+                )
+                .optional(),
+            priority: PRIORITY_INPUT,
+            sprint_id: z
+                .string()
+                .nullable()
+                .describe(
+                    "Manager+. Draft or Active Sprint on the task's board (list_sprints), or \"active\" for that board's Active Sprint (refused with the choices when it has none or several); null moves it to the Backlog. Not for Epics."
+                )
+                .optional(),
+            task_id: z.string(),
+            task_type: z.enum(TASK_TYPES).optional(),
+            title: z.string().optional(),
+        }),
         name: "update_task",
         readOnly: false,
     },
     {
         description: `Move a task to another board column (status). Appends at the end of the column. Uses the same Done-column gates as the kanban board. ${GIT_NAMING_DESCRIPTION}`,
         handler: changeStatus,
-        inputSchema: {
-            additionalProperties: false,
-            properties: {
-                column_id: {
-                    description: "Target board column id",
-                    type: "string",
-                },
-                task_id: { type: "string" },
-            },
-            required: ["task_id", "column_id"],
-            type: "object",
-        },
+        input: z.strictObject({
+            column_id: z.string().describe("Target board column id"),
+            task_id: z.string(),
+        }),
         name: "change_status",
         readOnly: false,
     },
@@ -1992,19 +1891,11 @@ export const TOOLS: ToolDefinition[] = [
         description:
             "Add a comment on a task. Optional parent_id replies to a root comment (one level).",
         handler: addComment,
-        inputSchema: {
-            additionalProperties: false,
-            properties: {
-                body: {
-                    description: RICH_TEXT_SCHEMA_DESCRIPTION,
-                    type: "string",
-                },
-                parent_id: { type: "string" },
-                task_id: { type: "string" },
-            },
-            required: ["task_id", "body"],
-            type: "object",
-        },
+        input: z.strictObject({
+            body: z.string().describe(RICH_TEXT_SCHEMA_DESCRIPTION),
+            parent_id: z.string().optional(),
+            task_id: z.string(),
+        }),
         name: "add_comment",
         readOnly: false,
     },
@@ -2012,18 +1903,10 @@ export const TOOLS: ToolDefinition[] = [
         description:
             "Edit one of your own comments (comment_id from get_task). Other people's comments are refused.",
         handler: updateComment,
-        inputSchema: {
-            additionalProperties: false,
-            properties: {
-                body: {
-                    description: RICH_TEXT_SCHEMA_DESCRIPTION,
-                    type: "string",
-                },
-                comment_id: { type: "string" },
-            },
-            required: ["comment_id", "body"],
-            type: "object",
-        },
+        input: z.strictObject({
+            body: z.string().describe(RICH_TEXT_SCHEMA_DESCRIPTION),
+            comment_id: z.string(),
+        }),
         name: "update_comment",
         readOnly: false,
     },
@@ -2031,47 +1914,23 @@ export const TOOLS: ToolDefinition[] = [
         description:
             "Delete one of your own comments (comment_id from get_task). Other people's comments are refused.",
         handler: deleteComment,
-        inputSchema: {
-            additionalProperties: false,
-            properties: {
-                comment_id: { type: "string" },
-            },
-            required: ["comment_id"],
-            type: "object",
-        },
+        input: z.strictObject({ comment_id: z.string() }),
         name: "delete_comment",
         readOnly: false,
     },
     {
         description: `Archive Tasks (Manager+), as the app does: reversible with restore_task, never a delete. Archiving removes a Task from its Sprint. A Parent Task is refused while it has active Subtasks unless they are archived in the same call. At most ${MAX_ARCHIVE_BATCH} Tasks, all in one project.`,
         handler: archiveTask,
-        inputSchema: {
-            additionalProperties: false,
-            properties: {
-                task_ids: {
-                    items: { type: "string" },
-                    maxItems: MAX_ARCHIVE_BATCH,
-                    minItems: 1,
-                    type: "array",
-                },
-            },
-            required: ["task_ids"],
-            type: "object",
-        },
+        input: z.strictObject({
+            task_ids: z.array(z.string()).min(1).max(MAX_ARCHIVE_BATCH),
+        }),
         name: "archive_task",
         readOnly: false,
     },
     {
         description: `Restore an archived Task: back on its board (its column, or the first column if that column is gone), at the end of the column, in the Backlog — not back into a Sprint, except a Subtask, which rejoins its Parent Task's open Sprint. Find archived Tasks with list_tasks include_archived. Returns the task. ${TASK_ECHO_DESCRIPTION}`,
         handler: restoreTask,
-        inputSchema: {
-            additionalProperties: false,
-            properties: {
-                task_id: { type: "string" },
-            },
-            required: ["task_id"],
-            type: "object",
-        },
+        input: z.strictObject({ task_id: z.string() }),
         name: "restore_task",
         readOnly: false,
     },
@@ -2079,14 +1938,7 @@ export const TOOLS: ToolDefinition[] = [
         description:
             "List a project's Custom fields: id, name, applies_to (the Task types the field shows on), position. Definitions are managed in Project Settings.",
         handler: listCustomFields,
-        inputSchema: {
-            additionalProperties: false,
-            properties: {
-                project_id: { type: "string" },
-            },
-            required: ["project_id"],
-            type: "object",
-        },
+        input: z.strictObject({ project_id: z.string() }),
         name: "list_custom_fields",
         readOnly: true,
     },
@@ -2094,19 +1946,11 @@ export const TOOLS: ToolDefinition[] = [
         description:
             "Set a task's Custom field value (plain text). The field must apply to the task's type (applies_to from list_custom_fields), otherwise the call is refused. An empty value or null clears it.",
         handler: setCustomField,
-        inputSchema: {
-            additionalProperties: false,
-            properties: {
-                field_id: { type: "string" },
-                task_id: { type: "string" },
-                value: {
-                    maxLength: MAX_CUSTOM_FIELD_VALUE_LENGTH,
-                    type: ["string", "null"],
-                },
-            },
-            required: ["task_id", "field_id", "value"],
-            type: "object",
-        },
+        input: z.strictObject({
+            field_id: z.string(),
+            task_id: z.string(),
+            value: z.string().max(MAX_CUSTOM_FIELD_VALUE_LENGTH).nullable(),
+        }),
         name: "set_custom_field",
         readOnly: false,
     },
@@ -2114,15 +1958,10 @@ export const TOOLS: ToolDefinition[] = [
         description:
             "A task's activity, newest first: actor (user_id, name; null for automatic rows), kind, changes (field, before, after), source (github_webhook when GitHub made the change, else null), auto_link_key (the Task key GitHub auto-linked a branch or PR by, else null), created_at.",
         handler: getTaskActivity,
-        inputSchema: {
-            additionalProperties: false,
-            properties: {
-                limit: { maximum: MAX_LIST_LIMIT, minimum: 1, type: "integer" },
-                task_id: { type: "string" },
-            },
-            required: ["task_id"],
-            type: "object",
-        },
+        input: z.strictObject({
+            limit: LIMIT_INPUT,
+            task_id: z.string(),
+        }),
         name: "get_task_activity",
         readOnly: true,
     },
@@ -2130,15 +1969,10 @@ export const TOOLS: ToolDefinition[] = [
         description:
             "Watch a task (get its Notifications). Default: you. user_id (list_members) adds a Watch for another member — Contributor+ only.",
         handler: watchTask,
-        inputSchema: {
-            additionalProperties: false,
-            properties: {
-                task_id: { type: "string" },
-                user_id: { type: "string" },
-            },
-            required: ["task_id"],
-            type: "object",
-        },
+        input: z.strictObject({
+            task_id: z.string(),
+            user_id: z.string().optional(),
+        }),
         name: "watch_task",
         readOnly: false,
     },
@@ -2146,15 +1980,10 @@ export const TOOLS: ToolDefinition[] = [
         description:
             "Stop watching a task. Default: you. user_id removes another member's Watch — Contributor+ only.",
         handler: unwatchTask,
-        inputSchema: {
-            additionalProperties: false,
-            properties: {
-                task_id: { type: "string" },
-                user_id: { type: "string" },
-            },
-            required: ["task_id"],
-            type: "object",
-        },
+        input: z.strictObject({
+            task_id: z.string(),
+            user_id: z.string().optional(),
+        }),
         name: "unwatch_task",
         readOnly: false,
     },
@@ -2162,30 +1991,18 @@ export const TOOLS: ToolDefinition[] = [
         description:
             "Link two tasks in the same project, as in the task drawer. kind blocks: source blocks target (target cannot enter Done while source is open; cycles rejected). kind relates_to: undirected. Parent/Subtask pairs cannot be linked — use parent_id instead.",
         handler: linkTasks,
-        inputSchema: {
-            additionalProperties: false,
-            properties: {
-                kind: { enum: [...LINK_KINDS], type: "string" },
-                source_task_id: { type: "string" },
-                target_task_id: { type: "string" },
-            },
-            required: ["source_task_id", "target_task_id", "kind"],
-            type: "object",
-        },
+        input: z.strictObject({
+            kind: z.enum(LINK_KINDS),
+            source_task_id: z.string(),
+            target_task_id: z.string(),
+        }),
         name: "link_tasks",
         readOnly: false,
     },
     {
         description: "Remove a task link by link_id (from get_task links).",
         handler: unlinkTasks,
-        inputSchema: {
-            additionalProperties: false,
-            properties: {
-                link_id: { type: "string" },
-            },
-            required: ["link_id"],
-            type: "object",
-        },
+        input: z.strictObject({ link_id: z.string() }),
         name: "unlink_tasks",
         readOnly: false,
     },
@@ -2200,7 +2017,7 @@ export async function callTool(
     if (!tool) {
         throw new ToolInputError(`Unknown tool: ${name}`);
     }
-    return tool.handler(asRecord(rawArguments), context);
+    return tool.handler(toolArgumentsOf(tool, rawArguments), context);
 }
 
 export function toolListPayload() {
@@ -2208,7 +2025,7 @@ export function toolListPayload() {
         tools: TOOLS.map((tool) => ({
             annotations: { readOnlyHint: tool.readOnly },
             description: tool.description,
-            inputSchema: tool.inputSchema,
+            inputSchema: inputJsonSchema(tool.input),
             name: tool.name,
         })),
     };

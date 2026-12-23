@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { scriptedSupabase, TASK_ID } from "./scripted-supabase.test-helper.ts";
 import { ToolInputError } from "./tool-io.ts";
-import { callTool, TASK_DETAIL_SELECT } from "./tools.ts";
+import { callTool, TASK_DETAIL_SELECT, toolListPayload } from "./tools.ts";
 
 describe("tool input validation", () => {
     const context = {
@@ -189,35 +189,26 @@ describe("tools on the multi-repo schema", () => {
         }
     });
 
-    it("update_task never forwards git fields to update_task_details", async () => {
+    it("update_task refuses git fields, naming them, and calls no RPC", async () => {
         const fake = fakeSupabase();
-        await callTool(
-            "update_task",
-            {
-                branch_name: "feat/x",
-                pr_number: 7,
-                pr_state: "merged",
-                pr_url: "https://github.com/acme/web/pull/7",
-                repository_id: "cccccccc-cccc-4ccc-8ccc-cccccccccccc",
-                task_id: TASK_ID,
-                title: "Renamed",
-            },
-            contextWith(fake.supabase)
-        );
-        expect(fake.rpcs).toEqual([
-            {
-                args: {
-                    // Omitted, so the SQL default (null) keeps the labels.
-                    p_label_ids: undefined,
-                    p_patch: { title: "Renamed" },
-                    p_task_id: TASK_ID,
+        await expect(
+            callTool(
+                "update_task",
+                {
+                    branch_name: "feat/x",
+                    pr_number: 7,
+                    pr_state: "merged",
+                    pr_url: "https://github.com/acme/web/pull/7",
+                    repository_id: "cccccccc-cccc-4ccc-8ccc-cccccccccccc",
+                    task_id: TASK_ID,
+                    title: "Renamed",
                 },
-                fn: "update_task_details",
-            },
-        ]);
-        expect(fake.selects.map((s) => s.columns)).toEqual([
-            TASK_DETAIL_SELECT,
-        ]);
+                contextWith(fake.supabase)
+            )
+        ).rejects.toThrow(
+            "update_task does not take branch_name, pr_number, pr_state, pr_url, repository_id;"
+        );
+        expect(fake.rpcs).toEqual([]);
     });
 });
 
@@ -297,8 +288,7 @@ describe("rich text descriptions", () => {
 
 /** A tool's description, or one of its fields' schema description. */
 async function toolText(name: string, field?: string): Promise<string> {
-    const { TOOLS } = await import("./tools.ts");
-    const tool = TOOLS.find((item) => item.name === name)!;
+    const tool = toolListPayload().tools.find((item) => item.name === name)!;
     if (!field) return tool.description;
     const properties = tool.inputSchema.properties as Record<
         string,
@@ -1793,8 +1783,6 @@ describe("tools without other coverage", () => {
 
     it.each([
         { expected: 40, limit: undefined },
-        { expected: 100, limit: 500 },
-        { expected: 1, limit: 0 },
         { expected: 7, limit: 7 },
     ])(
         "list_projects with limit $limit asks for $expected projects by name",
@@ -1991,4 +1979,203 @@ describe("tools without other coverage", () => {
             )
         ).rejects.toThrow("Contributor+ can unlink Tasks");
     });
+});
+
+describe("tool input checked against the tool's schema", () => {
+    it.each([
+        {
+            arguments_: { project_id: PROJECT_ID, status: 5 },
+            case: "list_tasks status given as a number",
+            message: "status must be a string, not 5",
+            tool: "list_tasks",
+        },
+        {
+            arguments_: { limit: "10", project_id: PROJECT_ID },
+            case: "list_tasks limit given as a string",
+            message: 'limit must be a whole number from 1 to 100, not "10"',
+            tool: "list_tasks",
+        },
+        {
+            arguments_: { limit: 500 },
+            case: "list_projects limit above 100",
+            message: "limit must be a whole number from 1 to 100, not 500",
+            tool: "list_projects",
+        },
+        {
+            arguments_: { limit: 0 },
+            case: "list_projects limit below 1",
+            message: "limit must be a whole number from 1 to 100, not 0",
+            tool: "list_projects",
+        },
+        {
+            arguments_: { include_archived: "true", task_key: "BUG-1" },
+            case: "get_task include_archived given as a string",
+            message: 'include_archived must be true or false, not "true"',
+            tool: "get_task",
+        },
+        {
+            arguments_: { priority: "asap", project_id: PROJECT_ID },
+            case: "list_tasks priority outside its values",
+            message:
+                'priority must be one of high, low, medium, urgent, not "asap"',
+            tool: "list_tasks",
+        },
+        {
+            arguments_: { priority: "asap", task_id: TASK_ID },
+            case: "update_task priority outside its values",
+            message:
+                'priority must be one of high, low, medium, urgent, or null, not "asap"',
+            tool: "update_task",
+        },
+        {
+            arguments_: { label_ids: [5], task_id: TASK_ID },
+            case: "update_task label id given as a number",
+            message: "label_ids[0] must be a string, not 5",
+            tool: "update_task",
+        },
+        {
+            arguments_: { board_id: BOARD_ID, epic_id: null, title: "Hi" },
+            case: "create_task epic_id given as null",
+            message: "epic_id must be a string, not null",
+            tool: "create_task",
+        },
+        {
+            arguments_: {},
+            case: "list_boards without project_id",
+            message: "project_id is required",
+            tool: "list_boards",
+        },
+        {
+            arguments_: { field_id: FIELD_STEPS, task_id: TASK_ID, value: 7 },
+            case: "set_custom_field value given as a number",
+            message:
+                "value must be a string of at most 8192 characters, or null, not 7",
+            tool: "set_custom_field",
+        },
+        {
+            arguments_: { task_ids: [] },
+            case: "archive_task with no task_ids",
+            message: "task_ids must be an array of 1 to 100 strings, not []",
+            tool: "archive_task",
+        },
+        {
+            arguments_: { topic: 5 },
+            case: "get_guide topic given as a number",
+            message:
+                "topic must be one of boards, github, mcp, notifications, pages, roles, sprints, structure, not 5",
+            tool: "get_guide",
+        },
+    ])(
+        "refuses $case, naming the field and what it takes, before any query",
+        async ({ arguments_, message, tool }) => {
+            const fake = scriptedSupabase({});
+            await expect(
+                callTool(tool, arguments_, contextWith(fake.supabase))
+            ).rejects.toThrow(new ToolInputError(message));
+            expect(fake.calls).toEqual([]);
+        }
+    );
+
+    it.each([
+        {
+            arguments_: { project_id: PROJECT_ID, sort: "name" },
+            message:
+                "list_boards does not take sort; its fields are project_id",
+            tool: "list_boards",
+        },
+        {
+            arguments_: { verbose: true },
+            message: "whoami takes no fields, not verbose",
+            tool: "whoami",
+        },
+        {
+            arguments_: { board_id: BOARD_ID, project_id: PROJECT_ID, q: "x" },
+            message:
+                "list_labels does not take board_id, q; its fields are project_id",
+            tool: "list_labels",
+        },
+    ])(
+        "refuses a field $tool does not take, naming the fields it does",
+        async ({ arguments_, message, tool }) => {
+            const fake = scriptedSupabase({});
+            await expect(
+                callTool(tool, arguments_, contextWith(fake.supabase))
+            ).rejects.toThrow(new ToolInputError(message));
+            expect(fake.calls).toEqual([]);
+        }
+    );
+
+    it("names every wrong field of one call", async () => {
+        const fake = scriptedSupabase({});
+        await expect(
+            callTool(
+                "list_tasks",
+                { limit: "10", project_id: PROJECT_ID, status: 5 },
+                contextWith(fake.supabase)
+            )
+        ).rejects.toThrow(
+            new ToolInputError(
+                'limit must be a whole number from 1 to 100, not "10"; status must be a string, not 5'
+            )
+        );
+    });
+
+    it.each([
+        { arguments_: ["x"], case: "an array" },
+        { arguments_: "x", case: "a string" },
+    ])("refuses arguments given as $case", async ({ arguments_ }) => {
+        await expect(
+            callTool("whoami", arguments_, contextWith({} as never))
+        ).rejects.toThrow(new ToolInputError("arguments must be an object"));
+    });
+
+    it("reads a call without arguments as one with no fields", async () => {
+        const result = await callTool(
+            "whoami",
+            undefined,
+            contextWith({} as never)
+        );
+        expect(JSON.parse(result.text)).toMatchObject({ user_id: "user-1" });
+    });
+
+    it.each(toolListPayload().tools)(
+        "lists $name with an object input schema that refuses other fields",
+        ({ inputSchema }) => {
+            expect(inputSchema).toMatchObject({
+                additionalProperties: false,
+                type: "object",
+            });
+            expect(inputSchema).not.toHaveProperty("$schema");
+        }
+    );
+
+    it.each([
+        {
+            expected: {
+                enum: ["high", "low", "medium", "urgent", null],
+                type: ["string", "null"],
+            },
+            field: "priority",
+        },
+        {
+            expected: {
+                description: "Fibonacci story points (Manager+); null clears",
+                enum: [1, 2, 3, 5, 8, 13, 21, null],
+                type: ["integer", "null"],
+            },
+            field: "estimate",
+        },
+    ])(
+        "lists update_task $field as one type list with null among its values",
+        ({ expected, field }) => {
+            const tool = toolListPayload().tools.find(
+                (item) => item.name === "update_task"
+            )!;
+            const properties = tool.inputSchema.properties as Record<
+                string,
+                unknown
+            >;
+            expect(properties[field]).toEqual(expected);
+        }
+    );
 });
