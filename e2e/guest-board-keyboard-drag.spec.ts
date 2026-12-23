@@ -230,7 +230,10 @@ test.describe("Board selection while a drag is cancelled (TASK-255)", () => {
         await page.keyboard.press("Space");
         await expect(selectCheckbox(page, "FEAT-2")).toBeChecked();
 
-        const box = await boardCard(page, GUEST_SEEDED_TASK_KEY).boundingBox();
+        // Hover waits for the card to hold still: the Board animates in.
+        const card = boardCard(page, GUEST_SEEDED_TASK_KEY);
+        await card.hover();
+        const box = await card.boundingBox();
         if (!box) throw new Error("FEAT-1 card has no bounding box");
         const x = box.x + box.width / 2;
         const y = box.y + box.height / 2;
