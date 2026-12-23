@@ -2040,10 +2040,16 @@ describe("tool input checked against the tool's schema", () => {
             tool: "create_task",
         },
         {
-            arguments_: {},
-            case: "list_boards without project_id",
-            message: "project_id is required",
-            tool: "list_boards",
+            arguments_: { board_id: BOARD_ID, offset: 10_001 },
+            case: "list_sprints offset above 10 000",
+            message: "offset must be a whole number from 0 to 10000, not 10001",
+            tool: "list_sprints",
+        },
+        {
+            arguments_: { offset: 10_001, project_id: PROJECT_ID },
+            case: "list_tasks offset above 10 000",
+            message: "offset must be a whole number from 0 to 10000, not 10001",
+            tool: "list_tasks",
         },
         {
             arguments_: { field_id: FIELD_STEPS, task_id: TASK_ID, value: 7 },
@@ -2075,6 +2081,14 @@ describe("tool input checked against the tool's schema", () => {
             expect(fake.calls).toEqual([]);
         }
     );
+
+    it("refuses list_boards without project_id as required, before any query", async () => {
+        const fake = scriptedSupabase({});
+        await expect(
+            callTool("list_boards", {}, contextWith(fake.supabase))
+        ).rejects.toThrow(new ToolInputError("project_id is required"));
+        expect(fake.calls).toEqual([]);
+    });
 
     it.each([
         {
@@ -2146,6 +2160,24 @@ describe("tool input checked against the tool's schema", () => {
                 type: "object",
             });
             expect(inputSchema).not.toHaveProperty("$schema");
+        }
+    );
+
+    it.each(["list_sprints", "list_tasks"])(
+        "lists %s offset as a whole number from 0 to 10000",
+        (name) => {
+            const tool = toolListPayload().tools.find(
+                (item) => item.name === name
+            )!;
+            const properties = tool.inputSchema.properties as Record<
+                string,
+                unknown
+            >;
+            expect(properties.offset).toEqual({
+                maximum: 10_000,
+                minimum: 0,
+                type: "integer",
+            });
         }
     );
 

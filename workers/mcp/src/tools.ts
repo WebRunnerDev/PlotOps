@@ -5,12 +5,12 @@ import type { Json } from "../../../src/shared/api/database.types.ts";
 import { taskGitNaming } from "./git-naming.ts";
 import { GUIDE_TOOL } from "./guide.ts";
 import {
-    clampLimit,
-    clampOffset,
+    listLimitOf,
     MAX_COMMENT_LENGTH,
     MAX_CUSTOM_FIELD_VALUE_LENGTH,
     MAX_DESCRIPTION_LENGTH,
     MAX_LIST_LIMIT,
+    MAX_LIST_OFFSET,
     MAX_SEARCH_LENGTH,
     MAX_TITLE_LENGTH,
 } from "./limits.ts";
@@ -496,9 +496,7 @@ async function listProjects(
     arguments_: Record<string, unknown>,
     context: ToolContext
 ): Promise<ToolResult> {
-    const limit = clampLimit(
-        typeof arguments_.limit === "number" ? arguments_.limit : undefined
-    );
+    const limit = listLimitOf(arguments_.limit);
     const { data, error } = await context.supabase
         .from("projects")
         .select("id, name, slug, team_id")
@@ -568,9 +566,8 @@ async function listSprints(
     context: ToolContext
 ): Promise<ToolResult> {
     const boardId = requireUuid(arguments_.board_id, "board_id");
-    const offset = clampOffset(
-        typeof arguments_.offset === "number" ? arguments_.offset : undefined
-    );
+    const offset =
+        typeof arguments_.offset === "number" ? arguments_.offset : 0;
     const { data, error } = await context.supabase
         .from("sprints")
         .select("id, name, state, starts_on, ends_on")
@@ -591,12 +588,9 @@ async function listTasks(
     const assignee = optionalString(arguments_.assignee_id)?.trim();
     const query = optionalString(arguments_.q)?.trim();
     const includeArchived = arguments_.include_archived === true;
-    const limit = clampLimit(
-        typeof arguments_.limit === "number" ? arguments_.limit : undefined
-    );
-    const offset = clampOffset(
-        typeof arguments_.offset === "number" ? arguments_.offset : undefined
-    );
+    const limit = listLimitOf(arguments_.limit);
+    const offset =
+        typeof arguments_.offset === "number" ? arguments_.offset : 0;
 
     if (!projectId && !boardId) {
         throw new ToolInputError("project_id or board_id is required");
@@ -973,9 +967,7 @@ async function getTaskActivity(
     context: ToolContext
 ): Promise<ToolResult> {
     const taskId = requireUuid(arguments_.task_id, "task_id");
-    const limit = clampLimit(
-        typeof arguments_.limit === "number" ? arguments_.limit : undefined
-    );
+    const limit = listLimitOf(arguments_.limit);
     const { data, error } = await context.supabase
         .from("activity_log")
         .select(
@@ -1631,7 +1623,7 @@ const ESTIMATE_INPUT = z
 
 const LIMIT_INPUT = z.int().min(1).max(MAX_LIST_LIMIT).optional();
 
-const OFFSET_INPUT = z.int().min(0).optional();
+const OFFSET_INPUT = z.int().min(0).max(MAX_LIST_OFFSET).optional();
 
 const PRIORITY_INPUT = z.enum(PRIORITIES).nullable().optional();
 
