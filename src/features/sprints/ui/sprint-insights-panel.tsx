@@ -3,14 +3,14 @@ import { useTranslation } from "react-i18next";
 
 import type { Sprint } from "@/features/sprints/model/types";
 
-import { Bar } from "@/components/charts/bar";
-import { BarChart } from "@/components/charts/bar-chart";
-import { BarXAxis } from "@/components/charts/bar-x-axis";
-import { ChartYValueAxis } from "@/components/charts/chart-y-value-axis";
-import { Grid } from "@/components/charts/grid";
-import { ChartTooltip } from "@/components/charts/tooltip";
 import { buildSprintKpis } from "@/features/sprints/model/build-sprint-kpis";
 import { cn } from "@/shared/lib/utils";
+import { Bar } from "@/shared/vendor/charts/bar";
+import { BarChart } from "@/shared/vendor/charts/bar-chart";
+import { BarXAxis } from "@/shared/vendor/charts/bar-x-axis";
+import { ChartYValueAxis } from "@/shared/vendor/charts/chart-y-value-axis";
+import { Grid } from "@/shared/vendor/charts/grid";
+import { ChartTooltip } from "@/shared/vendor/charts/tooltip";
 
 type SprintInsightsPanelProperties = {
     sprints: readonly Sprint[];

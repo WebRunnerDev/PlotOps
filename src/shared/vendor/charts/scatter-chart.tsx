@@ -30,10 +30,9 @@ import {
     type ChartContextValue,
     ChartProvider,
     defaultScatterColors,
-    type LineConfig,
-    type Margin,
 } from "./chart-context";
 import { isGradientDefComponent, isPatternDefComponent } from "./chart-defs";
+import type { LineConfig, Margin } from "./chart-types";
 import { shortDateFmt } from "./chart-formatters";
 import { type ChartPhase, DEFAULT_CHART_LIFECYCLE } from "./chart-phase";
 import { extractReferenceAreaConfigs } from "./reference-area-config";

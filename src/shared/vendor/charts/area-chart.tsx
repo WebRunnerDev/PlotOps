@@ -16,7 +16,7 @@ import {
 
 import { cn } from "@/shared/lib/utils";
 
-import type { LineConfig, Margin } from "./chart-context";
+import type { LineConfig, Margin } from "./chart-types";
 
 import { Area, type AreaProperties } from "./area";
 import { ChartLoadingLabel } from "./chart-loading-label";

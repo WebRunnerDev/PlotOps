@@ -31,13 +31,9 @@ import {
     renderKeyedChartLayers,
     resolveChartChildElement,
 } from "./chart-child-passthrough";
-import {
-    ChartProvider,
-    type LineConfig,
-    type Margin,
-    type TooltipData,
-} from "./chart-context";
+import { ChartProvider } from "./chart-context";
 import { isGradientDefComponent, isPatternDefComponent } from "./chart-defs";
+import type { LineConfig, Margin, TooltipData } from "./chart-types";
 import { shortDateFmt } from "./chart-formatters";
 import {
     type ChartPhase,
