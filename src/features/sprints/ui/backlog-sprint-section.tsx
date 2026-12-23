@@ -12,6 +12,7 @@ import type { Sprint } from "@/features/sprints/model/types";
 
 import { isTaskEstimate } from "@/entities/task";
 import { todayIsoDate } from "@/features/sprints/api/sprints-api";
+import { sprintDropId } from "@/features/sprints/lib/backlog-drop-target";
 import { formatSprintSizeLabel } from "@/features/sprints/lib/format-sprint-size-label";
 import { buildSprintReportSummary } from "@/features/sprints/model/build-sprint-report-summary";
 import { formatSprintDateRange } from "@/features/sprints/model/format-sprint-dates";
@@ -26,7 +27,6 @@ import {
 } from "@/features/sprints/ui/sprint-lifecycle-dialogs";
 import { SprintStateBadge } from "@/features/sprints/ui/sprint-state-badge";
 import {
-    sprintDropId,
     sprintHeadingId,
     sprintSectionId,
     SprintTaskTable,

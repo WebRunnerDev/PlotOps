@@ -5,7 +5,7 @@ import { useTranslation } from "react-i18next";
 
 import type { EpicColor, ProjectEpic } from "@/entities/task";
 
-import { epicDropId } from "@/features/sprints/ui/sprint-task-table";
+import { epicDropId } from "@/features/sprints/lib/backlog-drop-target";
 import {
     EPIC_COLOR_SWATCH_CLASS,
     EPIC_COLORS,

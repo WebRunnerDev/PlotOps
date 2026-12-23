@@ -42,6 +42,7 @@ import { TASK_CARD_OPEN_ATTRIBUTE } from "@/features/tasks/ui/task-card-open-foc
 import { useTaskRepositoryNames } from "@/features/tasks/ui/task-repository-names";
 import { TASK_TYPE_ICON } from "@/features/tasks/ui/task-type-icon";
 import { appLocale } from "@/shared/lib/app-locale";
+import { KEYBOARD_DRAG_HANDLE_ATTRIBUTE } from "@/shared/lib/keyboard-drag";
 import { cn } from "@/shared/lib/utils";
 import { Avatar, AvatarFallback, AvatarImage } from "@/shared/shadcn/ui/avatar";
 import { Badge } from "@/shared/shadcn/ui/badge";
@@ -73,6 +74,18 @@ const PR_STATE_ICON: Record<TaskPullRequest["state"], LucideIcon> = {
 
 type TaskCardProperties = {
     epic?: TaskCardEpic;
+    /**
+     * Makes the open button the card's keyboard drag handle: Space on it
+     * picks the card up (`HandleKeyboardSensor`), and it is described by the
+     * drag instructions, the element with this id (TASK-255).
+     */
+    keyboardDragDescribedBy?: string;
+    /**
+     * Gets the open button as the drag's activator: after a keyboard drop
+     * into another column dnd-kit gives focus back to it, not to the card's
+     * first focusable element, the selection checkbox (TASK-255).
+     */
+    keyboardDragHandleRef?: (node: HTMLElement | null) => void;
     labels: ProjectLabel[];
     /**
      * Makes the title the card's open button, named with the key, title,
@@ -100,6 +113,8 @@ type TaskCardSelection = {
 
 export function TaskCard({
     epic,
+    keyboardDragDescribedBy,
+    keyboardDragHandleRef,
     labels,
     onOpenKeyDown,
     onOpenKeyUp,
@@ -306,11 +321,16 @@ export function TaskCard({
                         // opens the Task or toggles selection and skips the
                         // click that ends a drag.
                         <button
+                            aria-describedby={keyboardDragDescribedBy}
                             aria-label={taskCardAccessibleName(task, t)}
                             className="block w-full cursor-[inherit] text-left outline-none"
                             {...{ [TASK_CARD_OPEN_ATTRIBUTE]: "" }}
+                            {...(keyboardDragDescribedBy
+                                ? { [KEYBOARD_DRAG_HANDLE_ATTRIBUTE]: "" }
+                                : undefined)}
                             onKeyDown={onOpenKeyDown}
                             onKeyUp={onOpenKeyUp}
+                            ref={keyboardDragHandleRef}
                             type="button"
                         >
                             <span className="line-clamp-3">{task.title}</span>

@@ -6,8 +6,6 @@ import {
     DragOverlay,
     type DragStartEvent,
     type DropAnimation,
-    useSensor,
-    useSensors,
 } from "@dnd-kit/core";
 import {
     horizontalListSortingStrategy,
@@ -67,16 +65,10 @@ import {
     resolveCrossColumnDragTaskIds,
 } from "@/widgets/kanban-board/lib/selection-drag";
 import { boardCollisionDetection } from "@/widgets/kanban-board/model/board-collision-detection";
-import {
-    BoardMouseSensor,
-    BoardTouchSensor,
-} from "@/widgets/kanban-board/model/board-pointer-sensor";
 import { isBoardTaskViewRestricted } from "@/widgets/kanban-board/model/is-board-task-view-restricted";
-import {
-    resolveBoardMouseActivation,
-    resolveBoardTouchActivation,
-} from "@/widgets/kanban-board/model/resolve-board-drag-activation";
 import { useBoardCardMaps } from "@/widgets/kanban-board/model/use-board-card-maps";
+import { useBoardDragSetup } from "@/widgets/kanban-board/model/use-board-drag-setup";
+import { useEscapeClearsSelection } from "@/widgets/kanban-board/model/use-escape-clears-selection";
 
 import { BoardLoading } from "./board-loading";
 import { KanbanColumn } from "./kanban-column";
@@ -213,24 +205,7 @@ export function KanbanBoard({
         syncBoardSelection(boardId);
     }, [boardId, syncBoardSelection]);
 
-    useEffect(() => {
-        const onKeyDown = (event: KeyboardEvent) => {
-            if (event.key === "Escape") {
-                clearBoardSelection();
-            }
-        };
-        globalThis.addEventListener("keydown", onKeyDown);
-        return () => globalThis.removeEventListener("keydown", onKeyDown);
-    }, [clearBoardSelection]);
-
-    const sensors = useSensors(
-        useSensor(BoardMouseSensor, {
-            activationConstraint: resolveBoardMouseActivation(),
-        }),
-        useSensor(BoardTouchSensor, {
-            activationConstraint: resolveBoardTouchActivation(),
-        })
-    );
+    useEscapeClearsSelection(clearBoardSelection, activeTask ?? activeColumn);
 
     const { columns } = columnsApi;
     const { labels } = labelsApi;
@@ -394,6 +369,7 @@ export function KanbanBoard({
 
     const selectionIdsForBoard =
         selectionBoardId === boardId ? selectedIds : new Set<string>();
+    const drag = useBoardDragSetup(columns, tasks, selectionIdsForBoard);
     const selectionDragging = isSelectionDrag({
         draggedTaskId: activeTask?.id,
         selectedIds: selectionIdsForBoard,
@@ -589,12 +565,13 @@ export function KanbanBoard({
                 </div>
 
                 <DndContext
+                    accessibility={drag.accessibility}
                     collisionDetection={boardCollisionDetection}
                     onDragCancel={handleDragCancel}
                     onDragEnd={handleDragEnd}
                     onDragOver={handleDragOver}
                     onDragStart={handleDragStart}
-                    sensors={sensors}
+                    sensors={drag.sensors}
                 >
                     <SortableContext
                         items={columnIds}

@@ -1,5 +1,6 @@
 import { expect, type Locator, type Page, test } from "@playwright/test";
 
+import { dragLiveRegion, pickUp } from "./helpers/drag";
 import {
     boardCard,
     enterGuestDemo,
@@ -51,16 +52,32 @@ test.describe("Kanban card for screen readers", () => {
         ).toBe(false);
     });
 
-    for (const key of ["Enter", "Space"]) {
-        test(`${key} on the card opens the Task`, async ({ page }) => {
-            await enterGuestDemo(page);
+    test("Enter on the card opens the Task", async ({ page }) => {
+        await enterGuestDemo(page);
 
-            await seededCard(page).focus();
-            await page.keyboard.press(key);
+        await seededCard(page).focus();
+        await page.keyboard.press("Enter");
 
-            await expect(page).toHaveURL(/[?&]task=/, { timeout: 15_000 });
-        });
-    }
+        await expect(page).toHaveURL(/[?&]task=/, { timeout: 15_000 });
+    });
+
+    test("Space on the card picks it up instead of opening the Task (TASK-255)", async ({
+        page,
+    }) => {
+        await enterGuestDemo(page);
+
+        await expect(seededCard(page)).toHaveAccessibleDescription(
+            /^To pick up a Task, press Space\..*Escape or Tab to cancel\. Enter opens the Task\.$/
+        );
+        await seededCard(page).focus();
+        await pickUp(page, GUEST_SEEDED_TASK_KEY);
+        await page.keyboard.press("Escape");
+
+        await expect(dragLiveRegion(page)).toContainText(
+            `Cancelled moving ${GUEST_SEEDED_TASK_KEY}.`
+        );
+        await expect(page).not.toHaveURL(/[?&]task=/);
+    });
 
     test("Space on its checkbox selects the card without opening the Task", async ({
         page,
@@ -84,31 +101,29 @@ test.describe("Kanban card for screen readers", () => {
         expect(urls.filter((url) => /[?&]task=FEAT-1\b/.test(url))).toEqual([]);
     });
 
-    for (const key of ["Enter", "Space"]) {
-        test(`${key} on the card opens the Task and leaves selection alone while another card is selected`, async ({
-            page,
-        }) => {
-            await page.clock.install();
-            await enterGuestDemo(page);
+    test("Enter on the card opens the Task and leaves selection alone while another card is selected", async ({
+        page,
+    }) => {
+        await page.clock.install();
+        await enterGuestDemo(page);
 
-            await selectCheckbox(page, "FEAT-2").focus();
-            await page.keyboard.press("Space");
-            await expect(selectCheckbox(page, "FEAT-2")).toBeChecked();
+        await selectCheckbox(page, "FEAT-2").focus();
+        await page.keyboard.press("Space");
+        await expect(selectCheckbox(page, "FEAT-2")).toBeChecked();
 
-            await seededCard(page).focus();
-            await page.keyboard.press(key);
-            await expect(page).toHaveURL(/[?&]task=FEAT-1\b/, {
-                timeout: 15_000,
-            });
-
-            // A click on a card while another is selected toggles it after
-            // the double-click window; run past it.
-            await page.clock.runFor(1000);
-            expect(
-                await selectCheckbox(page, GUEST_SEEDED_TASK_KEY, {
-                    includeHidden: true,
-                }).isChecked()
-            ).toBe(false);
+        await seededCard(page).focus();
+        await page.keyboard.press("Enter");
+        await expect(page).toHaveURL(/[?&]task=FEAT-1\b/, {
+            timeout: 15_000,
         });
-    }
+
+        // A click on a card while another is selected toggles it after
+        // the double-click window; run past it.
+        await page.clock.runFor(1000);
+        expect(
+            await selectCheckbox(page, GUEST_SEEDED_TASK_KEY, {
+                includeHidden: true,
+            }).isChecked()
+        ).toBe(false);
+    });
 });

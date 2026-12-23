@@ -22,6 +22,12 @@
 // named in other copy through the same key (`board:columns.inProgress`), not
 // a second string: two strings drift, and one screen then names it two ways.
 //
+// Rule: EN copy writes a CONTEXT.md term as CONTEXT.md does, capitalised:
+// Task, Sprint, Backlog, Epic, Board ("to a Sprint, the Backlog or an Epic",
+// not "to a sprint"). RU copy writes them in lower case («спринт»,
+// «задача»). No test checks it: older EN copy says "task" or "sprint" in
+// some 350 strings, which a check would have to list as exceptions.
+//
 // Rule: a guard that derives its expectations from another source lists the
 // shapes it parses and fails on any input it cannot classify, instead of
 // skipping it. Here: the plural shapes `cutAtNumber` lists.

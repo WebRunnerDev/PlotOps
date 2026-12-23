@@ -22,13 +22,19 @@ describe("KanbanBoard mobile seam", () => {
             path.join(modelDirectory, "resolve-board-drag-activation.ts"),
             "utf8"
         );
+        // The Board's sensors live in its drag setup hook.
+        const dragSetup = readFileSync(
+            path.join(modelDirectory, "use-board-drag-setup.ts"),
+            "utf8"
+        );
 
         expect(sensors).toMatch(/BoardMouseSensor/);
         expect(sensors).toMatch(/BoardTouchSensor/);
-        expect(board).toMatch(/BoardMouseSensor/);
-        expect(board).toMatch(/BoardTouchSensor/);
-        expect(board).toMatch(/resolveBoardMouseActivation/);
-        expect(board).toMatch(/resolveBoardTouchActivation/);
+        expect(board).toMatch(/useBoardDragSetup/);
+        expect(dragSetup).toMatch(/BoardMouseSensor/);
+        expect(dragSetup).toMatch(/BoardTouchSensor/);
+        expect(dragSetup).toMatch(/resolveBoardMouseActivation/);
+        expect(dragSetup).toMatch(/resolveBoardTouchActivation/);
         expect(activation).toMatch(/delay:\s*250/);
         expect(activation).toMatch(/tolerance:\s*8/);
         expect(activation).toMatch(/distance:\s*6/);

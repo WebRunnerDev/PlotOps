@@ -1,12 +1,10 @@
 import {
     type DragStartEvent,
     useDndMonitor,
-    useDraggable,
     useDroppable,
 } from "@dnd-kit/core";
 import {
     type ColumnDef,
-    flexRender,
     getCoreRowModel,
     type OnChangeFn,
     type Row,
@@ -21,11 +19,19 @@ import type { ProjectEpic, Task, TaskEstimate } from "@/entities/task";
 import type { ProjectLabel } from "@/features/labels";
 
 import { columnDisplayName } from "@/entities/board-column";
+import { getUserInitials } from "@/features/auth";
 import { TaskLabelChips } from "@/features/labels/ui";
+import { backlogCardDragId } from "@/features/sprints/lib/backlog-drop-target";
+import { renderTemplate } from "@/features/sprints/lib/render-template";
 import {
     selectRowRange,
     toggleRowSelection,
 } from "@/features/sprints/model/backlog-row-selection";
+import {
+    BACKLOG_TASK_ID_ATTRIBUTE,
+    type BacklogTaskDragData,
+    useBacklogTaskDrag,
+} from "@/features/sprints/model/use-backlog-task-drag";
 import { BacklogEstimatePicker } from "@/features/sprints/ui/backlog-estimate-picker";
 import {
     formatDeadline,
@@ -35,6 +41,10 @@ import {
 } from "@/features/tasks";
 import { EpicBadge, TaskTypeIcon } from "@/features/tasks/ui";
 import { appLocale } from "@/shared/lib/app-locale";
+import {
+    KEYBOARD_DRAG_HANDLE_ATTRIBUTE,
+    shouldCancelOpenKeyUpClick,
+} from "@/shared/lib/keyboard-drag";
 import { cn } from "@/shared/lib/utils";
 import { Avatar, AvatarFallback, AvatarImage } from "@/shared/shadcn/ui/avatar";
 import { Checkbox } from "@/shared/shadcn/ui/checkbox";
@@ -48,15 +58,11 @@ import {
 } from "@/shared/shadcn/ui/table";
 import { preloadRichTextEditor } from "@/shared/ui/rich-text-editor";
 
-export const BACKLOG_DROP_ID = "drop:backlog";
-
-export type BacklogTaskDragData = {
-    sourceContainerId: string;
-    taskId: string;
-    taskIds: string[];
-    tasks: Task[];
-    type: "backlog-task";
-};
+/**
+ * The Backlog's keyboard drag instructions, which the Backlog renders once:
+ * a Manager's row title button is described by them.
+ */
+export const BACKLOG_KEYBOARD_DRAG_HINT_ID = "backlog-keyboard-drag-hint";
 
 type SprintTaskTableProperties = {
     canManage: boolean;
@@ -74,42 +80,6 @@ type SprintTaskTableProperties = {
     rowSelection: RowSelectionState;
     tasks: Task[];
 };
-
-const EPIC_DROP_PREFIX = "drop:epic:";
-
-/** Droppable id for an Epic row in the Backlog Epics panel. */
-export function epicDropId(epicId: string) {
-    return `${EPIC_DROP_PREFIX}${epicId}`;
-}
-
-export function parseDropTarget(
-    overId: null | number | string | undefined
-): undefined | { kind: "backlog" | "sprint"; sprintId: null | string } {
-    if (overId === undefined || overId === null) return undefined;
-    const id = String(overId);
-    if (id === BACKLOG_DROP_ID) {
-        return { kind: "backlog", sprintId: null };
-    }
-    if (id.startsWith("drop:sprint:")) {
-        return { kind: "sprint", sprintId: id.slice("drop:sprint:".length) };
-    }
-    return undefined;
-}
-
-/** Epic id when the drop landed on an Epic row, else undefined. */
-export function parseEpicDropTarget(
-    overId: null | number | string | undefined
-): string | undefined {
-    if (overId === undefined || overId === null) return undefined;
-    const id = String(overId);
-    return id.startsWith(EPIC_DROP_PREFIX)
-        ? id.slice(EPIC_DROP_PREFIX.length)
-        : undefined;
-}
-
-export function sprintDropId(sprintId: string) {
-    return `drop:sprint:${sprintId}`;
-}
 
 export {
     sprintHeadingId,
@@ -152,6 +122,18 @@ function guardDragReleaseClick(event: DragStartEvent) {
 }
 
 const DRAG_RELEASE_MONITOR = { onDragStart: guardDragReleaseClick };
+
+/**
+ * A keyboard drag handle: described by the drag instructions, and its Space
+ * key up makes no click, which would open the Task.
+ */
+const KEYBOARD_DRAG_HANDLE_PROPS = {
+    "aria-describedby": BACKLOG_KEYBOARD_DRAG_HINT_ID,
+    [KEYBOARD_DRAG_HANDLE_ATTRIBUTE]: "",
+    onKeyUp: (event: React.KeyboardEvent) => {
+        if (shouldCancelOpenKeyUpClick(event)) event.preventDefault();
+    },
+};
 
 /** Ctrl/⌘ toggles one row; Shift selects a range from the anchor (BUG-307). */
 type SelectClick = (rowId: string, mode: "range" | "toggle") => void;
@@ -215,6 +197,7 @@ export function SprintTaskTable({
     );
 
     const locale = appLocale();
+    // Rendered through renderTemplate: a cell renderer calls no hooks.
     const columns = useMemo<ColumnDef<Task>[]>(
         () => [
             {
@@ -303,10 +286,15 @@ export function SprintTaskTable({
                             {canOpenTask ? (
                                 // No onClick: the click bubbles to the row, which
                                 // opens the Task and skips the click that ends a
-                                // drag (isDragReleaseClick).
+                                // drag (isDragReleaseClick). For a Manager it is
+                                // also the row's keyboard drag handle: Space
+                                // picks the row up, Enter opens (TASK-255).
                                 <button
                                     className="min-w-0 text-left text-ui hover:text-primary focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none sm:truncate"
                                     type="button"
+                                    {...(canManage
+                                        ? KEYBOARD_DRAG_HANDLE_PROPS
+                                        : undefined)}
                                 >
                                     {row.original.title}
                                 </button>
@@ -398,7 +386,7 @@ export function SprintTaskTable({
                             ) : null}
                             <AvatarFallback className="text-meta">
                                 {assigneeName ? (
-                                    initials(assigneeName)
+                                    getUserInitials(assigneeName)
                                 ) : (
                                     <User className="size-3" />
                                 )}
@@ -539,7 +527,7 @@ export function SprintTaskTable({
                                     >
                                         {header.isPlaceholder
                                             ? null
-                                            : flexRender(
+                                            : renderTemplate(
                                                   header.column.columnDef
                                                       .header,
                                                   header.getContext()
@@ -586,9 +574,10 @@ function DraggableTaskCard({
     row: Row<Task>;
     rowSelection: RowSelectionState;
 }) {
-    const { canDrag, isSelected, listeners, setNodeRef } = useTaskDrag({
+    const { canDrag, isSelected, listeners, setNodeRef } = useBacklogTaskDrag({
         canManage,
         containerId,
+        draggableId: backlogCardDragId(row.id),
         row,
         rowSelection,
     });
@@ -614,6 +603,7 @@ function DraggableTaskCard({
                 isSelected && "bg-muted/60"
             )}
             data-state={isSelected ? "selected" : undefined}
+            {...{ [BACKLOG_TASK_ID_ATTRIBUTE]: row.id }}
             onClick={(event) => {
                 if (isDragReleaseClick(event)) return;
                 const target = event.target;
@@ -646,7 +636,7 @@ function DraggableTaskCard({
                         onClick={(event) => event.stopPropagation()}
                         onPointerDown={(event) => event.stopPropagation()}
                     >
-                        {flexRender(
+                        {renderTemplate(
                             selectCell.column.columnDef.cell,
                             selectCell.getContext()
                         )}
@@ -654,14 +644,14 @@ function DraggableTaskCard({
                 ) : null}
                 <div className="min-w-0 flex-1 space-y-1">
                     {keyCell
-                        ? flexRender(
+                        ? renderTemplate(
                               keyCell.column.columnDef.cell,
                               keyCell.getContext()
                           )
                         : null}
                     {titleCell ? (
                         <div className="min-w-0 text-ui wrap-break-word">
-                            {flexRender(
+                            {renderTemplate(
                                 titleCell.column.columnDef.cell,
                                 titleCell.getContext()
                             )}
@@ -683,7 +673,7 @@ function DraggableTaskCard({
                             onClick={(event) => event.stopPropagation()}
                             onPointerDown={(event) => event.stopPropagation()}
                         >
-                            {flexRender(
+                            {renderTemplate(
                                 cell.column.columnDef.cell,
                                 cell.getContext()
                             )}
@@ -712,9 +702,10 @@ function DraggableTaskRow({
     row: Row<Task>;
     rowSelection: RowSelectionState;
 }) {
-    const { canDrag, isSelected, listeners, setNodeRef } = useTaskDrag({
+    const { canDrag, isSelected, listeners, setNodeRef } = useBacklogTaskDrag({
         canManage,
         containerId,
+        draggableId: row.id,
         row,
         rowSelection,
     });
@@ -728,6 +719,7 @@ function DraggableTaskRow({
                 isSelected && "bg-muted/60"
             )}
             data-state={isSelected ? "selected" : undefined}
+            {...{ [BACKLOG_TASK_ID_ATTRIBUTE]: row.id }}
             onClick={(event) => {
                 if (isDragReleaseClick(event)) return;
                 const target = event.target;
@@ -776,7 +768,7 @@ function DraggableTaskRow({
                         }
                         {...(canDrag && !isSelectColumn ? listeners : {})}
                     >
-                        {flexRender(
+                        {renderTemplate(
                             cell.column.columnDef.cell,
                             cell.getContext()
                         )}
@@ -785,19 +777,6 @@ function DraggableTaskRow({
             })}
         </TableRow>
     );
-}
-
-function initials(name: string): string {
-    const parts = name
-        .trim()
-        .split(/[\s_-]+/)
-        .filter(Boolean);
-
-    if (parts.length >= 2) {
-        return `${parts[0]?.[0] ?? ""}${parts[1]?.[0] ?? ""}`.toUpperCase();
-    }
-
-    return name.slice(0, 2).toUpperCase();
 }
 
 /** Mouse click that ended a drag's press; keyboard clicks (detail 0) never are. */
@@ -822,46 +801,4 @@ function selectClickMode(
     if (event.shiftKey) return "range";
     if (event.ctrlKey || event.metaKey) return "toggle";
     return undefined;
-}
-
-function useTaskDrag({
-    canManage,
-    containerId,
-    row,
-    rowSelection,
-}: {
-    canManage: boolean;
-    containerId: string;
-    row: Row<Task>;
-    rowSelection: RowSelectionState;
-}) {
-    const isSelected = row.getIsSelected();
-    const canDrag = canManage;
-    const selectedIds = Object.keys(rowSelection).filter(
-        (id) => rowSelection[id]
-    );
-    const dragTaskIds =
-        isSelected && selectedIds.length > 0 ? selectedIds : [row.id];
-    // dnd-kit's `attributes` (role="button", tabIndex, keyboard-drag hints) are
-    // left off: the Backlog has no KeyboardSensor, so they made each row a
-    // focus stop that did nothing, wrapped around the title button (#440).
-    // Keyboard users open a Task through that button; keyboard drag is #439.
-    const { listeners, setNodeRef } = useDraggable({
-        data: {
-            sourceContainerId: containerId,
-            taskId: row.id,
-            taskIds: dragTaskIds,
-            tasks: [row.original],
-            type: "backlog-task",
-        } satisfies BacklogTaskDragData,
-        disabled: !canDrag,
-        id: row.id,
-    });
-
-    return {
-        canDrag,
-        isSelected,
-        listeners,
-        setNodeRef,
-    };
 }
