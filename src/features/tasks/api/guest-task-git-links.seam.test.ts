@@ -1,5 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import {
+    GUEST_DEMO_API_REPOSITORY_ID,
+    GUEST_DEMO_WEB_REPOSITORY_ID,
+} from "@/features/guest-mode/lib/guest-demo-ids";
 import { resolveTasksProvider } from "@/features/tasks/api/resolve-tasks-provider";
 
 async function startGuest() {
@@ -44,11 +48,11 @@ describe("guest Task Git links per Repository (ADR 0035)", () => {
         expect(feat2.gitLinks).toEqual([
             expect.objectContaining({
                 pr: expect.objectContaining({ number: 43, state: "open" }),
-                repositoryId: guestMode.GUEST_DEMO_WEB_REPOSITORY_ID,
+                repositoryId: GUEST_DEMO_WEB_REPOSITORY_ID,
             }),
             expect.objectContaining({
                 pr: expect.objectContaining({ number: 17, state: "merged" }),
-                repositoryId: guestMode.GUEST_DEMO_API_REPOSITORY_ID,
+                repositoryId: GUEST_DEMO_API_REPOSITORY_ID,
             }),
         ]);
         expect(feat2.pr?.number).toBe(43);
@@ -56,8 +60,8 @@ describe("guest Task Git links per Repository (ADR 0035)", () => {
 
     it("writes a branch and a PR into separate Repositories of one Task", async () => {
         const { guestMode, provider, task } = await startGuest();
-        const webId = guestMode.GUEST_DEMO_WEB_REPOSITORY_ID;
-        const apiId = guestMode.GUEST_DEMO_API_REPOSITORY_ID;
+        const webId = GUEST_DEMO_WEB_REPOSITORY_ID;
+        const apiId = GUEST_DEMO_API_REPOSITORY_ID;
 
         await provider.updateTaskDetails(task.id, {
             branch_name: "feature/TASK-6-chip",
@@ -117,7 +121,7 @@ describe("guest Task Git links per Repository (ADR 0035)", () => {
 
     it("keeps several Git links of one Repository apart by id (#352)", async () => {
         const { guestMode, provider, task } = await startGuest();
-        const webId = guestMode.GUEST_DEMO_WEB_REPOSITORY_ID;
+        const webId = GUEST_DEMO_WEB_REPOSITORY_ID;
         const read = () =>
             guestMode
                 .getGuestSandbox()!

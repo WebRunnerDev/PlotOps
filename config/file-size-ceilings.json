@@ -1,7 +1,7 @@
 {
     "src/features/boards/ui/project-boards-settings.tsx": 817,
     "src/features/custom-fields/ui/project-custom-fields-settings.tsx": 703,
-    "src/features/git-integration/api/github-git-api.ts": 790,
+    "src/features/git-integration/api/github-git-api.ts": 789,
     "src/features/git-integration/ui/pr-diff-dialog.tsx": 907,
     "src/features/guest-mode/lib/guest-demo-seed.ts": 1229,
     "src/features/labels/ui/project-labels-settings.tsx": 692,
@@ -10,7 +10,7 @@
     "src/features/sprints/ui/sprint-task-table.tsx": 731,
     "src/features/sprints/ui/sprints-page.tsx": 706,
     "src/features/tasks/api/guest-tasks.ts": 1402,
-    "src/features/tasks/api/tasks-api.ts": 749,
+    "src/features/tasks/api/tasks-api.ts": 742,
     "src/features/tasks/model/tasks-realtime-changes.ts": 708,
     "src/features/tasks/ui/task-comments-section.tsx": 812,
     "src/features/tasks/ui/task-subtasks-section.tsx": 615,

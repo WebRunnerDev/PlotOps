@@ -46,24 +46,6 @@ export type DestinationContext = {
     teamId: null | string;
 };
 
-export type DestinationGroup = "global" | "personal" | "project" | "team";
-
-export type DestinationRoute =
-    | "/about"
-    | "/dashboard"
-    | "/home"
-    | "/notifications"
-    | "/projects/$projectId/boards/$boardId"
-    | "/projects/$projectId/boards/$boardId/backlog"
-    | "/projects/$projectId/boards/$boardId/sprints"
-    | "/projects/$projectId/ci-cd"
-    | "/projects/$projectId/list"
-    | "/projects/$projectId/settings"
-    | "/settings"
-    | "/teams/$teamId"
-    | "/teams/$teamId/settings"
-    | "/teams/$teamId/tasks";
-
 type DestinationDefinition = {
     group: DestinationGroup;
     icon: LucideIcon;
@@ -78,6 +60,24 @@ type DestinationDefinition = {
     titleKey: string;
     to: DestinationRoute;
 };
+
+type DestinationGroup = "global" | "personal" | "project" | "team";
+
+type DestinationRoute =
+    | "/about"
+    | "/dashboard"
+    | "/home"
+    | "/notifications"
+    | "/projects/$projectId/boards/$boardId"
+    | "/projects/$projectId/boards/$boardId/backlog"
+    | "/projects/$projectId/boards/$boardId/sprints"
+    | "/projects/$projectId/ci-cd"
+    | "/projects/$projectId/list"
+    | "/projects/$projectId/settings"
+    | "/settings"
+    | "/teams/$teamId"
+    | "/teams/$teamId/settings"
+    | "/teams/$teamId/tasks";
 
 const always = () => true;
 const notGuest = (context: DestinationContext) => !context.isGuest;
@@ -293,8 +293,6 @@ export const DESTINATIONS = [
 ] as const satisfies readonly DestinationDefinition[];
 
 export type Destination = (typeof DESTINATIONS)[number];
-
-export type DestinationId = Destination["id"];
 
 /** Settings pages whose side nav (or `?section=` blocks) come from the registry. */
 export type SettingsPageRoute =

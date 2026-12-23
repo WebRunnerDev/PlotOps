@@ -3,7 +3,7 @@ export type TaskSwapAnimation = {
     shouldAnimate: boolean;
 };
 
-export type TaskSwapDirection = "back" | "forward";
+type TaskSwapDirection = "back" | "forward";
 
 /** Parent→Subtask slides forward; Subtask→Parent slides back; else forward. */
 export function resolveTaskSwapAnimation(input: {

@@ -1,5 +1,3 @@
-export type { ProjectsProvider } from "./api/projects-provider";
-export { resolveProjectsProvider } from "./api/resolve-projects-provider";
 export { resolveProjectByReference } from "./lib/resolve-project-reference";
 export { buildGithubTreeUrl } from "./model/github-project-links";
 export { canAddProjectToTeam, TEAM_PROJECTS_CAP } from "./model/limits";
@@ -8,7 +6,6 @@ export {
     projectHasGithubRepo,
     resolveProjectConnectHash,
 } from "./model/project-github-gate";
-export type { ProjectAccessState } from "./model/resolve-project-access";
 export type { Project } from "./model/types";
 export type { ProjectRepository } from "./model/types";
 export { useProjectAccess } from "./model/use-project-access";

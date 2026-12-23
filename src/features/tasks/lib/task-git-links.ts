@@ -143,20 +143,6 @@ export function gitLinkRestoreChange(previous?: TaskGitLink): GitLinkChange {
     };
 }
 
-/** Single-repo view of a Task's Git links (`gitLinks[0]`), as the mappers build it. */
-export function gitLinksLegacyView(links: readonly TaskGitLink[]): {
-    branchName: string | undefined;
-    gitLinks: TaskGitLink[] | undefined;
-    pr: TaskPullRequest | undefined;
-} {
-    const first = links[0];
-    return {
-        branchName: first?.branchName,
-        gitLinks: links.length > 0 ? [...links] : undefined,
-        pr: first?.pr,
-    };
-}
-
 /**
  * Repositories whose Git data (branch commits, smart commits) the drawer
  * loads: those with a Git link, or every Repository while the Task has none —
@@ -277,5 +263,19 @@ export function taskPrBadge(
         mergedCount,
         prCount: prs.length,
         state,
+    };
+}
+
+/** Single-repo view of a Task's Git links (`gitLinks[0]`), as the mappers build it. */
+function gitLinksLegacyView(links: readonly TaskGitLink[]): {
+    branchName: string | undefined;
+    gitLinks: TaskGitLink[] | undefined;
+    pr: TaskPullRequest | undefined;
+} {
+    const first = links[0];
+    return {
+        branchName: first?.branchName,
+        gitLinks: links.length > 0 ? [...links] : undefined,
+        pr: first?.pr,
     };
 }

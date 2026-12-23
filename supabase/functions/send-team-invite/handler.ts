@@ -36,9 +36,9 @@ export const INVITE_MAX_BODY_BYTES = 8 * 1024;
 /** Per signed-in user — one Team manager re-sending invites. */
 export const INVITE_USER_RULE: RateLimitRule = { limit: 30, windowSec: 3600 };
 /** Per client IP — several accounts behind one address. */
-export const INVITE_IP_RULE: RateLimitRule = { limit: 60, windowSec: 3600 };
+const INVITE_IP_RULE: RateLimitRule = { limit: 60, windowSec: 3600 };
 
-export const inviteRequestSchema = z.object({
+const inviteRequestSchema = z.object({
     // Turnstile tokens are ≤ 2048 chars.
     captchaToken: z.string().max(4096).optional(),
     inviteId: z.uuid(),

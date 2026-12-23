@@ -165,7 +165,7 @@ function wrapListInBlockquote(editor: Editor): boolean {
     return false;
 }
 
-export const SLASH_COMMANDS: SlashCommand[] = [
+const SLASH_COMMANDS: SlashCommand[] = [
     {
         icon: Pilcrow,
         id: "paragraph",

@@ -2,25 +2,6 @@ import { isTaskEstimate } from "@/entities/task";
 
 import type { SprintEventType, SprintState } from "./types";
 
-export type BurndownMetric = "count" | "points";
-
-export type SprintBurndownDay = {
-    /** Completed work cumulative; null for calendar days after asOfDate. */
-    completedCumulative: null | number;
-    date: string;
-    /** Ideal remaining (burndown guideline). */
-    ideal: number;
-    /** Ideal completed (burnup guideline from 0 → commitment). */
-    idealCompleted: number;
-    /** Remaining work; null for calendar days after asOfDate. */
-    remaining: null | number;
-    /** In-sprint scope (membership measure); null after asOfDate. */
-    scope: null | number;
-};
-
-export type SprintBurndownEmptyReason =
-    "canceled" | "missing_dates" | "not_started";
-
 export type SprintBurndownEvent = {
     createdAt: string;
     eventType: SprintEventType;
@@ -40,6 +21,24 @@ export type SprintBurndownTask = {
     id: string;
     status: string;
 };
+
+type BurndownMetric = "count" | "points";
+
+type SprintBurndownDay = {
+    /** Completed work cumulative; null for calendar days after asOfDate. */
+    completedCumulative: null | number;
+    date: string;
+    /** Ideal remaining (burndown guideline). */
+    ideal: number;
+    /** Ideal completed (burnup guideline from 0 → commitment). */
+    idealCompleted: number;
+    /** Remaining work; null for calendar days after asOfDate. */
+    remaining: null | number;
+    /** In-sprint scope (membership measure); null after asOfDate. */
+    scope: null | number;
+};
+
+type SprintBurndownEmptyReason = "canceled" | "missing_dates" | "not_started";
 
 /**
  * Pure burndown series from Commitment + scope events.

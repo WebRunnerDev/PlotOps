@@ -14,24 +14,6 @@ export async function copyTableRow(editor: Editor): Promise<boolean> {
     return writeClipboard(editor);
 }
 
-export function selectTableColumn(editor: Editor): boolean {
-    const cell = resolveAnchorCell(editor);
-    if (!cell) return false;
-    editor.view.dispatch(
-        editor.state.tr.setSelection(CellSelection.colSelection(cell))
-    );
-    return true;
-}
-
-export function selectTableRow(editor: Editor): boolean {
-    const cell = resolveAnchorCell(editor);
-    if (!cell) return false;
-    editor.view.dispatch(
-        editor.state.tr.setSelection(CellSelection.rowSelection(cell))
-    );
-    return true;
-}
-
 export function serializeTableCellsPlainText({
     cells,
     columnCount = 1,
@@ -52,7 +34,39 @@ export function serializeTableCellsPlainText({
     return rows.join("\n");
 }
 
-export function tableSelectionPlainText(editor: Editor): null | string {
+function collectCellTexts(selection: CellSelection): string[] {
+    const cells: string[] = [];
+    selection.forEachCell((node) => {
+        cells.push(node.textContent);
+    });
+    return cells;
+}
+
+function resolveAnchorCell(editor: Editor) {
+    const { selection } = editor.state;
+    if (selection instanceof CellSelection) return selection.$anchorCell;
+    return cellAround(selection.$from);
+}
+
+function selectTableColumn(editor: Editor): boolean {
+    const cell = resolveAnchorCell(editor);
+    if (!cell) return false;
+    editor.view.dispatch(
+        editor.state.tr.setSelection(CellSelection.colSelection(cell))
+    );
+    return true;
+}
+
+function selectTableRow(editor: Editor): boolean {
+    const cell = resolveAnchorCell(editor);
+    if (!cell) return false;
+    editor.view.dispatch(
+        editor.state.tr.setSelection(CellSelection.rowSelection(cell))
+    );
+    return true;
+}
+
+function tableSelectionPlainText(editor: Editor): null | string {
     const { selection } = editor.state;
     if (!(selection instanceof CellSelection)) return null;
 
@@ -71,20 +85,6 @@ export function tableSelectionPlainText(editor: Editor): null | string {
         columnCount: Math.max(rect.right - rect.left, 1),
         kind: "grid",
     });
-}
-
-function collectCellTexts(selection: CellSelection): string[] {
-    const cells: string[] = [];
-    selection.forEachCell((node) => {
-        cells.push(node.textContent);
-    });
-    return cells;
-}
-
-function resolveAnchorCell(editor: Editor) {
-    const { selection } = editor.state;
-    if (selection instanceof CellSelection) return selection.$anchorCell;
-    return cellAround(selection.$from);
 }
 
 async function writeClipboard(editor: Editor): Promise<boolean> {

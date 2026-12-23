@@ -6,7 +6,6 @@ export {
 } from "./model/task-estimate";
 export type { TaskEstimate } from "./model/task-estimate";
 export { canPeekTask, useTaskPeekStore } from "./model/task-peek-store";
-export type { TaskPeekTarget } from "./model/task-peek-store";
 export type {
     BoardTasksCache,
     EpicColor,

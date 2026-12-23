@@ -13,10 +13,6 @@ import releasesJson from "../data/releases.json";
  * `scripts/whats-new-stamp.mjs` and docs/RELEASING.md).
  */
 
-export type WhatsNewChange = WhatsNewText & {
-    kind: WhatsNewChangeKind;
-};
-
 export type WhatsNewChangeKind = "fixed" | "improved" | "new";
 
 export type WhatsNewEntry = {
@@ -36,7 +32,11 @@ export type WhatsNewEntry = {
 
 export type WhatsNewLocale = AppLocale;
 
-export type WhatsNewText = Readonly<Record<WhatsNewLocale, string>>;
+type WhatsNewChange = WhatsNewText & {
+    kind: WhatsNewChangeKind;
+};
+
+type WhatsNewText = Readonly<Record<WhatsNewLocale, string>>;
 
 /** Shape checked by `whats-new.test.ts`; JSON imports are typed loosely. */
 export const WHATS_NEW_ENTRIES = releasesJson as readonly WhatsNewEntry[];

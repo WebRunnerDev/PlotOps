@@ -9,7 +9,7 @@ import {
 } from "@/features/flow-reports/model/build-cumulative-flow";
 import { useIsGuest } from "@/features/guest-mode";
 
-export const flowReportKeys = {
+const flowReportKeys = {
     all: ["flow-reports"] as const,
     board: (input: {
         boardId: string;

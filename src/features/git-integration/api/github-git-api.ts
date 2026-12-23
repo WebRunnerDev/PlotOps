@@ -152,11 +152,6 @@ export type GitPullRequest = {
     url: string;
 };
 
-export type LivePullRequestState = {
-    baseRef: string | undefined;
-    state: "closed" | "merged" | "open";
-};
-
 export type MergeOpenPullRequestResult =
     | { baseRef: string | undefined; outcome: "already_merged" }
     | { baseRef: string | undefined; outcome: "merged"; sha: string }
@@ -239,6 +234,11 @@ type GithubFetchOptions = {
     method?: string;
     parameters?: Record<string, string>;
     signal?: AbortSignal;
+};
+
+type LivePullRequestState = {
+    baseRef: string | undefined;
+    state: "closed" | "merged" | "open";
 };
 
 export class GitHubApiError extends Error {
@@ -326,23 +326,6 @@ export async function createPullRequest(
     );
 
     return mapPullRequest(pr);
-}
-
-/** Last N commits on a branch (default 20). */
-export async function fetchBranchCommits(
-    repoFullName: string,
-    branchName: string,
-    token: string,
-    perPage = 20
-): Promise<GitCommit[]> {
-    const raw = await githubFetch(
-        `/repos/${repoFullName}/commits`,
-        token,
-        z.array(commitSchema),
-        { parameters: { per_page: String(perPage), sha: branchName } }
-    );
-
-    return raw.map((commit) => mapCommit(commit));
 }
 
 /** All PRs (open + closed) where head branch matches. */
@@ -706,14 +689,6 @@ export function isGitHubApiError(error: unknown): error is GitHubApiError {
     return error instanceof GitHubApiError;
 }
 
-/** Open / closed / merged as GitHub has it now (merged is closed + merged_at). */
-export function livePullRequestState(pr: GitPullRequest): LivePullRequestState {
-    return {
-        baseRef: pr.base_ref,
-        state: pr.merged_at ? "merged" : pr.state,
-    };
-}
-
 export function mapCommit(raw: RawCommit): GitCommit {
     return {
         author: {
@@ -835,6 +810,31 @@ export function requestReviewErrorKind(error: unknown): RequestReviewErrorKind {
     return gitHubWriteErrorKind(error);
 }
 
+/** Last N commits on a branch (default 20). */
+async function fetchBranchCommits(
+    repoFullName: string,
+    branchName: string,
+    token: string,
+    perPage = 20
+): Promise<GitCommit[]> {
+    const raw = await githubFetch(
+        `/repos/${repoFullName}/commits`,
+        token,
+        z.array(commitSchema),
+        { parameters: { per_page: String(perPage), sha: branchName } }
+    );
+
+    return raw.map((commit) => mapCommit(commit));
+}
+
+/** Open / closed / merged as GitHub has it now (merged is closed + merged_at). */
+function livePullRequestState(pr: GitPullRequest): LivePullRequestState {
+    return {
+        baseRef: pr.base_ref,
+        state: pr.merged_at ? "merged" : pr.state,
+    };
+}
+
 function mapCheckConclusion(value: null | string): GitCheckConclusion | null {
     if (value == undefined) return null;
     switch (value) {
@@ -948,5 +948,3 @@ async function readGithubErrorDetail(
         return undefined;
     }
 }
-
-export { mapCheckRollup } from "@/features/git-integration/lib/map-check-rollup";

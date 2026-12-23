@@ -25,15 +25,15 @@ import {
     type InstallationStatus,
 } from "./github-app.ts";
 
-export const APP_STATUS_MAX_BODY_BYTES = 1024;
+const APP_STATUS_MAX_BODY_BYTES = 1024;
 
 /** Per signed-in user — Project Settings asks once per visit and on refocus. */
-export const APP_STATUS_USER_RULE: RateLimitRule = {
+const APP_STATUS_USER_RULE: RateLimitRule = {
     limit: 120,
     windowSec: 3600,
 };
 
-export const appStatusRequestSchema = z.object({ projectId: z.uuid() });
+const appStatusRequestSchema = z.object({ projectId: z.uuid() });
 
 export type GithubAppStatusDeps = {
     cors: CorsPolicy;
@@ -45,7 +45,7 @@ export type GithubAppStatusDeps = {
     rateLimiter: RateLimiter;
 };
 
-export type GithubAppStatusResponse = {
+type GithubAppStatusResponse = {
     /** False when the App credentials are not configured on the server. */
     configured: boolean;
     installUrl: null | string;

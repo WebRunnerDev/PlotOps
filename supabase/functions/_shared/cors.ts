@@ -33,13 +33,6 @@ export function corsHeadersFor(
     };
 }
 
-export function isAllowedOrigin(
-    origin: string,
-    allowedOrigins: readonly string[]
-): boolean {
-    return LOCALHOST_ORIGIN.test(origin) || allowedOrigins.includes(origin);
-}
-
 /** Production origin plus normalized extras from `CORS_ALLOWED_ORIGINS`. */
 export function parseAllowedOrigins(
     extra: null | string | undefined
@@ -60,6 +53,13 @@ export function preflightResponse(
     const headers = corsHeadersFor(request.headers.get("Origin"), policy);
     const allowed = "Access-Control-Allow-Origin" in headers;
     return new Response(null, { headers, status: allowed ? 204 : 403 });
+}
+
+function isAllowedOrigin(
+    origin: string,
+    allowedOrigins: readonly string[]
+): boolean {
+    return LOCALHOST_ORIGIN.test(origin) || allowedOrigins.includes(origin);
 }
 
 function normalizeOrigin(raw: string): null | string {

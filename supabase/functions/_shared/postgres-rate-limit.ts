@@ -2,9 +2,6 @@ import { z } from "zod";
 
 import { createSlidingWindowRateLimiter } from "./sliding-window-rate-limit.ts";
 
-export type RateLimitDecision =
-    { allowed: false; retryAfterSec: number } | { allowed: true };
-
 export type RateLimiter = {
     check(key: string, rule: RateLimitRule): Promise<RateLimitDecision>;
 };
@@ -15,6 +12,9 @@ export type RateLimitRpc = (
 ) => PromiseLike<{ data: unknown; error: null | { message: string } }>;
 
 export type RateLimitRule = { limit: number; windowSec: number };
+
+type RateLimitDecision =
+    { allowed: false; retryAfterSec: number } | { allowed: true };
 
 const rpcRowsSchema = z
     .array(

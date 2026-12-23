@@ -83,14 +83,6 @@ export const PRIORITY_RAIL_CLASS: Record<TaskPriority, string> = {
     urgent: "before:bg-red-500",
 };
 
-/** @deprecated Type is shown via icon; prefer {@link PRIORITY_RAIL_CLASS} on cards. */
-export const TASK_TYPE_CARD_CLASS: Record<TaskType, string> = {
-    bug: "before:bg-destructive",
-    epic: "before:bg-violet-500",
-    story: "before:bg-success",
-    task: "before:bg-primary",
-};
-
 export const TASK_TYPE_ICON_CLASS: Record<TaskType, string> = {
     bug: "text-destructive",
     epic: "text-violet-500",
@@ -99,7 +91,7 @@ export const TASK_TYPE_ICON_CLASS: Record<TaskType, string> = {
 };
 
 /** Column header accent squares (Make kanban). */
-export const COLUMN_ACCENT_CLASS = [
+const COLUMN_ACCENT_CLASS = [
     "bg-muted-foreground/55",
     "bg-sky-500",
     "bg-blue-500",

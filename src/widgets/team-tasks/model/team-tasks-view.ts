@@ -41,15 +41,15 @@ export type TeamTasksPreferences = {
     sort: TeamTasksSort;
 };
 
-export type TeamTasksSort = {
-    direction: BoardSortDirection;
-    field: TeamTasksSortField;
-};
-
 export type TeamTasksSortField = Extract<
     BoardSortField,
     "created" | "deadline" | "priority"
 >;
+
+type TeamTasksSort = {
+    direction: BoardSortDirection;
+    field: TeamTasksSortField;
+};
 
 export const TEAM_TASKS_SORT_FIELDS: TeamTasksSortField[] = [
     "deadline",

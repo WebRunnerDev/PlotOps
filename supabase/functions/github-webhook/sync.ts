@@ -84,17 +84,6 @@ export type SyncResult =
           taskIds: string[];
       };
 
-/**
- * One Repository to run in, with its Tasks as the caller read them
- * (`loadCandidateTasks`), and `siblings`: the other Teams' Repositories of the
- * same GitHub repository, which may hold the PR or branch more strongly.
- */
-export type SyncScope = {
-    candidates: CandidateTask[];
-    repository: RepositoryReference;
-    siblings: RepositoryReference[];
-};
-
 type Log = (fields: Record<string, unknown>) => void;
 
 type PrState = "closed" | "merged" | "open";
@@ -168,6 +157,17 @@ type RepositoryMatches = {
     hold: RepositoryHold | undefined;
     matches: TaskMatch[];
     repository: RepositoryReference;
+};
+
+/**
+ * One Repository to run in, with its Tasks as the caller read them
+ * (`loadCandidateTasks`), and `siblings`: the other Teams' Repositories of the
+ * same GitHub repository, which may hold the PR or branch more strongly.
+ */
+type SyncScope = {
+    candidates: CandidateTask[];
+    repository: RepositoryReference;
+    siblings: RepositoryReference[];
 };
 
 const CLOSED_SYNC: PrStateSync = {

@@ -8,7 +8,7 @@ export const MAX_SIDE_DRAWER_WIDTH_PX = 896;
 /** Drag this far past min width toward the outside edge to dismiss. */
 export const SIDE_DRAWER_CLOSE_SLACK_PX = 72;
 /** Wheel delta → width px (1:1 with device pixels; trackpads already scale). */
-export const SIDE_DRAWER_WHEEL_SENSITIVITY = 1;
+const SIDE_DRAWER_WHEEL_SENSITIVITY = 1;
 /** Accumulated wheel px before stepping bottom-sheet snap up/down. */
 export const BOTTOM_DRAWER_WHEEL_STEP_PX = 48;
 

@@ -2,6 +2,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { ProjectRepositoryInput } from "@/features/projects/model/types";
 
+import {
+    GUEST_DEMO_API_REPOSITORY_ID,
+    GUEST_DEMO_WEB_REPOSITORY_ID,
+} from "@/features/guest-mode/lib/guest-demo-ids";
 import { resolveProjectsProvider } from "@/features/projects/api/resolve-projects-provider";
 import { PROJECT_REPOSITORIES_CAP } from "@/features/projects/model/limits";
 
@@ -139,8 +143,8 @@ describe("guest Projects with several Repositories (ADR 0035)", () => {
 
     it("unlinks a Repository: its Git links and Base branches go, other Repositories stay", async () => {
         const { guestMode, provider } = await startGuest();
-        const apiId = guestMode.GUEST_DEMO_API_REPOSITORY_ID;
-        const webId = guestMode.GUEST_DEMO_WEB_REPOSITORY_ID;
+        const apiId = GUEST_DEMO_API_REPOSITORY_ID;
+        const webId = GUEST_DEMO_WEB_REPOSITORY_ID;
 
         const { data: count } = await provider.countRepositoryGitLinks(apiId);
         expect(count).toBeGreaterThan(0);

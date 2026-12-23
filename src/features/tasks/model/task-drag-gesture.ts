@@ -11,12 +11,6 @@ import {
     undoOptimisticEdit,
 } from "./optimistic-tasks-edit";
 
-/** The moves a drop saves, with the rollback for a refused write. */
-export type TaskDragDrop = {
-    rollback: TasksCacheRollback;
-    updates: TaskMoveUpdate[];
-};
-
 /**
  * One drag of Tasks on a Board (#424). The drag shows each dragOver step at
  * once and saves only on the drop; meanwhile other changes can land in the
@@ -46,6 +40,12 @@ export type TaskDragGesture = {
 
 /** One dragOver step: the Board's Tasks in their new order, and the moves. */
 export type TaskDragStep = { tasks: Task[]; updates: TaskMoveUpdate[] };
+
+/** The moves a drop saves, with the rollback for a refused write. */
+type TaskDragDrop = {
+    rollback: TasksCacheRollback;
+    updates: TaskMoveUpdate[];
+};
 
 /** The Board's Tasks after one move step: its order, and its new positions. */
 export function applyTaskMoves(

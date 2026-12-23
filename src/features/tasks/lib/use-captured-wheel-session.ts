@@ -3,7 +3,7 @@ import { useEffect, useRef } from "react";
 import { hasDrawerWheelModifier } from "@/features/tasks/lib/resolve-task-drawer-placement";
 
 /** Keep capturing wheel after the handle moves out from under the cursor. */
-export const WHEEL_GESTURE_IDLE_MS = 320;
+const WHEEL_GESTURE_IDLE_MS = 320;
 
 type UseCapturedWheelSessionOptions = {
     /** Extra hit areas (e.g. the whole drawer surface) that own the gesture. */

@@ -9,14 +9,14 @@ export type SprintTimeline = {
     totalDays: null | number;
 };
 
-export type SprintTimelinePhase = "active" | "overdue" | "undated" | "upcoming";
-
 type ComputeSprintTimelineInput = {
     endsOn: null | string | undefined;
     startsOn: null | string | undefined;
     /** Local calendar YYYY-MM-DD. */
     today: string;
 };
+
+type SprintTimelinePhase = "active" | "overdue" | "undated" | "upcoming";
 
 /**
  * Inclusive calendar window for an Active sprint strip.

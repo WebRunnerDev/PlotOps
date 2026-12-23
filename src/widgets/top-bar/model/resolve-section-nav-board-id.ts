@@ -1,11 +1,11 @@
-export type BoardsQueryStatus = "error" | "pending" | "success";
-
 export type ResolveSectionNavBoardIdInput = {
     boardIdFromRoute?: string;
     boards: readonly { id: string }[];
     rememberedBoardId?: string;
     status: BoardsQueryStatus;
 };
+
+type BoardsQueryStatus = "error" | "pending" | "success";
 
 /**
  * Resolves which board id section-nav Board/Backlog links may use.

@@ -1,0 +1,9 @@
+{
+    "$schema": "https://unpkg.com/knip@6/schema.json",
+    "ignoreIssues": {
+        "src/shared/api/database.types.ts": ["exports", "types"],
+        "supabase/functions/_shared/database.types.ts": ["exports", "types"],
+        "src/shared/shadcn/**": ["exports", "types"],
+        "src/shared/vendor/**": ["exports", "types", "duplicates"]
+    }
+}
