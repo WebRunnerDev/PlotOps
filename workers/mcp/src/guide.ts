@@ -151,7 +151,7 @@ export const GUIDE_TOOL: ToolDefinition = {
 
 /** No topic → the index of topics; a topic → its text. */
 export function guideText(topic: unknown): string {
-    if (topic === undefined || topic === null || topic === "") {
+    if (topic === undefined) {
         return [
             "PlotOps guide. Call get_guide with one of these topics:",
             ...Object.entries(GUIDE_TOPICS).map(

@@ -42,6 +42,8 @@ describe("get_guide", () => {
         { case: "an unknown topic", topic: "billing" },
         { case: "an inherited property name", topic: "toString" },
         { case: "a topic that is not a string", topic: 5 },
+        { case: "a null topic", topic: null },
+        { case: "an empty topic", topic: "" },
     ])("refuses $case and names the topics", ({ topic }) => {
         expect(() => guideText(topic)).toThrow(ToolInputError);
         expect(() => guideText(topic)).toThrow(TOPIC_IDS.join(", "));
