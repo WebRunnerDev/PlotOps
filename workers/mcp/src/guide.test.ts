@@ -63,6 +63,10 @@ describe("get_guide", () => {
     });
 });
 
+function escapeRegExp(text: string) {
+    return text.replaceAll(/[$()*+.?[\\\]^{|}]/g, String.raw`\$&`);
+}
+
 /** `/projects/$projectId/list` → `/projects/<project_id>/list`. */
 function placeholderPath(route: string) {
     return route.replaceAll(
@@ -76,7 +80,13 @@ describe("get_guide pages topic", () => {
         "names the address of the app destination $id",
         (destination) => {
             const { text } = GUIDE_TOPICS.pages;
-            expect(text).toContain(placeholderPath(destination.to));
+            // The page's own line, `Name — /path:` or `Name — /path.`: a bare
+            // substring would also match a longer path that starts with it.
+            expect(text).toMatch(
+                new RegExp(
+                    `— ${escapeRegExp(placeholderPath(destination.to))}[:.]`
+                )
+            );
             if ("section" in destination) {
                 expect(text).toContain(`?section=${destination.section}`);
             }

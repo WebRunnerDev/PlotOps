@@ -6,6 +6,10 @@
  * Facts here follow CONTEXT.md (domain terms and Roles), the settings
  * registry in src/shared/lib/destinations.ts (pages and sections) and the
  * English UI strings. When one of those changes, change the topic too.
+ *
+ * Rule: a claim about where something is or who may do it is checked in the
+ * code that renders or allows it (the route, the component, the capability),
+ * not only in CONTEXT.md: every agent that reads a wrong line repeats it.
  */
 
 import { type ToolDefinition, ToolInputError } from "./tool-io.ts";
@@ -37,7 +41,7 @@ export const GUIDE_TOPICS = {
             "Connecting GitHub, linking Repositories, Git links, auto-link by task key, merge sync and CI/CD.",
         text: [
             "1. Connect GitHub for your account: Settings → GitHub integration (/settings?section=github). It holds the API token PlotOps uses to list repositories, show pull requests and load CI. Signing in with GitHub connects it; someone who signed in with Google connects it there. Sign-in methods live under Settings → Connected accounts.",
-            "2. Link Repositories to the Project: Project settings → Project → Repositories → Add repository (Admin+). Up to 5 per Project; one GitHub repository belongs to at most one Project per Team. The section shows per Repository whether the PlotOps GitHub App is installed and offers Install GitHub App: without the App no webhook events arrive. Unlinking deletes that Repository's Git links on every Task and changes nothing on GitHub. A private Repository makes the Project private.",
+            "2. Link Repositories to the Project: Project settings → Repositories → Add repository (Admin+). Up to 5 per Project; one GitHub repository belongs to at most one Project per Team. The section shows per Repository whether the PlotOps GitHub App is installed and offers Install GitHub App: without the App no webhook events arrive. Unlinking deletes that Repository's Git links on every Task and changes nothing on GitHub. A private Repository makes the Project private.",
             "3. Git links: a Task holds branches and pull requests per Repository. They are added from the Task panel, or automatically (auto-link) when a branch name, PR title or PR body carries the task key. So put the task_key in the branch name, every commit and the PR title (get_task returns ready-made names in `git`). Auto-link never overwrites a Git link and never brings back one a person unlinked.",
             "4. Merge sync: when every pull request linked to a Task is merged into the Base branch of the Task's Board, the Task moves to that Board's merge target column (see the boards topic). A PR closed without merge and a branch without a PR do not count. A key only in the PR body moves the Task only after a closing keyword: Closes KEY, Fixes KEY or Resolves KEY. Epics never move on merge.",
             "5. CI/CD page (/projects/<project_id>/ci-cd): GitHub Actions runs of the Project's Repositories, with jobs and logs.",
@@ -69,13 +73,13 @@ export const GUIDE_TOPICS = {
         summary:
             "Where each page and setting is in the web app, with its address.",
         text: [
-            `Addresses are paths in the PlotOps web app (${APP_ORIGIN}); <...> are ids from the list tools. The command palette (Ctrl+K / Cmd+K) finds every page and settings section by name.`,
+            `Addresses are paths in the PlotOps web app (${APP_ORIGIN}); <...> are ids from the list tools. The command palette (Ctrl+K / Cmd+K) finds the pages and settings sections below by name, except What's new (in the user menu) and a Task page (find the Task by key or title there).`,
             [
                 "Home — /home: your Teams and Projects.",
                 "Dashboard — /dashboard.",
                 "Notifications — /notifications.",
                 "Settings — /settings: Profile (?section=profile), GitHub integration (?section=github), Connected accounts (?section=accounts), Task drawer layout (?section=drawer).",
-                "Team — /teams/<team_id>: the Team's Projects.",
+                "Team — /teams/<team_id>: the Team's Projects; the Team Owner deletes a Project from its card here.",
                 "Team Tasks — /teams/<team_id>/tasks: one list of Tasks across all the Team's Projects (default: assigned to me, not Done).",
                 "Team settings — /teams/<team_id>/settings: Name (?section=name), Members and invites (?section=members).",
                 "Board — /projects/<project_id>/boards/<board_id>: the kanban.",
@@ -83,7 +87,7 @@ export const GUIDE_TOPICS = {
                 "Sprints — /projects/<project_id>/boards/<board_id>/sprints: Active Sprint health, Velocity, history, Sprint reports; Flow tab (?view=flow) for Cumulative flow and Cycle time.",
                 "List — /projects/<project_id>/list: search every Task of the Project, Basic or JQL query, Saved filters, bulk edit.",
                 "CI/CD — /projects/<project_id>/ci-cd: GitHub Actions runs.",
-                "Project settings — /projects/<project_id>/settings: Project (name, Repositories, move to another Team, delete), Boards (?section=boards: add, rename or delete Boards; per Board the default Task type, Development Board, Allowed head patterns, merge target, auto-assign), Labels (?section=labels), Custom fields (?section=customFields).",
+                "Project settings — /projects/<project_id>/settings: the Project name, Repositories, Move to another Team, Boards (?section=boards: add, rename or delete Boards; per Board the default Task type, Development Board, Allowed head patterns, merge target, auto-assign), Labels (?section=labels), Custom fields (?section=customFields).",
                 "A Task — /projects/<project_id>/tasks/<task_key>.",
                 "What's new — /whats-new: release notes.",
                 "About — /about: what PlotOps is, and the demo.",
@@ -125,7 +129,7 @@ export const GUIDE_TOPICS = {
             "Parent Task and Subtask: one level only (set parent_id). A Parent Task cannot enter Done or be archived while a Subtask is open. A Subtask counts toward its Parent's Epic.",
             "Task links (link_tasks): blocks — the target cannot enter Done while the source is open; relates_to — context only. Same Project only; no cycles.",
             "Labels: Project-wide tags (list_labels, create_label). Custom fields: Project-wide text fields, each for chosen Task types, up to 10 (list_custom_fields, set_custom_field); definitions are edited in Project settings → Custom fields.",
-            "A Task moves between Boards of its Project; Tasks are archived, never deleted. A Project can move to another Team (Project settings → Project, by the Team Owner); keys stay the same.",
+            "A Task moves between Boards of its Project. archive_task hides a Task and restore_task brings it back; Manager+ may delete an archived Task for good from the Board's Archive in the web app, which MCP cannot do. A Project can move to another Team (Project settings → Move to another Team, by the Team Owner); keys stay the same. Only the Team Owner deletes a Project, from its card on the Team page.",
         ].join("\n\n"),
     },
 } satisfies Record<string, GuideTopic>;
