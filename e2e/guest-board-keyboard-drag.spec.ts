@@ -97,7 +97,8 @@ test.describe("Board drag from the keyboard (TASK-255)", () => {
             `Cancelled moving ${first}.`
         );
 
-        expect(await cardKeys(column)).toEqual(before);
+        // Read once the cards have slid back: their order is by position.
+        await expect.poll(() => cardKeys(column)).toEqual(before);
     });
 
     test("Space, ArrowRight, Space on a column's handle moves the column right", async ({
