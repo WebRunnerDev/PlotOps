@@ -1,6 +1,7 @@
 import { expect, type Locator, type Page, test } from "@playwright/test";
 
 import { openBacklog, SEEDED_TASK_TITLE, sprintSection } from "./helpers/drag";
+import { afterNextPaint } from "./helpers/settle";
 
 /** dnd-kit auto-scrolls while the pointer is this close to an edge. */
 const AUTO_SCROLL_EDGE_SHARE = 0.2;
@@ -118,7 +119,9 @@ test.describe("Backlog drag near the viewport edge (BUG-208)", () => {
         await page.mouse.move(x + 10, y + 10, { steps: 4 });
         await page.mouse.move(x, y, { steps: 4 });
         await expect(row).toHaveClass(/opacity-40/);
-        // Holding still is the gesture: auto-scroll would run meanwhile.
+        // Holding still is the gesture: auto-scroll would run meanwhile. The
+        // hold is the input under test, not a wait for the page.
+        // eslint-disable-next-line no-restricted-properties
         await page.waitForTimeout(800);
         const heldScroll = await scrollTop(page);
         await page.mouse.up();
@@ -147,6 +150,8 @@ test.describe("Backlog drag near the viewport edge (BUG-208)", () => {
             .toBeGreaterThan(startScroll);
         await page.mouse.move(x, y, { steps: 6 });
         const returnedScroll = await scrollTop(page);
+        // The hold is the input under test, as above.
+        // eslint-disable-next-line no-restricted-properties
         await page.waitForTimeout(800);
         const heldScroll = await scrollTop(page);
         await page.mouse.up();
@@ -223,8 +228,8 @@ test.describe("Backlog row content during a drag (BUG-208)", () => {
         await page.mouse.up();
 
         await expect(row).not.toHaveClass(/opacity-40/);
-        // Give a wrongly opened drawer time to put ?task= in the URL.
-        await page.waitForTimeout(500);
+        // A wrongly opened drawer puts ?task= in the URL by then.
+        await afterNextPaint(page);
         await expect(page).not.toHaveURL(/[?&]task=/);
     });
 });
