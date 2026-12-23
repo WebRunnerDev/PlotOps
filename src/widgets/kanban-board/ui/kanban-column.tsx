@@ -111,7 +111,6 @@ export function KanbanColumn({
             id: columnTaskDropId(status),
         });
 
-    // eslint-disable-next-line unicorn/no-null -- what a ref callback gets
     const [taskList, setTaskList] = useState<HTMLDivElement | null>(null);
     const taskListReference = useCallback(
         (node: HTMLDivElement | null) => {

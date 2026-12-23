@@ -35,7 +35,6 @@ describe("isChunkLoadError", () => {
         expect(
             isChunkLoadError("Failed to fetch dynamically imported module")
         ).toBe(false);
-        // eslint-disable-next-line unicorn/no-null -- non-Error thrown value
         expect(isChunkLoadError(null)).toBe(false);
     });
 });

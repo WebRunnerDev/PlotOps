@@ -19,7 +19,7 @@
         "ssg": "node scripts/ssg.mjs",
         "typecheck": "tsc -b --pretty false && tsc --noEmit -p tsconfig.mcp.json --pretty false && tsc --noEmit -p tsconfig.test.json --pretty false",
         "typecheck:edge": "node scripts/check-edge-functions.ts",
-        "lint": "eslint .",
+        "lint": "eslint . --max-warnings 0",
         "format": "prettier --write .",
         "format:check": "prettier --check .",
         "preview": "vite preview",

@@ -227,7 +227,10 @@ export default config(
             "supabase/functions/_shared/database.types.ts",
             // Upstream shadcn primitives — keep stock formatting
             "src/shared/shadcn/ui/**",
-            // Bklit chart primitives — keep stock formatting
+            // Bklit chart primitives, vendored and partly edited here. Not
+            // linted until they move to shared/vendor and are cleaned up:
+            // renaming their props and types to the rules would rewrite
+            // code that is about to move anyway.
             "src/components/**",
         ],
     },
@@ -246,7 +249,13 @@ export default config(
     unicorn.configs["flat/recommended"],
     {
         rules: {
-            "unicorn/no-null": "warn",
+            // TypeScript already checks member access on a default import
+            // (typescript-eslint's advice for import-x); i18next's default
+            // instance is meant to be used this way.
+            "import-x/no-named-as-default-member": "off",
+            // Supabase rows, React state and the DB read null for "no value";
+            // undefined would drop a field from a write instead of clearing it.
+            "unicorn/no-null": "off",
         },
         settings: {
             "import-x/resolver": {
