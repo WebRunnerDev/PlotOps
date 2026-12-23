@@ -1,22 +1,41 @@
+import { z } from "zod";
+
 import type {
     GitHubRepo,
     RepoCollaborator,
 } from "@/features/projects/model/types";
 
-import { GitHubApiError } from "@/features/git-integration";
+import { GitHubApiError, readGitHubResponse } from "@/features/git-integration";
 
 const GITHUB_API = "https://api.github.com";
 
-type RawCollaborator = {
-    avatar_url?: string;
-    email?: null | string;
-    id: number;
-    login: string;
-};
+/**
+ * The fields read from GitHub's answers; nullable and optional follow its
+ * OpenAPI description, so a documented answer is never refused.
+ */
+const collaboratorsSchema = z.array(
+    z.object({
+        avatar_url: z.string().optional(),
+        email: z.string().nullish(),
+        id: z.number(),
+        login: z.string(),
+    })
+);
 
-type RawUser = {
-    email?: null | string;
-};
+const reposSchema = z.array(
+    z.object({
+        default_branch: z.string(),
+        description: z.string().nullable(),
+        full_name: z.string(),
+        html_url: z.string(),
+        id: z.number(),
+        name: z.string(),
+        owner: z.object({ avatar_url: z.string(), login: z.string() }),
+        private: z.boolean(),
+    }) satisfies z.ZodType<GitHubRepo>
+);
+
+const userSchema = z.object({ email: z.string().nullish() });
 
 const REPO_QUERY = new URLSearchParams({
     affiliation: "owner,collaborator,organization_member",
@@ -55,14 +74,16 @@ export async function fetchRepoCollaborators(
             }
         );
 
+        const path = `/repos/${owner}/${repo}/collaborators`;
         if (!response.ok) {
-            throw new GitHubApiError(
-                response.status,
-                `/repos/${owner}/${repo}/collaborators`
-            );
+            throw new GitHubApiError(response.status, path);
         }
 
-        const batch = (await response.json()) as RawCollaborator[];
+        const batch = await readGitHubResponse(
+            response,
+            path,
+            collaboratorsSchema
+        );
 
         for (const item of batch) {
             if (seenIds.has(item.id)) continue;
@@ -127,7 +148,11 @@ export async function fetchUserRepos(
             }
         }
 
-        const batch = (await response.json()) as GitHubRepo[];
+        const batch = await readGitHubResponse(
+            response,
+            "/user/repos",
+            reposSchema
+        );
 
         for (const repo of batch) {
             if (seenRepoIds.has(repo.id)) continue;
@@ -161,8 +186,9 @@ async function fetchPublicUserEmail(
         { headers: githubHeaders(accessToken) }
     );
     if (!response.ok) return null;
-    const user = (await response.json()) as RawUser;
-    return normalizeOptionalEmail(user.email);
+    // Best effort, as a failed request: a body of another shape is no email.
+    const user = userSchema.safeParse(await response.json().catch(() => null));
+    return user.success ? normalizeOptionalEmail(user.data.email) : null;
 }
 
 function githubHeaders(accessToken: string) {

@@ -165,7 +165,7 @@ function isPlural(group: PluralGroup): boolean {
 }
 
 function leadingWords(text: string): string[] {
-    return LEADING_WORDS.exec(text)?.[1].split(/\s+/) ?? [];
+    return LEADING_WORDS.exec(text)?.[1]?.split(/\s+/) ?? [];
 }
 
 /** Plural bases missing a form the language needs, as `ns:base_form`. */
@@ -194,7 +194,7 @@ function numbersDisagreeingWithWord(): string[] {
         [...strings(resources.ru[ns])].flatMap(([key, values]) =>
             values.flatMap((value) =>
                 [...value.matchAll(VARIABLE_BEFORE_WORD)].flatMap((match) => {
-                    const [, name, word] = match;
+                    const [, name = "", word = ""] = match;
                     if (NOT_A_COUNT_VARIABLES.has(name)) return [];
                     if (!NUMBER_VARIABLES.has(name)) {
                         return [`${ns}:${key} {{${name}}} is in neither list`];
@@ -271,7 +271,9 @@ function strings(bundle: Bundle, prefix = ""): Map<string, string[]> {
 function variables(values: string[]): string {
     const names = new Set<string>();
     for (const value of values) {
-        for (const match of value.matchAll(VARIABLE)) names.add(match[1]);
+        for (const [, name] of value.matchAll(VARIABLE)) {
+            if (name) names.add(name);
+        }
     }
     return [...names].toSorted().join(", ");
 }
@@ -292,13 +294,14 @@ function variables(values: string[]): string {
  */
 function withoutCountedWords(forms: string[]): string[] | undefined {
     const cut = cutAtNumber(forms);
-    if (!cut || new Set(cut.map((parts) => parts.length)).size > 1) {
+    const first = cut?.[0];
+    if (!cut || !first || new Set(cut.map((parts) => parts.length)).size > 1) {
         return undefined;
     }
-    const countedAt = cut[0].map((_, index) => {
+    const countedAt = first.map((_, index) => {
         const adjectives = Math.min(
             ...cut.map((parts) => {
-                const words = leadingWords(parts[index]);
+                const words = leadingWords(parts[index] ?? "");
                 const noun = words.findIndex(
                     (word) => !ADJECTIVE_ENDING.test(word)
                 );
@@ -312,7 +315,7 @@ function withoutCountedWords(forms: string[]): string[] | undefined {
             .map((part, index) => {
                 if (index === 0) return part;
                 const words = Math.min(
-                    countedAt[index],
+                    countedAt[index] ?? 0,
                     leadingWords(part).length
                 );
                 if (words === 0) return part;

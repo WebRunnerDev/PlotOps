@@ -156,7 +156,7 @@ describe("mapDatabaseBoardTask", () => {
             [otherBoardParent],
             [{ id: "parent-elsewhere", task_key: "OPS-9" }]
         ).map((row) => mapDatabaseBoardTask(row));
-        expect(mappedOther.parentKey).toBe("OPS-9");
+        expect(mappedOther?.parentKey).toBe("OPS-9");
     });
 
     it("maps the light list row: no Description, no Task Links (#426)", () => {

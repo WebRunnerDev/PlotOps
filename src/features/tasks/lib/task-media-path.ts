@@ -14,10 +14,10 @@ const TASK_MEDIA_URL =
 
 /** The object path of a task-media URL, or `null` for any other URL. */
 export function taskMediaPathFromUrl(url: string): null | string {
-    const match = TASK_MEDIA_URL.exec(url);
-    if (!match) return null;
+    const encodedPath = TASK_MEDIA_URL.exec(url)?.[1];
+    if (encodedPath === undefined) return null;
     try {
-        return decodeURIComponent(match[1]);
+        return decodeURIComponent(encodedPath);
     } catch {
         return null;
     }

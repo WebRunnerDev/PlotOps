@@ -10,6 +10,10 @@ export {
 } from "./api/github-git-api";
 export type { GitMergeMethod } from "./api/github-git-api";
 export {
+    GitHubUnexpectedResponseError,
+    readGitHubResponse,
+} from "./api/read-github-response";
+export {
     canFetchPullRequestFiles,
     canFetchTaskGitTab,
 } from "./lib/can-fetch-git-data";

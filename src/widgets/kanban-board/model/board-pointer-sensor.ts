@@ -19,7 +19,7 @@ import {
  * scroll still works (see resolve-board-drag-activation).
  */
 export class BoardMouseSensor extends MouseSensor {
-    static activators = [
+    static override activators = [
         {
             eventName: "onMouseDown" as const,
             handler: (
@@ -38,7 +38,7 @@ export class BoardMouseSensor extends MouseSensor {
 }
 
 export class BoardTouchSensor extends TouchSensor {
-    static activators = [
+    static override activators = [
         {
             eventName: "onTouchStart" as const,
             handler: (

@@ -37,7 +37,8 @@ export function agentSceneStepMs(step: AgentSceneStep): number {
 
 export function nextAgentSceneStep(step: AgentSceneStep): AgentSceneStep {
     const index = AGENT_SCENE_STEPS.indexOf(step);
-    return AGENT_SCENE_STEPS[(index + 1) % AGENT_SCENE_STEPS.length];
+    // Past the last step the loop starts again.
+    return AGENT_SCENE_STEPS[index + 1] ?? AGENT_SCENE_STEPS[0];
 }
 
 /** Whether the scene at `current` already shows what `step` brings. */

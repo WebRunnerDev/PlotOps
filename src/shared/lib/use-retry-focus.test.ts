@@ -61,7 +61,7 @@ describe("resolveRetryFocusStep", () => {
     });
 });
 
-// Type-level spec, checked by `npm run typecheck` (tsconfig.app.json covers
+// Type-level spec, checked by `npm run typecheck` (tsconfig.app.test.json covers
 // src tests); the hooks are never called, `expectTypeOf` is a no-op at runtime.
 
 type PageView = { kind: "error" } | { kind: "loading" } | { kind: "ready" };

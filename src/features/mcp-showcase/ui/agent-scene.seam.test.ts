@@ -27,7 +27,7 @@ describe("agent scene", () => {
                 read(`src/app/locales/about/${lang}.json`)
             ) as { mcp: { scene: Record<string, string> } };
 
-            expect(about.mcp.scene.ask.length).toBeGreaterThan(0);
+            expect(about.mcp.scene.ask?.length).toBeGreaterThan(0);
             expect(Object.keys(about.mcp.scene)).not.toContain("todo");
             expect(Object.keys(about.mcp.scene)).not.toContain("inProgress");
         }

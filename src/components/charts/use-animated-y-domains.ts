@@ -127,11 +127,11 @@ export function useAnimatedYDomains({
 
         if (!inLivePhase) {
             previousTargetSignatureReference.current = targetSignature;
-            return;
+            return undefined;
         }
 
         if (previousTargetSignatureReference.current === targetSignature) {
-            return;
+            return undefined;
         }
         previousTargetSignatureReference.current = targetSignature;
 
@@ -154,6 +154,7 @@ export function useAnimatedYDomains({
             setAnimatedByAxis,
             animatedReference
         );
+        return undefined;
     }, [
         chartPhase,
         durationMs,
