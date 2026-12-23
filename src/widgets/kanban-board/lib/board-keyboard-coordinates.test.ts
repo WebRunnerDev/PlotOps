@@ -1,6 +1,10 @@
+// @vitest-environment happy-dom
 import { describe, expect, it } from "vitest";
 
-import { boardKeyboardTargetTypes } from "./board-keyboard-coordinates";
+import {
+    boardKeyboardCoordinates,
+    boardKeyboardTargetTypes,
+} from "./board-keyboard-coordinates";
 
 describe("boardKeyboardTargetTypes", () => {
     it.each(["ArrowDown", "ArrowLeft", "ArrowRight", "ArrowUp"])(
@@ -30,4 +34,84 @@ describe("boardKeyboardTargetTypes", () => {
             ]);
         }
     );
+});
+
+/** A card's drop target and rect, as dnd-kit measures it. */
+function card(id: string, left: number, top: number) {
+    return {
+        container: {
+            data: { current: { type: "task" } },
+            disabled: false,
+            id,
+            node: { current: document.createElement("div") },
+        },
+        rect: {
+            bottom: top + 50,
+            height: 50,
+            left,
+            right: left + 200,
+            top,
+            width: 200,
+        },
+    };
+}
+
+/** Context for the keyboard coordinate getter, with `activeId` dragged. */
+function dragContext(cards: ReturnType<typeof card>[], activeId: string) {
+    const containers = new Map(
+        cards.map((item) => [item.container.id, item.container])
+    );
+    const active = cards.find((item) => item.container.id === activeId);
+    if (!active) throw new Error(`no card ${activeId}`);
+    return {
+        active: { data: active.container.data, id: activeId },
+        collisionRect: active.rect,
+        droppableContainers: Object.assign(containers, {
+            getEnabled: () => [...containers.values()],
+        }),
+        droppableRects: new Map(
+            cards.map((item) => [item.container.id, item.rect])
+        ),
+        over: { id: activeId },
+        scrollableAncestors: [],
+    };
+}
+
+function press(code: string, context: ReturnType<typeof dragContext>) {
+    return boardKeyboardCoordinates(new KeyboardEvent("keydown", { code }), {
+        active: context.active.id,
+        context,
+        currentCoordinates: {
+            x: context.collisionRect.left,
+            y: context.collisionRect.top,
+        },
+    } as unknown as Parameters<typeof boardKeyboardCoordinates>[1]);
+}
+
+describe("boardKeyboardCoordinates", () => {
+    // Column A (left 0) has two cards, column B (left 220) four, from
+    // higher up and down past column A's.
+    const cards = [
+        card("a1", 0, 100),
+        card("a2", 0, 160),
+        card("b1", 220, 40),
+        card("b2", 220, 100),
+        card("b3", 220, 160),
+        card("b4", 220, 220),
+    ];
+
+    it("keeps the last card of a short column where it is on ArrowDown", () => {
+        expect(press("ArrowDown", dragContext(cards, "a2"))).toBeUndefined();
+    });
+
+    it("keeps the first card of a column where it is on ArrowUp, with a card higher up in the next column", () => {
+        expect(press("ArrowUp", dragContext(cards, "a1"))).toBeUndefined();
+    });
+
+    it("moves a card down to the next card in its own column on ArrowDown", () => {
+        expect(press("ArrowDown", dragContext(cards, "b2"))).toEqual({
+            x: 220,
+            y: 160,
+        });
+    });
 });
