@@ -6,7 +6,6 @@ import {
 } from "@dnd-kit/core";
 import {
     type ColumnDef,
-    flexRender,
     getCoreRowModel,
     type OnChangeFn,
     type Row,
@@ -22,6 +21,7 @@ import type { ProjectLabel } from "@/features/labels";
 
 import { columnDisplayName } from "@/entities/board-column";
 import { TaskLabelChips } from "@/features/labels/ui";
+import { renderTemplate } from "@/features/sprints/lib/render-template";
 import {
     selectRowRange,
     toggleRowSelection,
@@ -215,6 +215,7 @@ export function SprintTaskTable({
     );
 
     const locale = appLocale();
+    // Rendered through renderTemplate: a cell renderer calls no hooks.
     const columns = useMemo<ColumnDef<Task>[]>(
         () => [
             {
@@ -539,7 +540,7 @@ export function SprintTaskTable({
                                     >
                                         {header.isPlaceholder
                                             ? null
-                                            : flexRender(
+                                            : renderTemplate(
                                                   header.column.columnDef
                                                       .header,
                                                   header.getContext()
@@ -646,7 +647,7 @@ function DraggableTaskCard({
                         onClick={(event) => event.stopPropagation()}
                         onPointerDown={(event) => event.stopPropagation()}
                     >
-                        {flexRender(
+                        {renderTemplate(
                             selectCell.column.columnDef.cell,
                             selectCell.getContext()
                         )}
@@ -654,14 +655,14 @@ function DraggableTaskCard({
                 ) : null}
                 <div className="min-w-0 flex-1 space-y-1">
                     {keyCell
-                        ? flexRender(
+                        ? renderTemplate(
                               keyCell.column.columnDef.cell,
                               keyCell.getContext()
                           )
                         : null}
                     {titleCell ? (
                         <div className="min-w-0 text-ui wrap-break-word">
-                            {flexRender(
+                            {renderTemplate(
                                 titleCell.column.columnDef.cell,
                                 titleCell.getContext()
                             )}
@@ -683,7 +684,7 @@ function DraggableTaskCard({
                             onClick={(event) => event.stopPropagation()}
                             onPointerDown={(event) => event.stopPropagation()}
                         >
-                            {flexRender(
+                            {renderTemplate(
                                 cell.column.columnDef.cell,
                                 cell.getContext()
                             )}
@@ -776,7 +777,7 @@ function DraggableTaskRow({
                         }
                         {...(canDrag && !isSelectColumn ? listeners : {})}
                     >
-                        {flexRender(
+                        {renderTemplate(
                             cell.column.columnDef.cell,
                             cell.getContext()
                         )}
