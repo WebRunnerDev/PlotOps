@@ -140,8 +140,8 @@ describe("guest Projects with several Repositories (ADR 0035)", () => {
     it.each([
         { case: "no description", description: null, expected: "Public API" },
         {
-            case: "a blank description",
-            description: " ",
+            case: "an empty description",
+            description: "",
             expected: "Public API",
         },
         {
@@ -150,7 +150,7 @@ describe("guest Projects with several Repositories (ADR 0035)", () => {
             expected: "Our tracker",
         },
     ])(
-        "fills the description of a Project with $case only when empty (BUG-364)",
+        "fills the description of a Project with $case only when null or empty (BUG-364)",
         async ({ description, expected }) => {
             const { provider, teamId } = await startGuest();
             const { data: created } = await provider.createProject({

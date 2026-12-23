@@ -56,7 +56,7 @@ beforeEach(() => {
 describe("useAddProjectRepository description (BUG-364)", () => {
     it.each([
         { case: "no description", description: null },
-        { case: "a blank description", description: "  " },
+        { case: "an empty description", description: "" },
     ])(
         "gives a Project with $case the linked repo's description",
         async ({ description }) => {

@@ -318,7 +318,8 @@ export const guestProjectsProvider: ProjectsProvider = {
                     (item) => item.id === projectId
                 );
                 if (!project) throw new Error("Project not found");
-                if (project.description?.trim()) return;
+                // As the Supabase filter: only null or '' counts as empty.
+                if (project.description) return;
                 project.description = description;
                 project.updatedAt = new Date().toISOString();
             });

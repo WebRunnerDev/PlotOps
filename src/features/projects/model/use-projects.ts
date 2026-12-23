@@ -55,7 +55,7 @@ export function useAddProjectRepository(projectId: string) {
             );
             if (error) throw error;
             const description = firstRepoDescription([repo]);
-            if (description && !data?.description?.trim()) {
+            if (description && !data?.description) {
                 // Best effort: the Repository is linked either way.
                 await provider.fillEmptyProjectDescription(
                     projectId,

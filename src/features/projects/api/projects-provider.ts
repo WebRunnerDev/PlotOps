@@ -43,8 +43,8 @@ export type ProjectsProvider = {
         error: Error | null;
     }>;
     /**
-     * Give a Project without a description the one of a Repository just linked
-     * to it (BUG-364). A description already set stays.
+     * Give a Project without a description (null or '') the one of a
+     * Repository just linked to it (BUG-364). A description already set stays.
      */
     fillEmptyProjectDescription(
         projectId: string,
