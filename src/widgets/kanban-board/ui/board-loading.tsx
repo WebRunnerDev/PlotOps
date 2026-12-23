@@ -1,104 +1,190 @@
-import Skeleton from "react-loading-skeleton";
+import { useTranslation } from "react-i18next";
 
 import { cn } from "@/shared/lib/utils";
-import {
-    Card,
-    CardContent,
-    CardHeader,
-    CardTitle,
-} from "@/shared/shadcn/ui/card";
+import { Card, CardContent, CardHeader } from "@/shared/shadcn/ui/card";
+import { Skeleton } from "@/shared/shadcn/ui/skeleton";
 
-const COLUMN_CARD_COUNTS = [3, 2, 3, 1] as const;
+// The skeleton stands where the loaded Board will: its frames repeat the
+// layout classes of `board-page.tsx`, `kanban-board.tsx`, `kanban-column.tsx`,
+// `BoardTaskToolbar` and `TaskCard`. A layout change there changes this file
+// too; `e2e/guest-board-loading.spec.ts` compares the two in a browser.
+
+/** Cards per column; `true` is a card with a branch and Labels. */
+const COLUMN_CARDS: ReadonlyArray<readonly boolean[]> = [
+    [true, false, true],
+    [true, true],
+    [false, true, false],
+    [true],
+];
+
+/** Widths of the filter, sort and view controls, by toolbar section. */
+const TOOLBAR_SECTIONS: ReadonlyArray<readonly string[]> = [
+    ["w-16", "w-17", "w-21", "w-24", "w-24", "w-20"],
+    ["w-12", "w-16"],
+    ["w-12", "w-34", "w-31"],
+];
 
 type BoardLoadingProperties = {
-    className?: string;
     /** `page` includes header chrome; `columns` is for in-board task fetch. */
     variant?: "columns" | "page";
 };
 
-export function BoardLoading({
-    className,
-    variant = "page",
-}: BoardLoadingProperties) {
+export function BoardLoading({ variant = "page" }: BoardLoadingProperties) {
+    const { t } = useTranslation("board");
+    const label = <span className="sr-only">{t("loadingBoard")}</span>;
+
     if (variant === "columns") {
         return (
-            <div
-                aria-busy="true"
-                aria-live="polite"
-                className={cn("flex min-h-0 flex-1 flex-col", className)}
-                role="status"
-            >
-                <BoardColumnsSkeleton />
+            <div className="h-full" role="status">
+                {label}
+                <BoardContentSkeleton />
             </div>
         );
     }
 
     return (
         <div
-            aria-busy="true"
-            aria-live="polite"
-            className={cn("flex h-full min-h-0 flex-col gap-3 pt-2", className)}
+            className="@container/board h-full overflow-hidden"
+            data-testid="board-loading"
             role="status"
         >
-            <header className="shrink-0 border-b border-primary/25 px-3 py-2 sm:px-12">
-                <div className="flex flex-wrap items-center gap-2">
-                    <Skeleton width={96} />
-                    <Skeleton width={112} />
-                    <Skeleton width={128} />
-                    <Skeleton width={80} />
+            {label}
+            <div
+                aria-hidden
+                className="flex h-full w-max min-w-full flex-col gap-3 pt-2"
+            >
+                <BoardHeaderSkeleton />
+                <div className="min-h-0 min-w-0 flex-1 px-3 sm:px-12">
+                    <BoardContentSkeleton />
                 </div>
-            </header>
-
-            <div className="min-h-0 flex-1 px-3">
-                <BoardColumnsSkeleton />
             </div>
         </div>
     );
 }
 
-function BoardColumnsSkeleton() {
+/** The toolbar and the columns: what `KanbanBoard` renders. */
+function BoardContentSkeleton() {
     return (
-        <div className="flex min-h-0 flex-1 gap-1">
-            {COLUMN_CARD_COUNTS.map((cardCount, columnIndex) => (
-                <div
-                    className="flex h-full min-h-0 min-w-72 flex-1 shrink-0 flex-col border border-border bg-card/50"
-                    key={columnIndex}
-                >
-                    <div className="flex items-center gap-2 border-b border-border px-2.5 py-2">
-                        <span
-                            aria-hidden
-                            className="size-2 shrink-0 bg-muted-foreground/40"
-                        />
-                        <p className="min-w-0 flex-1 text-meta font-medium">
-                            <Skeleton />
-                        </p>
-                        <span className="text-meta text-muted-foreground">
-                            <Skeleton circle width={14} />
-                        </span>
-                    </div>
-                    <div className="flex flex-1 flex-col gap-px p-px">
-                        {Array.from({ length: cardCount }, (_, cardIndex) => (
-                            <Card
-                                aria-hidden
-                                className="rounded-none bg-background ring-1 ring-border"
-                                key={cardIndex}
-                                size="sm"
-                            >
-                                <CardHeader className="gap-2">
-                                    <CardTitle>
-                                        <Skeleton />
-                                    </CardTitle>
-                                </CardHeader>
-                                <CardContent>
-                                    <p className="text-ui text-muted-foreground">
-                                        <Skeleton count={2} />
-                                    </p>
-                                </CardContent>
-                            </Card>
+        <div aria-hidden className="flex h-full min-h-0 flex-col gap-3">
+            <BoardToolbarSkeleton />
+            <div className="flex min-h-0 w-max min-w-full flex-1 items-stretch gap-1">
+                {COLUMN_CARDS.map((cards, columnIndex) => (
+                    <ColumnSkeleton cards={cards} key={columnIndex} />
+                ))}
+                {/* The slot of the "Add status" button. */}
+                <div className="flex w-48 shrink-0 flex-col pt-0.5">
+                    <Skeleton className="m-2 h-4 w-24" />
+                </div>
+            </div>
+        </div>
+    );
+}
+
+function BoardHeaderSkeleton() {
+    return (
+        <div className="w-[100cqw] shrink-0 border-b border-primary/25 px-3 py-2 sm:px-12">
+            <div className="flex min-w-0 flex-wrap items-center gap-2">
+                <div className="flex items-center gap-2">
+                    <Skeleton className="h-3 w-9" />
+                    <Skeleton className="h-7 w-36" />
+                </div>
+                <div className="flex h-8 items-center px-1.5">
+                    <Skeleton className="h-4 w-20" />
+                </div>
+                <div className="flex min-w-0 flex-wrap gap-2">
+                    <Skeleton className="h-6 w-64" />
+                    <Skeleton className="h-6 w-18" />
+                </div>
+                <Skeleton className="ml-auto h-9 w-21 sm:h-6" />
+            </div>
+        </div>
+    );
+}
+
+function BoardToolbarSkeleton() {
+    return (
+        <div className="flex w-[calc(100cqw-1.5rem)] shrink-0 flex-col gap-2 sm:w-[calc(100cqw-6rem)]">
+            <div className="flex min-w-0 items-center gap-2">
+                <Skeleton className="h-8 min-w-0 flex-1 sm:max-w-sm" />
+                {/* On a phone the controls sit behind one "Filters" button. */}
+                <Skeleton className="h-8 w-20 shrink-0 sm:hidden" />
+            </div>
+            <div className="hidden min-w-0 flex-wrap items-center gap-y-2 sm:flex">
+                {TOOLBAR_SECTIONS.map((widths, sectionIndex) => (
+                    <div
+                        className="flex min-w-0 flex-wrap items-center gap-2 not-first:ml-3 not-first:border-l not-first:border-primary/20 not-first:pl-3"
+                        key={sectionIndex}
+                    >
+                        {widths.map((width, index) => (
+                            // The first one is the section's text label.
+                            <Skeleton
+                                className={cn(
+                                    index === 0 ? "h-3" : "h-7",
+                                    width
+                                )}
+                                key={index}
+                            />
                         ))}
                     </div>
+                ))}
+            </div>
+        </div>
+    );
+}
+
+function CardSkeleton({ detailed }: { detailed: boolean }) {
+    return (
+        <Card
+            className="shrink-0 rounded-none bg-background py-2.5 ring-1 ring-border"
+            size="sm"
+        >
+            <CardHeader className="gap-2">
+                <div className="flex h-5 items-center gap-1.5">
+                    <Skeleton className="size-3.5" />
+                    <Skeleton className="h-3 w-14" />
                 </div>
-            ))}
+                <div className="flex h-4.5 items-center">
+                    <Skeleton className="h-3.5 w-4/5" />
+                </div>
+                {detailed ? (
+                    <>
+                        <Skeleton className="h-6 w-full" />
+                        <Skeleton className="h-5 w-16" />
+                    </>
+                ) : undefined}
+            </CardHeader>
+            <CardContent className="flex items-center justify-between gap-2">
+                <Skeleton className="h-3 w-28" />
+                <Skeleton className="size-6" />
+            </CardContent>
+        </Card>
+    );
+}
+
+function ColumnSkeleton({ cards }: { cards: readonly boolean[] }) {
+    return (
+        <div
+            className="flex h-full min-h-0 min-w-72 flex-1 shrink-0 flex-col border border-border bg-card/50"
+            data-testid="board-loading-column"
+        >
+            <div className="flex items-center gap-1.5 border-b border-border px-2.5 py-2">
+                <div className="flex h-7 flex-1 items-center gap-2">
+                    <span className="size-2 shrink-0 bg-muted-foreground/40" />
+                    <Skeleton className="h-3 w-24" />
+                </div>
+                <Skeleton className="size-3.5" />
+            </div>
+            <div className="flex min-h-0 flex-1 flex-col gap-px overflow-hidden p-px">
+                {cards.map((detailed, cardIndex) => (
+                    <CardSkeleton detailed={detailed} key={cardIndex} />
+                ))}
+            </div>
+            {/* The slot of the "Add task" button. */}
+            <div className="border-t border-border px-1 py-1">
+                <div className="flex h-9 items-center px-2.5 sm:h-8">
+                    <Skeleton className="h-4 w-24" />
+                </div>
+            </div>
         </div>
     );
 }

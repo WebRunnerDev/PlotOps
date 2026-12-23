@@ -1,0 +1,9 @@
+{
+    "changes": [
+        {
+            "kind": "improved",
+            "en": "While a Board loads, its placeholder has the same toolbar, statuses and cards as the loaded Board, so the page no longer jumps.",
+            "ru": "Пока доска загружается, заглушка повторяет её панель, статусы и карточки, и страница больше не прыгает."
+        }
+    ]
+}
