@@ -47,7 +47,6 @@ export function RunSection({
             const build = builds[index];
             return build ? buildKey(build) : index;
         },
-        // eslint-disable-next-line unicorn/no-null -- the virtualizer's contract
         getScrollElement: () => scrollElement ?? null,
         overscan: ROW_OVERSCAN,
         scrollMargin,

@@ -1,4 +1,4 @@
-import Image from "@tiptap/extension-image";
+import { Image } from "@tiptap/extension-image";
 import { ReactNodeViewRenderer } from "@tiptap/react";
 
 import { formatImagePlainTextReference } from "@/shared/ui/rich-text-editor/content";
