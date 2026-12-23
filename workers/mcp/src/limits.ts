@@ -15,14 +15,17 @@ export const MAX_COMMENT_LENGTH = 32_768;
 /** Custom field value cap — matches the DB check (ADR 0024). */
 export const MAX_CUSTOM_FIELD_VALUE_LENGTH = 8192;
 
-export function clampLimit(raw: number | undefined): number {
-    if (raw == undefined || !Number.isFinite(raw)) return DEFAULT_LIST_LIMIT;
-    return Math.min(MAX_LIST_LIMIT, Math.max(1, Math.trunc(raw)));
+/** Furthest a paged list (list_sprints, list_tasks) reads with offset. */
+export const MAX_LIST_OFFSET = 10_000;
+
+/** A list's limit: the one given (its input bounds it), else DEFAULT_LIST_LIMIT. */
+export function listLimitOf(raw: unknown): number {
+    return typeof raw === "number" ? raw : DEFAULT_LIST_LIMIT;
 }
 
-export function clampOffset(raw: number | undefined): number {
-    if (raw == undefined || !Number.isFinite(raw)) return 0;
-    return Math.min(10_000, Math.max(0, Math.trunc(raw)));
+/** A list's offset: the one given (its input bounds it), else 0. */
+export function listOffsetOf(raw: unknown): number {
+    return typeof raw === "number" ? raw : 0;
 }
 
 export function utf8ByteLength(value: string): number {

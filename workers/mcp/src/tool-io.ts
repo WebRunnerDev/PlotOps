@@ -1,11 +1,19 @@
 import type { McpUser } from "./auth.ts";
 import type { UserSupabase } from "./supabase.ts";
+import type { ToolInput } from "./tool-input.ts";
 
 /**
  * What every MCP tool module shares: the tool contract, argument parsing and
  * result text. It imports no tool module. Imports between tool modules go one
  * way: tools.ts registers task-content.ts's tools and uses its Task content
  * view, and task-content.ts imports nothing from tools.ts.
+ *
+ * A new or changed handler reads its arguments as the parsed type of its
+ * schema, `z.infer<typeof input>` of the tool's `input`, not as
+ * `Record<string, unknown>` re-narrowed by hand with optionalString or
+ * requireString: there a field the schema and the handler disagree on turns
+ * into undefined or null at runtime instead of failing to compile. The
+ * existing handlers move to this in a follow-up.
  */
 export type ToolContext = {
     clientId: null | string;
@@ -15,11 +23,12 @@ export type ToolContext = {
 
 export type ToolDefinition = {
     description: string;
+    /** Arguments the handler gets have matched `input` (tool-input.ts). */
     handler: (
         arguments_: Record<string, unknown>,
         context: ToolContext
     ) => Promise<ToolResult>;
-    inputSchema: Record<string, unknown>;
+    input: ToolInput;
     name: string;
     readOnly: boolean;
 };
@@ -63,6 +72,7 @@ export function jsonText(value: unknown): string {
     return JSON.stringify(value, null, 2);
 }
 
+/** A field the tool's input types as a string, or undefined when it is left out. */
 export function optionalString(value: unknown): string | undefined {
     return typeof value === "string" ? value : undefined;
 }

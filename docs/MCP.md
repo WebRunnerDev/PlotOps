@@ -65,6 +65,8 @@ Unauthenticated `/mcp` requests return `401` with `WWW-Authenticate: Bearer … 
 
 **Rich text.** Descriptions and comments are TipTap HTML (the Notion-like editor in the task drawer), not Markdown. Tool schemas and the `initialize` instructions spell out the supported tags and the `mention` / `taskMention` span markup; Markdown-looking input without HTML tags is rejected with that hint so the agent retries in HTML. Plain prose is still accepted.
 
+**Input checking.** Each tool's input is one zod schema (`input` on the tool, `workers/mcp/src/tool-input.ts`): `tools/list` sends the JSON Schema made from it, and `tools/call` checks the arguments against it before the tool runs. A field of the wrong type, a value outside its enum or bounds (`limit` outside 1–100 and `offset` of `list_sprints` / `list_tasks` outside 0–10 000 included), `null` where the field does not take it, or a field the tool does not take is refused as JSON-RPC invalid params (-32602), naming every wrong field and what it takes, e.g. `limit must be a whole number from 1 to 100, not "10"` or `list_boards does not take sort; its fields are project_id`. Checks the schema cannot express (UUIDs, real dates, Markdown, title length) stay in the tool.
+
 ## What you must configure (hosted)
 
 `config.toml` only affects **local Docker**. The hosted PlotOps project must be turned on in the Supabase dashboard.

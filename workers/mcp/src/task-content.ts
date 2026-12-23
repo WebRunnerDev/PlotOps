@@ -1,4 +1,5 @@
 import { Buffer } from "node:buffer";
+import { z } from "zod";
 
 import {
     TASK_MEDIA_BUCKET,
@@ -334,14 +335,9 @@ async function listComments(
     };
 }
 
+/** The input's offset (a whole number, 0 or more), 0 when left out. */
 function offsetOf(value: unknown): number {
-    if (value == undefined) return 0;
-    if (typeof value !== "number" || !Number.isInteger(value) || value < 0) {
-        throw new ToolInputError(
-            "offset must be a whole number of characters, 0 or more (next_offset from get_task)"
-        );
-    }
-    return value;
+    return typeof value === "number" ? value : 0;
 }
 
 /**
@@ -420,50 +416,44 @@ export const TASK_CONTENT_TOOLS: ToolDefinition[] = [
     {
         description: `Read a Task's comments, newest first, ${TASK_COMMENT_PAGE_SIZE} per page from offset, clipped as get_task clips them (body_clipped: read on with get_task_text), with the images of that page's comments. get_task shows the first page: start at its comments_page.next_offset and pass each page's next_offset until it is null; total counts every comment.`,
         handler: listComments,
-        inputSchema: {
-            additionalProperties: false,
-            properties: {
-                offset: {
-                    description:
-                        "Comments to skip, newest first (next_offset); default 0",
-                    minimum: 0,
-                    type: "integer",
-                },
-                task_id: { type: "string" },
-            },
-            required: ["task_id"],
-            type: "object",
-        },
+        input: z.strictObject({
+            offset: z
+                .int()
+                .min(0)
+                .describe(
+                    "Comments to skip, newest first (next_offset); default 0"
+                )
+                .optional(),
+            task_id: z.string(),
+        }),
         name: "list_comments",
         readOnly: true,
     },
     {
         description: `Read a Task's description, one comment's body (comment_id) or one Custom field value (field_id) as stored, in pages of up to ${TASK_TEXT_PAGE_LENGTH} characters from offset. Start at the next_offset get_task or list_comments gave in description_clipped / body_clipped / value_clipped, then pass each page's next_offset until it is null; the pages join into the exact stored text.`,
         handler: getTaskText,
-        inputSchema: {
-            additionalProperties: false,
-            properties: {
-                comment_id: {
-                    description:
-                        "A comment's id from get_task or list_comments; omit for the description",
-                    type: "string",
-                },
-                field_id: {
-                    description:
-                        "A Custom field's field_id from get_task custom_fields; omit for the description",
-                    type: "string",
-                },
-                offset: {
-                    description:
-                        "Character offset to start at (next_offset); default 0",
-                    minimum: 0,
-                    type: "integer",
-                },
-                task_id: { type: "string" },
-            },
-            required: ["task_id"],
-            type: "object",
-        },
+        input: z.strictObject({
+            comment_id: z
+                .string()
+                .describe(
+                    "A comment's id from get_task or list_comments; omit for the description"
+                )
+                .optional(),
+            field_id: z
+                .string()
+                .describe(
+                    "A Custom field's field_id from get_task custom_fields; omit for the description"
+                )
+                .optional(),
+            offset: z
+                .int()
+                .min(0)
+                .describe(
+                    "Character offset to start at (next_offset); default 0"
+                )
+                .optional(),
+            task_id: z.string(),
+        }),
         name: "get_task_text",
         readOnly: true,
     },
@@ -471,17 +461,9 @@ export const TASK_CONTENT_TOOLS: ToolDefinition[] = [
         description:
             "Show an image from a Task's description or comments: pass a src from get_task images with source plotops. Returns the image itself (png, jpeg, gif or webp, up to 5 MB), read with your permissions; PlotOps hands out no image URL. An external image (source external) is not fetched here: open its src with your own web tools.",
         handler: getTaskImage,
-        inputSchema: {
-            additionalProperties: false,
-            properties: {
-                src: {
-                    description: "The image's src from get_task images",
-                    type: "string",
-                },
-            },
-            required: ["src"],
-            type: "object",
-        },
+        input: z.strictObject({
+            src: z.string().describe("The image's src from get_task images"),
+        }),
         name: "get_task_image",
         readOnly: true,
     },
