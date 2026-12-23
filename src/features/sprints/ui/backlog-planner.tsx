@@ -27,6 +27,7 @@ import type { BacklogTaskDragData } from "@/features/sprints/ui/sprint-task-tabl
 import { useTasksUiStore } from "@/entities/task";
 import { useProjectLabels } from "@/features/labels";
 import { sortBySprintPosition } from "@/features/sprints/lib/sort-by-sprint-position";
+import { useAutoScrollDeadZone } from "@/features/sprints/model/use-auto-scroll-dead-zone";
 import { useBacklogFilters } from "@/features/sprints/model/use-backlog-filters";
 import { useBacklogMoves } from "@/features/sprints/model/use-backlog-moves";
 import { ActiveSprintJumpNav } from "@/features/sprints/ui/active-sprint-jump-nav";
@@ -113,6 +114,7 @@ export function BacklogPlanner({
     const { handleAddToEpic, handleMoveMany, rowSelection, setRowSelection } =
         backlogMoves;
     const [draggingTasks, setDraggingTasks] = useState<Task[]>([]);
+    const autoScrollDeadZone = useAutoScrollDeadZone();
     const draggingTaskIds = draggingTasks.map((task) => task.id);
     const firstColumnId = columns[0]?.id;
 
@@ -160,6 +162,7 @@ export function BacklogPlanner({
         const data = event.active.data.current as
             BacklogTaskDragData | undefined;
         if (data?.type !== "backlog-task") return;
+        autoScrollDeadZone.reset();
         const moved: Task[] = [];
         for (const id of data.taskIds) {
             const task = tasks.find((item) => item.id === id);
@@ -172,6 +175,7 @@ export function BacklogPlanner({
         const data = event.active.data.current as
             BacklogTaskDragData | undefined;
         setDraggingTasks([]);
+        autoScrollDeadZone.reset();
         if (data?.type !== "backlog-task") return;
 
         const epicTargetId = parseEpicDropTarget(event.over?.id);
@@ -189,6 +193,7 @@ export function BacklogPlanner({
 
     const handleDragCancel = () => {
         setDraggingTasks([]);
+        autoScrollDeadZone.reset();
     };
 
     const handleEstimateChange = canManage
@@ -199,9 +204,11 @@ export function BacklogPlanner({
 
     return (
         <DndContext
+            autoScroll={autoScrollDeadZone.autoScroll}
             collisionDetection={backlogCollisionDetection}
             onDragCancel={handleDragCancel}
             onDragEnd={handleDragEnd}
+            onDragMove={autoScrollDeadZone.onDragMove}
             onDragStart={handleDragStart}
             sensors={sensors}
         >
