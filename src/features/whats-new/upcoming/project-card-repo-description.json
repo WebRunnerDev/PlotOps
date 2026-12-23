@@ -1,0 +1,9 @@
+{
+    "changes": [
+        {
+            "kind": "fixed",
+            "en": "A Project card shows its GitHub repository's description when the Project has none, including Projects with several repositories or a repository connected later.",
+            "ru": "Карточка проекта показывает описание его репозитория из GitHub, если у проекта своего нет, в том числе у проектов из нескольких репозиториев и с репозиторием, подключённым позже."
+        }
+    ]
+}

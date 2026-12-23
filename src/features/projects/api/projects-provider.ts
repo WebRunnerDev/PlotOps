@@ -42,6 +42,14 @@ export type ProjectsProvider = {
         data: null | Project[];
         error: Error | null;
     }>;
+    /**
+     * Give a Project without a description the one of a Repository just linked
+     * to it (BUG-364). A description already set stays.
+     */
+    fillEmptyProjectDescription(
+        projectId: string,
+        description: string
+    ): Promise<{ error: Error | null }>;
     removeProjectRepository(repositoryId: string): Promise<{
         data: null | { id: string };
         error: Error | null;

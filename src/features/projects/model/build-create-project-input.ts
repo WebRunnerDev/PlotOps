@@ -6,6 +6,7 @@ import type {
 } from "@/features/projects/model/types";
 
 import { slugifyRepoName } from "@/features/projects/api/projects-api";
+import { firstRepoDescription } from "@/features/projects/lib/project-description";
 import { PROJECT_REPOSITORIES_CAP } from "@/features/projects/model/limits";
 
 const SLUG_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
@@ -18,8 +19,9 @@ export function buildConnectProjectGithubPatch(
 
 /**
  * Create Project from one or more GitHub repos (ADR 0035). With one repo, that
- * repo supplies the default name, slug and description. With several, no repo
- * is primary, so the name is required and the slug comes from it. The Project
+ * repo supplies the default name and slug. With several, no repo is primary, so
+ * the name is required and the slug comes from it. The description is the first
+ * selected repo's that has one (BUG-364). The Project
  * is private when any selected repo is. The RPC links every Repository in one
  * transaction — all of them or no Project at all.
  */
@@ -49,7 +51,7 @@ export function buildGitHubCreateProjectInput(input: {
     }
 
     return {
-        description: isSingle ? first.description : null,
+        description: firstRepoDescription(input.repos),
         is_private: input.repos.some((repo) => repo.private),
         name,
         repositories: input.repos.map((repo) =>

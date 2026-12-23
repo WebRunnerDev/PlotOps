@@ -8,6 +8,7 @@ import {
     fetchProject,
     fetchProjects,
     fetchProjectsByTeam,
+    fillEmptyProjectDescription,
     removeProjectRepository,
     renameProject,
 } from "@/features/projects/api/projects-api";
@@ -89,6 +90,14 @@ export const supabaseProjectsProvider: ProjectsProvider = {
             data: result.data ?? null,
             error: toProviderError(result.error),
         };
+    },
+
+    async fillEmptyProjectDescription(projectId, description) {
+        const result = await fillEmptyProjectDescription(
+            projectId,
+            description
+        );
+        return { error: toProviderError(result.error) };
     },
 
     async removeProjectRepository(repositoryId) {

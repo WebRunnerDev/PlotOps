@@ -311,6 +311,22 @@ export const guestProjectsProvider: ProjectsProvider = {
         return { data: projects, error: null };
     },
 
+    async fillEmptyProjectDescription(projectId, description) {
+        const { error } = toResult(() => {
+            updateGuestSandbox((sandbox) => {
+                const project = sandbox.projects.find(
+                    (item) => item.id === projectId
+                );
+                if (!project) throw new Error("Project not found");
+                if (project.description?.trim()) return;
+                project.description = description;
+                project.updatedAt = new Date().toISOString();
+            });
+            return null;
+        });
+        return { error };
+    },
+
     async removeProjectRepository(repositoryId) {
         return toResult(() => {
             updateGuestSandbox((sandbox) => {
