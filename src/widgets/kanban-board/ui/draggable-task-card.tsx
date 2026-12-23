@@ -75,12 +75,18 @@ export const DraggableTaskCard = memo(function DraggableTaskCard({
     );
     const suppressOpenAfterDrag = useRef(false);
     const singleClickTimer = useRef<null | ReturnType<typeof setTimeout>>(null);
-    const { isDragging, listeners, setNodeRef, transform, transition } =
-        useSortable({
-            data: { status: task.status, type: "task" },
-            disabled: !canDrag,
-            id: task.id,
-        });
+    const {
+        attributes,
+        isDragging,
+        listeners,
+        setNodeRef,
+        transform,
+        transition,
+    } = useSortable({
+        data: { status: task.status, type: "task" },
+        disabled: !canDrag,
+        id: task.id,
+    });
 
     const isSelected =
         selectionEnabled &&
@@ -172,13 +178,13 @@ export const DraggableTaskCard = memo(function DraggableTaskCard({
 
     const onOpenKeyDown = useCallback(
         (event: KeyboardEvent<HTMLButtonElement>) => {
-            if (!shouldOpenTaskFromKeyboard(event, isDragging)) {
+            if (!shouldOpenTaskFromKeyboard(event, { canDrag, isDragging })) {
                 return;
             }
             event.preventDefault();
             openTaskDrawer();
         },
-        [isDragging, openTaskDrawer]
+        [canDrag, isDragging, openTaskDrawer]
     );
 
     const toggleLabel = t("selection.toggleTask", { key: task.key });
@@ -224,8 +230,9 @@ export const DraggableTaskCard = memo(function DraggableTaskCard({
     return (
         // Not a button itself: the title inside TaskCard is the card's open
         // button, so the checkbox and PR link are its siblings, not its
-        // children. dnd-kit's keyboard attributes stay off until the board
-        // has a keyboard drag sensor.
+        // children. dnd-kit's attributes stay off the card (they would make
+        // it a second focus stop); the open button is the keyboard drag
+        // handle and carries their instructions (TASK-255).
         <div
             className={cn(
                 "group/task relative min-w-0 cursor-pointer select-none rounded-none outline-none transition-opacity duration-150",
@@ -252,6 +259,9 @@ export const DraggableTaskCard = memo(function DraggableTaskCard({
         >
             <MemoTaskCard
                 epic={epic}
+                keyboardDragDescribedBy={
+                    canDrag ? attributes["aria-describedby"] : undefined
+                }
                 labels={labels}
                 onOpenKeyDown={onOpenKeyDown}
                 onOpenKeyUp={cancelOpenKeyUpClick}

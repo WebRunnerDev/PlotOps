@@ -32,6 +32,18 @@ export const boardCollisionDetection: CollisionDetection = (arguments_) => {
                 (container) => container.data.current?.type === type
             );
 
+        // A keyboard drag has no pointer: the card under its rect, which the
+        // arrow keys put on a card's or an empty list's place (TASK-255).
+        if (!arguments_.pointerCoordinates) {
+            return closestCorners({
+                ...arguments_,
+                droppableContainers: [
+                    ...filterByType("task"),
+                    ...filterByType("column-tasks"),
+                ],
+            });
+        }
+
         const taskPointerHits = pointerWithin({
             ...arguments_,
             droppableContainers: filterByType("task"),

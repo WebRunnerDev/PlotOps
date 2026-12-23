@@ -22,10 +22,16 @@ describe("kanban board DnD persist seams", () => {
         expect(source).toMatch(/isBoardTaskViewRestricted/);
         expect(source).toMatch(/displayedTaskIds/);
         expect(source).toMatch(/moveTasksToColumn/);
-        expect(source).toMatch(/BoardMouseSensor/);
-        expect(source).toMatch(/BoardTouchSensor/);
-        expect(source).toMatch(/resolveBoardMouseActivation/);
-        expect(source).toMatch(/resolveBoardTouchActivation/);
+        expect(source).toMatch(/useBoardDragSetup/);
+        // The Board's sensors live in its drag setup hook.
+        const dragSetup = readFileSync(
+            path.join(dirname, "../model/use-board-drag-setup.ts"),
+            "utf8"
+        );
+        expect(dragSetup).toMatch(/BoardMouseSensor/);
+        expect(dragSetup).toMatch(/BoardTouchSensor/);
+        expect(dragSetup).toMatch(/resolveBoardMouseActivation/);
+        expect(dragSetup).toMatch(/resolveBoardTouchActivation/);
         expect(source).toMatch(/boardCollisionDetection/);
         expect(source).toMatch(/horizontalListSortingStrategy/);
     });

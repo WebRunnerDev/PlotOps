@@ -180,4 +180,37 @@ describe("boardCollisionDetection", () => {
 
         expect(collisions[0]?.id).toBe("column-tasks:col-b");
     });
+
+    it("puts a keyboard task drag, which has no pointer, over the card its rect sits on", () => {
+        const columnZone = container("column-tasks:col-b", "column-tasks");
+        const containers = [
+            ...columns,
+            columnZone,
+            container("task-1", "task"),
+            container("task-2", "task"),
+        ];
+        const rects = new Map<string, ClientRect>([
+            ["col-a", rect(0, 0, 200, 400)],
+            ["col-b", rect(220, 0, 200, 400)],
+            ["col-c", rect(440, 0, 200, 400)],
+            ["column-tasks:col-b", rect(220, 48, 200, 320)],
+            ["task-1", rect(240, 80, 160, 60)],
+            ["task-2", rect(240, 141, 160, 60)],
+        ]);
+
+        const collisions = boardCollisionDetection({
+            active: {
+                data: { current: { type: "task" } },
+                id: "task-1",
+                rect: { current: { initial: null, translated: null } },
+            },
+            // The arrow key moved task-1 onto task-2's place.
+            collisionRect: rect(240, 141, 160, 60),
+            droppableContainers: containers,
+            droppableRects: rects,
+            pointerCoordinates: null,
+        });
+
+        expect(collisions[0]?.id).toBe("task-2");
+    });
 });

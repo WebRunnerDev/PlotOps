@@ -44,6 +44,21 @@
         "doneCleared": "Done column cleared — Close will suggest the rightmost status",
         "empty": "No tasks"
     },
+    "dnd": {
+        "boardInstructions": "To pick up a task or a status, press Space. Move it with the arrow keys, then press Space to drop it or Escape to cancel. Enter opens the task.",
+        "backlogInstructions": "To pick up a task, press Space. Move it with the arrow keys to a sprint, the Backlog or an epic, then press Space to drop it or Escape to cancel. Enter opens the task.",
+        "pickedUp": "Picked up {{name}}.",
+        "over": "{{name}} is over {{target}}.",
+        "overNothing": "{{name}} is not over a place to drop it.",
+        "droppedAt": "{{name}} was dropped on {{target}}.",
+        "dropped": "{{name}} was dropped.",
+        "cancelled": "Moving {{name}} was cancelled.",
+        "statusName": "status “{{name}}”",
+        "status": "status “{{name}}”",
+        "taskInStatus": "{{key}} in status “{{status}}”",
+        "sprint": "sprint “{{name}}”",
+        "epic": "epic “{{name}}”"
+    },
     "tasks": {
         "add": "Add task",
         "newTask": "New Task",

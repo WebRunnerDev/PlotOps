@@ -6,8 +6,6 @@ import {
     DragOverlay,
     type DragStartEvent,
     type DropAnimation,
-    useSensor,
-    useSensors,
 } from "@dnd-kit/core";
 import {
     horizontalListSortingStrategy,
@@ -67,16 +65,9 @@ import {
     resolveCrossColumnDragTaskIds,
 } from "@/widgets/kanban-board/lib/selection-drag";
 import { boardCollisionDetection } from "@/widgets/kanban-board/model/board-collision-detection";
-import {
-    BoardMouseSensor,
-    BoardTouchSensor,
-} from "@/widgets/kanban-board/model/board-pointer-sensor";
 import { isBoardTaskViewRestricted } from "@/widgets/kanban-board/model/is-board-task-view-restricted";
-import {
-    resolveBoardMouseActivation,
-    resolveBoardTouchActivation,
-} from "@/widgets/kanban-board/model/resolve-board-drag-activation";
 import { useBoardCardMaps } from "@/widgets/kanban-board/model/use-board-card-maps";
+import { useBoardDragSetup } from "@/widgets/kanban-board/model/use-board-drag-setup";
 
 import { BoardLoading } from "./board-loading";
 import { KanbanColumn } from "./kanban-column";
@@ -222,15 +213,6 @@ export function KanbanBoard({
         globalThis.addEventListener("keydown", onKeyDown);
         return () => globalThis.removeEventListener("keydown", onKeyDown);
     }, [clearBoardSelection]);
-
-    const sensors = useSensors(
-        useSensor(BoardMouseSensor, {
-            activationConstraint: resolveBoardMouseActivation(),
-        }),
-        useSensor(BoardTouchSensor, {
-            activationConstraint: resolveBoardTouchActivation(),
-        })
-    );
 
     const { columns } = columnsApi;
     const { labels } = labelsApi;
@@ -386,6 +368,8 @@ export function KanbanBoard({
             });
         });
     }, [columns, openCreateTaskRequestKey]);
+
+    const { accessibility, sensors } = useBoardDragSetup({ columns, tasks });
 
     const clearActiveDrag = () => {
         setActiveTask(undefined);
@@ -589,6 +573,7 @@ export function KanbanBoard({
                 </div>
 
                 <DndContext
+                    accessibility={accessibility}
                     collisionDetection={boardCollisionDetection}
                     onDragCancel={handleDragCancel}
                     onDragEnd={handleDragEnd}

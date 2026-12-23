@@ -10,6 +10,27 @@ import {
 /** What a screen reader hears for the seeded FEAT-1 card (high Priority, Demo Guest). */
 const SEEDED_CARD_NAME = `${GUEST_SEEDED_TASK_KEY}: Wire guest sign-in CTA, Priority: High, Assignee: ${GUEST_DEMO_ACTOR_NAME}`;
 
+/** dnd-kit's live region: what a screen reader hears during a drag. */
+function dragLiveRegion(page: Page): Locator {
+    return page.locator('[id^="DndLiveRegion"]');
+}
+
+/**
+ * Space on the focused handle, then the page's next task: dnd-kit listens
+ * for the drag's own keys from a `setTimeout(0)` after pick-up, so a key
+ * pressed at once would be lost (no person is that fast).
+ */
+async function pickUp(page: Page, name: string): Promise<void> {
+    await page.keyboard.press("Space");
+    await expect(dragLiveRegion(page)).toContainText(`Picked up ${name}`);
+    await page.evaluate(
+        () =>
+            new Promise((resolve) => {
+                setTimeout(resolve, 0);
+            })
+    );
+}
+
 function seededCard(page: Page): Locator {
     return page.getByRole("button", { exact: true, name: SEEDED_CARD_NAME });
 }
@@ -51,16 +72,32 @@ test.describe("Kanban card for screen readers", () => {
         ).toBe(false);
     });
 
-    for (const key of ["Enter", "Space"]) {
-        test(`${key} on the card opens the Task`, async ({ page }) => {
-            await enterGuestDemo(page);
+    test("Enter on the card opens the Task", async ({ page }) => {
+        await enterGuestDemo(page);
 
-            await seededCard(page).focus();
-            await page.keyboard.press(key);
+        await seededCard(page).focus();
+        await page.keyboard.press("Enter");
 
-            await expect(page).toHaveURL(/[?&]task=/, { timeout: 15_000 });
-        });
-    }
+        await expect(page).toHaveURL(/[?&]task=/, { timeout: 15_000 });
+    });
+
+    test("Space on the card picks it up instead of opening the Task (TASK-255)", async ({
+        page,
+    }) => {
+        await enterGuestDemo(page);
+
+        await expect(seededCard(page)).toHaveAccessibleDescription(
+            /To pick up a task or a status, press Space/
+        );
+        await seededCard(page).focus();
+        await pickUp(page, GUEST_SEEDED_TASK_KEY);
+        await page.keyboard.press("Escape");
+
+        await expect(dragLiveRegion(page)).toContainText(
+            `Moving ${GUEST_SEEDED_TASK_KEY} was cancelled.`
+        );
+        await expect(page).not.toHaveURL(/[?&]task=/);
+    });
 
     test("Space on its checkbox selects the card without opening the Task", async ({
         page,
@@ -84,31 +121,29 @@ test.describe("Kanban card for screen readers", () => {
         expect(urls.filter((url) => /[?&]task=FEAT-1\b/.test(url))).toEqual([]);
     });
 
-    for (const key of ["Enter", "Space"]) {
-        test(`${key} on the card opens the Task and leaves selection alone while another card is selected`, async ({
-            page,
-        }) => {
-            await page.clock.install();
-            await enterGuestDemo(page);
+    test("Enter on the card opens the Task and leaves selection alone while another card is selected", async ({
+        page,
+    }) => {
+        await page.clock.install();
+        await enterGuestDemo(page);
 
-            await selectCheckbox(page, "FEAT-2").focus();
-            await page.keyboard.press("Space");
-            await expect(selectCheckbox(page, "FEAT-2")).toBeChecked();
+        await selectCheckbox(page, "FEAT-2").focus();
+        await page.keyboard.press("Space");
+        await expect(selectCheckbox(page, "FEAT-2")).toBeChecked();
 
-            await seededCard(page).focus();
-            await page.keyboard.press(key);
-            await expect(page).toHaveURL(/[?&]task=FEAT-1\b/, {
-                timeout: 15_000,
-            });
-
-            // A click on a card while another is selected toggles it after
-            // the double-click window; run past it.
-            await page.clock.runFor(1000);
-            expect(
-                await selectCheckbox(page, GUEST_SEEDED_TASK_KEY, {
-                    includeHidden: true,
-                }).isChecked()
-            ).toBe(false);
+        await seededCard(page).focus();
+        await page.keyboard.press("Enter");
+        await expect(page).toHaveURL(/[?&]task=FEAT-1\b/, {
+            timeout: 15_000,
         });
-    }
+
+        // A click on a card while another is selected toggles it after
+        // the double-click window; run past it.
+        await page.clock.runFor(1000);
+        expect(
+            await selectCheckbox(page, GUEST_SEEDED_TASK_KEY, {
+                includeHidden: true,
+            }).isChecked()
+        ).toBe(false);
+    });
 });

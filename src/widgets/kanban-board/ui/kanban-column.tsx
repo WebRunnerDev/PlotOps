@@ -19,6 +19,7 @@ import {
     type SubtaskProgress,
     type TaskCardEpic,
 } from "@/features/tasks";
+import { KEYBOARD_DRAG_HANDLE_ATTRIBUTE } from "@/shared/lib/keyboard-drag";
 import { cn } from "@/shared/lib/utils";
 import { Button } from "@/shared/shadcn/ui/button";
 import { Input } from "@/shared/shadcn/ui/input";
@@ -257,11 +258,16 @@ export function KanbanColumn({
             >
                 <header className="flex items-center gap-1.5 border-b border-border px-2.5 py-2">
                     {canManage ? (
+                        // The keyboard drag handle: Space picks the column
+                        // up, the arrow keys move it (TASK-255). Not
+                        // dnd-kit's attributes: their role description is
+                        // English, and a button needs no role.
                         <button
+                            aria-describedby={attributes["aria-describedby"]}
                             aria-label={t("columns.dragAria")}
                             className="flex size-7 shrink-0 cursor-grab touch-none items-center justify-center rounded-none text-muted-foreground outline-none transition-colors duration-150 ease-[var(--ease-out-quart)] hover:bg-primary/10 hover:text-primary focus-visible:ring-3 focus-visible:ring-ring/50 active:cursor-grabbing"
                             type="button"
-                            {...attributes}
+                            {...{ [KEYBOARD_DRAG_HANDLE_ATTRIBUTE]: "" }}
                             {...listeners}
                         >
                             <GripVertical aria-hidden className="size-3.5" />
