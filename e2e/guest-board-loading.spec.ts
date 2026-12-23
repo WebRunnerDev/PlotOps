@@ -6,6 +6,10 @@ import {
     GUEST_SEEDED_TASK_KEY,
 } from "./helpers/guest-watch";
 
+// Headless Chromium hides scrollbars, and then a missing one goes unseen: the
+// Board's horizontal scrollbar takes its height from the columns.
+test.use({ launchOptions: { ignoreDefaultArgs: ["--hide-scrollbars"] } });
+
 /** A column's place in the page content, and its header's height. */
 async function columnGeometry(page: Page, column: Locator) {
     const content = await page.locator("main").boundingBox();
@@ -89,6 +93,21 @@ test.describe("Board loading skeleton", () => {
         expect({ ...skeleton, top: undefined }).toEqual({
             ...loaded,
             top: undefined,
+        });
+    });
+
+    test.describe("in Russian", () => {
+        test.use({ locale: "ru-RU" });
+
+        test("its columns stand where the loaded ones do when the toolbar wraps", async ({
+            page,
+        }) => {
+            await page.setViewportSize({ height: 900, width: 1280 });
+
+            const { loaded, skeleton } = await skeletonThenLoaded(page);
+
+            await expect(page.locator("html")).toHaveAttribute("lang", "ru");
+            expect(skeleton).toEqual(loaded);
         });
     });
 });

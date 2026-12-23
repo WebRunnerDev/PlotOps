@@ -1,6 +1,5 @@
 import { useTranslation } from "react-i18next";
 
-import { cn } from "@/shared/lib/utils";
 import { Card, CardContent, CardHeader } from "@/shared/shadcn/ui/card";
 import { Skeleton } from "@/shared/shadcn/ui/skeleton";
 
@@ -17,12 +16,24 @@ const COLUMN_CARDS: ReadonlyArray<readonly boolean[]> = [
     [true],
 ];
 
-/** Widths of the filter, sort and view controls, by toolbar section. */
-const TOOLBAR_SECTIONS: ReadonlyArray<readonly string[]> = [
-    ["w-16", "w-17", "w-21", "w-24", "w-24", "w-20"],
-    ["w-12", "w-16"],
-    ["w-12", "w-34", "w-31"],
-];
+/** The toolbar's sections: a text label, then its controls. */
+const TOOLBAR_SECTIONS = [
+    {
+        controls: [
+            "epics.field",
+            "fields.priority",
+            "fields.assignee",
+            "fields.deadline",
+            "fields.labels",
+        ],
+        label: "filters.label",
+    },
+    { controls: ["sort.manual"], label: "sort.label" },
+    {
+        controls: ["filters.hideCompleted", "subtasks.hideToggle"],
+        label: "view.label",
+    },
+] as const;
 
 type BoardLoadingProperties = {
     /** `page` includes header chrome; `columns` is for in-board task fetch. */
@@ -44,7 +55,7 @@ export function BoardLoading({ variant = "page" }: BoardLoadingProperties) {
 
     return (
         <div
-            className="@container/board h-full overflow-hidden"
+            className="@container/board scrollbar-board h-full overflow-x-auto overflow-y-hidden"
             data-testid="board-loading"
             role="status"
         >
@@ -101,7 +112,13 @@ function BoardHeaderSkeleton() {
     );
 }
 
+/**
+ * Each block holds its control's own label, unseen, so the row wraps where
+ * the loaded one does in every language.
+ */
 function BoardToolbarSkeleton() {
+    const { t } = useTranslation("board");
+
     return (
         <div className="flex w-[calc(100cqw-1.5rem)] shrink-0 flex-col gap-2 sm:w-[calc(100cqw-6rem)]">
             <div className="flex min-w-0 items-center gap-2">
@@ -110,20 +127,28 @@ function BoardToolbarSkeleton() {
                 <Skeleton className="h-8 w-20 shrink-0 sm:hidden" />
             </div>
             <div className="hidden min-w-0 flex-wrap items-center gap-y-2 sm:flex">
-                {TOOLBAR_SECTIONS.map((widths, sectionIndex) => (
+                {TOOLBAR_SECTIONS.map(({ controls, label }) => (
                     <div
                         className="flex min-w-0 flex-wrap items-center gap-2 not-first:ml-3 not-first:border-l not-first:border-primary/20 not-first:pl-3"
-                        key={sectionIndex}
+                        key={label}
                     >
-                        {widths.map((width, index) => (
-                            // The first one is the section's text label.
+                        <Skeleton className="flex h-3 items-center gap-1.5 overflow-hidden text-meta">
+                            <span className="size-3.5 shrink-0" />
+                            <span className="invisible">{t(label)}</span>
+                        </Skeleton>
+                        {controls.map((control) => (
                             <Skeleton
-                                className={cn(
-                                    index === 0 ? "h-3" : "h-7",
-                                    width
+                                className="flex h-7 max-w-full items-center gap-1.5 border border-transparent px-2.5 text-[0.8rem] font-medium"
+                                key={control}
+                            >
+                                {/* The sort control has no icon. */}
+                                {control === "sort.manual" ? undefined : (
+                                    <span className="size-3.5 shrink-0" />
                                 )}
-                                key={index}
-                            />
+                                <span className="invisible min-w-0 truncate">
+                                    {t(control)}
+                                </span>
+                            </Skeleton>
                         ))}
                     </div>
                 ))}
