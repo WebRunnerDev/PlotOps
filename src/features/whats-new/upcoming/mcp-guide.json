@@ -1,0 +1,9 @@
+{
+    "changes": [
+        {
+            "kind": "new",
+            "en": "An AI assistant connected over MCP can read a guide to PlotOps: Roles, Boards, Sprints, GitHub, and where each page and setting is.",
+            "ru": "ИИ-ассистент, подключённый по MCP, может прочитать справку по PlotOps: роли, доски, спринты, GitHub и где находится каждая страница и настройка."
+        }
+    ]
+}

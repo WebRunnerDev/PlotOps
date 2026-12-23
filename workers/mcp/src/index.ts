@@ -224,10 +224,13 @@ export default {
         if (toolName && TOOLS.some((tool) => tool.name === toolName)) {
             let success = response.ok;
             try {
-                const clone = await response.clone().json();
-                const result = (clone as { result?: { isError?: boolean } })
-                    .result;
-                if (result?.isError) success = false;
+                // A refused input comes back as a JSON-RPC `error`, a failed
+                // tool as `result.isError`: both are failures.
+                const clone = (await response.clone().json()) as {
+                    error?: unknown;
+                    result?: { isError?: boolean };
+                };
+                if (clone.error || clone.result?.isError) success = false;
             } catch {
                 success = false;
             }

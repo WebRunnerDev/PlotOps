@@ -1,6 +1,7 @@
 import type { Json } from "../../../src/shared/api/database.types.ts";
 
 import { taskGitNaming } from "./git-naming.ts";
+import { GUIDE_TOOL } from "./guide.ts";
 import {
     clampLimit,
     clampOffset,
@@ -33,6 +34,7 @@ import {
     ToolInputError,
     type ToolResult,
 } from "./tool-io.ts";
+import { WHOAMI_TOOL } from "./whoami.ts";
 
 const TASK_TYPES = new Set(["bug", "epic", "story", "task"]);
 const PRIORITIES = new Set(["high", "low", "medium", "urgent"]);
@@ -838,19 +840,6 @@ async function rpcResult<T>(
 /** Sprints as `id (name)` for a refusal that lists the ids to choose from. */
 function sprintChoicesOf(sprints: { id: string; name: string }[]): string {
     return sprints.map((sprint) => `${sprint.id} (${sprint.name})`).join(", ");
-}
-
-async function whoami(
-    _arguments: Record<string, unknown>,
-    context: ToolContext
-): Promise<ToolResult> {
-    return {
-        text: jsonText({
-            client_id: context.clientId,
-            email: context.user.email ?? null,
-            user_id: context.user.id,
-        }),
-    };
 }
 
 const UPDATE_TASK_FIELDS = new Set([
@@ -1689,18 +1678,8 @@ const ESTIMATE_SCHEMA = {
 };
 
 export const TOOLS: ToolDefinition[] = [
-    {
-        description:
-            "Return the signed-in PlotOps user id, email, and OAuth client id.",
-        handler: whoami,
-        inputSchema: {
-            additionalProperties: false,
-            properties: {},
-            type: "object",
-        },
-        name: "whoami",
-        readOnly: true,
-    },
+    WHOAMI_TOOL,
+    GUIDE_TOOL,
     {
         description: "List PlotOps projects the signed-in user can view.",
         handler: listProjects,

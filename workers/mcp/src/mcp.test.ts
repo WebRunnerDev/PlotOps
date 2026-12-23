@@ -178,6 +178,7 @@ describe("MCP worker security seam", () => {
     it("registers the initial PlotOps tool set", () => {
         expect(TOOLS.map((tool) => tool.name)).toEqual([
             "whoami",
+            "get_guide",
             "list_projects",
             "list_boards",
             "list_members",
