@@ -126,13 +126,20 @@ function kindOf(node: SchemaNode, type: string | undefined): string {
                 ? "a whole number"
                 : `a whole number, ${minimum} or more`;
         }
+        case "number": {
+            return "a number";
+        }
+        case "object": {
+            return "an object";
+        }
         case "string": {
             return maxLength === undefined
                 ? "a string"
                 : `a string of at most ${maxLength} characters`;
         }
         default: {
-            return "an object";
+            // A union of types, or a kind no tool takes yet.
+            return "a value its tools/list schema allows";
         }
     }
 }
