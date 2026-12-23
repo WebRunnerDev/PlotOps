@@ -72,10 +72,10 @@ const backlogCollisionDetection: CollisionDetection = (collisionArguments) => {
     };
     // A keyboard drag has no pointer: the target its rect covers most, where
     // the arrow keys put it (TASK-255).
-    const pointerHits = collisionArguments.pointerCoordinates
+    const hits = collisionArguments.pointerCoordinates
         ? pointerWithin(scoped)
         : rectIntersection(scoped);
-    if (pointerHits.length > 0) return pointerHits;
+    if (hits.length > 0) return hits;
     return closestCenter(scoped);
 };
 
