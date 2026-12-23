@@ -1,0 +1,9 @@
+{
+    "changes": [
+        {
+            "kind": "new",
+            "en": "The About PlotOps page opens without signing in: the sign-in page links to it, and it has Sign in and Try demo buttons.",
+            "ru": "Страница «О PlotOps» открывается без входа: на неё ведёт ссылка со страницы входа, а на ней есть кнопки «Войти» и «Попробовать демо»."
+        }
+    ]
+}

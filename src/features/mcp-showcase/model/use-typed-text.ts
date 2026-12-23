@@ -1,4 +1,3 @@
-import { useReducedMotion } from "motion/react";
 import { useEffect, useState } from "react";
 
 import {
@@ -6,15 +5,17 @@ import {
     TYPING_MS_PER_CHAR,
     type TypingPhase,
 } from "../lib/typed-text";
+import { useStillScene } from "./use-still-scene";
 
 /**
  * The part of `text` a typing chat line shows, one character per tick while
  * `phase` is "typing"; each new "typing" phase starts from the first
- * character. With reduced motion the line is whole and runs no timer.
+ * character. In a still scene (reduced motion, the prerender) the line is
+ * whole and runs no timer.
  */
 export function useTypedText(text: string, phase: TypingPhase): string {
-    const reducedMotion = useReducedMotion() ?? false;
-    const typing = phase === "typing" && !reducedMotion;
+    const still = useStillScene();
+    const typing = phase === "typing" && !still;
     const [count, setCount] = useState(0);
     const [wasTyping, setWasTyping] = useState(typing);
     if (typing !== wasTyping) {
@@ -32,5 +33,5 @@ export function useTypedText(text: string, phase: TypingPhase): string {
         };
     }, [count, text.length, typing]);
 
-    return typedText(text, reducedMotion ? "done" : phase, count);
+    return typedText(text, still ? "done" : phase, count);
 }

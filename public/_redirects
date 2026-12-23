@@ -35,8 +35,6 @@
 # exactly. A top-level param route (`/$lang`) needs its own design here.
 # `vite preview` ignores this file; check status codes locally with
 # `npm run web:dev` after `npm run build`.
-/about  /404  200
-/about/  /404  200
 /complete-profile  /404  200
 /complete-profile/  /404  200
 /dashboard  /404  200

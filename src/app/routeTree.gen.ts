@@ -11,13 +11,13 @@
 import { Route as rootRouteImport } from './../routes/__root'
 import { Route as IndexRouteImport } from './../routes/index'
 import { Route as mainRouteRouteImport } from './../routes/(main)/route'
+import { Route as AboutRouteImport } from './../routes/about'
 import { Route as CompleteProfileRouteImport } from './../routes/complete-profile'
 import { Route as PrivacyRouteImport } from './../routes/privacy'
 import { Route as TermsRouteImport } from './../routes/terms'
 import { Route as WhatsNewRouteImport } from './../routes/whats-new'
 import { Route as authSignInRouteImport } from './../routes/(auth)/sign-in'
 import { Route as authSignUpRouteImport } from './../routes/(auth)/sign-up'
-import { Route as mainAboutRouteImport } from './../routes/(main)/about'
 import { Route as mainDashboardRouteImport } from './../routes/(main)/dashboard'
 import { Route as mainHomeRouteImport } from './../routes/(main)/home'
 import { Route as mainNotificationsRouteImport } from './../routes/(main)/notifications'
@@ -46,6 +46,11 @@ const IndexRoute = IndexRouteImport.update({
 } as any)
 const mainRouteRoute = mainRouteRouteImport.update({
   id: '/(main)',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AboutRoute = AboutRouteImport.update({
+  id: '/about',
+  path: '/about',
   getParentRoute: () => rootRouteImport,
 } as any)
 const CompleteProfileRoute = CompleteProfileRouteImport.update({
@@ -77,11 +82,6 @@ const authSignUpRoute = authSignUpRouteImport.update({
   id: '/(auth)/sign-up',
   path: '/sign-up',
   getParentRoute: () => rootRouteImport,
-} as any)
-const mainAboutRoute = mainAboutRouteImport.update({
-  id: '/about',
-  path: '/about',
-  getParentRoute: () => mainRouteRoute,
 } as any)
 const mainDashboardRoute = mainDashboardRouteImport.update({
   id: '/dashboard',
@@ -197,13 +197,13 @@ const mainProjectsProjectIdBoardsBoardIdSprintsSprintIdRoute =
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/about': typeof AboutRoute
   '/complete-profile': typeof CompleteProfileRoute
   '/privacy': typeof PrivacyRoute
   '/terms': typeof TermsRoute
   '/whats-new': typeof WhatsNewRoute
   '/sign-in': typeof authSignInRoute
   '/sign-up': typeof authSignUpRoute
-  '/about': typeof mainAboutRoute
   '/dashboard': typeof mainDashboardRoute
   '/home': typeof mainHomeRoute
   '/notifications': typeof mainNotificationsRoute
@@ -227,13 +227,13 @@ export interface FileRoutesByFullPath {
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/about': typeof AboutRoute
   '/complete-profile': typeof CompleteProfileRoute
   '/privacy': typeof PrivacyRoute
   '/terms': typeof TermsRoute
   '/whats-new': typeof WhatsNewRoute
   '/sign-in': typeof authSignInRoute
   '/sign-up': typeof authSignUpRoute
-  '/about': typeof mainAboutRoute
   '/dashboard': typeof mainDashboardRoute
   '/home': typeof mainHomeRoute
   '/notifications': typeof mainNotificationsRoute
@@ -257,13 +257,13 @@ export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/(main)': typeof mainRouteRouteWithChildren
+  '/about': typeof AboutRoute
   '/complete-profile': typeof CompleteProfileRoute
   '/privacy': typeof PrivacyRoute
   '/terms': typeof TermsRoute
   '/whats-new': typeof WhatsNewRoute
   '/(auth)/sign-in': typeof authSignInRoute
   '/(auth)/sign-up': typeof authSignUpRoute
-  '/(main)/about': typeof mainAboutRoute
   '/(main)/dashboard': typeof mainDashboardRoute
   '/(main)/home': typeof mainHomeRoute
   '/(main)/notifications': typeof mainNotificationsRoute
@@ -289,13 +289,13 @@ export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
+    | '/about'
     | '/complete-profile'
     | '/privacy'
     | '/terms'
     | '/whats-new'
     | '/sign-in'
     | '/sign-up'
-    | '/about'
     | '/dashboard'
     | '/home'
     | '/notifications'
@@ -319,13 +319,13 @@ export interface FileRouteTypes {
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
+    | '/about'
     | '/complete-profile'
     | '/privacy'
     | '/terms'
     | '/whats-new'
     | '/sign-in'
     | '/sign-up'
-    | '/about'
     | '/dashboard'
     | '/home'
     | '/notifications'
@@ -348,13 +348,13 @@ export interface FileRouteTypes {
     | '__root__'
     | '/'
     | '/(main)'
+    | '/about'
     | '/complete-profile'
     | '/privacy'
     | '/terms'
     | '/whats-new'
     | '/(auth)/sign-in'
     | '/(auth)/sign-up'
-    | '/(main)/about'
     | '/(main)/dashboard'
     | '/(main)/home'
     | '/(main)/notifications'
@@ -380,6 +380,7 @@ export interface FileRouteTypes {
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   mainRouteRoute: typeof mainRouteRouteWithChildren
+  AboutRoute: typeof AboutRoute
   CompleteProfileRoute: typeof CompleteProfileRoute
   PrivacyRoute: typeof PrivacyRoute
   TermsRoute: typeof TermsRoute
@@ -404,6 +405,13 @@ declare module '@tanstack/react-router' {
       path: ''
       fullPath: '/'
       preLoaderRoute: typeof mainRouteRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/about': {
+      id: '/about'
+      path: '/about'
+      fullPath: '/about'
+      preLoaderRoute: typeof AboutRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/complete-profile': {
@@ -447,13 +455,6 @@ declare module '@tanstack/react-router' {
       fullPath: '/sign-up'
       preLoaderRoute: typeof authSignUpRouteImport
       parentRoute: typeof rootRouteImport
-    }
-    '/(main)/about': {
-      id: '/(main)/about'
-      path: '/about'
-      fullPath: '/about'
-      preLoaderRoute: typeof mainAboutRouteImport
-      parentRoute: typeof mainRouteRoute
     }
     '/(main)/dashboard': {
       id: '/(main)/dashboard'
@@ -649,7 +650,6 @@ const mainProjectsProjectIdRouteRouteWithChildren =
   )
 
 interface mainRouteRouteChildren {
-  mainAboutRoute: typeof mainAboutRoute
   mainDashboardRoute: typeof mainDashboardRoute
   mainHomeRoute: typeof mainHomeRoute
   mainNotificationsRoute: typeof mainNotificationsRoute
@@ -661,7 +661,6 @@ interface mainRouteRouteChildren {
 }
 
 const mainRouteRouteChildren: mainRouteRouteChildren = {
-  mainAboutRoute: mainAboutRoute,
   mainDashboardRoute: mainDashboardRoute,
   mainHomeRoute: mainHomeRoute,
   mainNotificationsRoute: mainNotificationsRoute,
@@ -679,6 +678,7 @@ const mainRouteRouteWithChildren = mainRouteRoute._addFileChildren(
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   mainRouteRoute: mainRouteRouteWithChildren,
+  AboutRoute: AboutRoute,
   CompleteProfileRoute: CompleteProfileRoute,
   PrivacyRoute: PrivacyRoute,
   TermsRoute: TermsRoute,

@@ -5,6 +5,7 @@ import type { PlotOpsPublicPath } from "@/shared/config/site";
 import type { PageSeo } from "./seo";
 
 import {
+    buildAboutPageSeo,
     buildAuthPageSeo,
     buildLegalPageSeo,
     buildWhatsNewPageSeo,
@@ -12,6 +13,7 @@ import {
 
 /** Resolves crawl meta for a public route at build time (SSG). */
 export function getPublicPageSeo(path: PlotOpsPublicPath): PageSeo {
+    const aboutT = i18n.getFixedT("ru", "about");
     const authT = i18n.getFixedT("ru", "auth");
     const legalT = i18n.getFixedT("ru", "legal");
     const whatsNewT = i18n.getFixedT("ru", "whatsNew");
@@ -19,6 +21,9 @@ export function getPublicPageSeo(path: PlotOpsPublicPath): PageSeo {
     switch (path) {
         case "/": {
             return buildAuthPageSeo("/", "signInTitle", authT);
+        }
+        case "/about": {
+            return buildAboutPageSeo(aboutT);
         }
         case "/privacy": {
             return buildLegalPageSeo("privacy", legalT);

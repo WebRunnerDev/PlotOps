@@ -13,6 +13,7 @@ import { useProject } from "@/features/projects";
 import { useTeam } from "@/features/teams";
 import { cn } from "@/shared/lib/utils";
 import { Badge } from "@/shared/shadcn/ui/badge";
+import { TopBarBrandLink, TopBarFrame } from "@/shared/ui/top-bar-frame";
 
 import { ProjectSectionNav } from "./project-section-nav";
 import { ProjectSwitcher } from "./project-switcher";
@@ -39,23 +40,17 @@ export function TopBar() {
     const showBreadcrumb = Boolean(teamId || projectId);
 
     return (
-        <header
+        <TopBarFrame
             className={cn(
-                "sticky top-0 z-40 shrink-0 border-b border-primary/25 bg-background/90 px-4 backdrop-blur-md",
+                "shrink-0 px-4",
                 // Mobile: brand | actions, nav on second row.
                 // sm+: three equal columns — center scrolls instead of overlapping sides.
                 "grid grid-cols-[minmax(0,1fr)_auto] grid-rows-[auto_auto] items-center gap-x-2 gap-y-1 py-1",
-                "sm:h-12 sm:grid-cols-3 sm:grid-rows-1 sm:gap-3 sm:py-0",
-                "[view-transition-name:top-bar]"
+                "sm:h-12 sm:grid-cols-3 sm:grid-rows-1 sm:gap-3 sm:py-0"
             )}
         >
             <div className="col-start-1 row-start-1 flex min-w-0 items-center gap-2">
-                <Link
-                    className="shrink-0 font-mono text-sm font-semibold tracking-tight text-foreground transition-colors duration-200 ease-[var(--ease-out-quart)] hover:text-primary focus-visible:ring-3 focus-visible:ring-ring/50"
-                    to="/home"
-                >
-                    PlotOps
-                </Link>
+                <TopBarBrandLink to="/home" />
 
                 {showDemoBadge ? (
                     <Badge
@@ -140,6 +135,6 @@ export function TopBar() {
                 <NotificationDrawer />
                 <UserMenu />
             </div>
-        </header>
+        </TopBarFrame>
     );
 }

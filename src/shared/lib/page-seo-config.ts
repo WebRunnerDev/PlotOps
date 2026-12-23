@@ -18,6 +18,14 @@ type AuthPageSeoPath = Extract<
     "/" | "/sign-in" | "/sign-up"
 >;
 
+export function buildAboutPageSeo(t: TFunction<"about">): PageSeo {
+    return {
+        description: t("seo.description"),
+        path: "/about",
+        title: withSiteSuffix(t("seo.title")),
+    };
+}
+
 /**
  * Head for authenticated SPA routes.
  *
@@ -55,7 +63,7 @@ export function buildAuthPageSeo(
         title:
             path === "/"
                 ? `${PLOTOPS_SITE_NAME} — ${t("marketing.seoTitle")}`
-                : `${t(titleKey)} — ${PLOTOPS_SITE_NAME} · ${PLOTOPS_SITE_TAGLINE}`,
+                : withSiteSuffix(t(titleKey)),
     };
 }
 
@@ -75,7 +83,7 @@ export function buildLegalPageSeo(
     return {
         description: t(descriptionKey),
         path,
-        title: `${t(titleKey)} — ${PLOTOPS_SITE_NAME} · ${PLOTOPS_SITE_TAGLINE}`,
+        title: withSiteSuffix(t(titleKey)),
     };
 }
 
@@ -83,6 +91,11 @@ export function buildWhatsNewPageSeo(t: TFunction<"whatsNew">): PageSeo {
     return {
         description: t("seo.description"),
         path: "/whats-new",
-        title: `${t("seo.title")} — ${PLOTOPS_SITE_NAME} · ${PLOTOPS_SITE_TAGLINE}`,
+        title: withSiteSuffix(t("seo.title")),
     };
+}
+
+/** A public page's title: its own words, then the site's name and tagline. */
+function withSiteSuffix(pageTitle: string): string {
+    return `${pageTitle} — ${PLOTOPS_SITE_NAME} · ${PLOTOPS_SITE_TAGLINE}`;
 }

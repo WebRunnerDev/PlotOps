@@ -9,6 +9,7 @@ Allow: /sign-up
 Allow: /privacy
 Allow: /terms
 Allow: /whats-new
+Allow: /about
 Disallow: /home
 Disallow: /dashboard
 Disallow: /projects/
