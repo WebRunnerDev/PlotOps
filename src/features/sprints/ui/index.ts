@@ -7,10 +7,7 @@ export {
 } from "./sprint-lifecycle-dialogs";
 export { SprintReportPage } from "./sprint-report-page";
 export {
-    BACKLOG_DROP_ID,
     type BacklogTaskDragData,
-    parseDropTarget,
-    sprintDropId,
     sprintHeadingId,
     sprintSectionId,
     SprintTaskTable,

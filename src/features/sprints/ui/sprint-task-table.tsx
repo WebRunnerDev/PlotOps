@@ -20,7 +20,9 @@ import type { ProjectEpic, Task, TaskEstimate } from "@/entities/task";
 import type { ProjectLabel } from "@/features/labels";
 
 import { columnDisplayName } from "@/entities/board-column";
+import { getUserInitials } from "@/features/auth";
 import { TaskLabelChips } from "@/features/labels/ui";
+import { backlogCardDragId } from "@/features/sprints/lib/backlog-drop-target";
 import { renderTemplate } from "@/features/sprints/lib/render-template";
 import {
     selectRowRange,
@@ -35,6 +37,7 @@ import {
 } from "@/features/tasks";
 import { EpicBadge, TaskTypeIcon } from "@/features/tasks/ui";
 import { appLocale } from "@/shared/lib/app-locale";
+import { KEYBOARD_DRAG_HANDLE_ATTRIBUTE } from "@/shared/lib/keyboard-drag";
 import { cn } from "@/shared/lib/utils";
 import { Avatar, AvatarFallback, AvatarImage } from "@/shared/shadcn/ui/avatar";
 import { Checkbox } from "@/shared/shadcn/ui/checkbox";
@@ -48,7 +51,11 @@ import {
 } from "@/shared/shadcn/ui/table";
 import { preloadRichTextEditor } from "@/shared/ui/rich-text-editor";
 
-export const BACKLOG_DROP_ID = "drop:backlog";
+/**
+ * The Backlog's keyboard drag instructions, which the Backlog renders once:
+ * a Manager's row title button is described by them.
+ */
+export const BACKLOG_KEYBOARD_DRAG_HINT_ID = "backlog-keyboard-drag-hint";
 
 export type BacklogTaskDragData = {
     sourceContainerId: string;
@@ -74,42 +81,6 @@ type SprintTaskTableProperties = {
     rowSelection: RowSelectionState;
     tasks: Task[];
 };
-
-const EPIC_DROP_PREFIX = "drop:epic:";
-
-/** Droppable id for an Epic row in the Backlog Epics panel. */
-export function epicDropId(epicId: string) {
-    return `${EPIC_DROP_PREFIX}${epicId}`;
-}
-
-export function parseDropTarget(
-    overId: null | number | string | undefined
-): undefined | { kind: "backlog" | "sprint"; sprintId: null | string } {
-    if (overId === undefined || overId === null) return undefined;
-    const id = String(overId);
-    if (id === BACKLOG_DROP_ID) {
-        return { kind: "backlog", sprintId: null };
-    }
-    if (id.startsWith("drop:sprint:")) {
-        return { kind: "sprint", sprintId: id.slice("drop:sprint:".length) };
-    }
-    return undefined;
-}
-
-/** Epic id when the drop landed on an Epic row, else undefined. */
-export function parseEpicDropTarget(
-    overId: null | number | string | undefined
-): string | undefined {
-    if (overId === undefined || overId === null) return undefined;
-    const id = String(overId);
-    return id.startsWith(EPIC_DROP_PREFIX)
-        ? id.slice(EPIC_DROP_PREFIX.length)
-        : undefined;
-}
-
-export function sprintDropId(sprintId: string) {
-    return `drop:sprint:${sprintId}`;
-}
 
 export {
     sprintHeadingId,
@@ -152,6 +123,19 @@ function guardDragReleaseClick(event: DragStartEvent) {
 }
 
 const DRAG_RELEASE_MONITOR = { onDragStart: guardDragReleaseClick };
+
+/**
+ * A keyboard drag handle: described by the drag instructions, and its Space
+ * key up makes no click (Firefox clicks even when key down, which picked the
+ * row up, was cancelled), which would open the Task.
+ */
+const KEYBOARD_DRAG_HANDLE_PROPS = {
+    "aria-describedby": BACKLOG_KEYBOARD_DRAG_HINT_ID,
+    [KEYBOARD_DRAG_HANDLE_ATTRIBUTE]: "",
+    onKeyUp: (event: React.KeyboardEvent) => {
+        if (event.key === " ") event.preventDefault();
+    },
+};
 
 /** Ctrl/⌘ toggles one row; Shift selects a range from the anchor (BUG-307). */
 type SelectClick = (rowId: string, mode: "range" | "toggle") => void;
@@ -304,10 +288,15 @@ export function SprintTaskTable({
                             {canOpenTask ? (
                                 // No onClick: the click bubbles to the row, which
                                 // opens the Task and skips the click that ends a
-                                // drag (isDragReleaseClick).
+                                // drag (isDragReleaseClick). For a Manager it is
+                                // also the row's keyboard drag handle: Space
+                                // picks the row up, Enter opens (TASK-255).
                                 <button
                                     className="min-w-0 text-left text-ui hover:text-primary focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none sm:truncate"
                                     type="button"
+                                    {...(canManage
+                                        ? KEYBOARD_DRAG_HANDLE_PROPS
+                                        : undefined)}
                                 >
                                     {row.original.title}
                                 </button>
@@ -399,7 +388,7 @@ export function SprintTaskTable({
                             ) : null}
                             <AvatarFallback className="text-meta">
                                 {assigneeName ? (
-                                    initials(assigneeName)
+                                    getUserInitials(assigneeName)
                                 ) : (
                                     <User className="size-3" />
                                 )}
@@ -590,6 +579,7 @@ function DraggableTaskCard({
     const { canDrag, isSelected, listeners, setNodeRef } = useTaskDrag({
         canManage,
         containerId,
+        draggableId: backlogCardDragId(row.id),
         row,
         rowSelection,
     });
@@ -716,6 +706,7 @@ function DraggableTaskRow({
     const { canDrag, isSelected, listeners, setNodeRef } = useTaskDrag({
         canManage,
         containerId,
+        draggableId: row.id,
         row,
         rowSelection,
     });
@@ -788,19 +779,6 @@ function DraggableTaskRow({
     );
 }
 
-function initials(name: string): string {
-    const parts = name
-        .trim()
-        .split(/[\s_-]+/)
-        .filter(Boolean);
-
-    if (parts.length >= 2) {
-        return `${parts[0]?.[0] ?? ""}${parts[1]?.[0] ?? ""}`.toUpperCase();
-    }
-
-    return name.slice(0, 2).toUpperCase();
-}
-
 /** Mouse click that ended a drag's press; keyboard clicks (detail 0) never are. */
 function isDragReleaseClick(event: React.MouseEvent) {
     return dragReleaseClickPending && event.detail !== 0;
@@ -828,11 +806,14 @@ function selectClickMode(
 function useTaskDrag({
     canManage,
     containerId,
+    draggableId,
     row,
     rowSelection,
 }: {
     canManage: boolean;
     containerId: string;
+    /** The row's Task id; the narrow-screen card's own (`backlogCardDragId`). */
+    draggableId: string;
     row: Row<Task>;
     rowSelection: RowSelectionState;
 }) {
@@ -843,10 +824,9 @@ function useTaskDrag({
     );
     const dragTaskIds =
         isSelected && selectedIds.length > 0 ? selectedIds : [row.id];
-    // dnd-kit's `attributes` (role="button", tabIndex, keyboard-drag hints) are
-    // left off: the Backlog has no KeyboardSensor, so they made each row a
-    // focus stop that did nothing, wrapped around the title button (#440).
-    // Keyboard users open a Task through that button; keyboard drag is #439.
+    // dnd-kit's `attributes` (role="button", tabIndex) are left off: they made
+    // each row a focus stop wrapped around the title button (#440). That
+    // button is the row's keyboard drag handle instead (TASK-255).
     const { listeners, setNodeRef } = useDraggable({
         data: {
             sourceContainerId: containerId,
@@ -856,7 +836,7 @@ function useTaskDrag({
             type: "backlog-task",
         } satisfies BacklogTaskDragData,
         disabled: !canDrag,
-        id: row.id,
+        id: draggableId,
     });
 
     return {

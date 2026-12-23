@@ -9,6 +9,7 @@ import {
     DndContext,
     PointerSensor,
     pointerWithin,
+    rectIntersection,
     useSensor,
     useSensors,
 } from "@dnd-kit/core";
@@ -26,6 +27,12 @@ import type { BacklogTaskDragData } from "@/features/sprints/ui/sprint-task-tabl
 
 import { useTasksUiStore } from "@/entities/task";
 import { useProjectLabels } from "@/features/labels";
+import { backlogDragNames } from "@/features/sprints/lib/backlog-drag-names";
+import {
+    isBacklogDropTargetId,
+    parseDropTarget,
+    parseEpicDropTarget,
+} from "@/features/sprints/lib/backlog-drop-target";
 import { sortBySprintPosition } from "@/features/sprints/lib/sort-by-sprint-position";
 import { useAutoScrollDeadZone } from "@/features/sprints/model/use-auto-scroll-dead-zone";
 import { useBacklogFilters } from "@/features/sprints/model/use-backlog-filters";
@@ -38,28 +45,40 @@ import {
 } from "@/features/sprints/ui/backlog-epics-panel";
 import { BacklogPoolSection } from "@/features/sprints/ui/backlog-pool-section";
 import { BacklogSprintSection } from "@/features/sprints/ui/backlog-sprint-section";
-import {
-    parseDropTarget,
-    parseEpicDropTarget,
-} from "@/features/sprints/ui/sprint-task-table";
+import { BACKLOG_KEYBOARD_DRAG_HINT_ID } from "@/features/sprints/ui/sprint-task-table";
 import {
     useCreateTask,
     useProjectEpics,
     useUpdateTask,
 } from "@/features/tasks";
+import {
+    dragAnnouncements,
+    dropTargetKeyboardCoordinates,
+    HandleKeyboardSensor,
+    KEYBOARD_DRAG_CODES,
+} from "@/shared/lib/keyboard-drag";
 
 const backlogCollisionDetection: CollisionDetection = (collisionArguments) => {
     const dropContainers = collisionArguments.droppableContainers.filter(
-        (container) => String(container.id).startsWith("drop:")
+        (container) => isBacklogDropTargetId(container.id)
     );
     const scoped = {
         ...collisionArguments,
         droppableContainers: dropContainers,
     };
-    const pointerHits = pointerWithin(scoped);
+    // A keyboard drag has no pointer: the target its rect covers most, where
+    // the arrow keys put it (TASK-255).
+    const pointerHits = collisionArguments.pointerCoordinates
+        ? pointerWithin(scoped)
+        : rectIntersection(scoped);
     if (pointerHits.length > 0) return pointerHits;
     return closestCenter(scoped);
 };
+
+/** Arrow keys move a keyboard drag between Sprints, the Backlog and Epics. */
+const backlogKeyboardCoordinates = dropTargetKeyboardCoordinates((container) =>
+    isBacklogDropTargetId(container.id)
+);
 
 type BacklogPlannerProperties = {
     actives: Sprint[];
@@ -121,8 +140,28 @@ export function BacklogPlanner({
     const sensors = useSensors(
         useSensor(PointerSensor, {
             activationConstraint: { distance: 6 },
+        }),
+        useSensor(HandleKeyboardSensor, {
+            coordinateGetter: backlogKeyboardCoordinates,
+            keyboardCodes: KEYBOARD_DRAG_CODES,
         })
     );
+    const keyboardDragHint = t("dnd.backlogInstructions");
+    const accessibility = {
+        announcements: dragAnnouncements({
+            homeOf: (active) =>
+                (active.data.current as BacklogTaskDragData | undefined)
+                    ?.sourceContainerId,
+            ...backlogDragNames({
+                epics: epicsById,
+                sprints: planningSprints,
+                t,
+                tasks,
+            }),
+            t,
+        }),
+        screenReaderInstructions: { draggable: keyboardDragHint },
+    };
 
     const projectLabels = useMemo(
         () => labels.filter((label) => label.projectId === projectId),
@@ -204,6 +243,7 @@ export function BacklogPlanner({
 
     return (
         <DndContext
+            accessibility={accessibility}
             autoScroll={autoScrollDeadZone.autoScroll}
             collisionDetection={backlogCollisionDetection}
             onDragCancel={handleDragCancel}
@@ -320,6 +360,12 @@ export function BacklogPlanner({
             </div>
 
             <BacklogDragOverlay draggingTasks={draggingTasks} />
+            {/* What a row's title button reads out for keyboard drag. */}
+            {canManage ? (
+                <p hidden id={BACKLOG_KEYBOARD_DRAG_HINT_ID}>
+                    {keyboardDragHint}
+                </p>
+            ) : null}
         </DndContext>
     );
 }

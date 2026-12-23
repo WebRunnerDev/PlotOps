@@ -6,10 +6,10 @@ import { useTranslation } from "react-i18next";
 import type { Task, TaskEstimate } from "@/entities/task";
 import type { BoardColumn } from "@/features/boards";
 
+import { BACKLOG_DROP_ID } from "@/features/sprints/lib/backlog-drop-target";
 import { formatSprintSizeLabel } from "@/features/sprints/lib/format-sprint-size-label";
 import { BacklogAddTask } from "@/features/sprints/ui/backlog-add-task";
 import { BacklogSectionShell } from "@/features/sprints/ui/backlog-section-shell";
-import { BACKLOG_DROP_ID } from "@/features/sprints/ui/sprint-task-table";
 import { WindowedSprintTaskTable } from "@/features/sprints/ui/windowed-sprint-task-table";
 
 type BacklogPoolSectionProperties = {

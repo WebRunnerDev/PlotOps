@@ -7,7 +7,7 @@
     "src/features/labels/ui/project-labels-settings.tsx": 692,
     "src/features/list/lib/list-jql.ts": 1275,
     "src/features/sprints/ui/sprint-lifecycle-dialogs.tsx": 633,
-    "src/features/sprints/ui/sprint-task-table.tsx": 771,
+    "src/features/sprints/ui/sprint-task-table.tsx": 767,
     "src/features/sprints/ui/sprints-page.tsx": 706,
     "src/features/tasks/api/guest-tasks.ts": 1402,
     "src/features/tasks/api/tasks-api.ts": 749,
