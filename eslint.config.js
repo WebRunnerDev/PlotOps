@@ -352,6 +352,21 @@ export default config(
             ],
         },
     },
+    {
+        // TASK-297: a fixed wait makes a test slow when the page is fast and
+        // flaky when it is slow.
+        files: ["e2e/**/*.ts"],
+        rules: {
+            "no-restricted-properties": [
+                "error",
+                {
+                    message:
+                        "Wait for a state instead: expect(...) on the element or URL, a request's response(), animationsFinished(), or afterNextPaint() before a check that something did not happen (e2e/helpers/settle.ts).",
+                    property: "waitForTimeout",
+                },
+            ],
+        },
+    },
     // The only `no-restricted-syntax` configs, on disjoint files: a later one
     // for the same files would replace these selectors, so add selectors to
     // `noRpcCasts` instead.

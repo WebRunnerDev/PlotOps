@@ -6,6 +6,7 @@ import {
     openSeededTaskDrawer,
     postTaskComment,
 } from "./helpers/guest-watch";
+import { afterNextPaint } from "./helpers/settle";
 
 /** Seeded title of FEAT-1 (Sprint 14, first row). */
 const SEEDED_TASK_TITLE = "Wire guest sign-in CTA";
@@ -53,10 +54,13 @@ async function cancelDragAndReleaseOverRow(
     await page.keyboard.press("Escape");
     await expect(row).not.toHaveClass(/opacity-40/);
     await page.mouse.move(x, y, { steps: 4 });
+    // The hold is the input under test (a press longer than dnd-kit's 50 ms
+    // click guard), not a wait for the page.
+    // eslint-disable-next-line no-restricted-properties
     await page.waitForTimeout(300);
     await page.mouse.up();
-    // Give a wrongly opened drawer time to put ?task= in the URL.
-    await page.waitForTimeout(500);
+    // A wrongly opened drawer puts ?task= in the URL by then.
+    await afterNextPaint(page);
     await expect(page).not.toHaveURL(/[?&]task=/);
 
     return { keyCell, title };
