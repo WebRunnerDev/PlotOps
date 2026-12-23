@@ -30,7 +30,9 @@ export default defineConfig({
     use: {
         baseURL: previewOrigin,
         locale: "en-US",
-        trace: "retain-on-failure",
+        // CI keeps the trace of a failed test; locally a trace per test costs
+        // memory, so record one with --trace on when needed.
+        trace: process.env.CI ? "retain-on-failure" : "off",
     },
     webServer: useDevelopmentServer
         ? undefined
