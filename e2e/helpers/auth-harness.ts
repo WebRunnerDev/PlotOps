@@ -7,6 +7,8 @@ import {
 } from "@playwright/test";
 import { execFileSync } from "node:child_process";
 
+import { afterNextPaint } from "./settle";
+
 /**
  * Auth Playwright harness against local Supabase seed
  * (`supabase/seed-e2e-auth.sql`). Users A (Owner), B (Viewer), C (Contributor).
@@ -132,7 +134,16 @@ export async function closeAuthTaskDrawer(page: Page): Promise<void> {
     // Blur editors first so Drawer onOpenChange does not persist a no-op
     // Description normalize as `description_change` for Watchers.
     await page.locator("body").click({ position: { x: 8, y: 8 } });
-    await page.waitForTimeout(300);
+    await expect
+        .poll(() =>
+            page.evaluate(
+                () =>
+                    document.activeElement instanceof HTMLElement &&
+                    document.activeElement.isContentEditable
+            )
+        )
+        .toBe(false);
+    await afterNextPaint(page);
 
     for (let attempt = 0; attempt < 3; attempt++) {
         if (!/[?&]task=/i.test(page.url())) break;

@@ -1,6 +1,7 @@
 import { expect, type Locator, type Page, test } from "@playwright/test";
 
 import { enterGuestDemo } from "./helpers/guest-watch";
+import { afterNextPaint } from "./helpers/settle";
 
 /** Seeded title of FEAT-1: first row of the active Sprint (Sprint 14). */
 const SEEDED_TASK_TITLE = "Wire guest sign-in CTA";
@@ -17,8 +18,8 @@ async function clickRow(
 }
 
 async function expectNoDrawer(page: Page): Promise<void> {
-    // Give a wrongly opened drawer time to put ?task= in the URL.
-    await page.waitForTimeout(300);
+    // A wrongly opened drawer puts ?task= in the URL by then.
+    await afterNextPaint(page);
     await expect(page).not.toHaveURL(/[?&]task=/);
 }
 
