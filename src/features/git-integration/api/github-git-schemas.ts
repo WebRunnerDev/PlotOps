@@ -4,7 +4,9 @@ import { z } from "zod";
  * The GitHub REST responses the Git tab reads, each naming only the fields the
  * app uses: zod objects drop the rest. Nullable and optional follow GitHub's
  * OpenAPI description (`@octokit/openapi-types`), so an answer GitHub
- * documents is never refused; `githubFetch` checks every body against one.
+ * documents is not refused, with one exception: a PR's `state` must be `open`
+ * or `closed` (the list endpoint documents a plain string), the two values the
+ * app's type has. `githubFetch` checks every body against one.
  */
 
 /** A commit's GitHub account: null when the email maps to none, `{}` per GitHub's docs. */

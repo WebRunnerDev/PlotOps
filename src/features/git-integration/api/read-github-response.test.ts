@@ -86,4 +86,20 @@ describe("readGitHubResponse", () => {
             `GitHub API returned an unexpected response for ${PATH}: body: Invalid input`
         );
     });
+
+    it.each([
+        ["an aborted request", new DOMException("aborted", "AbortError")],
+        ["a connection dropped mid-body", new TypeError("network error")],
+    ])(
+        "passes %s through, not as a body that is not JSON",
+        async (_case, failure) => {
+            await expect(
+                readGitHubResponse(
+                    response(200, () => Promise.reject(failure)),
+                    PATH,
+                    z.object({ number: z.number() })
+                )
+            ).rejects.toBe(failure);
+        }
+    );
 });

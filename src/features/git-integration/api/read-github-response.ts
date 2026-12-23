@@ -35,7 +35,10 @@ export async function readGitHubResponse<Schema extends z.ZodType>(
     if (response.status !== 204) {
         try {
             payload = await response.json();
-        } catch {
+        } catch (error) {
+            // Only a parse failure is GitHub's answer; an abort or a dropped
+            // connection is the request's, and keeps its own error.
+            if (!(error instanceof SyntaxError)) throw error;
             throw new GitHubUnexpectedResponseError(path, "body is not JSON");
         }
     }
