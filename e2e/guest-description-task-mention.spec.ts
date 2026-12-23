@@ -17,8 +17,7 @@ test.describe("Description #Task mention (#444 CL-5)", () => {
         await openSeededTaskDrawer(page, GUEST_SEEDED_TASK_KEY);
         const firstTaskUrl = page.url();
 
-        // RichTextEditor puts `id` on the ProseMirror node itself.
-        const editor = page.locator("#task-description");
+        const editor = page.getByRole("textbox", { name: "Description" });
         await editor.click();
         await page.keyboard.press("ControlOrMeta+End");
         await page.keyboard.press("Enter");
@@ -32,14 +31,9 @@ test.describe("Description #Task mention (#444 CL-5)", () => {
         // Still editing: no blur has saved the text yet.
         await mention.click();
         await expect(page).not.toHaveURL(firstTaskUrl, { timeout: 15_000 });
-        await expect(page.locator("#task-description")).not.toContainText(
-            DRAFT_TEXT
-        );
+        await expect(editor).not.toContainText(DRAFT_TEXT);
 
         await page.goto(firstTaskUrl);
-        await expect(page.locator("#task-description")).toContainText(
-            DRAFT_TEXT,
-            { timeout: 30_000 }
-        );
+        await expect(editor).toContainText(DRAFT_TEXT, { timeout: 30_000 });
     });
 });

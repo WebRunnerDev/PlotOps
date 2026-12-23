@@ -1,0 +1,9 @@
+{
+    "changes": [
+        {
+            "kind": "improved",
+            "en": "A screen reader now names the Description field and the Comment, reply and Comment edit boxes as text fields you can type in.",
+            "ru": "Скринридер теперь называет поле «Описание», а также поля нового комментария, ответа и редактирования комментария как поля для ввода текста."
+        }
+    ]
+}

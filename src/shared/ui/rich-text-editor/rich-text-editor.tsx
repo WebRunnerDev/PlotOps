@@ -82,6 +82,7 @@ import {
 } from "@/shared/ui/rich-text-editor/content";
 import { copyImageSourceToClipboard } from "@/shared/ui/rich-text-editor/copy-image";
 import { createMentionSuggestion } from "@/shared/ui/rich-text-editor/create-mention-suggestion";
+import { editorAttributes } from "@/shared/ui/rich-text-editor/editor-attributes";
 import { shouldApplyExternalContent } from "@/shared/ui/rich-text-editor/external-content-sync";
 import {
     loadableImageSource,
@@ -150,6 +151,10 @@ export type RichTextEditorHandle = {
 };
 
 export type RichTextEditorProperties = {
+    /** The field's name when no label is on screen (editable only). */
+    ariaLabel?: string;
+    /** Id of the label on screen that names the field (editable only). */
+    ariaLabelledBy?: string;
     className?: string;
     compact?: boolean;
     id?: string;
@@ -199,6 +204,8 @@ export const RichTextEditor = forwardRef<
     RichTextEditorProperties
 >(function RichTextEditor(
     {
+        ariaLabel,
+        ariaLabelledBy,
         className,
         compact = false,
         id,
@@ -297,30 +304,17 @@ export const RichTextEditor = forwardRef<
         [t]
     );
 
-    const editorAttributes = useMemo(() => {
-        const attributes: Record<string, string> = {
-            class: cn(
-                compact ? "min-h-24 px-3 py-2.5" : "min-h-40 px-6 py-6",
-                "w-full max-w-full overflow-x-hidden break-words text-sm leading-7 [overflow-wrap:anywhere]",
-                "focus:outline-none focus:ring-0",
-                // Compact read-only (comment body): keep chrome + p-6 so text
-                // isn't flush to the box edge.
-                compact && readOnly
-                    ? "min-h-0 cursor-default border border-input rounded-lg bg-muted/20 p-6 focus:border-input"
-                    : cn(
-                          "border border-input rounded-lg focus:border-input",
-                          readOnly && "cursor-default bg-muted/20"
-                      )
-            ),
-        };
-
-        if (id) {
-            attributes.id = id;
-            attributes["aria-labelledby"] = `${id}-label`;
-        }
-
-        return attributes;
-    }, [compact, id, readOnly]);
+    const attributes = useMemo(
+        () =>
+            editorAttributes({
+                ariaLabel,
+                ariaLabelledBy,
+                compact,
+                id,
+                readOnly,
+            }),
+        [ariaLabel, ariaLabelledBy, compact, id, readOnly]
+    );
 
     const contentLength = richTextLength(value);
     const isOverLimit = maxLength !== undefined && contentLength > maxLength;
@@ -334,7 +328,7 @@ export const RichTextEditor = forwardRef<
         content: toEditorContent(value),
         editable: !readOnly,
         editorProps: {
-            attributes: editorAttributes,
+            attributes,
             handleDOMEvents: {
                 click: (_view, event) => {
                     const target = event.target;

@@ -4,10 +4,10 @@ import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 
 const dirname = path.dirname(fileURLToPath(import.meta.url));
-const source = readFileSync(
-    path.join(dirname, "task-comments-section.tsx"),
-    "utf8"
-);
+// The section and the composer it renders: the layout spans both files.
+const source = ["task-comments-section.tsx", "comment-composer.tsx"]
+    .map((file) => readFileSync(path.join(dirname, file), "utf8"))
+    .join("\n");
 
 describe("task comments section seam", () => {
     it("uses YouTube/Jira row layout: avatar + min-w-0 content column", () => {

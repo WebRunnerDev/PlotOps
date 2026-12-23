@@ -244,7 +244,10 @@
         "replyPlaceholder": "Напишите ответ…",
         "replyAdd": "Ответить",
         "replyAdded": "Ответ добавлен",
-        "replyFailed": "Не удалось добавить ответ"
+        "replyFailed": "Не удалось добавить ответ",
+        "composerLabel": "Новый комментарий",
+        "replyLabel": "Ваш ответ",
+        "editLabel": "Редактирование комментария"
     },
     "subtasks": {
         "title": "Подзадачи",
