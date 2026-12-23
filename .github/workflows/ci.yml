@@ -1,9 +1,10 @@
 # Gate for every PR and for pushes to main and dev. Git hooks can be skipped
 # with --no-verify, so these jobs are the real check. The push run on dev checks
-# what two PRs give together once both are merged; it duplicates the run of
-# the dev -> main PR only while that PR is open (4-8 minutes, December 2026).
-# Jobs run in parallel: tests are the slowest, and the fast checks should not
-# wait for them.
+# what two PRs give together once both are merged (dev does not require a PR
+# to be up to date before merge). It skips e2e: types and unit tests are where
+# such a clash most likely shows, e2e hold a runner longest, and every PR and
+# the dev -> main PR still run them. Jobs run in parallel: tests are the
+# slowest, and the fast checks should not wait for them.
 name: CI
 
 on:
@@ -115,10 +116,11 @@ jobs:
 
     # Guest-mode e2e against the built app, one job per browser so they run in
     # parallel. PRs run chromium only; pushes to main and manual
-    # runs add firefox and webkit. Auth specs skip here: they need local Supabase
+    # runs add firefox and webkit; pushes to dev skip them (see the header). Auth specs skip here: they need local Supabase
     # (E2E_AUTH=1). fail-fast is off so one browser failing does not hide the others.
     browser-compat:
         name: e2e (${{ matrix.browser }})
+        if: ${{ !(github.event_name == 'push' && github.ref == 'refs/heads/dev') }}
         runs-on: ubuntu-latest
         timeout-minutes: 30
         strategy:
@@ -156,7 +158,7 @@ jobs:
     # branch protection can require it whatever browsers the event runs.
     e2e:
         name: e2e
-        if: always()
+        if: ${{ always() && !(github.event_name == 'push' && github.ref == 'refs/heads/dev') }}
         needs: browser-compat
         runs-on: ubuntu-latest
         steps:
