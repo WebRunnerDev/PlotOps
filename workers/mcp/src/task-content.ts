@@ -14,9 +14,10 @@ import {
     TASK_TEXT_PAGE_LENGTH,
 } from "./limits.ts";
 import {
+    defineTool,
     jsonText,
+    nonBlank,
     optionalUuid,
-    requireString,
     requireUuid,
     type ToolContext,
     type ToolDefinition,
@@ -220,10 +221,10 @@ function commentImages(comments: { body: string; id: string }[]): TaskImage[] {
 }
 
 async function getTaskImage(
-    arguments_: Record<string, unknown>,
+    arguments_: z.infer<typeof GET_TASK_IMAGE_INPUT>,
     context: ToolContext
 ): Promise<ToolResult> {
-    const src = requireString(arguments_.src, "src");
+    const src = nonBlank(arguments_.src, "src");
     const path = taskMediaPathFromUrl(src);
     if (path === null) throw new ToolInputError(EXTERNAL_IMAGE_HINT);
 
@@ -250,7 +251,7 @@ async function getTaskImage(
 }
 
 async function getTaskText(
-    arguments_: Record<string, unknown>,
+    arguments_: z.infer<typeof GET_TASK_TEXT_INPUT>,
     context: ToolContext
 ): Promise<ToolResult> {
     const taskId = requireUuid(arguments_.task_id, "task_id");
@@ -259,7 +260,7 @@ async function getTaskText(
     if (commentId && fieldId) {
         throw new ToolInputError("Pass comment_id or field_id, not both");
     }
-    const offset = offsetOf(arguments_.offset);
+    const offset = arguments_.offset ?? 0;
     const text = await storedText(taskId, { commentId, fieldId }, context);
     // A page of get_task_text always moves on: inside one tag longer than a
     // page (say an inline data: image) it ends at the page length.
@@ -314,11 +315,11 @@ function isHighSurrogate(code: number | undefined): boolean {
 }
 
 async function listComments(
-    arguments_: Record<string, unknown>,
+    arguments_: z.infer<typeof LIST_COMMENTS_INPUT>,
     context: ToolContext
 ): Promise<ToolResult> {
     const taskId = requireUuid(arguments_.task_id, "task_id");
-    const offset = offsetOf(arguments_.offset);
+    const offset = arguments_.offset ?? 0;
     const { page, rows } = await loadCommentPage(taskId, offset, context);
     const comments = clipComments(rows);
     const isClipped = comments.some((comment) => "body_clipped" in comment);
@@ -333,11 +334,6 @@ async function listComments(
             task_id: taskId,
         }),
     };
-}
-
-/** The input's offset (a whole number, 0 or more), 0 when left out. */
-function offsetOf(value: unknown): number {
-    return typeof value === "number" ? value : 0;
 }
 
 /**
@@ -412,59 +408,61 @@ export const TASK_CONTENT_DESCRIPTION = `The description and comment bodies are 
 /** For create_task, update_task and restore_task, which return the Task. */
 export const TASK_ECHO_DESCRIPTION = `A description longer than ${TASK_TEXT_PAGE_LENGTH} characters comes back clipped as in get_task (task.description_clipped; read the rest with get_task_text).`;
 
+const LIST_COMMENTS_INPUT = z.strictObject({
+    offset: z
+        .int()
+        .min(0)
+        .describe("Comments to skip, newest first (next_offset); default 0")
+        .optional(),
+    task_id: z.string(),
+});
+
+const GET_TASK_TEXT_INPUT = z.strictObject({
+    comment_id: z
+        .string()
+        .describe(
+            "A comment's id from get_task or list_comments; omit for the description"
+        )
+        .optional(),
+    field_id: z
+        .string()
+        .describe(
+            "A Custom field's field_id from get_task custom_fields; omit for the description"
+        )
+        .optional(),
+    offset: z
+        .int()
+        .min(0)
+        .describe("Character offset to start at (next_offset); default 0")
+        .optional(),
+    task_id: z.string(),
+});
+
+const GET_TASK_IMAGE_INPUT = z.strictObject({
+    src: z.string().describe("The image's src from get_task images"),
+});
+
 export const TASK_CONTENT_TOOLS: ToolDefinition[] = [
-    {
+    defineTool({
         description: `Read a Task's comments, newest first, ${TASK_COMMENT_PAGE_SIZE} per page from offset, clipped as get_task clips them (body_clipped: read on with get_task_text), with the images of that page's comments. get_task shows the first page: start at its comments_page.next_offset and pass each page's next_offset until it is null; total counts every comment.`,
         handler: listComments,
-        input: z.strictObject({
-            offset: z
-                .int()
-                .min(0)
-                .describe(
-                    "Comments to skip, newest first (next_offset); default 0"
-                )
-                .optional(),
-            task_id: z.string(),
-        }),
+        input: LIST_COMMENTS_INPUT,
         name: "list_comments",
         readOnly: true,
-    },
-    {
+    }),
+    defineTool({
         description: `Read a Task's description, one comment's body (comment_id) or one Custom field value (field_id) as stored, in pages of up to ${TASK_TEXT_PAGE_LENGTH} characters from offset. Start at the next_offset get_task or list_comments gave in description_clipped / body_clipped / value_clipped, then pass each page's next_offset until it is null; the pages join into the exact stored text.`,
         handler: getTaskText,
-        input: z.strictObject({
-            comment_id: z
-                .string()
-                .describe(
-                    "A comment's id from get_task or list_comments; omit for the description"
-                )
-                .optional(),
-            field_id: z
-                .string()
-                .describe(
-                    "A Custom field's field_id from get_task custom_fields; omit for the description"
-                )
-                .optional(),
-            offset: z
-                .int()
-                .min(0)
-                .describe(
-                    "Character offset to start at (next_offset); default 0"
-                )
-                .optional(),
-            task_id: z.string(),
-        }),
+        input: GET_TASK_TEXT_INPUT,
         name: "get_task_text",
         readOnly: true,
-    },
-    {
+    }),
+    defineTool({
         description:
             "Show an image from a Task's description or comments: pass a src from get_task images with source plotops. Returns the image itself (png, jpeg, gif or webp, up to 5 MB), read with your permissions; PlotOps hands out no image URL. An external image (source external) is not fetched here: open its src with your own web tools.",
         handler: getTaskImage,
-        input: z.strictObject({
-            src: z.string().describe("The image's src from get_task images"),
-        }),
+        input: GET_TASK_IMAGE_INPUT,
         name: "get_task_image",
         readOnly: true,
-    },
+    }),
 ];

@@ -1,20 +1,22 @@
 import { z } from "zod";
 
-import type { ToolContext, ToolDefinition, ToolResult } from "./tool-io.ts";
+import type { ToolContext, ToolResult } from "./tool-io.ts";
 
-import { jsonText } from "./tool-io.ts";
+import { defineTool, jsonText } from "./tool-io.ts";
 
-export const WHOAMI_TOOL: ToolDefinition = {
+const WHOAMI_INPUT = z.strictObject({});
+
+export const WHOAMI_TOOL = defineTool({
     description:
         "Return the signed-in PlotOps user id, email, and OAuth client id.",
     handler: whoami,
-    input: z.strictObject({}),
+    input: WHOAMI_INPUT,
     name: "whoami",
     readOnly: true,
-};
+});
 
 async function whoami(
-    _arguments: Record<string, unknown>,
+    _arguments: z.infer<typeof WHOAMI_INPUT>,
     context: ToolContext
 ): Promise<ToolResult> {
     return {

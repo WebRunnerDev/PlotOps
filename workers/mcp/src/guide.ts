@@ -14,7 +14,7 @@
 
 import { z } from "zod";
 
-import { type ToolDefinition, ToolInputError } from "./tool-io.ts";
+import { defineTool, ToolInputError } from "./tool-io.ts";
 
 type GuideTopic = {
     summary: string;
@@ -138,7 +138,7 @@ export const GUIDE_TOPICS = {
 
 type GuideTopicId = keyof typeof GUIDE_TOPICS;
 
-export const GUIDE_TOOL: ToolDefinition = {
+export const GUIDE_TOOL = defineTool({
     description:
         "How PlotOps works and where things are set up in the web app: Roles, Boards and columns, Sprints, GitHub, notifications, pages and settings, and what this MCP server can and cannot do. Without topic: the list of topics. Read it before telling a user how to do something in PlotOps.",
     handler: async (arguments_) => ({ text: guideText(arguments_.topic) }),
@@ -147,7 +147,7 @@ export const GUIDE_TOOL: ToolDefinition = {
     }),
     name: "get_guide",
     readOnly: true,
-};
+});
 
 /** No topic → the index of topics; a topic → its text. */
 export function guideText(topic: unknown): string {
