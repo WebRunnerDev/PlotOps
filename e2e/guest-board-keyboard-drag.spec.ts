@@ -1,5 +1,6 @@
 import { expect, type Locator, type Page, test } from "@playwright/test";
 
+import { dragLiveRegion, pickUp } from "./helpers/drag";
 import {
     boardCard,
     enterGuestDemo,
@@ -34,27 +35,6 @@ async function columnIds(page: Page): Promise<string[]> {
                 )
                 .map((section) => section.dataset.columnId ?? "")
         );
-}
-
-/** dnd-kit's live region: what a screen reader hears during a drag. */
-function dragLiveRegion(page: Page): Locator {
-    return page.locator('[id^="DndLiveRegion"]');
-}
-
-/**
- * Space on the focused handle, then the page's next task: dnd-kit listens
- * for the drag's own keys from a `setTimeout(0)` after pick-up, so a key
- * pressed at once would be lost (no person is that fast).
- */
-async function pickUp(page: Page, name: string): Promise<void> {
-    await page.keyboard.press("Space");
-    await expect(dragLiveRegion(page)).toContainText(`Picked up ${name}`);
-    await page.evaluate(
-        () =>
-            new Promise((resolve) => {
-                setTimeout(resolve, 0);
-            })
-    );
 }
 
 test.describe("Board drag from the keyboard (TASK-255)", () => {
