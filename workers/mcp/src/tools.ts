@@ -6,6 +6,7 @@ import { taskGitNaming } from "./git-naming.ts";
 import { GUIDE_TOOL } from "./guide.ts";
 import {
     listLimitOf,
+    listOffsetOf,
     MAX_COMMENT_LENGTH,
     MAX_CUSTOM_FIELD_VALUE_LENGTH,
     MAX_DESCRIPTION_LENGTH,
@@ -558,8 +559,7 @@ async function listSprints(
     context: ToolContext
 ): Promise<ToolResult> {
     const boardId = requireUuid(arguments_.board_id, "board_id");
-    const offset =
-        typeof arguments_.offset === "number" ? arguments_.offset : 0;
+    const offset = listOffsetOf(arguments_.offset);
     const { data, error } = await context.supabase
         .from("sprints")
         .select("id, name, state, starts_on, ends_on")
@@ -581,8 +581,7 @@ async function listTasks(
     const query = optionalString(arguments_.q)?.trim();
     const includeArchived = arguments_.include_archived === true;
     const limit = listLimitOf(arguments_.limit);
-    const offset =
-        typeof arguments_.offset === "number" ? arguments_.offset : 0;
+    const offset = listOffsetOf(arguments_.offset);
 
     if (!projectId && !boardId) {
         throw new ToolInputError("project_id or board_id is required");
@@ -1625,6 +1624,8 @@ const OFFSET_INPUT = z.int().min(0).max(MAX_LIST_OFFSET).optional();
 
 const PRIORITY_INPUT = z.enum(PRIORITIES).nullable().optional();
 
+const TASK_TYPE_INPUT = z.enum(TASK_TYPES).optional();
+
 export const TOOLS: ToolDefinition[] = [
     WHOAMI_TOOL,
     GUIDE_TOOL,
@@ -1730,7 +1731,7 @@ export const TOOLS: ToolDefinition[] = [
                 )
                 .optional(),
             status: z.string().describe("Board column id").optional(),
-            task_type: z.enum(TASK_TYPES).optional(),
+            task_type: TASK_TYPE_INPUT,
         }),
         name: "list_tasks",
         readOnly: true,
@@ -1809,7 +1810,7 @@ export const TOOLS: ToolDefinition[] = [
                 )
                 .optional(),
             status: z.string().describe("Board column id").optional(),
-            task_type: z.enum(TASK_TYPES).optional(),
+            task_type: TASK_TYPE_INPUT,
             title: z.string(),
         }),
         name: "create_task",
@@ -1861,7 +1862,7 @@ export const TOOLS: ToolDefinition[] = [
                 )
                 .optional(),
             task_id: z.string(),
-            task_type: z.enum(TASK_TYPES).optional(),
+            task_type: TASK_TYPE_INPUT,
             title: z.string().optional(),
         }),
         name: "update_task",

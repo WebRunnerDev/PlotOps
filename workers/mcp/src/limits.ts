@@ -23,6 +23,11 @@ export function listLimitOf(raw: unknown): number {
     return typeof raw === "number" ? raw : DEFAULT_LIST_LIMIT;
 }
 
+/** A list's offset: the one given (its input bounds it), else 0. */
+export function listOffsetOf(raw: unknown): number {
+    return typeof raw === "number" ? raw : 0;
+}
+
 export function utf8ByteLength(value: string): number {
     return new TextEncoder().encode(value).byteLength;
 }
