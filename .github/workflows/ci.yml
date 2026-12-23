@@ -1,9 +1,9 @@
 # Gate for every PR and for pushes to main and dev. Git hooks can be skipped
 # with --no-verify, so these jobs are the real check. The push run on dev checks
-# what two PRs give together once both are merged; it duplicates the release
-# PR's run only while that PR is open (minutes, see docs/RELEASING.md). Jobs
-# run in parallel: tests are the slowest, and the fast checks should not wait
-# for them.
+# what two PRs give together once both are merged; it duplicates the run of
+# the dev -> main PR only while that PR is open (4-8 minutes, December 2026).
+# Jobs run in parallel: tests are the slowest, and the fast checks should not
+# wait for them.
 name: CI
 
 on:
