@@ -33,6 +33,7 @@ import {
     useUpdateTaskComment,
 } from "@/features/tasks/model/use-task-comments";
 import { CommentAvatar } from "@/features/tasks/ui/comment-avatar";
+import { CommentComposer } from "@/features/tasks/ui/comment-composer";
 import { CommentsShowOlder } from "@/features/tasks/ui/comments-show-older";
 import {
     appLocale,
@@ -92,8 +93,6 @@ type TaskCommentsSectionProperties = {
     readOnly?: boolean;
     taskId: string;
 };
-
-type Translate = (key: string, options?: Record<string, unknown>) => string;
 
 /**
  * Reply thread rail (YouTube / Jira).
@@ -382,7 +381,6 @@ export function TaskCommentsSection({
                     pending={createComment.isPending}
                     placeholder={t("comments.replyPlaceholder")}
                     submitLabel={t("comments.replyAdd")}
-                    t={t}
                     taskId={taskId}
                     taskMentionCandidates={
                         canComment ? taskMentionCandidates : undefined
@@ -608,7 +606,6 @@ export function TaskCommentsSection({
                     }}
                     onTaskMentionClick={handleTaskMentionClick}
                     pending={createComment.isPending}
-                    t={t}
                     taskId={taskId}
                     taskMentionCandidates={taskMentionCandidates}
                 />
@@ -636,90 +633,6 @@ export function TaskCommentsSection({
                 />
             ) : undefined}
         </section>
-    );
-}
-
-function CommentComposer({
-    authorAvatarUrl,
-    authorName,
-    disabled,
-    draft,
-    mentionCandidates,
-    onCancel,
-    onChange,
-    onSubmit,
-    onTaskMentionClick,
-    pending,
-    placeholder,
-    submitLabel,
-    t,
-    taskId,
-    taskMentionCandidates,
-}: {
-    authorAvatarUrl?: string;
-    authorName: string;
-    disabled: boolean;
-    draft: string;
-    mentionCandidates: readonly MentionCandidate[];
-    onCancel?: () => void;
-    onChange: (value: string) => void;
-    onSubmit: () => void;
-    onTaskMentionClick?: (taskId: string) => void;
-    pending: boolean;
-    placeholder?: string;
-    submitLabel?: string;
-    t: Translate;
-    taskId: string;
-    taskMentionCandidates?: readonly TaskMentionCandidate[];
-}) {
-    return (
-        <div className="flex items-start gap-3" data-comment-composer="">
-            <CommentAvatar
-                avatarUrl={authorAvatarUrl}
-                name={authorName}
-                size="md"
-            />
-            <div className="flex min-w-0 flex-1 flex-col gap-2 border border-border bg-muted/20 p-2.5">
-                <RichTextEditor
-                    compact
-                    id={`comment-compose-${taskId}${onCancel ? `-reply` : ""}`}
-                    maxLength={TASK_COMMENT_MAX_LENGTH}
-                    mentionCandidates={mentionCandidates}
-                    onChange={onChange}
-                    onModEnter={() => {
-                        if (!disabled && !pending) {
-                            onSubmit();
-                        }
-                    }}
-                    onTaskMentionClick={onTaskMentionClick}
-                    onUploadImage={(file) => uploadTaskMedia(file, taskId)}
-                    placeholder={placeholder ?? t("comments.placeholder")}
-                    taskMentionCandidates={taskMentionCandidates}
-                    value={draft}
-                />
-                <div className="flex justify-end gap-2">
-                    {onCancel ? (
-                        <Button
-                            disabled={pending}
-                            onClick={onCancel}
-                            size="sm"
-                            type="button"
-                            variant="outline"
-                        >
-                            {t("comments.cancel")}
-                        </Button>
-                    ) : undefined}
-                    <Button
-                        disabled={disabled || pending}
-                        onClick={onSubmit}
-                        size="sm"
-                        type="button"
-                    >
-                        {submitLabel ?? t("comments.add")}
-                    </Button>
-                </div>
-            </div>
-        </div>
     );
 }
 
@@ -831,6 +744,7 @@ function TaskCommentItem({
                 {isEditing ? (
                     <div className="flex min-w-0 flex-col gap-2 border border-border bg-muted/20 p-2.5">
                         <RichTextEditor
+                            ariaLabel={t("comments.editLabel")}
                             compact
                             id={`comment-edit-${comment.id}`}
                             maxLength={TASK_COMMENT_MAX_LENGTH}

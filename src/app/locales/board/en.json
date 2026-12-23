@@ -235,7 +235,10 @@
         "replyPlaceholder": "Write a reply…",
         "replyAdd": "Post reply",
         "replyAdded": "Reply posted",
-        "replyFailed": "Could not post reply"
+        "replyFailed": "Could not post reply",
+        "composerLabel": "New comment",
+        "replyLabel": "Your reply",
+        "editLabel": "Edit comment"
     },
     "subtasks": {
         "title": "Subtasks",

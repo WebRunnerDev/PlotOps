@@ -111,9 +111,9 @@ test.describe("Lazy editor, diff and route chunks", () => {
 
         await enterGuestDemo(page);
         await openTask(page, "FEAT-1");
-        await expect(page.locator(".ProseMirror").first()).toBeVisible({
-            timeout: 30_000,
-        });
+        await expect(
+            page.getByRole("textbox", { name: "Description" })
+        ).toBeVisible({ timeout: 30_000 });
         expect(editorRequests.length).toBeGreaterThan(0);
     });
 
@@ -133,7 +133,8 @@ test.describe("Lazy editor, diff and route chunks", () => {
         await expect(
             prompt.getByRole("button", { name: "Reload page" })
         ).toBeVisible();
-        await expect(page.locator(".ProseMirror")).toHaveCount(0);
+        // Any editor, editable or not, is contenteditable.
+        await expect(page.locator("[contenteditable]")).toHaveCount(0);
     });
 
     test("the diff dialog frame opens while the viewer chunk is in flight", async ({
@@ -230,7 +231,7 @@ test.describe("Lazy editor, diff and route chunks", () => {
         await page.getByRole("link", { name: "Create account" }).click();
         // The URL changes first; the sign-in form leaves with this heading.
         await expect(
-            page.getByText("Create your PlotOps account").first()
+            page.getByRole("heading", { name: "Create your PlotOps account" })
         ).toBeVisible();
 
         for (const route of heldRequests) await route.continue();

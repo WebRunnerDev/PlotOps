@@ -322,6 +322,7 @@ function DescriptionEditor({
                     resetKey={taskId}
                 >
                     <RichTextEditor
+                        ariaLabelledBy="task-description-label"
                         id="task-description"
                         maxLength={description.maxLength}
                         mentionCandidates={description.mentionCandidates}

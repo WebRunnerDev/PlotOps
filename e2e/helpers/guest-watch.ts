@@ -36,9 +36,11 @@ export function collectPageErrors(page: Page): string[] {
     return errors;
 }
 
-/** TipTap surface inside the root Comment composer. Drawer must be open. */
+/** The root Comment composer's editor. Drawer must be open. */
 export function commentComposerEditor(page: Page): Locator {
-    return page.locator("[data-comment-composer] .ProseMirror").first();
+    return page.getByRole("textbox", {
+        name: /^(New comment|Новый комментарий)$/,
+    });
 }
 
 /**
@@ -57,7 +59,9 @@ export async function editTaskComment(
     await expect(article).toBeVisible({ timeout: 15_000 });
     await article.getByRole("button", { name: /Edit|Редактировать/i }).click();
 
-    const editor = article.locator(".ProseMirror").first();
+    const editor = article.getByRole("textbox", {
+        name: /^(Edit comment|Редактирование комментария)$/,
+    });
     await expect(editor).toBeVisible();
     await editor.click();
     await editor.fill(nextBody);
@@ -68,7 +72,10 @@ export async function editTaskComment(
         timeout: 15_000,
     });
     await expect(
-        page.locator(`[data-comment-id] .ProseMirror`, { hasText: nextBody })
+        page
+            .locator("[data-comment-id]")
+            .getByRole("textbox")
+            .filter({ hasText: nextBody })
     ).toBeVisible({ timeout: 15_000 });
 }
 
@@ -143,7 +150,10 @@ export async function postTaskComment(
         timeout: 15_000,
     });
     await expect(
-        page.locator(`[data-comment-id] .ProseMirror`, { hasText: body })
+        page
+            .locator("[data-comment-id]")
+            .getByRole("textbox")
+            .filter({ hasText: body })
     ).toBeVisible({ timeout: 15_000 });
     return body;
 }

@@ -116,7 +116,10 @@ test.describe("Guest sticky self Watch + Assignee clear", () => {
 
         // Seeded FEAT-1 rows may still appear; assert no assignee-clear copy.
         await expect(
-            page.getByText(GUEST_SEEDED_TASK_KEY).first()
+            page
+                .getByTestId("notification-item")
+                .filter({ hasText: GUEST_SEEDED_TASK_KEY })
+                .first()
         ).toBeVisible();
     });
 

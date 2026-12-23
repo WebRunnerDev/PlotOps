@@ -23,7 +23,7 @@ test.describe("CI/CD runs list", () => {
         await nav("CI/CD");
         await expect(rows.first()).toBeVisible({ timeout: 15_000 });
         await expect(
-            page.getByText("feature/FEAT-2-guest-ci-mock").first()
+            rows.filter({ hasText: "feature/FEAT-2-guest-ci-mock" }).first()
         ).toBeVisible();
     });
 });
