@@ -44,17 +44,22 @@ describe("editorAttributes", () => {
         });
     });
 
-    it("gives a read-only editor no role and no name", () => {
+    it("keeps a read-only editor a named textbox, marked read-only", () => {
         expect(
             ariaOf(
                 editorAttributes({
-                    ariaLabel: "New comment",
                     ariaLabelledBy: "task-description-label",
-                    compact: true,
-                    id: "comment-view-1",
+                    compact: false,
+                    id: "task-description",
                     readOnly: true,
                 })
             )
-        ).toEqual({ id: "comment-view-1" });
+        ).toEqual({
+            "aria-labelledby": "task-description-label",
+            "aria-multiline": "true",
+            "aria-readonly": "true",
+            id: "task-description",
+            role: "textbox",
+        });
     });
 });

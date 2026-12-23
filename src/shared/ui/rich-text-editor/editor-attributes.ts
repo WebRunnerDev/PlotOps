@@ -1,15 +1,13 @@
 import { cn } from "@/shared/lib/utils";
 
 /**
- * Attributes of the ProseMirror node: its box classes, its id, and ARIA,
- * which TipTap leaves out.
+ * Attributes of the ProseMirror node: its box classes, its id and ARIA.
  *
- * An editable editor is a multi-line textbox with a name, so a screen reader
+ * TipTap makes every editor `role="textbox"`, read-only ones too. This adds
+ * what it leaves out: multi-line, read-only, and a name, so a screen reader
  * says what the field is and a test finds it with
  * `getByRole("textbox", { name })`: `ariaLabelledBy` names it by a label on
- * screen (its id), `ariaLabel` by text when no label is shown. A read-only
- * editor (a viewed comment, a Viewer's description) is content: no role, no
- * name.
+ * screen (its id), `ariaLabel` by text when no label is shown.
  */
 export function editorAttributes({
     ariaLabel,
@@ -40,9 +38,9 @@ export function editorAttributes({
         ),
     };
     if (id) attributes.id = id;
-    if (readOnly) return attributes;
     attributes.role = "textbox";
     attributes["aria-multiline"] = "true";
+    if (readOnly) attributes["aria-readonly"] = "true";
     if (ariaLabelledBy) {
         attributes["aria-labelledby"] = ariaLabelledBy;
     } else if (ariaLabel) {

@@ -437,7 +437,10 @@ export async function postCommentMentioning(
         page.getByText(/Comment posted|Комментарий добавлен/i)
     ).toBeVisible({ timeout: 15_000 });
     await expect(
-        page.locator("[data-comment-id]").filter({ hasText: marker })
+        page
+            .locator("[data-comment-id]")
+            .getByRole("textbox")
+            .filter({ hasText: marker })
     ).toBeVisible({ timeout: 15_000 });
     await Promise.all([mentionFanOut, watcherFanOut]);
     return marker;
@@ -457,7 +460,10 @@ export async function postPlainComment(
         page.getByText(/Comment posted|Комментарий добавлен/i)
     ).toBeVisible({ timeout: 15_000 });
     await expect(
-        page.locator("[data-comment-id]").filter({ hasText: body })
+        page
+            .locator("[data-comment-id]")
+            .getByRole("textbox")
+            .filter({ hasText: body })
     ).toBeVisible({ timeout: 15_000 });
 }
 

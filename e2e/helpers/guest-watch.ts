@@ -72,7 +72,10 @@ export async function editTaskComment(
         timeout: 15_000,
     });
     await expect(
-        page.locator("[data-comment-id]").filter({ hasText: nextBody })
+        page
+            .locator("[data-comment-id]")
+            .getByRole("textbox")
+            .filter({ hasText: nextBody })
     ).toBeVisible({ timeout: 15_000 });
 }
 
@@ -147,7 +150,10 @@ export async function postTaskComment(
         timeout: 15_000,
     });
     await expect(
-        page.locator("[data-comment-id]").filter({ hasText: body })
+        page
+            .locator("[data-comment-id]")
+            .getByRole("textbox")
+            .filter({ hasText: body })
     ).toBeVisible({ timeout: 15_000 });
     return body;
 }

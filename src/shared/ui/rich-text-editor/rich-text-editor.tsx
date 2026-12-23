@@ -151,9 +151,9 @@ export type RichTextEditorHandle = {
 };
 
 export type RichTextEditorProperties = {
-    /** The field's name when no label is on screen (editable only). */
+    /** The field's name when no label is on screen. */
     ariaLabel?: string;
-    /** Id of the label on screen that names the field (editable only). */
+    /** Id of the label on screen that names the field. */
     ariaLabelledBy?: string;
     className?: string;
     compact?: boolean;

@@ -133,9 +133,8 @@ test.describe("Lazy editor, diff and route chunks", () => {
         await expect(
             prompt.getByRole("button", { name: "Reload page" })
         ).toBeVisible();
-        await expect(
-            page.getByRole("textbox", { name: /^(Description|New comment)$/ })
-        ).toHaveCount(0);
+        // Any editor, editable or not, is contenteditable.
+        await expect(page.locator("[contenteditable]")).toHaveCount(0);
     });
 
     test("the diff dialog frame opens while the viewer chunk is in flight", async ({
