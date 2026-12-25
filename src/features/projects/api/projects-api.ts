@@ -217,6 +217,23 @@ export async function fetchProjectsByTeam(teamId: string) {
 }
 
 /**
+ * Set the Project's description when it has none (BUG-364; Manager+ via
+ * `projects_update_managers`, so whoever may link a Repository may). The
+ * filter keeps a description someone set meanwhile.
+ */
+export async function fillEmptyProjectDescription(
+    projectId: string,
+    description: string
+) {
+    const { error } = await supabase
+        .from("projects")
+        .update({ description })
+        .eq("id", projectId)
+        .or("description.is.null,description.eq.");
+    return { error };
+}
+
+/**
  * Unlink a Repository (Admin+). Its Git links cascade, and a trigger records
  * the loss in each affected Task's activity. Nothing on GitHub is touched.
  */

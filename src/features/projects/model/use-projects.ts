@@ -14,6 +14,7 @@ import { boardKeys } from "@/features/boards";
 import { backfillGitLinks } from "@/features/git-integration";
 import { isGuest } from "@/features/guest-mode";
 import { resolveProjectsProvider } from "@/features/projects/api/resolve-projects-provider";
+import { firstRepoDescription } from "@/features/projects/lib/project-description";
 import {
     buildConnectProjectGithubPatch,
     buildGitHubCreateProjectInput,
@@ -38,7 +39,10 @@ export type CreateProjectMutationInput =
           teamId: string;
       };
 
-/** Link a GitHub repository to a Project (Admin+). */
+/**
+ * Link a GitHub repository to a Project (Admin+). A Project without a
+ * description takes the repository's (BUG-364).
+ */
 export function useAddProjectRepository(projectId: string) {
     const queryClient = useQueryClient();
     const provider = resolveProjectsProvider(isGuest());
@@ -50,6 +54,14 @@ export function useAddProjectRepository(projectId: string) {
                 buildConnectProjectGithubPatch(repo)
             );
             if (error) throw error;
+            const description = firstRepoDescription([repo]);
+            if (description && !data?.description) {
+                // Best effort: the Repository is linked either way.
+                await provider.fillEmptyProjectDescription(
+                    projectId,
+                    description
+                );
+            }
             return data;
         },
         onSuccess: () => {
