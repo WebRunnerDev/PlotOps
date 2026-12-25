@@ -1,9 +1,0 @@
-{
-    "changes": [
-        {
-            "kind": "improved",
-            "en": "An AI agent connected over MCP now reads a whole Task: it sees the images in the Description and Comments, and reads a long Description or Comment to the end instead of getting it cut off.",
-            "ru": "ИИ-агент, подключённый по MCP, теперь читает задачу целиком: видит картинки в описании и комментариях и дочитывает длинное описание или комментарий до конца, а не получает их обрезанными."
-        }
-    ]
-}
