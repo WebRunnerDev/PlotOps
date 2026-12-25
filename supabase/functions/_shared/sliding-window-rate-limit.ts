@@ -1,20 +1,20 @@
-export type RateLimitAllowed = {
+export type SlidingWindowRateLimiter = {
+    check(key: string, nowMs?: number): RateLimitResult;
+};
+
+type RateLimitAllowed = {
     allowed: true;
     remaining: number;
     resetAtMs: number;
 };
 
-export type RateLimitBlocked = {
+type RateLimitBlocked = {
     allowed: false;
     resetAtMs: number;
     retryAfterSec: number;
 };
 
-export type RateLimitResult = RateLimitAllowed | RateLimitBlocked;
-
-export type SlidingWindowRateLimiter = {
-    check(key: string, nowMs?: number): RateLimitResult;
-};
+type RateLimitResult = RateLimitAllowed | RateLimitBlocked;
 
 /** In-memory sliding window — per Edge Function isolate; not global across instances. */
 export function createSlidingWindowRateLimiter(options: {

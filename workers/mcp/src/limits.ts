@@ -8,7 +8,7 @@
 export const MAX_MCP_BODY_BYTES = 256 * 1024;
 export const MAX_SEARCH_LENGTH = 200;
 export const MAX_LIST_LIMIT = 100;
-export const DEFAULT_LIST_LIMIT = 40;
+const DEFAULT_LIST_LIMIT = 40;
 export const MAX_TITLE_LENGTH = 255;
 export const MAX_DESCRIPTION_LENGTH = 131_072;
 export const MAX_COMMENT_LENGTH = 32_768;

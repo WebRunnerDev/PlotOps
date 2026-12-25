@@ -13,10 +13,10 @@ import {
 } from "../chart-config-context";
 import {
     chartCssVars as chartCssVariables,
-    type LineConfig,
     useChart,
     useChartStable,
 } from "../chart-context";
+import type { LineConfig } from "../chart-types";
 import { weekdayDateFmt } from "../chart-formatters";
 import { DateTicker } from "./date-ticker";
 import { TooltipBox } from "./tooltip-box";

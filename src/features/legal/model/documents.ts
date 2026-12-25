@@ -5,14 +5,12 @@ import privacyPolicyRu from "../../../../docs/legal/privacy-policy-ru.md?raw";
 import userAgreementEn from "../../../../docs/legal/user-agreement-en.md?raw";
 import userAgreementRu from "../../../../docs/legal/user-agreement-ru.md?raw";
 
-export const LEGAL_DOCUMENT_IDS = ["terms", "privacy"] as const;
-
 export type LegalDocument = {
     id: LegalDocumentId;
     source: string;
 };
 
-export type LegalDocumentId = (typeof LEGAL_DOCUMENT_IDS)[number];
+export type LegalDocumentId = "privacy" | "terms";
 
 export type LegalLocale = AppLocale;
 

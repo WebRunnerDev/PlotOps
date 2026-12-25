@@ -1,52 +1,5 @@
 import { PLOTOPS_SITE_NAME, PLOTOPS_SITE_TAGLINE } from "@/shared/config/site";
 
-export type AppShellPageKind =
-    | "about"
-    | "backlog"
-    | "board"
-    | "ci-cd"
-    | "complete-profile"
-    | "dashboard"
-    | "home"
-    | "invite"
-    | "list"
-    | "not-found"
-    | "notifications"
-    | "project"
-    | "project-settings"
-    | "settings"
-    | "sprints"
-    | "task"
-    | "team"
-    | "team-settings"
-    | "team-tasks"
-    | "unknown";
-
-export type AppShellSeoEntities = {
-    boardName?: string;
-    projectName?: string;
-    taskKey?: string;
-    teamName?: string;
-};
-
-export type AppShellSeoLabels = {
-    about: string;
-    accountSettings: string;
-    backlog: string;
-    board: string;
-    cicd: string;
-    completeProfile: string;
-    dashboard: string;
-    home: string;
-    invite: string;
-    list: string;
-    notFound: string;
-    notifications: string;
-    settings: string;
-    sprints: string;
-    teamTasks: string;
-};
-
 export type BuildAppShellTitleOptions = {
     entities?: AppShellSeoEntities;
     labels?: AppShellSeoLabels;
@@ -80,6 +33,31 @@ export type ParsedAppShellPage =
     | { kind: "team-tasks"; teamId: string }
     | { kind: "unknown" };
 
+type AppShellSeoEntities = {
+    boardName?: string;
+    projectName?: string;
+    taskKey?: string;
+    teamName?: string;
+};
+
+type AppShellSeoLabels = {
+    about: string;
+    accountSettings: string;
+    backlog: string;
+    board: string;
+    cicd: string;
+    completeProfile: string;
+    dashboard: string;
+    home: string;
+    invite: string;
+    list: string;
+    notFound: string;
+    notifications: string;
+    settings: string;
+    sprints: string;
+    teamTasks: string;
+};
+
 export function appShellPageNeedsBoard(page: ParsedAppShellPage): boolean {
     return (
         page.kind === "backlog" ||
@@ -103,22 +81,6 @@ export function appShellPageNeedsTeam(page: ParsedAppShellPage): boolean {
         page.kind === "team-settings" ||
         page.kind === "team-tasks"
     );
-}
-
-export function formatAppShellDocumentTitle(parts: string[]): string {
-    const cleaned = parts.map((part) => part.trim()).filter(Boolean);
-    if (cleaned.length === 0) {
-        return `${PLOTOPS_SITE_NAME} — ${PLOTOPS_SITE_TAGLINE}`;
-    }
-    return `${cleaned.join(" · ")} — ${PLOTOPS_SITE_NAME}`;
-}
-
-/** Strip trailing slashes except for `/`. */
-export function normalizeAppShellPath(pathname: string): string {
-    if (pathname === "/") {
-        return pathname;
-    }
-    return pathname.replace(/\/+$/, "") || "/";
 }
 
 export function parseAppShellPath(pathname: string): ParsedAppShellPage {
@@ -229,7 +191,23 @@ export function resolveAppShellDocumentTitle(
     );
 }
 
-export function resolveAppShellTitleParts(
+function formatAppShellDocumentTitle(parts: string[]): string {
+    const cleaned = parts.map((part) => part.trim()).filter(Boolean);
+    if (cleaned.length === 0) {
+        return `${PLOTOPS_SITE_NAME} — ${PLOTOPS_SITE_TAGLINE}`;
+    }
+    return `${cleaned.join(" · ")} — ${PLOTOPS_SITE_NAME}`;
+}
+
+/** Strip trailing slashes except for `/`. */
+function normalizeAppShellPath(pathname: string): string {
+    if (pathname === "/") {
+        return pathname;
+    }
+    return pathname.replace(/\/+$/, "") || "/";
+}
+
+function resolveAppShellTitleParts(
     page: ParsedAppShellPage,
     labels: AppShellSeoLabels,
     entities: AppShellSeoEntities = {}

@@ -1,10 +1,5 @@
 import { create } from "zustand";
 
-export type TaskPeekTarget = {
-    boardId: string;
-    projectId: string;
-};
-
 type TaskPeekState = {
     /** Page-owned Task drawers (Board, Backlog, Settings) currently mounted. */
     pageDrawerCount: number;
@@ -13,6 +8,11 @@ type TaskPeekState = {
     setTarget: (target: TaskPeekTarget) => void;
     /** Board context for the Task Peek drawer (Task drawer away from its Board). */
     target?: TaskPeekTarget;
+};
+
+type TaskPeekTarget = {
+    boardId: string;
+    projectId: string;
 };
 
 /**

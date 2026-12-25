@@ -3,18 +3,18 @@ import { useTranslation } from "react-i18next";
 
 import type { CycleTime } from "@/features/flow-reports/model/build-cycle-time";
 
-import { ChartYValueAxis } from "@/components/charts/chart-y-value-axis";
-import { Grid } from "@/components/charts/grid";
-import { ReferenceLine } from "@/components/charts/reference-line";
-import { Scatter, ScatterChart } from "@/components/charts/scatter-chart";
-import { ChartTooltip } from "@/components/charts/tooltip";
-import { XAxis } from "@/components/charts/x-axis";
 import {
     DAY_MS,
     formatCycleDuration,
     formatShortDate,
 } from "@/features/flow-reports/ui/flow-chart-parts";
 import { appLocale } from "@/shared/lib/app-locale";
+import { ChartYValueAxis } from "@/shared/vendor/charts/chart-y-value-axis";
+import { Grid } from "@/shared/vendor/charts/grid";
+import { ReferenceLine } from "@/shared/vendor/charts/reference-line";
+import { Scatter, ScatterChart } from "@/shared/vendor/charts/scatter-chart";
+import { ChartTooltip } from "@/shared/vendor/charts/tooltip";
+import { XAxis } from "@/shared/vendor/charts/x-axis";
 
 const DAYS_KEY = "days";
 

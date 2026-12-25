@@ -14,7 +14,7 @@ export const LABEL_COLORS: LabelColor[] = [
     "gray",
 ];
 
-export const LABEL_COLOR_CLASS: Record<LabelColor, string> = {
+const LABEL_COLOR_CLASS: Record<LabelColor, string> = {
     amber: "bg-amber-500/15 text-amber-600 dark:text-amber-400 ring-amber-500/30",
     blue: "bg-sky-500/15 text-sky-600 dark:text-sky-400 ring-sky-500/30",
     cyan: "bg-cyan-500/15 text-cyan-600 dark:text-cyan-400 ring-cyan-500/30",
@@ -39,7 +39,7 @@ export const LABEL_DOT_CLASS: Record<LabelColor, string> = {
 };
 
 /** Matches `#rgb` or `#rrggbb`. Custom label colors are stored as hex. */
-export const HEX_COLOR_PATTERN = /^#(?:[\da-f]{3}|[\da-f]{6})$/i;
+const HEX_COLOR_PATTERN = /^#(?:[\da-f]{3}|[\da-f]{6})$/i;
 
 type ColorRender = { className?: string; style?: CSSProperties };
 

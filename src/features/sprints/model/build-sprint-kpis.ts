@@ -1,9 +1,5 @@
 import { isTaskEstimate } from "@/entities/task";
 
-export type SprintKpiEmptyReason = "no_closed_sprints";
-
-export type SprintKpiMetric = "count" | "points";
-
 export type SprintKpis = {
     /** Completed / committed over the window; null when committed total is 0. */
     commitmentAccuracy: null | number;
@@ -33,7 +29,11 @@ export type SprintKpiTask = {
     id: string;
 };
 
-export type SprintVelocityPoint = {
+type SprintKpiEmptyReason = "no_closed_sprints";
+
+type SprintKpiMetric = "count" | "points";
+
+type SprintVelocityPoint = {
     committed: number;
     completed: number;
     label: string;

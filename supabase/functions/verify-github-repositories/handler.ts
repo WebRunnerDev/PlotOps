@@ -19,18 +19,18 @@ import {
 } from "../_shared/http.ts";
 import { checkRepositoryAccess } from "./github-repository-access.ts";
 
-export const VERIFY_MAX_BODY_BYTES = 4096;
+const VERIFY_MAX_BODY_BYTES = 4096;
 
 /** Per signed-in user — one call per Create Project or Repository link. */
-export const VERIFY_USER_RULE: RateLimitRule = {
+const VERIFY_USER_RULE: RateLimitRule = {
     limit: 60,
     windowSec: 3600,
 };
 
 /** Matches the Repository cap per Project (`project_repositories_cap()`). */
-export const VERIFY_MAX_REPOSITORIES = 5;
+const VERIFY_MAX_REPOSITORIES = 5;
 
-export const verifyRequestSchema = z.object({
+const verifyRequestSchema = z.object({
     /** The caller's GitHub OAuth token; used for this request only, never stored. */
     githubToken: z
         .string()
@@ -62,9 +62,9 @@ export type VerifyGithubRepositoriesDeps = {
     rateLimiter: RateLimiter;
 };
 
-export type VerifyRepositoryStatus = "no_access" | "unavailable" | "verified";
+type VerifyRepositoryStatus = "no_access" | "unavailable" | "verified";
 
-export type VerifyResponse = {
+type VerifyResponse = {
     repositories: { id: number; status: VerifyRepositoryStatus }[];
 };
 

@@ -27,7 +27,7 @@ import { verifyGitHubSignature } from "./verify-signature.ts";
 export const WEBHOOK_MAX_BODY_BYTES = 5 * 1024 * 1024;
 
 /** Only the fields sync.ts reads; anything else is stripped. */
-export const pullRequestPayloadSchema = z.object({
+const pullRequestPayloadSchema = z.object({
     action: z.string().max(64).optional(),
     pull_request: z
         .object({
@@ -55,7 +55,7 @@ export const pullRequestPayloadSchema = z.object({
 });
 
 /** `create` event: a branch or tag was pushed. Only the fields sync.ts reads. */
-export const createEventPayloadSchema = z.object({
+const createEventPayloadSchema = z.object({
     ref: z.string().max(255).optional(),
     ref_type: z.string().max(32).optional(),
     repository: z

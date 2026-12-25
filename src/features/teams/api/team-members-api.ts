@@ -20,14 +20,6 @@ export type InvitePreview = {
     team_name: string;
 };
 
-export type ProfileSnippet = {
-    avatar_url: null | string;
-    first_name: null | string;
-    id: string;
-    last_name: null | string;
-    username: null | string;
-};
-
 export type TeamInviteKind = "email" | "open";
 
 export type TeamInviteRow = {
@@ -48,8 +40,6 @@ export type TeamInviteRow = {
     updated_at: string;
 };
 
-export type TeamInviteStatus = "accepted" | "expired" | "pending" | "revoked";
-
 export type TeamMemberRow = {
     created_at: string;
     profile: null | ProfileSnippet;
@@ -66,6 +56,16 @@ export type TeamRow = {
     owner_id: string;
     updated_at: string;
 };
+
+type ProfileSnippet = {
+    avatar_url: null | string;
+    first_name: null | string;
+    id: string;
+    last_name: null | string;
+    username: null | string;
+};
+
+type TeamInviteStatus = "accepted" | "expired" | "pending" | "revoked";
 
 const MEMBER_SELECT = `
   team_id,

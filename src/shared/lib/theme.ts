@@ -8,11 +8,6 @@ type ThemeListener = (theme: Theme) => void;
 
 const listeners = new Set<ThemeListener>();
 
-export function applyTheme(theme: Theme) {
-    document.documentElement.classList.toggle("dark", theme === "dark");
-    localStorage.setItem(STORAGE_KEY, theme);
-}
-
 export function initTheme() {
     applyTheme(getPreferredTheme());
 }
@@ -35,6 +30,11 @@ export function useTheme() {
     }, []);
 
     return { theme, toggleTheme };
+}
+
+function applyTheme(theme: Theme) {
+    document.documentElement.classList.toggle("dark", theme === "dark");
+    localStorage.setItem(STORAGE_KEY, theme);
 }
 
 function getPreferredTheme(): Theme {

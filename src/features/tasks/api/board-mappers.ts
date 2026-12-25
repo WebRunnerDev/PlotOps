@@ -57,20 +57,6 @@ export type DatabaseBoardTaskColumns = {
     title: string;
 };
 
-/** Parent Task fields resolved client-side for Subtask badges / Epic inheritance. */
-export type DatabaseParentReference = {
-    epic_id?: null | string;
-    task_key: string;
-};
-
-export type DatabaseProfile = {
-    avatar_url: null | string;
-    first_name: null | string;
-    id: string;
-    last_name: null | string;
-    username: null | string;
-};
-
 /** Row of RPC `project_epics`. */
 export type DatabaseProjectEpic = {
     archived_at: null | string;
@@ -124,22 +110,6 @@ export type DatabaseTaskGitLink = {
     repository_id: string;
 };
 
-export type DatabaseTaskLinkEmbed = {
-    id: string;
-    kind: string;
-    source?: DatabaseTaskLinkPeer | DatabaseTaskLinkPeer[] | null;
-    target?: DatabaseTaskLinkPeer | DatabaseTaskLinkPeer[] | null;
-};
-
-export type DatabaseTaskLinkPeer = {
-    archived_at?: null | string;
-    board_id?: string;
-    id: string;
-    status?: string;
-    task_key: string;
-    title: string;
-};
-
 /** Row of the Team Tasks select — a Task with its Project and Board names. */
 export type DatabaseTeamTask = {
     assignee: DatabaseProfile | DatabaseProfile[] | null;
@@ -165,8 +135,38 @@ export type TeamTaskColumn = {
     name: string;
 };
 
+/** Parent Task fields resolved client-side for Subtask badges / Epic inheritance. */
+type DatabaseParentReference = {
+    epic_id?: null | string;
+    task_key: string;
+};
+
+type DatabaseProfile = {
+    avatar_url: null | string;
+    first_name: null | string;
+    id: string;
+    last_name: null | string;
+    username: null | string;
+};
+
 type DatabaseTaskBlockerSource = DatabaseTaskColumnDone & {
     archived_at: null | string;
+};
+
+type DatabaseTaskLinkEmbed = {
+    id: string;
+    kind: string;
+    source?: DatabaseTaskLinkPeer | DatabaseTaskLinkPeer[] | null;
+    target?: DatabaseTaskLinkPeer | DatabaseTaskLinkPeer[] | null;
+};
+
+type DatabaseTaskLinkPeer = {
+    archived_at?: null | string;
+    board_id?: string;
+    id: string;
+    status?: string;
+    task_key: string;
+    title: string;
 };
 
 const TASK_PRIORITIES = new Set<string>(["high", "low", "medium", "urgent"]);
@@ -185,9 +185,7 @@ const EPIC_COLORS = new Set<string>([
     "yellow",
 ]);
 
-export function toEpicColor(
-    value: null | string | undefined
-): EpicColor | undefined {
+function toEpicColor(value: null | string | undefined): EpicColor | undefined {
     if (!value || !EPIC_COLORS.has(value)) return undefined;
     return value as EpicColor;
 }

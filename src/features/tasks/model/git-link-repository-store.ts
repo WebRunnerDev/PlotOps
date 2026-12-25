@@ -26,7 +26,7 @@ export type GitLinkRepositoryState = {
     ) => void;
 };
 
-export function gitLinkRepositoryKey(
+function gitLinkRepositoryKey(
     userId: string | undefined,
     boardId: string
 ): string {

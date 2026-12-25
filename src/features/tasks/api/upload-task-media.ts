@@ -8,7 +8,7 @@ import { isImageFile } from "@/shared/ui/rich-text-editor/image-file";
 
 import { signTaskMediaPath, taskMediaReferenceUrl } from "./task-media-url";
 
-export class TaskMediaUploadError extends Error {
+class TaskMediaUploadError extends Error {
     constructor(message: string) {
         super(message);
         this.name = "TaskMediaUploadError";

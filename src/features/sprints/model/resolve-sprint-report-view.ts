@@ -3,8 +3,6 @@ import {
     resolveQueryLoadView,
 } from "@/shared/lib/query-load-view";
 
-export type SprintReportQueryName = "columns" | "sprints" | "tasks";
-
 /**
  * What the Sprint report page shows from its three queries. Sprint not found
  * only once the Board's Sprints loaded without it: a failed request is a load
@@ -22,6 +20,8 @@ type SprintReportQueries<TSprint> = Record<SprintReportQueryName, QueryLoad> & {
     /** The Sprint from the loaded list of the Board's Sprints, if it is there. */
     sprint: TSprint | undefined;
 };
+
+type SprintReportQueryName = "columns" | "sprints" | "tasks";
 
 export function resolveSprintReportView<TSprint>(
     queries: SprintReportQueries<TSprint>

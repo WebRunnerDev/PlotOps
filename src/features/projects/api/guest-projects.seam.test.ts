@@ -2,6 +2,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { ProjectRepositoryInput } from "@/features/projects/model/types";
 
+import {
+    GUEST_DEMO_API_REPOSITORY_ID,
+    GUEST_DEMO_WEB_REPOSITORY_ID,
+} from "@/features/guest-mode/lib/guest-demo-ids";
 import { resolveProjectsProvider } from "@/features/projects/api/resolve-projects-provider";
 import { PROJECT_REPOSITORIES_CAP } from "@/features/projects/model/limits";
 
@@ -137,10 +141,46 @@ describe("guest Projects with several Repositories (ADR 0035)", () => {
         });
     });
 
+    it.each([
+        { case: "no description", description: null, expected: "Public API" },
+        {
+            case: "an empty description",
+            description: "",
+            expected: "Public API",
+        },
+        {
+            case: "its own description",
+            description: "Our tracker",
+            expected: "Our tracker",
+        },
+    ])(
+        "fills the description of a Project with $case only when null or empty (BUG-364)",
+        async ({ description, expected }) => {
+            const { provider, teamId } = await startGuest();
+            const { data: created } = await provider.createProject({
+                description,
+                is_private: false,
+                name: "Described",
+                repositories: [],
+                slug: "described",
+                team_id: teamId,
+            });
+
+            const { error } = await provider.fillEmptyProjectDescription(
+                created!.id,
+                "Public API"
+            );
+
+            expect(error).toBeNull();
+            const { data } = await provider.fetchProject(created!.id);
+            expect(data?.description).toBe(expected);
+        }
+    );
+
     it("unlinks a Repository: its Git links and Base branches go, other Repositories stay", async () => {
         const { guestMode, provider } = await startGuest();
-        const apiId = guestMode.GUEST_DEMO_API_REPOSITORY_ID;
-        const webId = guestMode.GUEST_DEMO_WEB_REPOSITORY_ID;
+        const apiId = GUEST_DEMO_API_REPOSITORY_ID;
+        const webId = GUEST_DEMO_WEB_REPOSITORY_ID;
 
         const { data: count } = await provider.countRepositoryGitLinks(apiId);
         expect(count).toBeGreaterThan(0);

@@ -1,8 +1,4 @@
-import {
-    type QueryClient,
-    useQuery,
-    useQueryClient,
-} from "@tanstack/react-query";
+import { type QueryClient, useQuery } from "@tanstack/react-query";
 
 import { taskKeys } from "@/entities/task";
 import { isGuest } from "@/features/guest-mode";
@@ -18,14 +14,6 @@ export function invalidateAllTaskActivity(queryClient: QueryClient) {
     void queryClient.invalidateQueries({
         queryKey: [...taskKeys.all, "activity"],
     });
-}
-
-export function useInvalidateTaskActivity() {
-    const queryClient = useQueryClient();
-
-    return (taskId: string) => {
-        void queryClient.invalidateQueries({ queryKey: activityKey(taskId) });
-    };
 }
 
 export function useTaskActivity(taskId: string | undefined, enabled: boolean) {

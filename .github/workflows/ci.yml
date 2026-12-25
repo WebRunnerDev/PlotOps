@@ -45,6 +45,8 @@ jobs:
             - run: npm run typecheck
             # Errors gate the PR; warnings are reported but do not fail the job.
             - run: npm run lint
+            # Files, exports and dependencies nothing uses (knip.json).
+            - run: npm run knip
             - run: npm run format:check
 
     # Edge Functions run on Deno, which no tsconfig covers: `deno check` each

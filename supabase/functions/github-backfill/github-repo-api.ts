@@ -24,8 +24,8 @@ export type GithubPullRequestState = GithubPullRequest & {
 const GITHUB_API = "https://api.github.com";
 
 /** Open PRs: 3 pages × 100. Branches: 10 pages × 100. */
-export const MAX_PULL_PAGES = 3;
-export const MAX_BRANCH_PAGES = 10;
+const MAX_PULL_PAGES = 3;
+const MAX_BRANCH_PAGES = 10;
 const PER_PAGE = 100;
 
 /**

@@ -1,5 +1,5 @@
 /** Mirrors `[auth]` password settings in supabase/config.toml. */
-export const MIN_PASSWORD_LENGTH = 8;
+const MIN_PASSWORD_LENGTH = 8;
 
 export function meetsPasswordPolicy(password: string): boolean {
     if (password.length < MIN_PASSWORD_LENGTH) {

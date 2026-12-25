@@ -22,7 +22,7 @@ export type CycleTime = {
     withoutHistory: number;
 };
 
-export type CycleTimePoint = {
+type CycleTimePoint = {
     completedAt: number;
     durationMs: number;
     startedAt: number;

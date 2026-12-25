@@ -21,7 +21,7 @@ describe("task comments section seam", () => {
         expect(source).toMatch(/data-comment-replies/);
         expect(source).toMatch(/border-l border-border pl-3 sm:pl-4/);
         // Indent must live on CommentReplies once — not recursive pl-* on each item.
-        expect(source).toMatch(/export function CommentReplies/);
+        expect(source).toMatch(/function CommentReplies/);
         expect(source).toMatch(/replies\?: ReactNode/);
         expect(source).toMatch(/buildCommentThreads/);
         expect(source).toMatch(/resolveReplyParentId/);

@@ -25,6 +25,7 @@ import {
 } from "react";
 
 import type { ChartPhase, ChartStatus } from "./chart-phase";
+import type { LineConfig, Margin, TooltipData } from "./chart-types";
 import type { ReferenceAreaConfig } from "./reference-area-config";
 import type { ChartSelection } from "./use-chart-interaction";
 import type { YDomain } from "./y-domain-utils";
@@ -201,34 +202,6 @@ export type ChartStableContextValue = Omit<
     ChartContextValue,
     keyof ChartHoverContextValue
 >;
-
-export interface LineConfig {
-    dataKey: string;
-    stroke: string;
-    strokeWidth: number;
-    /** Scale group id (Recharts `yAxisId`). Default: `"left"`. */
-    yAxisId?: number | string;
-}
-
-export interface Margin {
-    bottom: number;
-    left: number;
-    right: number;
-    top: number;
-}
-
-export interface TooltipData {
-    /** Index in the data array */
-    index: number;
-    /** The data point being hovered */
-    point: Record<string, unknown>;
-    /** X position in pixels (relative to chart area) */
-    x: number;
-    /** X positions for each series (for grouped bars), keyed by dataKey */
-    xPositions?: Record<string, number>;
-    /** Y positions for each line, keyed by dataKey */
-    yPositions: Record<string, number>;
-}
 
 const ChartStableContext = createContext<ChartStableContextValue | null>(null);
 const ChartHoverContext = createContext<ChartHoverContextValue | null>(null);

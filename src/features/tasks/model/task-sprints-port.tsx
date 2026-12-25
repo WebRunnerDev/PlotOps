@@ -3,13 +3,6 @@ import type { ReactNode } from "react";
 
 import { createContext, useContext } from "react";
 
-/** The part of a Sprint the Task drawer and Board moves read. */
-export type TaskBoardSprint = {
-    id: string;
-    name: string;
-    state: "active" | "canceled" | "closed" | "draft";
-};
-
 /**
  * Sprint operations `tasks` needs, implemented by `sprints` and wired by the app.
  * ADR 0009: `sprints` depends on `tasks`, never the reverse — so `tasks` asks
@@ -24,6 +17,13 @@ export type TaskSprintsPort = {
     ) => void;
     /** React Query hook: Sprints of a Board; an empty `boardId` reads nothing. */
     useBoardSprints: (boardId: string) => { data?: TaskBoardSprint[] };
+};
+
+/** The part of a Sprint the Task drawer and Board moves read. */
+type TaskBoardSprint = {
+    id: string;
+    name: string;
+    state: "active" | "canceled" | "closed" | "draft";
 };
 
 const EMPTY_SPRINTS: TaskBoardSprint[] = [];

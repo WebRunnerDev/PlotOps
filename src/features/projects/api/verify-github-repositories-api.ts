@@ -48,22 +48,6 @@ export function githubRepositoryAccessReason(
     return null;
 }
 
-/** `github_repo_id` → status; ids missing from the answer stay unverified. */
-export function parseVerifyStatuses(
-    body: null | undefined | VerifyBody
-): Map<number, string> {
-    const statuses = new Map<number, string>();
-    if (!Array.isArray(body?.repositories)) return statuses;
-    for (const item of body.repositories as unknown[]) {
-        if (typeof item !== "object" || item === null) continue;
-        const { id, status } = item as { id?: unknown; status?: unknown };
-        if (typeof id === "number" && typeof status === "string") {
-            statuses.set(id, status);
-        }
-    }
-    return statuses;
-}
-
 /**
  * Has GitHub confirm, with the signed-in user's own GitHub token, that they
  * can reach each repository (`verify-github-repositories`, BUG-163). Postgres
@@ -113,4 +97,20 @@ export async function verifyGitHubRepositories(
             : "no_access",
         failed.map((repo) => repo.github_full_name)
     );
+}
+
+/** `github_repo_id` → status; ids missing from the answer stay unverified. */
+function parseVerifyStatuses(
+    body: null | undefined | VerifyBody
+): Map<number, string> {
+    const statuses = new Map<number, string>();
+    if (!Array.isArray(body?.repositories)) return statuses;
+    for (const item of body.repositories as unknown[]) {
+        if (typeof item !== "object" || item === null) continue;
+        const { id, status } = item as { id?: unknown; status?: unknown };
+        if (typeof id === "number" && typeof status === "string") {
+            statuses.set(id, status);
+        }
+    }
+    return statuses;
 }

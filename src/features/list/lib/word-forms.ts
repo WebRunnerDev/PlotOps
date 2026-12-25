@@ -28,13 +28,6 @@ export function isKeyShaped(text: string): boolean {
     return KEY_SHAPED.test(text);
 }
 
-/** A word without the ending a stemmer would drop. */
-export function stemOf(word: string): string {
-    if (word.length >= 7) return word.slice(0, -3);
-    if (word.length >= 5) return word.slice(0, -1);
-    return word;
-}
-
 /**
  * The words of `text` that a word form of `query` starts, case ignored. A
  * key-shaped query has no word forms: nothing is found.
@@ -59,4 +52,11 @@ export function wordFormHits(text: string, query: string): WordFormHits {
         allFound: stems.length > 0 && stems.every((stem) => found.has(stem)),
         words,
     };
+}
+
+/** A word without the ending a stemmer would drop. */
+function stemOf(word: string): string {
+    if (word.length >= 7) return word.slice(0, -3);
+    if (word.length >= 5) return word.slice(0, -1);
+    return word;
 }

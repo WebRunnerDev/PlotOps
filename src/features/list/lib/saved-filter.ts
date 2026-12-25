@@ -73,13 +73,6 @@ export function resolveListView(
     return { modified: !sameListQuery(query, saved), query };
 }
 
-/** Two queries ask for the same List: conditions, text, flag, sort, columns. */
-export function sameListQuery(left: ListQuery, right: ListQuery): boolean {
-    const a = toStoredListSearch(left);
-    const b = toStoredListSearch(right);
-    return LIST_SEARCH_KEYS.every((key) => a[key] === b[key]);
-}
-
 /** Why a Saved filter write was refused, for the message the person sees. */
 export function savedFilterErrorKind(
     error: unknown
@@ -155,4 +148,11 @@ export function toStoredListSearch(query: ListQuery): ListSearch {
 
 function hasOwnQuery(search: ListPageSearch): boolean {
     return LIST_SEARCH_KEYS.some((key) => search[key] !== undefined);
+}
+
+/** Two queries ask for the same List: conditions, text, flag, sort, columns. */
+function sameListQuery(left: ListQuery, right: ListQuery): boolean {
+    const a = toStoredListSearch(left);
+    const b = toStoredListSearch(right);
+    return LIST_SEARCH_KEYS.every((key) => a[key] === b[key]);
 }

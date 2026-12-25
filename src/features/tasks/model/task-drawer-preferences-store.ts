@@ -191,4 +191,4 @@ export const useTaskDrawerPreferencesStore =
         })
     );
 
-export { mergeCopyMetadataFields, mergeTaskDrawerPreferences };
+export { mergeTaskDrawerPreferences };

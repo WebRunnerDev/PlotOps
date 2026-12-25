@@ -9,17 +9,6 @@ function readApi(name: string) {
     return readFileSync(path.join(dirname, name), "utf8");
 }
 
-describe("tasks API atomic label replace seam", () => {
-    it("replaces labels via single replace_task_labels RPC", () => {
-        const source = readApi("tasks-api.ts");
-
-        expect(source).toMatch(/rpc\(\s*["']replace_task_labels["']/);
-        expect(source).not.toMatch(
-            /from\(["']task_labels["']\)[\s\S]*\.delete\(/
-        );
-    });
-});
-
 describe("tasks API atomic persist moves seam", () => {
     it("persists column moves via single persist_task_moves RPC", () => {
         const source = readApi("tasks-api.ts");
@@ -36,8 +25,9 @@ describe("tasks API atomic details + labels seam", () => {
         const source = readApi("tasks-api.ts");
 
         expect(source).toMatch(/rpc\(\s*["']update_task_details["']/);
+        // Labels go with the details, never as a delete-then-insert.
         expect(source).not.toMatch(
-            /await updateTaskRecord\([\s\S]*replaceTaskLabels/
+            /from\(["']task_labels["']\)[\s\S]*\.delete\(/
         );
     });
 });

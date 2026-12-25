@@ -94,22 +94,6 @@ type TaskCommentsSectionProperties = {
     taskId: string;
 };
 
-/**
- * Reply thread rail (YouTube / Jira).
- * Indent once on this wrapper — do not nest extra horizontal padding per depth,
- * or each reply level shrinks the comment body.
- */
-export function CommentReplies({ children }: { children: ReactNode }) {
-    return (
-        <ul
-            className="mt-3 flex w-full min-w-0 flex-col gap-3 border-l border-border pl-3 sm:pl-4"
-            data-comment-replies=""
-        >
-            {children}
-        </ul>
-    );
-}
-
 export function TaskCommentsSection({
     projectId,
     readOnly = false,
@@ -633,6 +617,22 @@ export function TaskCommentsSection({
                 />
             ) : undefined}
         </section>
+    );
+}
+
+/**
+ * Reply thread rail (YouTube / Jira).
+ * Indent once on this wrapper — do not nest extra horizontal padding per depth,
+ * or each reply level shrinks the comment body.
+ */
+function CommentReplies({ children }: { children: ReactNode }) {
+    return (
+        <ul
+            className="mt-3 flex w-full min-w-0 flex-col gap-3 border-l border-border pl-3 sm:pl-4"
+            data-comment-replies=""
+        >
+            {children}
+        </ul>
     );
 }
 

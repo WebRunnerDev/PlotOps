@@ -26,13 +26,3 @@ export function orderColumnsByIds(
         .map((id) => byId.get(id))
         .filter((column): column is BoardColumn => column !== undefined);
 }
-
-export function sortColumns(
-    columns: BoardColumn[],
-    positions: Map<string, number>
-) {
-    return [...columns].toSorted(
-        (left, right) =>
-            (positions.get(left.id) ?? 0) - (positions.get(right.id) ?? 0)
-    );
-}

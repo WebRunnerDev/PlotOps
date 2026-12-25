@@ -10,8 +10,6 @@ export const DEFAULT_KANBAN_COLUMNS: BoardColumn[] = DEFAULT_BOARD_COLUMNS.map(
     ({ id, isDone, name }) => ({ id, isDone, name })
 );
 
-export const KANBAN_COLUMNS = DEFAULT_KANBAN_COLUMNS;
-
 /** Options for boards.default_task_type — level-0 types only (never Epic). */
 export const BOARD_DEFAULT_TASK_TYPES: BoardDefaultTaskType[] = [
     "story",

@@ -103,37 +103,6 @@ export function commentPlainText(html: string): string {
 }
 
 /**
- * About {@link SNIPPET_LENGTH} characters of `text` around the character at
- * `hit`, cut at words, with "…" where text was cut. Twin of the SQL
- * `list_comment_snippet` (which counts `hit` from 1).
- */
-export function commentSnippet(text: string, hit: number): string | undefined {
-    const chars = [...text];
-    if (chars.length === 0) return undefined;
-    const hitAt = Math.min(Math.max(hit, 0), chars.length - 1);
-    let start = Math.max(0, hitAt - SNIPPET_LEAD);
-
-    // Start at a word: drop the word the window cut into.
-    if (start > 0 && chars[start - 1] !== " ") {
-        const space = chars.slice(start, hitAt).indexOf(" ");
-        if (space !== -1) start += space + 1;
-    }
-
-    let snippet = chars.slice(start, start + SNIPPET_LENGTH).join("");
-    const cutEnd = start + SNIPPET_LENGTH < chars.length;
-
-    // End at a word, unless that word reaches back into the hit.
-    if (cutEnd) {
-        const trimmed = snippet.replace(/ [^ ]*$/u, "");
-        if (characterCount(trimmed) > hitAt - start + SNIPPET_LEAD) {
-            snippet = trimmed;
-        }
-    }
-
-    return `${start > 0 ? "…" : ""}${snippet}${cutEnd ? "…" : ""}`;
-}
-
-/**
  * Whether a List row still meets the query's conditions, read from the row
  * alone: after a cell edit, the List checks the row it changed here rather
  * than asking the server. The text and Custom field conditions are left out:
@@ -272,6 +241,37 @@ export function runListQuery(
 /** Characters (code points) in `text`, as Postgres counts them; not UTF-16 units. */
 function characterCount(text: string): number {
     return [...text].length;
+}
+
+/**
+ * About {@link SNIPPET_LENGTH} characters of `text` around the character at
+ * `hit`, cut at words, with "…" where text was cut. Twin of the SQL
+ * `list_comment_snippet` (which counts `hit` from 1).
+ */
+function commentSnippet(text: string, hit: number): string | undefined {
+    const chars = [...text];
+    if (chars.length === 0) return undefined;
+    const hitAt = Math.min(Math.max(hit, 0), chars.length - 1);
+    let start = Math.max(0, hitAt - SNIPPET_LEAD);
+
+    // Start at a word: drop the word the window cut into.
+    if (start > 0 && chars[start - 1] !== " ") {
+        const space = chars.slice(start, hitAt).indexOf(" ");
+        if (space !== -1) start += space + 1;
+    }
+
+    let snippet = chars.slice(start, start + SNIPPET_LENGTH).join("");
+    const cutEnd = start + SNIPPET_LENGTH < chars.length;
+
+    // End at a word, unless that word reaches back into the hit.
+    if (cutEnd) {
+        const trimmed = snippet.replace(/ [^ ]*$/u, "");
+        if (characterCount(trimmed) > hitAt - start + SNIPPET_LEAD) {
+            snippet = trimmed;
+        }
+    }
+
+    return `${start > 0 ? "…" : ""}${snippet}${cutEnd ? "…" : ""}`;
 }
 
 /** Same order as SQL: a value sorts by direction, an absent one always last. */

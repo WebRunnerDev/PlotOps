@@ -18,10 +18,10 @@ import {
     withErrorBoundary,
 } from "../_shared/http.ts";
 
-export const REFRESH_MAX_BODY_BYTES = 1024;
+const REFRESH_MAX_BODY_BYTES = 1024;
 
 /** A tab refreshes every ~8 h; the headroom covers many tabs and retries. */
-export const REFRESH_USER_RULE: RateLimitRule = {
+const REFRESH_USER_RULE: RateLimitRule = {
     limit: 30,
     windowSec: 3600,
 };
@@ -29,7 +29,7 @@ export const REFRESH_USER_RULE: RateLimitRule = {
 const GITHUB_TOKEN_URL = "https://github.com/login/oauth/access_token";
 const GITHUB_USER_URL = "https://api.github.com/user";
 
-export const refreshRequestSchema = z.object({
+const refreshRequestSchema = z.object({
     /** GitHub App refresh token (`ghr_…`); used for this request only, never stored. */
     refreshToken: z
         .string()
@@ -48,7 +48,7 @@ export type GithubTokenRefreshDeps = {
     rateLimiter: RateLimiter;
 };
 
-export type RefreshResponse = {
+type RefreshResponse = {
     accessToken: string;
     /** Seconds until `accessToken` expires. */
     expiresIn: number;

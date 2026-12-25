@@ -108,7 +108,7 @@ If local Google fails nonce validation, set `skip_nonce_check = true` under `[au
 
 ### Turnstile CAPTCHA (auth hardening)
 
-Email/password sign-in and sign-up pass a Turnstile token to GoTrue when configured; `resetPasswordForEmail` / `resendSignupConfirmation` accept one too (GoTrue checks `/recover` and `/resend`). Email invite sends verify a token in the `send-team-invite` Edge Function (see below). OAuth and Guest demo are unchanged.
+Email/password sign-in and sign-up pass a Turnstile token to GoTrue when configured; `resendSignupConfirmation` accepts one too (GoTrue checks `/resend`; it checks `/recover` as well, though the app has no password-reset form). Email invite sends verify a token in the `send-team-invite` Edge Function (see below). OAuth and Guest demo are unchanged.
 
 | Layer              | Config                                                                                                                                                                                                                   |
 | ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |

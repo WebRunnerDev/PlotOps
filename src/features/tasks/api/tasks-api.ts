@@ -821,16 +821,6 @@ export async function persistTaskMoves(
     if (error) throw error;
 }
 
-/** Replace Task labels atomically (single DB transaction via RPC). */
-export async function replaceTaskLabels(taskId: string, labelIds: string[]) {
-    const { error } = await supabase.rpc("replace_task_labels", {
-        p_label_ids: labelIds,
-        p_task_id: taskId,
-    });
-
-    if (error) throw error;
-}
-
 /** Restore to board; DB trigger clears archive columns. Re-appends to column. */
 export async function restoreTaskRecord(taskId: string, boardId: string) {
     const { data: task, error: taskError } = await supabase

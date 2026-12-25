@@ -142,16 +142,6 @@ export function assertParentDeleteLegal(
     if (refusal) throw refusal;
 }
 
-export function assertParentDoneLegal(
-    taskId: string,
-    tasks: readonly ParentGateTask[]
-): void {
-    const reason = parentDoneRefusal(taskId, tasks);
-    if (reason) {
-        throw new Error(PARENT_GATE_ERROR[reason]);
-    }
-}
-
 export function assertParentLinkLegal(
     child: ProposedChild,
     parent: TaskStructureNode | undefined,

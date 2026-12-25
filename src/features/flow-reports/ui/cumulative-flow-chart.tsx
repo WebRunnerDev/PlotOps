@@ -4,13 +4,6 @@ import { useTranslation } from "react-i18next";
 
 import type { CumulativeFlow } from "@/features/flow-reports/model/build-cumulative-flow";
 
-import { Area } from "@/components/charts/area";
-import { AreaChart } from "@/components/charts/area-chart";
-import { ChartLegendHoverProvider } from "@/components/charts/chart-legend-hover";
-import { ChartYValueAxis } from "@/components/charts/chart-y-value-axis";
-import { Grid } from "@/components/charts/grid";
-import { ChartTooltip } from "@/components/charts/tooltip";
-import { XAxis } from "@/components/charts/x-axis";
 import { columnDisplayName } from "@/entities/board-column";
 import {
     flowColumnColors,
@@ -21,6 +14,13 @@ import {
 } from "@/features/flow-reports/ui/flow-chart-parts";
 import { appLocale } from "@/shared/lib/app-locale";
 import { cn } from "@/shared/lib/utils";
+import { Area } from "@/shared/vendor/charts/area";
+import { AreaChart } from "@/shared/vendor/charts/area-chart";
+import { ChartLegendHoverProvider } from "@/shared/vendor/charts/chart-legend-hover";
+import { ChartYValueAxis } from "@/shared/vendor/charts/chart-y-value-axis";
+import { Grid } from "@/shared/vendor/charts/grid";
+import { ChartTooltip } from "@/shared/vendor/charts/tooltip";
+import { XAxis } from "@/shared/vendor/charts/x-axis";
 
 const TOP_KEY = "top";
 const COUNT_KEY = "count";

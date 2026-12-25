@@ -17,7 +17,7 @@ export const CUSTOM_FIELD_TASK_TYPES: CustomFieldTaskType[] = [
     "bug",
 ];
 
-export const DESCRIPTION_SYSTEM_KEY: CustomFieldSystemKey = "description";
+const DESCRIPTION_SYSTEM_KEY: CustomFieldSystemKey = "description";
 
 /** Count toward the ≤10 cap (excludes Description and other system rows). */
 export function countCapCustomFields(fields: ProjectCustomField[]): number {
