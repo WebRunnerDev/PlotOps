@@ -85,10 +85,12 @@ function DragBoard({
     labelsByTaskId,
     onOver,
     scrollElement,
+    tasks,
 }: {
     labelsByTaskId: ReadonlyMap<string, ProjectLabel[]>;
     onOver: (id: string | undefined) => void;
     scrollElement: HTMLDivElement;
+    tasks: Task[];
 }) {
     const sensors = useSensors(useSensor(MouseSensor));
     const [draggedTaskId, setDraggedTaskId] = useState<string>();
@@ -115,7 +117,7 @@ function DragBoard({
             }),
             selectionEnabled: true,
             showSprintBadge: false,
-            tasks: TASKS,
+            tasks,
             withinColumnDragEnabled: true,
         })
     );
@@ -128,8 +130,16 @@ function mountColumn() {
     document.body.append(scrollElement);
     const overs: (string | undefined)[] = [];
     const onOver = (id: string | undefined) => overs.push(id);
-    const board = (labelsByTaskId: ReadonlyMap<string, ProjectLabel[]>) =>
-        createElement(DragBoard, { labelsByTaskId, onOver, scrollElement });
+    const board = (
+        labelsByTaskId: ReadonlyMap<string, ProjectLabel[]>,
+        tasks = TASKS
+    ) =>
+        createElement(DragBoard, {
+            labelsByTaskId,
+            onOver,
+            scrollElement,
+            tasks,
+        });
     const view = render(board(NO_LABELS));
     /** Renders the column again, given the Labels as a new Map. */
     const renderAgainWithLabels = (
@@ -137,12 +147,15 @@ function mountColumn() {
     ) => {
         view.rerender(board(labelsByTaskId));
     };
+    const renderAgainWithTasks = (tasks: Task[]) => {
+        view.rerender(board(NO_LABELS, tasks));
+    };
     const card = (id: string) => {
         const content = view.container.querySelector(`[data-card="${id}"]`);
         if (!content?.parentElement) throw new Error(`no card ${id}`);
         return content.parentElement;
     };
-    return { card, overs, renderAgainWithLabels };
+    return { card, overs, renderAgainWithLabels, renderAgainWithTasks };
 }
 
 function moveTo(clientX: number) {
@@ -224,5 +237,15 @@ describe("a Kanban column during a card drag", () => {
         column.renderAgainWithLabels(new Map());
 
         expect(wrapperRenders).toEqual([]);
+    });
+
+    it("does not render the content of the cards that stay when a card leaves the column", () => {
+        const column = mountColumn();
+        expect(contentRenders, "the mount rendered card a").toContain("a");
+        contentRenders.length = 0;
+
+        column.renderAgainWithTasks(TASKS.filter(({ id }) => id !== "d"));
+
+        expect(contentRenders).toEqual([]);
     });
 });

@@ -14,6 +14,25 @@ function selectCheckbox(page: Page, taskKey: string): Locator {
 }
 
 test.describe("Kanban multi-select", () => {
+    test("Shift-click on a checkbox selects the range from the last one (BUG-366)", async ({
+        page,
+    }) => {
+        await enterGuestDemo(page);
+        await page.getByRole("button", { name: "Entire board" }).click();
+        const checkboxes = column(page, "todo").getByRole("checkbox");
+        await expect(checkboxes.nth(3)).toBeAttached();
+
+        // Hidden until the card is hovered; then all show while one is checked.
+        await boardCard(page, "TASK-6").hover();
+        await checkboxes.nth(0).click();
+        await checkboxes.nth(2).click({ modifiers: ["Shift"] });
+
+        for (const index of [0, 1, 2]) {
+            await expect(checkboxes.nth(index)).toBeChecked();
+        }
+        await expect(checkboxes.nth(3)).not.toBeChecked();
+    });
+
     // TASK-3 blocks FEAT-2 in the demo; FEAT-1 is free to close.
     test("a drop into Done moves the free Task and leaves the blocked one (BUG-367)", async ({
         page,
