@@ -173,6 +173,8 @@ test.describe("Reduced motion (TASK-284)", () => {
                     .trim(),
             };
         });
-        expect(enter).toEqual({ scale: "1", translateY: "0" });
+        // tw-animate-css writes the zero as "0" or "0px" depending on version.
+        expect(enter.scale).toBe("1");
+        expect(enter.translateY).toMatch(/^0(px)?$/);
     });
 });
