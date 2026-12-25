@@ -88,28 +88,6 @@ export async function fetchRepositoryInstallation(
     }
 }
 
-/**
- * Imports the App private key. GitHub hands out PKCS#1 (`BEGIN RSA PRIVATE
- * KEY`), which WebCrypto cannot read, so it is wrapped into PKCS#8 first.
- * Literal `\n` sequences (how secrets are often pasted) count as newlines.
- */
-export async function importRsaPrivateKey(pem: string): Promise<CryptoKey> {
-    const normalized = pem.replaceAll(String.raw`\n`, "\n").trim();
-    const pkcs1 = /-----BEGIN RSA PRIVATE KEY-----/.test(normalized);
-    const body = normalized
-        .replaceAll(/-----(BEGIN|END) [A-Z ]+-----/g, "")
-        .replaceAll(/\s+/g, "");
-    const der = Uint8Array.from(atob(body), (char) => char.codePointAt(0)!);
-
-    return crypto.subtle.importKey(
-        "pkcs8",
-        pkcs1 ? wrapPkcs1InPkcs8(der) : der,
-        { hash: "SHA-256", name: "RSASSA-PKCS1-v1_5" },
-        false,
-        ["sign"]
-    );
-}
-
 function base64Url(bytes: Uint8Array): string {
     let binary = "";
     for (const byte of bytes) binary += String.fromCodePoint(byte);
@@ -148,6 +126,28 @@ function githubAppHeaders(jwt: string): Record<string, string> {
         "User-Agent": "PlotOps-github-app-status",
         "X-GitHub-Api-Version": "2022-11-28",
     };
+}
+
+/**
+ * Imports the App private key. GitHub hands out PKCS#1 (`BEGIN RSA PRIVATE
+ * KEY`), which WebCrypto cannot read, so it is wrapped into PKCS#8 first.
+ * Literal `\n` sequences (how secrets are often pasted) count as newlines.
+ */
+async function importRsaPrivateKey(pem: string): Promise<CryptoKey> {
+    const normalized = pem.replaceAll(String.raw`\n`, "\n").trim();
+    const pkcs1 = /-----BEGIN RSA PRIVATE KEY-----/.test(normalized);
+    const body = normalized
+        .replaceAll(/-----(BEGIN|END) [A-Z ]+-----/g, "")
+        .replaceAll(/\s+/g, "");
+    const der = Uint8Array.from(atob(body), (char) => char.codePointAt(0)!);
+
+    return crypto.subtle.importKey(
+        "pkcs8",
+        pkcs1 ? wrapPkcs1InPkcs8(der) : der,
+        { hash: "SHA-256", name: "RSASSA-PKCS1-v1_5" },
+        false,
+        ["sign"]
+    );
 }
 
 /** PrivateKeyInfo { version 0, rsaEncryption, OCTET STRING <pkcs1> }. */

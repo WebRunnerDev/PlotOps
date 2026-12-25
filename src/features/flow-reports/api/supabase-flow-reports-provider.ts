@@ -36,8 +36,16 @@ export const supabaseFlowReportsProvider: FlowReportsProvider = {
     },
 };
 
+function asArray<T>(value: unknown): T[] {
+    return Array.isArray(value)
+        ? value.filter(
+              (item): item is T => Boolean(item) && typeof item === "object"
+          )
+        : [];
+}
+
 /** Parses the `get_board_flow_history` jsonb; drops malformed rows. */
-export function parseFlowHistory(raw: unknown): FlowHistory {
+function parseFlowHistory(raw: unknown): FlowHistory {
     const record =
         raw && typeof raw === "object"
             ? (raw as { changes?: unknown; tasks?: unknown })
@@ -83,14 +91,6 @@ export function parseFlowHistory(raw: unknown): FlowHistory {
     }
 
     return { changes, tasks };
-}
-
-function asArray<T>(value: unknown): T[] {
-    return Array.isArray(value)
-        ? value.filter(
-              (item): item is T => Boolean(item) && typeof item === "object"
-          )
-        : [];
 }
 
 function stringOrNull(value: unknown): null | string {

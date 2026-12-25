@@ -48,8 +48,6 @@ export type MentionMetadata = {
     source: MentionSource;
 };
 
-export type MentionSource = "comment" | "description";
-
 export type Notification = {
     /** Who caused it; null when unknown (rows created before Actors were stored). */
     actor: NotificationActor | null;
@@ -126,3 +124,5 @@ export type TaskWatcher = {
     name: string;
     userId: string;
 };
+
+type MentionSource = "comment" | "description";

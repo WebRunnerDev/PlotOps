@@ -43,7 +43,7 @@ export function planBackfill(
 }
 
 /** PRs re-read per Repository and run; the newest go first. */
-export const MAX_STALE_PULLS = 20;
+const MAX_STALE_PULLS = 20;
 
 /**
  * PR numbers a Git link still stores as `open` although GitHub no longer

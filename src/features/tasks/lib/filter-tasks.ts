@@ -80,51 +80,6 @@ export function isBoardFiltersActive(filters: BoardTaskFilters): boolean {
     );
 }
 
-export function matchesTaskFilters(
-    task: Task,
-    filters: BoardTaskFilters,
-    now = new Date()
-): boolean {
-    if (
-        filters.priorities.length > 0 &&
-        !matchesPriority(task, filters.priorities)
-    ) {
-        return false;
-    }
-
-    if (
-        filters.deadlines.length > 0 &&
-        !matchesDeadline(task, filters.deadlines, now)
-    ) {
-        return false;
-    }
-
-    if (filters.labelIds.length > 0 && !matchesLabels(task, filters.labelIds)) {
-        return false;
-    }
-
-    if (
-        filters.assigneeIds.length > 0 &&
-        !matchesAssignees(task, filters.assigneeIds)
-    ) {
-        return false;
-    }
-
-    if (filters.boardIds.length > 0 && !matchesBoards(task, filters.boardIds)) {
-        return false;
-    }
-
-    if (
-        filters.epicIds &&
-        filters.epicIds.length > 0 &&
-        !matchesEpics(task, filters.epicIds)
-    ) {
-        return false;
-    }
-
-    return true;
-}
-
 export function toggleFilterValue<T extends string>(
     values: T[],
     value: T
@@ -213,6 +168,51 @@ function matchesPriority(
 ): boolean {
     const value: PriorityFilterValue = task.priority ?? "none";
     return priorities.includes(value);
+}
+
+function matchesTaskFilters(
+    task: Task,
+    filters: BoardTaskFilters,
+    now = new Date()
+): boolean {
+    if (
+        filters.priorities.length > 0 &&
+        !matchesPriority(task, filters.priorities)
+    ) {
+        return false;
+    }
+
+    if (
+        filters.deadlines.length > 0 &&
+        !matchesDeadline(task, filters.deadlines, now)
+    ) {
+        return false;
+    }
+
+    if (filters.labelIds.length > 0 && !matchesLabels(task, filters.labelIds)) {
+        return false;
+    }
+
+    if (
+        filters.assigneeIds.length > 0 &&
+        !matchesAssignees(task, filters.assigneeIds)
+    ) {
+        return false;
+    }
+
+    if (filters.boardIds.length > 0 && !matchesBoards(task, filters.boardIds)) {
+        return false;
+    }
+
+    if (
+        filters.epicIds &&
+        filters.epicIds.length > 0 &&
+        !matchesEpics(task, filters.epicIds)
+    ) {
+        return false;
+    }
+
+    return true;
 }
 
 function toIsoDate(date: Date): string {

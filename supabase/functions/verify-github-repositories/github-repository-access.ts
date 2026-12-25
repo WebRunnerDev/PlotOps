@@ -8,15 +8,6 @@ export type RepositoryAccess =
     | { reason: "no_access" | "unavailable"; status: "denied" }
     | { repository: VerifiedRepository; status: "verified" };
 
-/** What GitHub reports about a repository the caller may link. */
-export type VerifiedRepository = {
-    defaultBranch: string;
-    fullName: string;
-    htmlUrl: string;
-    id: number;
-    isPrivate: boolean;
-};
-
 type GithubRepositoryBody = {
     default_branch?: unknown;
     full_name?: unknown;
@@ -28,6 +19,15 @@ type GithubRepositoryBody = {
         push?: unknown;
     };
     private?: unknown;
+};
+
+/** What GitHub reports about a repository the caller may link. */
+type VerifiedRepository = {
+    defaultBranch: string;
+    fullName: string;
+    htmlUrl: string;
+    id: number;
+    isPrivate: boolean;
 };
 
 const GITHUB_API = "https://api.github.com";

@@ -1,4 +1,3 @@
-export type { SavedFilterInput } from "./api/saved-filters-provider";
 export {
     parseListJql,
     printListJql,
@@ -18,7 +17,6 @@ export {
     LIST_UNASSIGNED,
     listResultsKey,
     mapListConditions,
-    parseListSearch,
     toListSearch,
 } from "./lib/list-query";
 export type {
@@ -27,7 +25,6 @@ export type {
     ListField,
     ListOperator,
     ListQuery,
-    ListSearch,
     ListSort,
 } from "./lib/list-query";
 export { splitSnippetHits } from "./lib/list-snippet";

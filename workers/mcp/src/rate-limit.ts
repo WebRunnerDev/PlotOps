@@ -1,11 +1,5 @@
 /** Rate limiting for the MCP Worker: Cloudflare binding + in-memory fallback. */
 
-export type RateLimitAllowed = {
-    allowed: true;
-    remaining: number;
-    resetAtMs: number;
-};
-
 /**
  * Cloudflare Workers Rate Limiting binding (`[[ratelimits]]` in wrangler.toml).
  * Counters are shared per Cloudflare location, not per isolate, and cost no
@@ -15,17 +9,23 @@ export type RateLimitBinding = {
     limit(options: { key: string }): Promise<{ success: boolean }>;
 };
 
-export type RateLimitBlocked = {
+export type SlidingWindowRateLimiter = {
+    check(key: string, nowMs?: number): RateLimitResult;
+};
+
+type RateLimitAllowed = {
+    allowed: true;
+    remaining: number;
+    resetAtMs: number;
+};
+
+type RateLimitBlocked = {
     allowed: false;
     resetAtMs: number;
     retryAfterSec: number;
 };
 
-export type RateLimitResult = RateLimitAllowed | RateLimitBlocked;
-
-export type SlidingWindowRateLimiter = {
-    check(key: string, nowMs?: number): RateLimitResult;
-};
+type RateLimitResult = RateLimitAllowed | RateLimitBlocked;
 
 /**
  * Prefer the binding; fall back to the per-isolate window when the binding is

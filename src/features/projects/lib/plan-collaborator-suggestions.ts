@@ -1,13 +1,5 @@
 import type { RepoCollaborator } from "@/features/projects/model/types";
 
-export type CollaboratorSuggestion = {
-    avatarUrl: string;
-    email: null | string;
-    id: number;
-    inviteMode: "email" | "open-only";
-    login: string;
-};
-
 export type PlanCollaboratorSuggestionsInput = {
     collaborators: RepoCollaborator[];
     /** Emails for the current user — exclude matching collaborators. */
@@ -25,6 +17,14 @@ export type PlanCollaboratorSuggestionsResult = {
     needsOpenLinkAffordance: boolean;
     noEmailLogins: string[];
     suggestions: CollaboratorSuggestion[];
+};
+
+type CollaboratorSuggestion = {
+    avatarUrl: string;
+    email: null | string;
+    id: number;
+    inviteMode: "email" | "open-only";
+    login: string;
 };
 
 export function planCollaboratorSuggestions(

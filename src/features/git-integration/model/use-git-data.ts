@@ -15,7 +15,6 @@ import {
 } from "@/features/git-integration/api/fixture-git-api";
 import { searchCommitsByTaskKey } from "@/features/git-integration/api/github-commit-search";
 import {
-    fetchBranchCommits,
     fetchBranchPullRequests,
     fetchCommitBySha,
     fetchCommitFiles,
@@ -76,35 +75,6 @@ type TaskCommitsRepository = {
     prNumber?: number;
 };
 
-export function useBranchCommits({
-    branchName,
-    repoFullName,
-    token,
-}: GitQueryOptions) {
-    const { user } = useAuth();
-    const guest = isGuest();
-    const authFingerprint = gitAuthFingerprint(user?.id);
-
-    return useQuery({
-        enabled: canFetchGitData({
-            branchName,
-            isGuest: guest,
-            repoFullName,
-            token,
-        }),
-        queryFn: () =>
-            guest
-                ? fetchFixtureBranchCommits(repoFullName!, branchName!)
-                : fetchBranchCommits(repoFullName!, branchName!, token!),
-        queryKey: gitKeys.commits(
-            authFingerprint,
-            repoFullName ?? "",
-            branchName ?? ""
-        ),
-        staleTime: 60_000,
-    });
-}
-
 export function useBranchPullRequests({
     branchName,
     repoFullName,
@@ -156,33 +126,6 @@ export function useCommitFiles(
             repoFullName ?? "",
             sha ?? ""
         ),
-        staleTime: 5 * 60_000,
-    });
-}
-
-export function useLinkedCommit(
-    repoFullName: string | undefined,
-    sha: string | undefined,
-    token: null | string
-) {
-    const { user } = useAuth();
-    const guest = isGuest();
-    const authFingerprint = gitAuthFingerprint(user?.id);
-    const hasAuth = Boolean(token) || guest;
-
-    return useQuery({
-        enabled: Boolean(hasAuth && repoFullName && sha),
-        queryFn: () =>
-            guest
-                ? fetchFixtureCommitBySha(repoFullName!, sha!)
-                : fetchCommitBySha(repoFullName!, sha!, token!),
-        queryKey: [
-            ...gitKeys.all,
-            "linked-commit",
-            authFingerprint,
-            repoFullName ?? "",
-            sha ?? "",
-        ] as const,
         staleTime: 5 * 60_000,
     });
 }

@@ -27,7 +27,7 @@ export type CspReportDeps = {
     log?: (line: string) => void;
 };
 
-export type CspViolation = {
+type CspViolation = {
     blocked: string;
     directive: string;
     disposition: string;
@@ -95,7 +95,13 @@ export function createCspReportHandler(
     });
 }
 
-export function isCloudflareInjectedScript(violation: CspViolation): boolean {
+function asRecord(value: unknown): null | Record<string, unknown> {
+    return value && typeof value === "object" && !Array.isArray(value)
+        ? (value as Record<string, unknown>)
+        : null;
+}
+
+function isCloudflareInjectedScript(violation: CspViolation): boolean {
     return (
         violation.directive.startsWith("script-src") &&
         violation.blocked === "inline" &&
@@ -104,7 +110,7 @@ export function isCloudflareInjectedScript(violation: CspViolation): boolean {
 }
 
 /** Both report formats → violations; anything unrecognised is dropped. */
-export function normalizeCspReports(raw: unknown): CspViolation[] {
+function normalizeCspReports(raw: unknown): CspViolation[] {
     if (Array.isArray(raw)) {
         return raw.slice(0, MAX_REPORTS).flatMap((report: unknown) => {
             const record = asRecord(report);
@@ -137,12 +143,6 @@ export function normalizeCspReports(raw: unknown): CspViolation[] {
         source: legacy["source-file"],
     });
     return violation ? [violation] : [];
-}
-
-function asRecord(value: unknown): null | Record<string, unknown> {
-    return value && typeof value === "object" && !Array.isArray(value)
-        ? (value as Record<string, unknown>)
-        : null;
 }
 
 function text(value: unknown): null | string {

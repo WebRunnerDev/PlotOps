@@ -39,16 +39,11 @@ describe("shared primitives speak the app's language", () => {
         expect(source).not.toMatch(/"Dismiss notification"/);
     });
 
-    it("gives chart loading labels a translated default", () => {
-        const label = read("../../../components/charts/chart-loading-label.tsx");
-        const lineLoading = read(
-            "../../../components/charts/line-chart-loading.tsx"
-        );
+    it("gives the chart loading label a translated default", () => {
+        const source = read("../../vendor/charts/chart-loading-label.tsx");
 
-        for (const source of [label, lineLoading]) {
-            expect(source).toMatch(/t\("loading"\)/);
-            expect(source).not.toMatch(/= "Loading"/);
-        }
+        expect(source).toMatch(/t\("loading"\)/);
+        expect(source).not.toMatch(/= "Loading"/);
     });
 
     it("says it in EN and RU", () => {

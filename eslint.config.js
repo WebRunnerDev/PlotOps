@@ -228,10 +228,9 @@ export default config(
             // Upstream shadcn primitives — keep stock formatting
             "src/shared/shadcn/ui/**",
             // Bklit chart primitives, vendored and partly edited here. Not
-            // linted until they move to shared/vendor and are cleaned up:
-            // renaming their props and types to the rules would rewrite
-            // code that is about to move anyway.
-            "src/components/**",
+            // linted, like the shadcn primitives: renaming their props and
+            // types to the rules would rewrite the upstream code (TASK-251).
+            "src/shared/vendor/**",
         ],
     },
     eslint.configs.recommended,

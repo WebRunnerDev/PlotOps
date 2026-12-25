@@ -40,38 +40,19 @@ import {
 } from "./github-repo-api.ts";
 import { planBackfill, stalePullNumbers } from "./plan-backfill.ts";
 
-export const BACKFILL_MAX_BODY_BYTES = 1024;
+const BACKFILL_MAX_BODY_BYTES = 1024;
 
 /** Per signed-in user — «Refresh» in the drawer and Repository connect. */
-export const BACKFILL_USER_RULE: RateLimitRule = {
+const BACKFILL_USER_RULE: RateLimitRule = {
     limit: 30,
     windowSec: 3600,
 };
 
-export const backfillRequestSchema = z.object({
+const backfillRequestSchema = z.object({
     projectId: z.uuid(),
     /** Only this Repository (just connected); every one when absent. */
     repositoryId: z.uuid().optional(),
 });
-
-/**
- * - `synced`: open PRs and branches were read and replayed, and PRs a Git
- *   link still stores open were re-read;
- * - `not_installed`: no installation token (App missing on that repository);
- * - `unavailable`: GitHub failed mid-way; nothing more was linked there.
- */
-export type BackfillRepositoryStatus =
-    "not_installed" | "synced" | "unavailable";
-
-export type BackfillResponse = {
-    /** False when the App credentials are not configured on the server. */
-    configured: boolean;
-    /** Tasks that got a new or updated Git link. */
-    linked: number;
-    repositories: { id: string; status: BackfillRepositoryStatus }[];
-    /** Tasks whose stored PR state caught up with a merge / close on GitHub. */
-    updated: number;
-};
 
 export type GithubBackfillDeps = {
     cors: CorsPolicy;
@@ -83,6 +64,24 @@ export type GithubBackfillDeps = {
     fetchImpl?: typeof fetch;
     nowSec?: () => number;
     rateLimiter: RateLimiter;
+};
+
+/**
+ * - `synced`: open PRs and branches were read and replayed, and PRs a Git
+ *   link still stores open were re-read;
+ * - `not_installed`: no installation token (App missing on that repository);
+ * - `unavailable`: GitHub failed mid-way; nothing more was linked there.
+ */
+type BackfillRepositoryStatus = "not_installed" | "synced" | "unavailable";
+
+type BackfillResponse = {
+    /** False when the App credentials are not configured on the server. */
+    configured: boolean;
+    /** Tasks that got a new or updated Git link. */
+    linked: number;
+    repositories: { id: string; status: BackfillRepositoryStatus }[];
+    /** Tasks whose stored PR state caught up with a merge / close on GitHub. */
+    updated: number;
 };
 
 /**

@@ -177,5 +177,3 @@ async function uploadImage(
         URL.revokeObjectURL(localSource);
     }
 }
-
-export { isImageFile } from "@/shared/ui/rich-text-editor/image-file";

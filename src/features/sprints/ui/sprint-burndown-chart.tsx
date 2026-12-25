@@ -4,12 +4,6 @@ import { useTranslation } from "react-i18next";
 import type { BurndownTableRow } from "@/features/sprints/lib/burndown-table-rows";
 import type { SprintBurndownSeries } from "@/features/sprints/model/build-sprint-burndown-series";
 
-import { ChartYValueAxis } from "@/components/charts/chart-y-value-axis";
-import { Grid } from "@/components/charts/grid";
-import { Line } from "@/components/charts/line";
-import { LineChart } from "@/components/charts/line-chart";
-import { ChartTooltip } from "@/components/charts/tooltip";
-import { XAxis } from "@/components/charts/x-axis";
 import {
     FlowDataTable,
     flowTableHeadClassName,
@@ -20,6 +14,12 @@ import { buildSprintBurndownDisplayPoints } from "@/features/sprints/model/build
 import { appLocale } from "@/shared/lib/app-locale";
 import { Button } from "@/shared/shadcn/ui/button";
 import { ButtonGroup } from "@/shared/shadcn/ui/button-group";
+import { ChartYValueAxis } from "@/shared/vendor/charts/chart-y-value-axis";
+import { Grid } from "@/shared/vendor/charts/grid";
+import { Line } from "@/shared/vendor/charts/line";
+import { LineChart } from "@/shared/vendor/charts/line-chart";
+import { ChartTooltip } from "@/shared/vendor/charts/tooltip";
+import { XAxis } from "@/shared/vendor/charts/x-axis";
 
 type ChartMode = "burndown" | "burnup";
 

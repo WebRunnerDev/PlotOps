@@ -6,12 +6,6 @@ export type BoardPagePresence =
     | { kind: "project-error" }
     | { kind: "project-loading" };
 
-export type BoardPagePresenceBoard = {
-    baseBranch: null | string;
-    id: string;
-    isDevelopment: boolean;
-};
-
 export type ResolveBoardPagePresenceInput = {
     boardId: string;
     boards: readonly BoardPagePresenceBoard[];
@@ -20,6 +14,12 @@ export type ResolveBoardPagePresenceInput = {
     project: null | undefined | { id: string };
     projectError: boolean;
     projectLoading: boolean;
+};
+
+type BoardPagePresenceBoard = {
+    baseBranch: null | string;
+    id: string;
+    isDevelopment: boolean;
 };
 
 /**

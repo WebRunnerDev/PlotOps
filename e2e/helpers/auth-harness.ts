@@ -17,9 +17,8 @@ import { afterNextPaint } from "./settle";
  * Docs: docs/SUPABASE.md → Auth e2e harness.
  */
 
-export const AUTH_E2E_PROJECT_ID = "c0000000-0000-4000-8000-000000000020";
-export const AUTH_E2E_TASK_KEY = "TASK-1";
-export const AUTH_E2E_TEAM_ID = "c0000000-0000-4000-8000-000000000010";
+const AUTH_E2E_PROJECT_ID = "c0000000-0000-4000-8000-000000000020";
+const AUTH_E2E_TASK_KEY = "TASK-1";
 
 export type AuthE2EUserKey = "a" | "b" | "c";
 
@@ -85,13 +84,6 @@ export async function addManagedWatcher(
     await input.fill(displayName);
     await page.getByRole("option", { name: displayName }).click();
     await expect(existing).toBeVisible({ timeout: 15_000 });
-}
-
-/** The root Comment composer's editor. Drawer must be open. */
-export function authCommentComposerEditor(page: Page): Locator {
-    return page.getByRole("textbox", {
-        name: /^(New comment|Новый комментарий)$/,
-    });
 }
 
 /** The Task Description editor. Drawer must be open. */
@@ -209,25 +201,6 @@ export async function disposeAuthBrowserTrio(
     await trio.contextC.close();
 }
 
-/**
- * Assert the newest inbox row matches `copy` and does not match `absent`.
- * Prefer this over whole-preview absence checks when the local DB is dirty.
- */
-export async function expectNewestNotificationCopy(
-    page: Page,
-    copy: RegExp | string,
-    absent?: RegExp | string
-): Promise<Locator> {
-    const preview = await expectNotificationCopy(page, copy);
-    const newest = preview.getByRole("listitem").first();
-    await expect(newest).toBeVisible({ timeout: 10_000 });
-    await expect(newest).toContainText(copy, { timeout: 10_000 });
-    if (absent !== undefined) {
-        await expect(newest).not.toContainText(absent, { timeout: 5000 });
-    }
-    return preview;
-}
-
 /** Assert preview does not show `copy` after a short poll window. */
 export async function expectNoNotificationCopy(
     page: Page,
@@ -286,41 +259,6 @@ export async function expectNotificationCopy(
         : new Error(`Notification copy not visible: ${String(copy)}`);
 }
 
-/**
- * Insert a structured `@` Mention into a TipTap editor via the suggestion popup.
- * Editor must already be focused / editable.
- * Prefer Enter over mouse click so Description onBlur does not race the insert.
- */
-export async function insertMentionInEditor(
-    page: Page,
-    editor: Locator,
-    mentioneeDisplayName: string
-): Promise<void> {
-    await editor.click();
-    await page.keyboard.type("@", { delay: 30 });
-    const popup = page.locator("div.z-70").filter({
-        has: page.getByRole("button"),
-    });
-    await expect(popup.first()).toBeVisible({ timeout: 10_000 });
-
-    const query = mentioneeDisplayName.includes(" ")
-        ? (mentioneeDisplayName.split(/\s+/).at(-1) ?? mentioneeDisplayName)
-        : mentioneeDisplayName;
-    await page.keyboard.type(query, { delay: 40 });
-
-    const option = popup
-        .getByRole("button", { exact: true, name: mentioneeDisplayName })
-        .first();
-    await expect(option).toBeVisible({ timeout: 10_000 });
-    // TipTap registers mousedown+preventDefault so the editor keeps focus;
-    // a full Playwright click can blur Description before the node inserts.
-    await option.dispatchEvent("mousedown");
-    await expect(editor.locator('[data-type="mention"]')).toContainText(
-        mentioneeDisplayName,
-        { timeout: 10_000 }
-    );
-}
-
 export function isAuthE2EEnabled(): boolean {
     const flag = process.env.E2E_AUTH?.trim().toLowerCase();
     return flag === "1" || flag === "true" || flag === "yes";
@@ -336,22 +274,6 @@ export async function isWatchingSelf(page: Page): Promise<boolean> {
 /** Manage Watchers control — present for Contributor+ only (ADR 0029). */
 export function manageWatchersButton(page: Page) {
     return page.getByTestId("task-watchers-manage");
-}
-
-/** Open the notifications bell preview drawer. */
-export async function openAuthNotificationsBell(page: Page): Promise<Locator> {
-    const preview = page.getByTestId("notifications-preview");
-    // Already open (e.g. second expectNoNotificationCopy on the same page) —
-    // clicking the bell again is blocked by the drawer portal and retries forever.
-    if (await preview.isVisible().catch(() => false)) {
-        return preview;
-    }
-
-    const bell = page.getByTestId("notifications-bell");
-    await expect(bell).toBeVisible({ timeout: 30_000 });
-    await bell.click();
-    await expect(preview).toBeVisible({ timeout: 15_000 });
-    return preview;
 }
 
 /**
@@ -444,27 +366,6 @@ export async function postCommentMentioning(
     ).toBeVisible({ timeout: 15_000 });
     await Promise.all([mentionFanOut, watcherFanOut]);
     return marker;
-}
-
-/** Post a plain root Comment (no Mentions). */
-export async function postPlainComment(
-    page: Page,
-    body: string
-): Promise<void> {
-    const composer = authCommentComposerEditor(page);
-    await expect(composer).toBeVisible({ timeout: 15_000 });
-    await composer.click();
-    await composer.fill(body);
-    await page.getByRole("button", { name: /Post comment|Отправить/i }).click();
-    await expect(
-        page.getByText(/Comment posted|Комментарий добавлен/i)
-    ).toBeVisible({ timeout: 15_000 });
-    await expect(
-        page
-            .locator("[data-comment-id]")
-            .getByRole("textbox")
-            .filter({ hasText: body })
-    ).toBeVisible({ timeout: 15_000 });
 }
 
 /**
@@ -575,23 +476,6 @@ export async function saveDescriptionMentioning(
     return marker;
 }
 
-/**
- * Change Description body without Mentions (Watcher `description_change`).
- * Waits for the tasks PATCH so a later Mention save sees this as previousBody.
- */
-export async function savePlainDescription(
-    page: Page,
-    body: string
-): Promise<void> {
-    const editor = authDescriptionEditor(page);
-    await expect(editor).toBeVisible({ timeout: 15_000 });
-    await editor.click();
-    await page.keyboard.press("ControlOrMeta+A");
-    await page.keyboard.press("Backspace");
-    await page.keyboard.type(body);
-    await commitDescriptionViaBlur(page, editor, body);
-}
-
 /** Toggle self Watch until `data-watching` matches the desired state. */
 export async function setSelfWatch(
     page: Page,
@@ -646,6 +530,13 @@ export async function signInAs(
     await expect(page).toHaveURL(/\/home/, { timeout: 45_000 });
 }
 
+/** The root Comment composer's editor. Drawer must be open. */
+function authCommentComposerEditor(page: Page): Locator {
+    return page.getByRole("textbox", {
+        name: /^(New comment|Новый комментарий)$/,
+    });
+}
+
 /** Blur Description and wait for `update_task_details` RPC to finish. */
 async function commitDescriptionViaBlur(
     page: Page,
@@ -661,6 +552,41 @@ async function commitDescriptionViaBlur(
     await expect(editor).toContainText(expectedText, { timeout: 15_000 });
 }
 
+/**
+ * Insert a structured `@` Mention into a TipTap editor via the suggestion popup.
+ * Editor must already be focused / editable.
+ * Prefer Enter over mouse click so Description onBlur does not race the insert.
+ */
+async function insertMentionInEditor(
+    page: Page,
+    editor: Locator,
+    mentioneeDisplayName: string
+): Promise<void> {
+    await editor.click();
+    await page.keyboard.type("@", { delay: 30 });
+    const popup = page.locator("div.z-70").filter({
+        has: page.getByRole("button"),
+    });
+    await expect(popup.first()).toBeVisible({ timeout: 10_000 });
+
+    const query = mentioneeDisplayName.includes(" ")
+        ? (mentioneeDisplayName.split(/\s+/).at(-1) ?? mentioneeDisplayName)
+        : mentioneeDisplayName;
+    await page.keyboard.type(query, { delay: 40 });
+
+    const option = popup
+        .getByRole("button", { exact: true, name: mentioneeDisplayName })
+        .first();
+    await expect(option).toBeVisible({ timeout: 10_000 });
+    // TipTap registers mousedown+preventDefault so the editor keeps focus;
+    // a full Playwright click can blur Description before the node inserts.
+    await option.dispatchEvent("mousedown");
+    await expect(editor.locator('[data-type="mention"]')).toContainText(
+        mentioneeDisplayName,
+        { timeout: 10_000 }
+    );
+}
+
 function isRpcResponse(
     response: {
         ok: () => boolean;
@@ -672,4 +598,20 @@ function isRpcResponse(
     if (!response.ok()) return false;
     if (response.request().method() !== "POST") return false;
     return new RegExp(`/rest/v1/rpc/${rpcName}`, "i").test(response.url());
+}
+
+/** Open the notifications bell preview drawer. */
+async function openAuthNotificationsBell(page: Page): Promise<Locator> {
+    const preview = page.getByTestId("notifications-preview");
+    // Already open (e.g. second expectNoNotificationCopy on the same page) —
+    // clicking the bell again is blocked by the drawer portal and retries forever.
+    if (await preview.isVisible().catch(() => false)) {
+        return preview;
+    }
+
+    const bell = page.getByTestId("notifications-bell");
+    await expect(bell).toBeVisible({ timeout: 30_000 });
+    await bell.click();
+    await expect(preview).toBeVisible({ timeout: 15_000 });
+    return preview;
 }

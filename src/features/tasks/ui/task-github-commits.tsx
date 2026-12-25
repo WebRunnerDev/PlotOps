@@ -13,7 +13,7 @@ import {
 } from "@/shared/shadcn/ui/collapsible";
 import { Spinner } from "@/shared/shadcn/ui/spinner";
 
-export type TaskCommitsRepository = {
+type TaskCommitsRepository = {
     /** Linked branch; undefined for none or a shared branch. */
     branchName: string | undefined;
     fullName: string;

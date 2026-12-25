@@ -13,7 +13,7 @@ export type CumulativeFlow = {
     days: CumulativeFlowDay[];
 };
 
-export type CumulativeFlowDay = {
+type CumulativeFlowDay = {
     /** Instant the counts were taken: end of day, or now for today. */
     at: number;
     /** Tasks per column (Board order) at the end of the day. */

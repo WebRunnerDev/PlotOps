@@ -25,10 +25,6 @@ export function formatImagePlainTextReference(alt?: null | string): string {
     return label ? ` [${label}] ` : " [Image] ";
 }
 
-export function isHtmlContent(value: string): boolean {
-    return HTML_CONTENT_PATTERN.test(value);
-}
-
 export function isRichTextWithinLimit(
     value: string,
     maxLength: number
@@ -94,6 +90,10 @@ function decodeHtmlEntities(value: string): string {
         .replaceAll("&quot;", '"')
         .replaceAll("&#39;", "'")
         .replaceAll("&amp;", "&");
+}
+
+function isHtmlContent(value: string): boolean {
+    return HTML_CONTENT_PATTERN.test(value);
 }
 
 function readHtmlAttribute(tag: string, name: string): string {

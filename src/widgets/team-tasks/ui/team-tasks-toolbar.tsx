@@ -41,7 +41,7 @@ export type TeamTasksToolbarPerson = {
     name: string;
 };
 
-export type TeamTasksToolbarProject = {
+type TeamTasksToolbarProject = {
     id: string;
     name: string;
 };

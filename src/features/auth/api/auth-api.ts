@@ -10,7 +10,7 @@ import {
 } from "../lib/safe-app-redirect";
 
 /** Shared with sign-in and Settings link — PlotOps needs repo + read:user for in-app Git. */
-export const GITHUB_OAUTH_SCOPES = "repo read:user";
+const GITHUB_OAUTH_SCOPES = "repo read:user";
 
 export type AuthCaptchaOptions = {
     captchaToken?: string;
@@ -148,18 +148,6 @@ export async function resendSignupConfirmation(
                 : {}),
         },
         type: "signup",
-    });
-}
-
-export async function resetPasswordForEmail(
-    email: string,
-    captcha?: AuthCaptchaOptions
-) {
-    return supabase.auth.resetPasswordForEmail(email, {
-        redirectTo: `${globalThis.location.origin}/sign-in`,
-        ...(captcha?.captchaToken
-            ? { captchaToken: captcha.captchaToken }
-            : {}),
     });
 }
 

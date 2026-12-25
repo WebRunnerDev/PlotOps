@@ -31,22 +31,6 @@ const notificationChannels = new Map<
     { channel: RealtimeChannel; subscribers: number }
 >();
 
-export function useCleanupNotificationsForUser() {
-    const queryClient = useQueryClient();
-    const guest = isGuest();
-    return useMutation({
-        mutationFn: async () => {
-            if (guest) return;
-            await cleanupNotificationsForUser();
-        },
-        onSuccess: () => {
-            void queryClient.invalidateQueries({
-                queryKey: notificationsKeys.all,
-            });
-        },
-    });
-}
-
 export function useMarkAllNotificationsRead() {
     const queryClient = useQueryClient();
     const guest = isGuest();

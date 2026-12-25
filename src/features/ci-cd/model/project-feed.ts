@@ -196,16 +196,6 @@ export function pickRepositoryStats(
     return stats.byRepository[filter];
 }
 
-export function sortBuildsNewestFirst(
-    builds: readonly ProjectBuild[]
-): ProjectBuild[] {
-    return builds.toSorted(
-        (a, b) =>
-            timestamp(b.startedAt) - timestamp(a.startedAt) ||
-            buildKey(a).localeCompare(buildKey(b))
-    );
-}
-
 /**
  * Sum per-Repository totals. The default-branch cell reports the most urgent
  * default branch: a failure anywhere beats a run in flight, which beats a
@@ -236,6 +226,16 @@ export function sumBuildsStats(stats: readonly BuildsStats[]): BuildsStats {
         success: stats.reduce((sum, item) => sum + item.success, 0),
         total: stats.reduce((sum, item) => sum + item.total, 0),
     };
+}
+
+function sortBuildsNewestFirst(
+    builds: readonly ProjectBuild[]
+): ProjectBuild[] {
+    return builds.toSorted(
+        (a, b) =>
+            timestamp(b.startedAt) - timestamp(a.startedAt) ||
+            buildKey(a).localeCompare(buildKey(b))
+    );
 }
 
 const STATUS_URGENCY: Record<BuildStatus, number> = {

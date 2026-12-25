@@ -77,18 +77,6 @@ export function buildNameOnlyCreateProjectInput(input: {
     };
 }
 
-export function buildProjectRepositoryInput(
-    repo: GitHubRepo
-): ProjectRepositoryInput {
-    return {
-        github_default_branch: repo.default_branch,
-        github_full_name: repo.full_name,
-        github_html_url: repo.html_url,
-        github_repo_id: repo.id,
-        is_private: repo.private,
-    };
-}
-
 /**
  * Default Project name for a GitHub create: the repo's name when exactly one
  * is selected. With several there is no primary repo, so the person names it.
@@ -109,4 +97,14 @@ export function isValidProjectSlug(slug: string): boolean {
 
 export function suggestProjectSlug(name: string): string {
     return slugifyRepoName(name);
+}
+
+function buildProjectRepositoryInput(repo: GitHubRepo): ProjectRepositoryInput {
+    return {
+        github_default_branch: repo.default_branch,
+        github_full_name: repo.full_name,
+        github_html_url: repo.html_url,
+        github_repo_id: repo.id,
+        is_private: repo.private,
+    };
 }

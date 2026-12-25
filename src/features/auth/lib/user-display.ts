@@ -139,8 +139,17 @@ export function profileNamesFromUserMetadata(
     return { firstName: "", lastName: "" };
 }
 
+function firstNonEmptyString(...values: unknown[]): string {
+    for (const value of values) {
+        if (typeof value !== "string") continue;
+        const trimmed = value.trim();
+        if (trimmed) return trimmed;
+    }
+    return "";
+}
+
 /** Split OAuth `user_metadata.name` ("First Last …") for complete-profile prefill. */
-export function splitFullName(fullName: string): {
+function splitFullName(fullName: string): {
     firstName: string;
     lastName: string;
 } {
@@ -151,13 +160,4 @@ export function splitFullName(fullName: string): {
         firstName: parts[0] ?? "",
         lastName: parts.slice(1).join(" "),
     };
-}
-
-function firstNonEmptyString(...values: unknown[]): string {
-    for (const value of values) {
-        if (typeof value !== "string") continue;
-        const trimmed = value.trim();
-        if (trimmed) return trimmed;
-    }
-    return "";
 }

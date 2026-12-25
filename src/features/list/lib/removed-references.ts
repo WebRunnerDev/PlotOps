@@ -19,18 +19,18 @@ export type ListLiveReferences = Readonly<
     Record<ListReferenceField, ReadonlySet<string>>
 >;
 
-/** Fields whose values name a thing that can be deleted, archived or leave. */
-export type ListReferenceField = Extract<
-    ListField,
-    "assignee" | "author" | "board" | "custom" | "epic" | "label" | "sprint"
->;
-
 /** What of one condition is gone: some values, or the whole condition. */
 export type RemovedReference = {
     values: string[];
     /** Nothing live is left: the condition is not applied. */
     whole: boolean;
 };
+
+/** Fields whose values name a thing that can be deleted, archived or leave. */
+type ListReferenceField = Extract<
+    ListField,
+    "assignee" | "author" | "board" | "custom" | "epic" | "label" | "sprint"
+>;
 
 const REFERENCE_FIELDS = new Set<ListField>([
     "assignee",

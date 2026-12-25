@@ -1,4 +1,4 @@
-import type { TooltipData } from "./chart-context";
+import type { TooltipData } from "./chart-types";
 import type { ChartSelection } from "./use-chart-interaction";
 
 // Pure geometry for the hover-highlight band, split out from the hook so it can

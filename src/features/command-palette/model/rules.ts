@@ -28,8 +28,6 @@ export type CommandPaletteJumpAction = {
     targetKey: string;
 };
 
-export type CommandPaletteJumpKind = "blocker" | "parent";
-
 export type CommandPaletteMember = {
     displayName: string;
     userId: string;
@@ -39,12 +37,6 @@ export type CommandPaletteMember = {
 export type CommandPaletteProject = {
     id: string;
     name: string;
-};
-
-export type CommandPaletteRelatedTask = {
-    direction: "incoming" | "outgoing";
-    kind: "blocks" | "relates_to";
-    otherId: string;
 };
 
 export type CommandPaletteRouteContext = {
@@ -77,6 +69,14 @@ export type CommandPaletteVisibility = {
     toggleTheme: boolean;
 };
 
+type CommandPaletteJumpKind = "blocker" | "parent";
+
+type CommandPaletteRelatedTask = {
+    direction: "incoming" | "outgoing";
+    kind: "blocks" | "relates_to";
+    otherId: string;
+};
+
 const MAX_MEMBER_HITS = 20;
 const MAX_TASK_HITS = 20;
 
@@ -84,7 +84,7 @@ const MAX_TASK_HITS = 20;
  * Guests may Create Task in the palette against the local sandbox
  * (remind via shouldRemindGuestCreateTask that Reset clears mutations).
  */
-export const GUEST_PALETTE_ALLOWS_CREATE_TASK = true;
+const GUEST_PALETTE_ALLOWS_CREATE_TASK = true;
 
 export function createTaskIntent(
     boardId: string,

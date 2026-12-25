@@ -45,30 +45,6 @@ export type GuestBoard = {
     repositoryBaseBranches: GuestBoardRepositoryBaseBranch[];
 };
 
-export type GuestBoardColumn = {
-    id: string;
-    isDone: boolean;
-    name: string;
-    position: number;
-};
-
-export type GuestBoardRepositoryBaseBranch = {
-    baseBranch: string;
-    repositoryId: string;
-};
-
-export type GuestComment = {
-    author?: GuestPerson;
-    body: string;
-    createdAt: string;
-    id: string;
-    /** Thread root id when this Comment is a reply; null/undefined for roots. */
-    parentId?: null | string;
-    projectId: string;
-    taskId: string;
-    updatedAt: string;
-};
-
 /** Project-scoped custom text field definition (Guest sandbox). */
 export type GuestCustomFieldDefinition = {
     appliesTo: Array<"bug" | "epic" | "story" | "task">;
@@ -77,12 +53,6 @@ export type GuestCustomFieldDefinition = {
     position: number;
     projectId: string;
     systemKey?: "description";
-};
-
-export type GuestCustomFieldValue = {
-    fieldId: string;
-    taskId: string;
-    value: string;
 };
 
 /**
@@ -280,19 +250,49 @@ export type GuestTask = {
     type: "bug" | "epic" | "story" | "task";
 };
 
-export type GuestTaskLink = {
+type GuestBoardColumn = {
+    id: string;
+    isDone: boolean;
+    name: string;
+    position: number;
+};
+
+type GuestBoardRepositoryBaseBranch = {
+    baseBranch: string;
+    repositoryId: string;
+};
+
+type GuestComment = {
+    author?: GuestPerson;
+    body: string;
+    createdAt: string;
+    id: string;
+    /** Thread root id when this Comment is a reply; null/undefined for roots. */
+    parentId?: null | string;
+    projectId: string;
+    taskId: string;
+    updatedAt: string;
+};
+
+type GuestCustomFieldValue = {
+    fieldId: string;
+    taskId: string;
+    value: string;
+};
+
+type GuestTaskLink = {
     id: string;
     kind: "blocks" | "relates_to";
     sourceTaskId: string;
     targetTaskId: string;
 };
 
-export type GuestTaskWatch = {
+type GuestTaskWatch = {
     taskId: string;
     userId: string;
 };
 
-export type GuestTeam = {
+type GuestTeam = {
     createdAt: string;
     id: string;
     name: string;
