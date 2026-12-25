@@ -10,7 +10,6 @@ import { GitHubReconnectButton } from "@/features/auth/ui";
 import { useIsGuest } from "@/features/guest-mode";
 import { GitHubMissingRepoScopeError } from "@/features/projects/api/github-api";
 import { githubRepositoryAccessReason } from "@/features/projects/api/verify-github-repositories-api";
-import { isUniqueViolation } from "@/features/projects/lib/is-unique-violation";
 import { PROJECT_REPOSITORIES_CAP } from "@/features/projects/model/limits";
 import { resolveRepoAddNamePrompt } from "@/features/projects/model/resolve-repo-add-name-prompt";
 import { useGitHubRepos } from "@/features/projects/model/use-github-repos";
@@ -20,6 +19,7 @@ import {
     useRenameProject,
 } from "@/features/projects/model/use-projects";
 import { isCapExceeded } from "@/shared/lib/is-cap-exceeded";
+import { isUniqueViolation } from "@/shared/lib/postgres-errors";
 import { Alert, AlertDescription } from "@/shared/shadcn/ui/alert";
 import { Button } from "@/shared/shadcn/ui/button";
 import {

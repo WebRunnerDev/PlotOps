@@ -1,5 +1,3 @@
-import type { RealtimeChannel } from "@supabase/supabase-js";
-
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
@@ -15,14 +13,11 @@ import { invalidateBoardColumns } from "@/features/boards/model/invalidate-board
 import { boardKeys } from "@/features/boards/model/query-keys";
 import { isGuest } from "@/features/guest-mode";
 import { catchUpAfterReconnect } from "@/shared/api/realtime-catch-up";
+import { createRealtimeChannelRegistry } from "@/shared/api/realtime-channel-registry";
 import { supabase } from "@/shared/api/supabase";
 import { toQueryLoad } from "@/shared/lib/query-load-view";
 
-/** Ref-count Realtime channels so multiple mounts share one `board_columns` subscription. */
-const columnChannels = new Map<
-    string,
-    { channel: RealtimeChannel; subscribers: number }
->();
+const joinColumnsChannel = createRealtimeChannelRegistry();
 
 export function useBoardColumns(projectId: string, boardId: string) {
     const { t } = useTranslation("board");
@@ -240,39 +235,23 @@ export function useBoardColumns(projectId: string, boardId: string) {
     };
 }
 
-function releaseBoardColumnsChannel(projectId: string) {
-    const entry = columnChannels.get(projectId);
-    if (!entry) return;
-    entry.subscribers -= 1;
-    if (entry.subscribers > 0) return;
-    void supabase.removeChannel(entry.channel);
-    columnChannels.delete(projectId);
-}
-
 function subscribeBoardColumnsChannel(
     projectId: string,
     onColumnsChange: () => void
 ): () => void {
-    const existing = columnChannels.get(projectId);
-    if (existing) {
-        existing.subscribers += 1;
-        return () => releaseBoardColumnsChannel(projectId);
-    }
-
-    const channel = supabase
-        .channel(`board-columns:${projectId}:${crypto.randomUUID()}`)
-        .on(
-            "postgres_changes",
-            {
-                event: "*",
-                filter: `project_id=eq.${projectId}`,
-                schema: "public",
-                table: "board_columns",
-            },
-            onColumnsChange
-        )
-        .subscribe(catchUpAfterReconnect(onColumnsChange));
-
-    columnChannels.set(projectId, { channel, subscribers: 1 });
-    return () => releaseBoardColumnsChannel(projectId);
+    return joinColumnsChannel(projectId, () =>
+        supabase
+            .channel(`board-columns:${projectId}:${crypto.randomUUID()}`)
+            .on(
+                "postgres_changes",
+                {
+                    event: "*",
+                    filter: `project_id=eq.${projectId}`,
+                    schema: "public",
+                    table: "board_columns",
+                },
+                onColumnsChange
+            )
+            .subscribe(catchUpAfterReconnect(onColumnsChange))
+    );
 }

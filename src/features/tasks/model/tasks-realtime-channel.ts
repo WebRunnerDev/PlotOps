@@ -4,10 +4,7 @@
  * `useTasksRealtime`; a write asks for its refresh here, whether or not a
  * channel is live.
  */
-import type {
-    RealtimeChannel,
-    RealtimePostgresChangesPayload,
-} from "@supabase/supabase-js";
+import type { RealtimePostgresChangesPayload } from "@supabase/supabase-js";
 import type { QueryClient } from "@tanstack/react-query";
 
 import { taskMoveMutationKey } from "@/entities/task";
@@ -23,13 +20,10 @@ import {
     type TasksRealtimeInvalidationController,
 } from "@/features/tasks/model/tasks-realtime-invalidation";
 import { catchUpAfterReconnect } from "@/shared/api/realtime-catch-up";
+import { createRealtimeChannelRegistry } from "@/shared/api/realtime-channel-registry";
 import { supabase } from "@/shared/api/supabase";
 
-/** Ref-count Realtime channels so multiple mounts share one `tasks` subscription. */
-const taskChannels = new Map<
-    string,
-    { channel: RealtimeChannel; subscribers: number }
->();
+const joinTasksChannel = createRealtimeChannelRegistry();
 
 /** One coalescing invalidation controller per Project (shared with the channel). */
 const taskInvalidationControllers = new Map<
@@ -91,55 +85,58 @@ export function subscribeTasksChannel(
     projectId: string,
     queryClient: QueryClient
 ): () => void {
-    const existing = taskChannels.get(projectId);
-    if (existing) {
-        existing.subscribers += 1;
-        return () => releaseTasksChannel(projectId);
-    }
-
-    const controller = ensureTasksInvalidationController(
+    return joinTasksChannel(
         projectId,
-        queryClient
+        () => {
+            const controller = ensureTasksInvalidationController(
+                projectId,
+                queryClient
+            );
+            return (
+                supabase
+                    .channel(`tasks:${projectId}:${crypto.randomUUID()}`)
+                    .on(
+                        "postgres_changes",
+                        {
+                            event: "*",
+                            filter: `project_id=eq.${projectId}`,
+                            schema: "public",
+                            table: "tasks",
+                        },
+                        (payload) => {
+                            requestRealtimeChange(controller, "tasks", payload);
+                        }
+                    )
+                    .on(
+                        "postgres_changes",
+                        {
+                            event: "*",
+                            filter: `project_id=eq.${projectId}`,
+                            schema: "public",
+                            table: "task_git_links",
+                        },
+                        (payload) => {
+                            requestRealtimeChange(
+                                controller,
+                                "task_git_links",
+                                payload
+                            );
+                        }
+                    )
+                    // Changes missed while the channel was down have no rows to patch
+                    // by: refetch the Project's Boards, as a keyless DELETE does.
+                    .subscribe(
+                        catchUpAfterReconnect(() => {
+                            controller.requestInvalidation();
+                        })
+                    )
+            );
+        },
+        () => {
+            taskInvalidationControllers.get(projectId)?.dispose();
+            taskInvalidationControllers.delete(projectId);
+        }
     );
-
-    const channel = supabase
-        // Unique topic: `supabase.channel(name)` reuses an existing channel, and
-        // `.on()` after `subscribe()` throws. Ref-counting + a fresh name avoids both.
-        .channel(`tasks:${projectId}:${crypto.randomUUID()}`)
-        .on(
-            "postgres_changes",
-            {
-                event: "*",
-                filter: `project_id=eq.${projectId}`,
-                schema: "public",
-                table: "tasks",
-            },
-            (payload) => {
-                requestRealtimeChange(controller, "tasks", payload);
-            }
-        )
-        .on(
-            "postgres_changes",
-            {
-                event: "*",
-                filter: `project_id=eq.${projectId}`,
-                schema: "public",
-                table: "task_git_links",
-            },
-            (payload) => {
-                requestRealtimeChange(controller, "task_git_links", payload);
-            }
-        )
-        // Changes missed while the channel was down have no rows to patch
-        // by: refetch the Project's Boards, as a keyless DELETE does.
-        .subscribe(
-            catchUpAfterReconnect(() => {
-                controller.requestInvalidation();
-            })
-        );
-
-    taskChannels.set(projectId, { channel, subscribers: 1 });
-    return () => releaseTasksChannel(projectId);
 }
 
 function ensureTasksInvalidationController(
@@ -164,23 +161,6 @@ function ensureTasksInvalidationController(
         });
     taskInvalidationControllers.set(projectId, controller);
     return controller;
-}
-
-function releaseTasksChannel(projectId: string) {
-    const entry = taskChannels.get(projectId);
-    if (!entry) return;
-
-    entry.subscribers -= 1;
-    if (entry.subscribers > 0) return;
-
-    taskChannels.delete(projectId);
-    void supabase.removeChannel(entry.channel);
-
-    const controller = taskInvalidationControllers.get(projectId);
-    if (controller) {
-        controller.dispose();
-        taskInvalidationControllers.delete(projectId);
-    }
 }
 
 /**

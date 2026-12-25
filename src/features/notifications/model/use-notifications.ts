@@ -1,5 +1,3 @@
-import type { RealtimeChannel } from "@supabase/supabase-js";
-
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect } from "react";
 
@@ -23,13 +21,10 @@ import {
 } from "@/features/notifications/api/notifications-api";
 import { notificationsKeys } from "@/features/notifications/model/query-keys";
 import { catchUpAfterReconnect } from "@/shared/api/realtime-catch-up";
+import { createRealtimeChannelRegistry } from "@/shared/api/realtime-channel-registry";
 import { supabase } from "@/shared/api/supabase";
 
-/** Ref-counted Realtime channels per user to avoid extra connections. */
-const notificationChannels = new Map<
-    string,
-    { channel: RealtimeChannel; subscribers: number }
->();
+const joinNotificationsChannel = createRealtimeChannelRegistry();
 
 export function useMarkAllNotificationsRead() {
     const queryClient = useQueryClient();
@@ -179,39 +174,23 @@ export function useUnreadNotificationsCount(input?: { projectId?: string }) {
     });
 }
 
-function releaseNotificationChannel(recipientId: string) {
-    const current = notificationChannels.get(recipientId);
-    if (!current) return;
-    current.subscribers -= 1;
-    if (current.subscribers > 0) return;
-    void supabase.removeChannel(current.channel);
-    notificationChannels.delete(recipientId);
-}
-
 function subscribeNotificationChannel(
     recipientId: string,
     onNotificationsChange: () => void
 ): () => void {
-    const existing = notificationChannels.get(recipientId);
-    if (existing) {
-        existing.subscribers += 1;
-        return () => releaseNotificationChannel(recipientId);
-    }
-
-    const channel = supabase
-        .channel(`notifications:${recipientId}:${crypto.randomUUID()}`)
-        .on(
-            "postgres_changes",
-            {
-                event: "*",
-                filter: `recipient_id=eq.${recipientId}`,
-                schema: "public",
-                table: "notifications",
-            },
-            onNotificationsChange
-        )
-        .subscribe(catchUpAfterReconnect(onNotificationsChange));
-
-    notificationChannels.set(recipientId, { channel, subscribers: 1 });
-    return () => releaseNotificationChannel(recipientId);
+    return joinNotificationsChannel(recipientId, () =>
+        supabase
+            .channel(`notifications:${recipientId}:${crypto.randomUUID()}`)
+            .on(
+                "postgres_changes",
+                {
+                    event: "*",
+                    filter: `recipient_id=eq.${recipientId}`,
+                    schema: "public",
+                    table: "notifications",
+                },
+                onNotificationsChange
+            )
+            .subscribe(catchUpAfterReconnect(onNotificationsChange))
+    );
 }

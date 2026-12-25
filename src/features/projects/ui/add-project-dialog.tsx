@@ -11,7 +11,6 @@ import {
     GitHubRepositoryAccessError,
     githubRepositoryAccessReason,
 } from "@/features/projects/api/verify-github-repositories-api";
-import { isUniqueViolation } from "@/features/projects/lib/is-unique-violation";
 import {
     defaultProjectNameFromRepos,
     isValidProjectName,
@@ -28,6 +27,7 @@ import { useCreateProject } from "@/features/projects/model/use-projects";
 import { RepoOption } from "@/features/projects/ui/repo-option";
 import { SuggestCollaboratorsStep } from "@/features/projects/ui/suggest-collaborators-step";
 import { isCapExceeded } from "@/shared/lib/is-cap-exceeded";
+import { isUniqueViolation } from "@/shared/lib/postgres-errors";
 import { Alert, AlertDescription } from "@/shared/shadcn/ui/alert";
 import { Button } from "@/shared/shadcn/ui/button";
 import {

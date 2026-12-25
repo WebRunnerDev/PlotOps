@@ -1,32 +1,24 @@
 import { Plus } from "lucide-react";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 
 import { type TaskStatus, useTasksUiStore } from "@/entities/task";
-import { useAuth } from "@/features/auth";
-import { countTeamPeople, useProjectBoards } from "@/features/boards";
-import { GUEST_SEED_ACTOR_ID, isGuest } from "@/features/guest-mode";
-import {
-    useProject,
-    useProjectAccess,
-    useProjectMembers,
-} from "@/features/projects";
+import { useProjectAccess } from "@/features/projects";
 import {
     clearCreateTaskDraft,
     getCreateTaskDraft,
     maybeSelectCreatedTask,
     type QuickAddFields,
     quickAddFieldsFromDraft,
-    resolveQuickAddDefaults,
     setCreateTaskDraft,
     TASK_TITLE_MAX_LENGTH,
     toQuickAddDraftMeta,
     useCreateTask,
+    useQuickAddDefaults,
     useTaskDrawerPreferencesStore,
 } from "@/features/tasks";
 import { TaskQuickAddChips } from "@/features/tasks/ui";
-import { useTeamOwnerProfile } from "@/features/teams";
 import { blurLeftWindow } from "@/shared/lib/is-window-blur";
 import { Badge } from "@/shared/shadcn/ui/badge";
 import { Button } from "@/shared/shadcn/ui/button";
@@ -61,8 +53,6 @@ export function KanbanAddTask({
     status,
 }: KanbanAddTaskProperties) {
     const { t } = useTranslation("board");
-    const { user } = useAuth();
-    const guest = isGuest();
     const { createTask } = useCreateTask(projectId, boardId);
     const { canCreateTasks, isSettled } = useProjectAccess(projectId);
     const canCreate = resolveBoardNewTaskCtaVisible({
@@ -73,36 +63,7 @@ export function KanbanAddTask({
     const openAfterCreate = useTaskDrawerPreferencesStore(
         (state) => state.openAfterCreate
     );
-    const { data: boards = [] } = useProjectBoards(projectId);
-    const board = boards.find((item) => item.id === boardId);
-    const { data: project } = useProject(projectId);
-    const { data: members = [] } = useProjectMembers(projectId);
-    const { data: ownerProfile } = useTeamOwnerProfile(
-        guest ? undefined : project?.owner_id
-    );
-
-    const defaults = useMemo(() => {
-        const teamPeopleCount = guest
-            ? 1
-            : countTeamPeople({
-                  hasOwner: Boolean(ownerProfile ?? project?.owner_id),
-                  memberCount: members.length,
-              });
-        return resolveQuickAddDefaults({
-            autoAssignToCreator: board?.autoAssignToCreator === true,
-            currentUserId: guest ? GUEST_SEED_ACTOR_ID : (user?.id ?? null),
-            defaultTaskType: board?.defaultTaskType,
-            teamPeopleCount,
-        });
-    }, [
-        board?.autoAssignToCreator,
-        board?.defaultTaskType,
-        guest,
-        members.length,
-        ownerProfile,
-        project?.owner_id,
-        user?.id,
-    ]);
+    const defaults = useQuickAddDefaults(projectId, boardId);
 
     const [open, setOpen] = useState(startOpen);
     const [title, setTitle] = useState("");
