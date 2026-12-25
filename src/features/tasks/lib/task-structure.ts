@@ -182,17 +182,27 @@ export function hasOpenBlocker(
     tasks: readonly ParentGateTask[],
     links: readonly TaskLinkEdge[]
 ): boolean {
+    return openBlockerIds(taskId, tasks, links).length > 0;
+}
+
+/** Ids of the open (not archived, not Done) Tasks that block `taskId`. */
+export function openBlockerIds(
+    taskId: string,
+    tasks: readonly ParentGateTask[],
+    links: readonly TaskLinkEdge[]
+): string[] {
     const byId = new Map(tasks.map((task) => [task.id, task]));
-    return links.some((link) => {
-        if (link.kind !== "blocks" || link.targetId !== taskId) {
-            return false;
-        }
-        const blocker = byId.get(link.sourceId);
-        if (!blocker || blocker.archivedAt !== undefined) {
-            return false;
-        }
-        return !blocker.isDone;
-    });
+    return links
+        .filter((link) => {
+            if (link.kind !== "blocks" || link.targetId !== taskId) {
+                return false;
+            }
+            const blocker = byId.get(link.sourceId);
+            return (
+                blocker?.archivedAt === undefined && blocker?.isDone === false
+            );
+        })
+        .map((link) => link.sourceId);
 }
 
 /**

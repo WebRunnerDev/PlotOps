@@ -237,9 +237,8 @@ export function useMoveTasks(projectId: string, boardId: string) {
          * Saves nothing when no preview ran. Ends the refresh hold.
          */
         commitTaskDragGesture: () => {
-            // Always clear: Done-refusal during dragOver sets this flag but
-            // shows no preview, so a no-op commit must still unlock toasts
-            // for the next gesture.
+            // Always clear, even when there is nothing to save: a Done refusal
+            // during dragOver sets this flag, and the next drag must toast.
             dragDoneRefusalToasted.current = false;
             commitDragGesture();
         },

@@ -1489,6 +1489,30 @@ describe("guest tasks provider happy path", () => {
         );
     });
 
+    it("lists a blocker only while it is open, as the server does", async () => {
+        const { getGuestSandbox, startGuestSession } =
+            await import("@/features/guest-mode");
+
+        await startGuestSession();
+        const board = getGuestSandbox()!.boards[0]!;
+        const provider = resolveTasksProvider(true);
+        const create = (title: string) =>
+            provider.createTaskRecord(board.projectId, board.id, "todo", title);
+        const blocker = await create("Blocker");
+        const blocked = await create("Blocked");
+        await provider.createTaskLinkRecord(blocker.id, blocked.id, "blocks");
+        const listedBlockers = async () => {
+            const { tasks } = await provider.fetchBoardTasks(board.id);
+            return tasks.find((task) => task.id === blocked.id)?.blockerIds;
+        };
+        expect(await listedBlockers()).toEqual([blocker.id]);
+
+        const doneColumn = board.columns.find((column) => column.isDone);
+        await provider.updateTaskRecord(blocker.id, { status: doneColumn!.id });
+
+        expect(await listedBlockers()).toBeUndefined();
+    });
+
     it("createTaskLinkRecord adds a blocks link and refuses a cycle", async () => {
         const { getGuestSandbox, startGuestSession } =
             await import("@/features/guest-mode");

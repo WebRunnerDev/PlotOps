@@ -6,7 +6,8 @@ type TasksMove = { tasks: Task[]; updates: TaskMoveUpdate[] };
 /**
  * `move` with the Tasks in `returningIds` put back in the column, and after
  * the neighbour, they had in `startTasks` (the Board when the drag began).
- * A drag's earlier steps may have left them in a column it passed.
+ * A drag's earlier steps may have left them in a column it passed, or in
+ * another place of their own.
  */
 export function returnTasksInMemory(
     move: TasksMove,
@@ -21,7 +22,7 @@ export function returnTasksInMemory(
         if (!returningIds.has(start.id)) continue;
         const index = tasks.findIndex((task) => task.id === start.id);
         const task = tasks[index];
-        if (!task || task.status === start.status) continue;
+        if (!task) continue;
 
         affectedStatuses.add(task.status).add(start.status);
         tasks.splice(index, 1);
@@ -30,7 +31,11 @@ export function returnTasksInMemory(
             status: start.status,
         });
     }
-    if (affectedStatuses.size === 0) return move;
+    const moved = tasks.some((task, index) => {
+        const before = move.tasks[index];
+        return task.id !== before?.id || task.status !== before.status;
+    });
+    if (!moved) return move;
 
     const updates = new Map(move.updates.map((update) => [update.id, update]));
     for (const status of affectedStatuses) {

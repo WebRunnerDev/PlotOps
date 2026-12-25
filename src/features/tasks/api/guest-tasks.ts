@@ -36,7 +36,7 @@ import {
     assertParentLinkLegal,
     assertTaskDoneLegal,
     assertTaskLinkLegal,
-    hasOpenBlocker,
+    openBlockerIds,
     PARENT_LINK_ERROR,
     type ParentGateTask,
     type TaskLinkEdge,
@@ -402,11 +402,16 @@ function mapGuestTask(task: GuestTask, sandbox: GuestSandbox): Task {
         pr: link.pr ? { ...link.pr } : undefined,
         repositoryId: link.repositoryId,
     }));
+    const blockerIds = openBlockerIds(
+        task.id,
+        parentGateTasks(sandbox),
+        taskLinkEdges(sandbox)
+    );
     return {
         archivedAt: task.archivedAt,
         assignee: task.assignee,
         author: task.author,
-        blockerIds: openBlockerIdsOf(task.id, sandbox),
+        blockerIds: blockerIds.length > 0 ? blockerIds : undefined,
         boardId: task.boardId,
         branchName: gitLinks[0]?.branchName,
         createdAt: task.createdAt,
@@ -415,11 +420,7 @@ function mapGuestTask(task: GuestTask, sandbox: GuestSandbox): Task {
         epicId: task.epicId,
         estimate: task.estimate,
         gitLinks: gitLinks.length > 0 ? gitLinks : undefined,
-        hasOpenBlocker: hasOpenBlocker(
-            task.id,
-            parentGateTasks(sandbox),
-            taskLinkEdges(sandbox)
-        ),
+        hasOpenBlocker: blockerIds.length > 0,
         id: task.id,
         key: task.key,
         labelIds: task.labelIds,
@@ -531,23 +532,6 @@ function normalizeTaskTitle(title: string): string {
         );
     }
     return trimmed;
-}
-
-/** Ids of the not archived Tasks with a `blocks` link to `taskId`. */
-function openBlockerIdsOf(
-    taskId: string,
-    sandbox: Pick<GuestSandbox, "taskLinks" | "tasks">
-): string[] | undefined {
-    const ids = sandbox.taskLinks
-        .filter(
-            (link) => link.kind === "blocks" && link.targetTaskId === taskId
-        )
-        .map((link) => link.sourceTaskId)
-        .filter((sourceId) => {
-            const source = sandbox.tasks.find((item) => item.id === sourceId);
-            return source !== undefined && isActiveTask(source);
-        });
-    return ids.length > 0 ? ids : undefined;
 }
 
 function parentGateTasks(sandbox: GuestSandbox): ParentGateTask[] {

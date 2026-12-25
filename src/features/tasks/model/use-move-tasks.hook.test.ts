@@ -273,6 +273,26 @@ describe("moving a selection into Done", () => {
         }
     );
 
+    it("puts a refused Task back in its place after the drag passed its own column again", async () => {
+        const board = await mountBoardTasks({
+            tasks: [
+                task("first"),
+                task("b", { blockerIds: ["other"] }),
+                task("last"),
+                task("other", { status: "doing" }),
+            ],
+        });
+        for (const columnId of ["doing", "todo", "done"]) {
+            act(() => board.api.moveTasksToColumn(["b"], columnId, preview));
+        }
+        expect(toastError).toHaveBeenCalledTimes(1);
+        act(() => board.api.commitTaskDragGesture());
+        await settle();
+
+        expect(board.shownIds()).toEqual(["first", "b", "last", "other"]);
+        expect(provider.persistTaskMoves).not.toHaveBeenCalled();
+    });
+
     it("says why a Task stayed once, however many steps the drag takes", async () => {
         const board = await mountBoardTasks({
             tasks: [task("a"), task("b"), task("child", { parentId: "b" })],
