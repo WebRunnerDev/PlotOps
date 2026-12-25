@@ -4,6 +4,71 @@ Technical log of every release, written by release-please from Conventional
 Commits. The user-facing story lives on the **What's new** page
 (`/whats-new`, notes in `src/features/whats-new/`).
 
+## [1.10.0](https://github.com/WebRunnerDev/PlotOps/compare/v1.9.1...v1.10.0) (2026-12-23)
+
+
+### Features
+
+* a bar under the top bar says when the app is offline, so a paused page reads as waiting, not broken (TASK-319) ([37d2f6f](https://github.com/WebRunnerDev/PlotOps/commit/37d2f6f361eebed565b321d3cd22640d9d15f076))
+* a Team switcher next to the Team crumb moves to another Team or creates one, as the Project switcher does (TASK-357) ([a4a97fe](https://github.com/WebRunnerDev/PlotOps/commit/a4a97feaf125ebc8844e1c4a8ea72b272d4e27a5))
+* About PlotOps opens without signing in, is prerendered and in the sitemap (TASK-360) ([a52cd11](https://github.com/WebRunnerDev/PlotOps/commit/a52cd111d2651519a9691b16e2460505b4b3ce6b))
+* About shows an AI agent working PlotOps over MCP, with an animated scene; the demo home links to it (TASK-354) ([4039b7c](https://github.com/WebRunnerDev/PlotOps/commit/4039b7c7a7e8034a77aeecc99d300674db28bd01))
+* Backlog rows move from the keyboard between Sprints, the Backlog and Epics: Space on a row's title picks it up, the arrow keys move it, Space drops it; the narrow-screen card gets its own drag id, so its drag starts where the card is, not at the hidden table row (TASK-255) ([76f3001](https://github.com/WebRunnerDev/PlotOps/commit/76f300101c34fc29c2b9bdeb7e6a356df92f9ad7))
+* Board cards and statuses move from the keyboard: Space on a card's title or a status handle picks it up, the arrow keys move it, Space drops it, Escape cancels; Enter still opens the Task; the drag instructions and announcements are translated (TASK-255) ([3595202](https://github.com/WebRunnerDev/PlotOps/commit/3595202bce8a874f1655832704ca15a067748910))
+* check MCP tool input against one zod schema per tool (TASK-234) ([e653fba](https://github.com/WebRunnerDev/PlotOps/commit/e653fba49dc16099ea7a5882b87c752dfbd4f500))
+* editors are named textboxes; e2e find them by role, not .ProseMirror (TASK-361) ([97ace3f](https://github.com/WebRunnerDev/PlotOps/commit/97ace3f8ccd8a1d2f65480b265d6cad5d571fb34))
+* every focus ring 3px of the ring colour at half strength, as DESIGN.md says; ESLint keeps ring-2 out (TASK-256) ([08bac60](https://github.com/WebRunnerDev/PlotOps/commit/08bac6056cacc582911c8e0844fc55536cac3832))
+* get_guide MCP tool explains how PlotOps works (TASK-362) ([7fed253](https://github.com/WebRunnerDev/PlotOps/commit/7fed25350a08e71831d9342dc1b43bc004cd6d92))
+* GitHub API responses are checked against schemas; an unexpected shape is a clear error naming the path and fields instead of undefined in the UI (TASK-237) ([b9def38](https://github.com/WebRunnerDev/PlotOps/commit/b9def3863b57eb1fc2da51fa4e8b1e38777cc2d5))
+* hover-only buttons show on touch screens, and a lint rule keeps new ones from hiding there (TASK-285) ([4359de6](https://github.com/WebRunnerDev/PlotOps/commit/4359de6f81469fde28b50e2d2a18ad226d09f1b8))
+* **mcp:** get_task hands an agent every kind of Task content (TASK-356) ([45ff9fc](https://github.com/WebRunnerDev/PlotOps/commit/45ff9fcb109010f3712a6f9b7c003195bafc77fc))
+* name every search field and Select by a label, not only a placeholder (TASK-286) ([0e1fcde](https://github.com/WebRunnerDev/PlotOps/commit/0e1fcdea02b6fc291dc6ec5f9347b2e8dec5ea3f))
+* one main landmark after the top bar, with a Skip to content link (TASK-287) ([9679448](https://github.com/WebRunnerDev/PlotOps/commit/9679448fcb7dbb996e0804d3b16df62a847858fc))
+* respect reduced motion app-wide via MotionConfig; chart value animations hold still (TASK-284) ([341a8f0](https://github.com/WebRunnerDev/PlotOps/commit/341a8f0ba22c8e5621893de7c70b53d75360cd28))
+* Show as table under the sprint burndown and burnup chart (TASK-289) ([e27d8a5](https://github.com/WebRunnerDev/PlotOps/commit/e27d8a5d375a46f4818b31353b76759d57b68cf4))
+* strict tsconfig flags (unchecked index access, implicit returns, override) and strict node config; app code no longer sees node types, tests get them from tsconfig.app.test.json; moving a Label reports moved, duplicate or unchanged instead of success when nothing moved (TASK-260) ([7ec3de2](https://github.com/WebRunnerDev/PlotOps/commit/7ec3de21fa4b2e949ed2335bc33566535fa07cd5))
+* the MCP section on About becomes the page's lead moment: a large heading over an outlined MCP, capabilities with their tools, and a scene where the ask types itself, each tool call goes out and returns, and the Board counts the moving Task; the scene plays only on screen (TASK-354) ([d63ef4d](https://github.com/WebRunnerDev/PlotOps/commit/d63ef4d8d088b3f18e5714c7cd08c5bfe76113d2))
+
+
+### Bug Fixes
+
+* a Backlog row keeps its cell content while it is dragged: cells are called, not mounted as components, so a new Estimate handler on drag start no longer replaces them and the release click keeps its target (BUG-208) ([c3a7460](https://github.com/WebRunnerDev/PlotOps/commit/c3a7460046194d6de8ddcf7f387005d9ab096a2b))
+* a Backlog row picked up near the viewport edge and let go where it was stays in its Sprint: the page auto-scrolls only once the pointer has moved 24 px from where the drag began (BUG-208) ([18791dc](https://github.com/WebRunnerDev/PlotOps/commit/18791dc4e0f6c5508e80c6c79bbee25746cae45e))
+* a Backlog row taken toward the edge until the page scrolls and brought back where it was picked up stays in its Sprint: auto-scroll is on only while the pointer is more than 24 px from its start spot on screen, so it stops when the pointer comes back instead of scrolling the page to its end; the edge e2e sets its viewport and scrolls the row into the band once the page holds still, as it did not load there in CI (BUG-208) ([8b9d867](https://github.com/WebRunnerDev/PlotOps/commit/8b9d8670127aabd08a85b51a386b1a8dc6592ecd))
+* a dead session on /about is signed out and gets the public page instead of /sign-in; (main) still sends it to /sign-in, and the seam test checks the gate call, not its exact text (TASK-360) ([08791ee](https://github.com/WebRunnerDev/PlotOps/commit/08791ee0f21ced4dd9b587fe0bd992ecc56d2947))
+* a keyboard drag back where it began says so; a drag of several selected Tasks names the dragged one and how many more; a status handle has its own drag instructions, and the Task instructions say what Up/Down and Left/Right do and that Tab also cancels; drag copy spells Task, Sprint, Backlog and Epic as CONTEXT.md does, and the locales test header states that rule (TASK-255) ([7d7ede2](https://github.com/WebRunnerDev/PlotOps/commit/7d7ede2f4a1e29a775ce8513f479096f2f60356a))
+* a read-only editor stays a named textbox, marked read-only (TASK-361) ([a9a9bc7](https://github.com/WebRunnerDev/PlotOps/commit/a9a9bc798be2985bf06234caeaa182b236cf7e0e))
+* a Team membership change refreshes only that Team's Projects and the Project lists, not every Project cache; drop the unused Project my-membership key (TASK-203) ([22e3153](https://github.com/WebRunnerDev/PlotOps/commit/22e3153939fb4827da5e89ec5cea9ef7ce5bed0c))
+* after a keyboard drop into another column or Sprint, focus is back on the card's open button or the row's title; ArrowLeft and ArrowRight on the Board go to another column, not to the next card down; Escape that cancels a drag keeps the Board selection; the Backlog row and the Board card cancel the Space key up click through one shouldCancelOpenKeyUpClick in shared/lib/keyboard-drag (TASK-255) ([8ebea5d](https://github.com/WebRunnerDev/PlotOps/commit/8ebea5d5b12c03c868ae6ebefc4a0d91651418a7))
+* an aborted or dropped GitHub request keeps its own error instead of 'body is not JSON'; commit search does not retry an answer of an unexpected shape; comments name tsconfig.app.test.json and the PR state exception; review patterns for PR [#638](https://github.com/WebRunnerDev/PlotOps/issues/638) (TASK-237) ([9931fbd](https://github.com/WebRunnerDev/PlotOps/commit/9931fbddc05819ab4ca51b485133f37a84c642ae))
+* Board not found keeps the page header with the Board switcher on Sprints, Backlog and the Board (TASK-318) ([e387f2c](https://github.com/WebRunnerDev/PlotOps/commit/e387f2c4056dd9f685bca62d16252f73332c6fa1))
+* burndown table reads the chart's points, the day-one cliff included (TASK-289) ([9250a63](https://github.com/WebRunnerDev/PlotOps/commit/9250a638f945be810da7168b548f8e73c06c6ca9))
+* columns still loading or failed read as that, not as no columns: blockers unknown, picker waits to hide Done Tasks, List waits (TASK-322) ([0ed7b18](https://github.com/WebRunnerDev/PlotOps/commit/0ed7b18d932254a6c5aba8c5907fd6e62c3ceff2))
+* ConfirmDialog holds both buttons while an async confirm runs, so a double click can't repeat a column, Label or Custom field delete; the lint ban covers relative paths, [@base-ui](https://github.com/base-ui) and the shadcn barrel; tighter seam and test titles (TASK-276) ([ec7a99a](https://github.com/WebRunnerDev/PlotOps/commit/ec7a99aab59e789db8f0479032337e0414ce7807))
+* correct get_guide facts on deleting Tasks and Projects (TASK-362) ([59f7d5f](https://github.com/WebRunnerDev/PlotOps/commit/59f7d5ff496908b764109f118795cb1b48d366a9))
+* focus ring ESLint selectors as String.raw (TASK-256) ([5696303](https://github.com/WebRunnerDev/PlotOps/commit/5696303109fe67b23eec612c90fc76a5c6e24830))
+* main takes focus only for the skip, so a click on page text keeps the Tab position (TASK-287) ([8c4d0aa](https://github.com/WebRunnerDev/PlotOps/commit/8c4d0aa239be290dbb3fed8009837d76d3e32a26))
+* MCP input refusal names a number field or a union honestly (TASK-234) ([14e9556](https://github.com/WebRunnerDev/PlotOps/commit/14e95564245405c051adfcf1d55f66e37b15670c))
+* **mcp:** page get_task comments and clip every long text (TASK-356) ([60b67b8](https://github.com/WebRunnerDev/PlotOps/commit/60b67b89e0cb6559fcafef8f17d2848bf4262d80))
+* notification metadata is checked by kind with zod instead of cast blindly; a malformed row keeps only its well-formed Actor and source, and readers take it as its kind's shape (TASK-233) ([3ae94ec](https://github.com/WebRunnerDev/PlotOps/commit/3ae94ec2194fcf94b379c938682baf3cdecb7276))
+* on the Board, ArrowUp and ArrowDown keep a card picked up from the keyboard in its own column; at the end of a short column it stays instead of moving to the nearest card in the next column and changing status (TASK-255) ([62a5a64](https://github.com/WebRunnerDev/PlotOps/commit/62a5a64cc03cde91af25533d9db584e3c3edf5f5))
+* on touch the selection checkbox takes the type icon's place, a tap near it toggles it, and a quick select-and-clear no longer opens the card; the What's New note names the buttons as the UI does (TASK-285) ([28b138c](https://github.com/WebRunnerDev/PlotOps/commit/28b138c862ed7587a3056d3245b39aea88eb34b5))
+* public About keeps its header outside the one main landmark and has a skip link; a failed demo start shows at the top of the page, focused; the header's controls line up and share the app top bar's frame (TASK-360) ([32355b3](https://github.com/WebRunnerDev/PlotOps/commit/32355b3065a233287e58090d59311ceb0d1eee84))
+* reduced motion drops the zoom and slide of dialogs and menus too (TASK-284) ([72eaeea](https://github.com/WebRunnerDev/PlotOps/commit/72eaeea2a9746053ebcc00730b02280c053e0e36))
+* refuse "" in update_task epic_color, sprint_id and parent_id (TASK-234) ([abd4bc0](https://github.com/WebRunnerDev/PlotOps/commit/abd4bc0a7571d81f21747a1ed8ba527e018ab2c9))
+* refuse MCP list offset above 10 000 instead of clamping it (TASK-234) ([7986612](https://github.com/WebRunnerDev/PlotOps/commit/798661247a5e4ee2bbfcd57fee92a4adfb3cbdee))
+* **seo:** canonicals and the sitemap name the /x/ URL the Worker serves; the redirect stays as prod has it (TASK-358) ([23ca4b4](https://github.com/WebRunnerDev/PlotOps/commit/23ca4b4a43ede41a2fc8016ae15074c56fe1553b))
+* **seo:** public pages answer 200 at the URL they name as canonical; the home page is titled for search; robots closes AI training (TASK-358) ([eba7636](https://github.com/WebRunnerDev/PlotOps/commit/eba7636b87111df5eedf25c04084f55ab50944ae))
+* task card and CI log rows use the 3px half-strength focus ring; ESLint catches parent-drawn rings and outline-2 (TASK-256) ([51eff34](https://github.com/WebRunnerDev/PlotOps/commit/51eff342907fb7c66ecf103bd3c3dd70ae29bd35))
+* Team Tasks lists go stale with every Task write and Realtime Task event, so the page shows each Task as it is now (TASK-240) ([b64d84b](https://github.com/WebRunnerDev/PlotOps/commit/b64d84b246b7c8bb0d2d68e5561a3a2daff34542))
+* the Board skeleton leaves room for the scrollbar and wraps in Russian (TASK-365) ([32a4b02](https://github.com/WebRunnerDev/PlotOps/commit/32a4b02c1faf9c1d3d4740cc668db0aa636dbf45))
+* the Board's Epic filter hides done Epics with no Task on the Board, keeps one that still has Tasks in the Sprint (BUG-359) ([442e4c0](https://github.com/WebRunnerDev/PlotOps/commit/442e4c0a4ce4bacb85b3c8eb4c1cd6932708e70f))
+* the Board's loading skeleton matches the loaded Board (TASK-365) ([90b01c2](https://github.com/WebRunnerDev/PlotOps/commit/90b01c2135b41fa7ef411baadc959907fe21ef9b))
+* the Flow tab shows Board not found too, through the Sprints page's load rule (TASK-318) ([78c4f8f](https://github.com/WebRunnerDev/PlotOps/commit/78c4f8f249c25a6a8ee8b7c3f50d9c5ba985ecd6))
+* the MCP scene names columns as the demo Board does and keeps its height on phones; review rules for UI names and PR keys (TASK-354) ([167e105](https://github.com/WebRunnerDev/PlotOps/commit/167e105cf4aa274f538b8e172009c4d803afb300))
+* the offline notice sticks under the top bar; RU note names the pages as the UI does (TASK-319) ([2a3bbdf](https://github.com/WebRunnerDev/PlotOps/commit/2a3bbdf487cd75d5b4bb48945c52f06c8d6fee40))
+* the Task picker waits for the Boards too; link rows look up each status once (TASK-322) ([9d8f85c](https://github.com/WebRunnerDev/PlotOps/commit/9d8f85c927fffeae364b2ec696ed79b9d6ae656a))
+
 ## [1.9.1](https://github.com/WebRunnerDev/PlotOps/compare/v1.9.0...v1.9.1) (2026-12-18)
 
 
