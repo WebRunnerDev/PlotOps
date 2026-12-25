@@ -108,6 +108,8 @@ type TaskCardSelection = {
     /** Always show checkbox (selection session active); else hover/focus on card. */
     forceVisible: boolean;
     onCheckedChange: () => void;
+    /** Shift-click on the checkbox: select up to this card, as on the card. */
+    onRangeSelect: () => void;
     toggleLabel: string;
 };
 
@@ -195,6 +197,13 @@ export function TaskCard({
                                         ) {
                                             selection.onCheckedChange();
                                         }
+                                    }}
+                                    // Capture: runs before the Checkbox's own toggle.
+                                    onClickCapture={(event) => {
+                                        if (!event.shiftKey) return;
+                                        event.preventDefault();
+                                        event.stopPropagation();
+                                        selection.onRangeSelect();
                                     }}
                                     // Two quick taps would reach the card as a
                                     // double-click and open it.

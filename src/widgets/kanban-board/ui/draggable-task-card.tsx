@@ -2,7 +2,14 @@ import type { KeyboardEvent, MouseEvent } from "react";
 
 import { useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
-import { memo, useCallback, useEffect, useMemo, useRef } from "react";
+import {
+    memo,
+    useCallback,
+    useEffect,
+    useLayoutEffect,
+    useMemo,
+    useRef,
+} from "react";
 import { useTranslation } from "react-i18next";
 
 import type { ProjectLabel } from "@/features/labels";
@@ -186,6 +193,14 @@ export const DraggableTaskCard = memo(function DraggableTaskCard({
         [canDrag, isDragging, openTaskDrawer]
     );
 
+    // Read through a ref: the ids change on every step of a drag that touches
+    // the column, and as a dependency of `selection` they would render each
+    // card's content again (TASK-209).
+    const latestColumnTaskIds = useRef(columnTaskIds);
+    useLayoutEffect(() => {
+        latestColumnTaskIds.current = columnTaskIds;
+    }, [columnTaskIds]);
+
     const toggleLabel = t("selection.toggleTask", { key: task.key });
     const selection = useMemo(
         () =>
@@ -196,6 +211,13 @@ export const DraggableTaskCard = memo(function DraggableTaskCard({
                       onCheckedChange: () => {
                           toggleTask(boardId, task.id);
                       },
+                      onRangeSelect: () => {
+                          selectRangeInColumn(
+                              boardId,
+                              latestColumnTaskIds.current,
+                              task.id
+                          );
+                      },
                       toggleLabel,
                   }
                 : undefined,
@@ -204,6 +226,7 @@ export const DraggableTaskCard = memo(function DraggableTaskCard({
             isSelected,
             selectionActive,
             selectionEnabled,
+            selectRangeInColumn,
             task.id,
             toggleLabel,
             toggleTask,

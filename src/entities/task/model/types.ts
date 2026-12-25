@@ -48,7 +48,7 @@ export type Task = {
     assignee?: TaskAssignee;
     author?: TaskAssignee;
     /**
-     * Not archived Tasks with a `blocks` Task Link to this one: the Done gate
+     * Open (not archived, not Done) Tasks that block this one: the Done gate
      * and the palette's blocker jumps read them. Absent ⇒ none.
      */
     blockerIds?: string[];

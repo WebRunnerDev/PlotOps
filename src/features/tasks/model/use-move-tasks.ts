@@ -1,23 +1,32 @@
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import {
+    type QueryClient,
+    useMutation,
+    useQueryClient,
+} from "@tanstack/react-query";
 import { useLayoutEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 
 import type { BoardTasksCache, Task } from "@/entities/task";
+import type {
+    ParentGateTask,
+    TaskLinkEdge,
+} from "@/features/tasks/lib/task-structure";
 
 import { taskKeys, taskMoveMutationKey } from "@/entities/task";
 import { isGuest } from "@/features/guest-mode";
 import { resolveTasksProvider } from "@/features/tasks/api/resolve-tasks-provider";
 import { doneColumnIdSet } from "@/features/tasks/lib/board-completed-visibility";
+import { resolveDoneMoves } from "@/features/tasks/lib/done-moves";
 import { moveTasksToColumnInMemory } from "@/features/tasks/lib/move-task-to-column-in-memory";
 import {
     reorderTasksInMemory,
     type TaskMoveUpdate,
 } from "@/features/tasks/lib/reorder-tasks-in-memory";
+import { returnTasksInMemory } from "@/features/tasks/lib/return-tasks-in-memory";
 import {
     PARENT_GATE_TOAST_KEY,
     parentGateRefusalFromError,
-    taskDoneRefusal,
     taskDoneRefusalFromError,
 } from "@/features/tasks/lib/task-structure";
 import { toastTaskDoneRefusal } from "@/features/tasks/lib/toast-task-done-refusal";
@@ -71,7 +80,10 @@ export function useMoveTasks(projectId: string, boardId: string) {
             updates: TaskMoveUpdate[];
         }) => {
             // Activity + Notifications: database trigger (ADR 0039).
-            await tasksProvider.persistTaskMoves(boardId, updates);
+            await tasksProvider.persistTaskMoves(
+                boardId,
+                inDoneRulesOrder(queryClient, projectId, boardId, updates)
+            );
         },
         mutationKey: taskMoveMutationKey(projectId),
         onError: (error, variables) => {
@@ -153,52 +165,61 @@ export function useMoveTasks(projectId: string, boardId: string) {
         const snapshot = getBoardSnapshot(queryClient, projectId, boardId);
         if (!snapshot) return;
 
-        const result = moveTasksToColumnInMemory(
-            snapshot.tasks,
-            snapshot.columns,
-            activeIds,
-            overId,
-            options?.displayedTaskIds
-        );
-        if (!result) return;
-
-        const doneColumnIds = doneColumnIdSet(snapshot.columns);
-        if (doneColumnIds.size > 0) {
-            const gates = collectParentGateTasks(
-                queryClient,
-                projectId,
-                boardId
+        const move = (ids: readonly string[]) =>
+            moveTasksToColumnInMemory(
+                snapshot.tasks,
+                snapshot.columns,
+                ids,
+                overId,
+                options?.displayedTaskIds
             );
-            for (const activeId of activeIds) {
-                const previous = snapshot.tasks.find(
-                    (task) => task.id === activeId
-                );
-                const next = result.tasks.find((task) => task.id === activeId);
-                if (
-                    !previous ||
-                    !next ||
-                    previous.status === next.status ||
-                    !doneColumnIds.has(next.status)
-                ) {
-                    continue;
-                }
-                const reason = taskDoneRefusal(
-                    activeId,
-                    gates,
-                    collectTaskLinkEdges(queryClient, projectId, boardId)
-                );
-                if (reason) {
-                    if (persist || !dragDoneRefusalToasted.current) {
-                        dragDoneRefusalToasted.current = true;
-                        toastTaskDoneRefusal(t, reason);
-                    }
-                    return;
-                }
-            }
+        const wanted = move(activeIds);
+        if (!wanted) return;
+
+        // Tasks the Done rules refuse stay; the others still move (BUG-367).
+        const statusBefore = new Map(
+            snapshot.tasks.map((task) => [task.id, task.status])
+        );
+        const doneColumnIds = doneColumnIdSet(snapshot.columns);
+        const moving = new Set(activeIds);
+        const enteringDoneIds = wanted.tasks
+            .filter(
+                (task) =>
+                    moving.has(task.id) &&
+                    doneColumnIds.has(task.status) &&
+                    statusBefore.get(task.id) !== task.status
+            )
+            .map((task) => task.id);
+        const refusals =
+            enteringDoneIds.length > 0
+                ? resolveDoneMoves(
+                      enteringDoneIds,
+                      ...collectDoneRules(queryClient, projectId, boardId)
+                  ).refusals
+                : undefined;
+        if (!refusals?.size) {
+            dragDoneRefusalToasted.current = false;
+            applyMoveResult(wanted, persist);
+            return;
         }
 
-        dragDoneRefusalToasted.current = false;
-        applyMoveResult(result, persist);
+        if (persist || !dragDoneRefusalToasted.current) {
+            dragDoneRefusalToasted.current = true;
+            for (const reason of new Set(refusals.values())) {
+                toastTaskDoneRefusal(t, reason);
+            }
+        }
+        const shown = { tasks: snapshot.tasks, updates: [] };
+        const allowed =
+            move(activeIds.filter((id) => !refusals.has(id))) ?? shown;
+        // Earlier steps may have shown the refused Tasks in a column passed on
+        // the way: the drop would save them there.
+        const result = returnTasksInMemory(
+            allowed,
+            new Set(refusals.keys()),
+            dragGestureReference.current?.startTasks() ?? snapshot.tasks
+        );
+        if (result !== shown) applyMoveResult(result, persist);
     };
 
     return {
@@ -216,9 +237,8 @@ export function useMoveTasks(projectId: string, boardId: string) {
          * Saves nothing when no preview ran. Ends the refresh hold.
          */
         commitTaskDragGesture: () => {
-            // Always clear: Done-refusal during dragOver sets this flag but
-            // shows no preview, so a no-op commit must still unlock toasts
-            // for the next gesture.
+            // Always clear, even when there is nothing to save: a Done refusal
+            // during dragOver sets this flag, and the next drag must toast.
             dragDoneRefusalToasted.current = false;
             commitDragGesture();
         },
@@ -262,4 +282,56 @@ export function useMoveTasks(projectId: string, boardId: string) {
             requestTasksRefresh(queryClient, projectId);
         },
     };
+}
+
+/**
+ * What the Done rules read. A blocker the caches do not hold (it is on a Board
+ * not loaded here) counts as open: lists carry only open blockers, and one
+ * the server refuses would take the whole move back.
+ */
+function collectDoneRules(
+    queryClient: QueryClient,
+    projectId: string,
+    boardId: string
+): [ParentGateTask[], TaskLinkEdge[]] {
+    const gates = collectParentGateTasks(queryClient, projectId, boardId);
+    const links = collectTaskLinkEdges(queryClient, projectId, boardId);
+    const cachedIds = new Set(gates.map((task) => task.id));
+    const unseenBlockers = links
+        .filter((link) => !cachedIds.has(link.sourceId))
+        .map((link) => ({ id: link.sourceId, isDone: false }));
+    return [[...gates, ...unseenBlockers], links];
+}
+
+/**
+ * The same moves with those into Done last, each after the ones it waits for:
+ * the server checks the Done rules one move at a time, in this order.
+ */
+function inDoneRulesOrder(
+    queryClient: QueryClient,
+    projectId: string,
+    boardId: string,
+    updates: TaskMoveUpdate[]
+): TaskMoveUpdate[] {
+    const doneColumnIds = doneColumnIdSet(
+        getBoardSnapshot(queryClient, projectId, boardId)?.columns ?? []
+    );
+    const intoDone = updates.filter(
+        (update) => !update.keepStatus && doneColumnIds.has(update.status)
+    );
+    if (intoDone.length < 2) return updates;
+
+    const { allowedIds } = resolveDoneMoves(
+        intoDone.map((update) => update.id),
+        ...collectDoneRules(queryClient, projectId, boardId)
+    );
+    const rank = new Map(allowedIds.map((id, index) => [id, index]));
+    return [
+        ...updates.filter((update) => !intoDone.includes(update)),
+        ...intoDone.toSorted(
+            (left, right) =>
+                (rank.get(left.id) ?? rank.size) -
+                (rank.get(right.id) ?? rank.size)
+        ),
+    ];
 }

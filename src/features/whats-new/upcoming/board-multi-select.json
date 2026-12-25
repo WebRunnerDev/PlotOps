@@ -1,0 +1,14 @@
+{
+    "changes": [
+        {
+            "kind": "fixed",
+            "en": "On the Board, dragging several selected Tasks into a Done column moves every Task that may enter it and leaves only the ones held back by an open blocker or Subtask.",
+            "ru": "На доске при переносе нескольких выбранных задач в колонку Done переходят все, кому туда можно, а на месте остаются только те, которых держит открытый блокер или подзадача."
+        },
+        {
+            "kind": "fixed",
+            "en": "On the Board, Shift-click on a Task's checkbox selects the whole range, as it does on the rest of the card.",
+            "ru": "На доске Shift-клик по чекбоксу задачи выбирает весь диапазон, как и по остальной части карточки."
+        }
+    ]
+}
