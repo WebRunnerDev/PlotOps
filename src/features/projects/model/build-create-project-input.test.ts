@@ -113,7 +113,7 @@ describe("buildGitHubCreateProjectInput", () => {
         expect(input.description).toBe("Widgets API");
     });
 
-    it("with several repos, requires a name and takes no repo as primary", () => {
+    it("with several repos, requires a name and slugs it, taking no repo as primary", () => {
         expect(() =>
             buildGitHubCreateProjectInput({
                 repos: [apiRepo, repo],
@@ -135,7 +135,40 @@ describe("buildGitHubCreateProjectInput", () => {
         });
         expect(input.name).toBe("Widgets Platform");
         expect(input.slug).toBe("widgets-platform");
-        expect(input.description).toBeNull();
+    });
+
+    it.each([
+        {
+            case: "the first selected repo's description when it has one",
+            expected: "Widgets API",
+            repos: [apiRepo, repo],
+        },
+        {
+            case: "a later repo's description when the first has none",
+            expected: "Widgets app",
+            repos: [{ ...apiRepo, description: null }, repo],
+        },
+        {
+            case: "a later repo's description when the first's is blank",
+            expected: "Widgets app",
+            repos: [{ ...apiRepo, description: "  " }, repo],
+        },
+        {
+            case: "no description when no selected repo has one",
+            expected: null,
+            repos: [
+                { ...apiRepo, description: null },
+                { ...repo, description: "" },
+            ],
+        },
+    ])("with several repos, takes $case (BUG-364)", ({ expected, repos }) => {
+        const input = buildGitHubCreateProjectInput({
+            name: "Widgets Platform",
+            repos,
+            teamId: "team-1",
+        });
+
+        expect(input.description).toBe(expected);
     });
 
     it("uses a custom name when given, and falls back on blank", () => {

@@ -10,6 +10,9 @@ import { useTranslation } from "react-i18next";
 
 import type { Project } from "@/features/projects/model/types";
 
+import { useAuth } from "@/features/auth";
+import { projectCardDescription } from "@/features/projects/lib/project-description";
+import { useGitHubRepos } from "@/features/projects/model/use-github-repos";
 import { useProjectAccess } from "@/features/projects/model/use-project-access";
 import { Button } from "@/shared/shadcn/ui/button";
 import { Card } from "@/shared/shadcn/ui/card";
@@ -37,6 +40,12 @@ export function ProjectCard({
     const canDelete = Boolean(onRemove) && isSettled && canDeleteProject;
     const defaultBranch = project.github_default_branch ?? "main";
     const isMultiRepo = project.repositories.length > 1;
+    const { githubAccessToken, user } = useAuth();
+    const { data: githubRepos = [] } = useGitHubRepos(
+        githubAccessToken,
+        user?.id
+    );
+    const description = projectCardDescription(project, githubRepos);
 
     const openProject = () => {
         void navigate({
@@ -129,9 +138,9 @@ export function ProjectCard({
                     </div>
                 </div>
 
-                {project.description ? (
+                {description ? (
                     <p className="line-clamp-2 text-ui text-muted-foreground">
-                        {project.description}
+                        {description}
                     </p>
                 ) : undefined}
 
