@@ -1,0 +1,9 @@
+{
+    "changes": [
+        {
+            "kind": "fixed",
+            "en": "On the Board, dragging several selected Tasks into a Done column moves every Task that may enter it and leaves only the ones held back by an open blocker or Subtask.",
+            "ru": "На доске при переносе нескольких выбранных задач в колонку Done переходят все, кому туда можно, а на месте остаются только те, которых держит открытый блокер или подзадача."
+        }
+    ]
+}

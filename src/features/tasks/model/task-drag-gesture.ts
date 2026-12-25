@@ -36,6 +36,8 @@ export type TaskDragGesture = {
     drop: (save: (drop: TaskDragDrop) => void) => void;
     /** Show one dragOver step. */
     preview: (step: TaskDragStep) => void;
+    /** The Board's Tasks before the first step; undefined until it is shown. */
+    startTasks: () => Task[] | undefined;
 };
 
 /** One dragOver step: the Board's Tasks in their new order, and the moves. */
@@ -190,13 +192,21 @@ export function startTaskDragGesture(
             if (!current) return;
             start ??= current;
             if (lastShown && current !== lastShown) othersChanged = true;
+            const startStatus = new Map(
+                start.tasks.map((item) => [item.id, item.status])
+            );
             const previousById = new Map(
                 current.tasks.map((item) => [item.id, item])
             );
             for (const update of step.updates) {
                 const previous = previousById.get(update.id);
                 if (previous && previous.status !== update.status) {
-                    ownStatus.set(update.id, update.status);
+                    if (startStatus.get(update.id) === update.status) {
+                        // Back where it began: at most renumbered.
+                        ownStatus.delete(update.id);
+                    } else {
+                        ownStatus.set(update.id, update.status);
+                    }
                 }
                 if (current.taskPositions.get(update.id) !== update.position) {
                     ownPosition.set(update.id, update.position);
@@ -206,6 +216,7 @@ export function startTaskDragGesture(
             // Read back: the cache may keep an equal earlier object.
             lastShown = read();
         },
+        startTasks: () => start?.tasks,
     };
 }
 
