@@ -257,16 +257,6 @@ export function TaskCard({
                                 })}
                             </Badge>
                         ) : undefined}
-                        {task.estimate === undefined ? undefined : (
-                            <span
-                                className="shrink-0 text-meta font-medium text-foreground/80"
-                                title={t("estimate.points", {
-                                    count: task.estimate,
-                                })}
-                            >
-                                {task.estimate}
-                            </span>
-                        )}
                     </span>
                     {prBadge?.kind === "single" && PrIcon ? (
                         <TooltipProvider delay={200}>
@@ -281,7 +271,7 @@ export function TaskCard({
                                                 ),
                                             })}
                                             className={cn(
-                                                "inline-flex shrink-0 cursor-pointer items-center gap-1 text-code outline-none hover:underline focus-visible:ring-3 focus-visible:ring-ring/50",
+                                                "inline-flex shrink-0 cursor-pointer items-center gap-1 text-meta outline-none hover:underline focus-visible:ring-3 focus-visible:ring-ring/50",
                                                 PR_STATE_CLASS[prBadge.pr.state]
                                             )}
                                             href={prBadge.pr.url}
@@ -409,7 +399,7 @@ export function TaskCard({
             </CardHeader>
 
             <CardContent className="flex items-center justify-between gap-2 pt-0">
-                <span className="flex min-w-0 items-center gap-2">
+                <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
                     {task.deadline ? (
                         <TaskDeadline
                             className="text-code text-muted-foreground"
@@ -428,6 +418,13 @@ export function TaskCard({
                             {t(`priority.${task.priority}`)}
                         </span>
                     ) : undefined}
+                    {task.estimate === undefined ? undefined : (
+                        <span className="shrink-0 text-meta text-muted-foreground">
+                            {t("estimate.points", {
+                                count: task.estimate,
+                            })}
+                        </span>
+                    )}
                 </span>
 
                 <Avatar size="sm">
@@ -473,7 +470,7 @@ function AggregatePrBadge({
                 <TooltipTrigger
                     aria-label={label}
                     className={cn(
-                        "inline-flex shrink-0 cursor-default items-center gap-1 text-code outline-none focus-visible:ring-3 focus-visible:ring-ring/50",
+                        "inline-flex shrink-0 cursor-default items-center gap-1 text-meta outline-none focus-visible:ring-3 focus-visible:ring-ring/50",
                         PR_STATE_CLASS[badge.state]
                     )}
                     render={<span tabIndex={0} />}

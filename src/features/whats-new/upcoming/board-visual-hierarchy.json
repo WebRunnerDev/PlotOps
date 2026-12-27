@@ -1,0 +1,14 @@
+{
+    "changes": [
+        {
+            "kind": "improved",
+            "en": "A Board card names its Estimate in points, and an open Task has a shorter header.",
+            "ru": "На карточке доски оценка подписана в баллах, а у открытой задачи шапка стала ниже."
+        },
+        {
+            "kind": "improved",
+            "en": "Text in a Task's Description keeps a comfortable line length, while tables, code and images can use the full width.",
+            "ru": "Строки текста в описании задачи стали удобной длины, а таблицы, код и картинки могут занимать всю ширину."
+        }
+    ]
+}
