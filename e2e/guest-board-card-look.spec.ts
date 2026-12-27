@@ -78,7 +78,7 @@ test.describe("Board card and Task title", () => {
     // Without a 600 face the browser picks 500 and thickens it itself.
     for (const [script, sample] of [
         ["Latin", "Task"],
-        ["Cyrillic", "������"],
+        ["Cyrillic", "Задача"],
     ] as const) {
         test(`the card title font has its own 600 face for ${script} (TASK-372)`, async ({
             page,
