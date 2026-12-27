@@ -170,9 +170,7 @@ export function BoardPage({ boardId, projectId }: BoardPageProperties) {
                                                 className="size-3.5 shrink-0"
                                             />
                                             {chip.repoLabel ? (
-                                                <span className="text-muted-foreground/70">
-                                                    {chip.repoLabel}:
-                                                </span>
+                                                <span>{chip.repoLabel}:</span>
                                             ) : undefined}
                                             <span className="truncate">
                                                 {chip.branch}
@@ -186,7 +184,7 @@ export function BoardPage({ boardId, projectId }: BoardPageProperties) {
                                         >
                                             {chip.url ? (
                                                 <a
-                                                    className="inline-flex h-8 min-w-0 items-center gap-1.5 border border-transparent px-1.5 text-code text-muted-foreground transition-colors duration-150 ease-[var(--ease-out-quart)] hover:border-border hover:bg-primary/5 hover:text-primary focus-visible:ring-3 focus-visible:ring-ring/50"
+                                                    className="inline-flex h-8 min-w-0 items-center gap-1.5 border border-transparent px-1.5 text-code text-foreground/80 transition-colors duration-150 ease-[var(--ease-out-quart)] hover:border-border hover:bg-primary/5 hover:text-primary focus-visible:ring-3 focus-visible:ring-ring/50"
                                                     href={chip.url}
                                                     rel="noreferrer noopener"
                                                     target="_blank"
@@ -194,7 +192,7 @@ export function BoardPage({ boardId, projectId }: BoardPageProperties) {
                                                     {label}
                                                 </a>
                                             ) : (
-                                                <span className="inline-flex h-8 min-w-0 items-center gap-1.5 px-1.5 text-code text-muted-foreground">
+                                                <span className="inline-flex h-8 min-w-0 items-center gap-1.5 px-1.5 text-code text-foreground/80">
                                                     {label}
                                                 </span>
                                             )}

@@ -109,6 +109,7 @@ function DragBoard({
             boardId: BOARD_ID,
             canDrag: true,
             draggedTaskId,
+            isDone: false,
             labelsByTaskId,
             scrollElement,
             selectionDragging: isSelectionDrag({

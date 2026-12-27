@@ -33,7 +33,10 @@ const TASK: Task = {
 };
 
 const TASKS = [TASK];
-const COLUMNS = [{ id: "todo", name: "To do" }];
+const COLUMNS = [
+    { id: "todo", isDone: false, name: "To do" },
+    { id: "done", isDone: true, name: "Done" },
+];
 const NO_LABELS: never[] = [];
 const NO_SELECTION = {};
 const ignore = () => {};
@@ -68,8 +71,44 @@ function DragBacklog() {
     );
 }
 
+function renderOverdueIn(status: string) {
+    return render(
+        createElement(
+            DndContext,
+            null,
+            createElement(SprintTaskTable, {
+                canManage: true,
+                columns: COLUMNS,
+                containerId: "drop:sprint:s1",
+                draggingTaskIds: [],
+                labels: NO_LABELS,
+                onRowSelectionChange: ignore,
+                rowSelection: NO_SELECTION,
+                tasks: [{ ...TASK, deadline: "2026-01-05", status }],
+            })
+        )
+    );
+}
+
 afterEach(() => {
     cleanup();
+});
+
+describe("a Backlog row's Deadline in the past", () => {
+    it("is overdue on a Task that is not done", () => {
+        const view = renderOverdueIn("todo");
+
+        expect(
+            view.queryAllByText("filters.deadline.overdue")
+        ).not.toHaveLength(0);
+    });
+
+    it("is not overdue on a done Task", () => {
+        const view = renderOverdueIn("done");
+
+        expect(view.queryAllByText("Jan 5")).not.toHaveLength(0);
+        expect(view.queryAllByText("filters.deadline.overdue")).toHaveLength(0);
+    });
 });
 
 describe("a Backlog row during a drag", () => {

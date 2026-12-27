@@ -1,0 +1,14 @@
+{
+    "changes": [
+        {
+            "kind": "fixed",
+            "en": "A done Task on the Board and in the Backlog no longer shows its Deadline as overdue.",
+            "ru": "У выполненной задачи на доске и в бэклоге дедлайн больше не помечен просроченным."
+        },
+        {
+            "kind": "improved",
+            "en": "Priorities, pull requests and Labels are easier to read in the light theme, and an overdue Deadline has its own icon.",
+            "ru": "Приоритеты, pull request и метки легче читать в светлой теме, а у просроченного дедлайна своя иконка."
+        }
+    ]
+}

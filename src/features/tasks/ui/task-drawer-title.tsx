@@ -89,7 +89,7 @@ export function TaskDrawerTitle({
                 </div>
             </div>
             <Textarea
-                className="min-h-8 resize-none rounded-none border-primary/25 py-1 text-h3 font-semibold wrap-anywhere"
+                className="min-h-8 resize-none rounded-none border-primary/25 py-1 text-h3 font-semibold wrap-anywhere md:text-h3"
                 disabled={!canEdit}
                 id="task-title"
                 maxLength={TASK_TITLE_MAX_LENGTH}

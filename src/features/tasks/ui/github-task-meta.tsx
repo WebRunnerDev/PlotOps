@@ -7,6 +7,7 @@ import {
     formatBranchName,
     isSharedBranch,
 } from "@/features/tasks/lib/format-branch";
+import { PR_STATE_CLASS } from "@/features/tasks/model/constants";
 import { cn } from "@/shared/lib/utils";
 import {
     Tooltip,
@@ -14,12 +15,6 @@ import {
     TooltipProvider,
     TooltipTrigger,
 } from "@/shared/shadcn/ui/tooltip";
-
-const PR_STATE_CLASS: Record<TaskPullRequest["state"], string> = {
-    closed: "text-red-500 hover:text-red-400",
-    merged: "text-purple-500 hover:text-purple-400",
-    open: "text-emerald-500 hover:text-emerald-400",
-};
 
 type GithubTaskMetaProperties = {
     branchName?: string;

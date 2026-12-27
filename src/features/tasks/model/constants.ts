@@ -1,4 +1,9 @@
-import type { EpicColor, TaskPriority, TaskType } from "@/entities/task";
+import type {
+    EpicColor,
+    TaskPriority,
+    TaskPullRequest,
+    TaskType,
+} from "@/entities/task";
 
 /** Every Task type, hierarchy order (Epic first). */
 export const TASK_TYPES: TaskType[] = ["epic", "story", "task", "bug"];
@@ -60,26 +65,41 @@ export const TASK_PRIORITIES: TaskPriority[] = [
 /** Default priority for newly created tasks. */
 export const DEFAULT_TASK_PRIORITY: TaskPriority = "medium";
 
+/*
+ * Status text below is small, so it keeps 4.5:1 in both themes, also on a
+ * hovered card (`status-contrast.test.ts`): one shade cannot do both.
+ */
+
+/** Medium, the default Priority, is neutral: colour marks High and Urgent. */
 export const PRIORITY_CLASS: Record<TaskPriority, string> = {
-    high: "text-orange-500",
+    high: "text-orange-800 dark:text-orange-400",
     low: "text-muted-foreground",
-    medium: "text-sky-500",
-    urgent: "text-red-500",
+    medium: "text-foreground/80",
+    urgent: "text-red-700 dark:text-red-400",
 };
 
-/** Compact priority marker for Make-style task cards. */
+export const PR_STATE_CLASS: Record<TaskPullRequest["state"], string> = {
+    closed: "text-red-700 dark:text-red-400",
+    merged: "text-purple-700 dark:text-purple-400",
+    open: "text-emerald-800 dark:text-emerald-400",
+};
+
+/** The Deadline of a Task that is late and not done. */
+export const OVERDUE_CLASS = "text-red-700 dark:text-red-400";
+
+/** Compact priority marker for Make-style task cards. Low is a hollow dot. */
 export const PRIORITY_DOT_CLASS: Record<TaskPriority, string> = {
     high: "bg-orange-500",
-    low: "bg-muted-foreground/70",
-    medium: "bg-sky-500",
+    low: "border border-muted-foreground",
+    medium: "bg-foreground/70",
     urgent: "bg-red-500",
 };
 
-/** Left rail (via `before:`) accent per priority on kanban cards. */
+/** Left rail (via `before:`) accent per priority on kanban cards. Low is dashed. */
 export const PRIORITY_RAIL_CLASS: Record<TaskPriority, string> = {
     high: "before:bg-orange-500",
-    low: "before:bg-muted-foreground/45",
-    medium: "before:bg-sky-500",
+    low: "before:border-l-3 before:border-dashed before:border-muted-foreground",
+    medium: "before:bg-foreground/70",
     urgent: "before:bg-red-500",
 };
 

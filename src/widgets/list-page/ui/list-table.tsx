@@ -1,10 +1,4 @@
-import {
-    ArrowDown,
-    ArrowUp,
-    ArrowUpDown,
-    Calendar,
-    MessageSquare,
-} from "lucide-react";
+import { ArrowDown, ArrowUp, ArrowUpDown, MessageSquare } from "lucide-react";
 import {
     type ReactNode,
     type RefObject,
@@ -25,12 +19,10 @@ import type {
 import { columnDisplayName } from "@/entities/board-column";
 import { splitSnippetHits } from "@/features/list";
 import {
-    formatDeadline,
-    isDeadlineOverdue,
     PRIORITY_DOT_CLASS,
     useTaskDrawerPreferencesStore,
 } from "@/features/tasks";
-import { EpicColorDot, TaskTypeIcon } from "@/features/tasks/ui";
+import { EpicColorDot, TaskDeadline, TaskTypeIcon } from "@/features/tasks/ui";
 import {
     appLocale,
     formatAbsoluteTime,
@@ -447,22 +439,13 @@ function ListCell({
         }
         case "deadline": {
             if (!task.deadline) return <Empty />;
-            const overdue = !task.isDone && isDeadlineOverdue(task.deadline);
             return (
-                <span
-                    className={cn(
-                        "inline-flex items-center gap-1 whitespace-nowrap tabular-nums",
-                        overdue && "text-destructive"
-                    )}
-                >
-                    <Calendar aria-hidden className="size-3.5 shrink-0" />
-                    {formatDeadline(task.deadline, appLocale())}
-                    {overdue ? (
-                        <span className="sr-only">
-                            {t("filters.deadline.overdue")}
-                        </span>
-                    ) : undefined}
-                </span>
+                <TaskDeadline
+                    className="whitespace-nowrap tabular-nums"
+                    deadline={task.deadline}
+                    iconClassName="size-3.5"
+                    isDone={task.isDone}
+                />
             );
         }
         case "epic": {

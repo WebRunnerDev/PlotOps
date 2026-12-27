@@ -1,16 +1,11 @@
 import { Link } from "@tanstack/react-router";
-import { Calendar, User } from "lucide-react";
+import { User } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
 import { columnDisplayName } from "@/entities/board-column";
 import { type TeamTask } from "@/entities/task";
-import {
-    formatDeadline,
-    isDeadlineOverdue,
-    PRIORITY_DOT_CLASS,
-} from "@/features/tasks";
-import { TaskTypeIcon } from "@/features/tasks/ui";
-import { appLocale } from "@/shared/lib/app-locale";
+import { PRIORITY_DOT_CLASS } from "@/features/tasks";
+import { TaskDeadline, TaskTypeIcon } from "@/features/tasks/ui";
 import { cn } from "@/shared/lib/utils";
 import { Avatar, AvatarFallback, AvatarImage } from "@/shared/shadcn/ui/avatar";
 import { preloadRichTextEditor } from "@/shared/ui/rich-text-editor";
@@ -29,10 +24,6 @@ type TeamTaskRowProperties = {
 /** One Team Tasks row — a link into the Task on its own Project's Board. */
 export function TeamTaskRow({ task }: TeamTaskRowProperties) {
     const { t } = useTranslation("board");
-    const overdue =
-        Boolean(task.deadline) &&
-        !task.isDone &&
-        isDeadlineOverdue(task.deadline ?? "");
 
     return (
         <Link
@@ -135,34 +126,21 @@ export function TeamTaskRow({ task }: TeamTaskRowProperties) {
                     )}
                 </span>
 
-                <span
-                    className={cn(
-                        "inline-flex min-w-0 items-center gap-1 tabular-nums",
-                        overdue && "text-destructive",
-                        !task.deadline && "hidden lg:inline-flex"
-                    )}
-                >
-                    {task.deadline ? (
-                        <>
-                            <Calendar
-                                aria-hidden
-                                className="size-3.5 shrink-0"
-                            />
-                            <span className="truncate">
-                                {formatDeadline(task.deadline, appLocale())}
-                            </span>
-                            {overdue ? (
-                                <span className="sr-only">
-                                    {t("filters.deadline.overdue")}
-                                </span>
-                            ) : undefined}
-                        </>
-                    ) : (
-                        <span aria-hidden className="text-muted-foreground">
-                            —
-                        </span>
-                    )}
-                </span>
+                {task.deadline ? (
+                    <TaskDeadline
+                        className="tabular-nums"
+                        deadline={task.deadline}
+                        iconClassName="size-3.5"
+                        isDone={task.isDone}
+                    />
+                ) : (
+                    <span
+                        aria-hidden
+                        className="hidden text-muted-foreground lg:inline-flex"
+                    >
+                        —
+                    </span>
+                )}
             </span>
         </Link>
     );
