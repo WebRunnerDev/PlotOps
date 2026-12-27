@@ -1,0 +1,9 @@
+{
+    "changes": [
+        {
+            "kind": "improved",
+            "en": "Task titles on a Board and bold text in a Description are drawn with the font's own bold letters, so they look sharper.",
+            "ru": "Названия задач на доске и жирный текст в описании выводятся настоящим жирным начертанием шрифта и выглядят чётче."
+        }
+    ]
+}

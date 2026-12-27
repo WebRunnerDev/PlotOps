@@ -75,6 +75,32 @@ test.describe("Board card and Task title", () => {
         await expect(title).toHaveCSS("font-weight", "600");
     });
 
+    // Without a 600 face the browser picks 500 and thickens it itself.
+    for (const [script, sample] of [
+        ["Latin", "Task"],
+        ["Cyrillic", "������"],
+    ] as const) {
+        test(`the card title font has its own 600 face for ${script} (TASK-372)`, async ({
+            page,
+        }) => {
+            await enterGuestDemo(page);
+
+            const title = card(page, "FEAT-1").locator(
+                '[data-slot="card-title"]'
+            );
+            const weights = await title.evaluate(async (element, text) => {
+                const { fontFamily, fontSize, fontWeight } =
+                    getComputedStyle(element);
+                const faces = await document.fonts.load(
+                    `${fontWeight} ${fontSize} ${fontFamily}`,
+                    text
+                );
+                return faces.map((face) => face.weight);
+            }, sample);
+            expect(weights).toEqual(["600"]);
+        });
+    }
+
     test("the Epic badge is as wide as its text (BUG-369)", async ({
         page,
     }) => {
