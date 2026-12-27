@@ -28,6 +28,7 @@ import {
     taskPrBadge,
 } from "@/features/tasks/lib/task-git-links";
 import {
+    PR_STATE_CLASS,
     PRIORITY_CLASS,
     PRIORITY_RAIL_CLASS,
     TASK_TYPE_ICON_CLASS,
@@ -54,12 +55,6 @@ import {
     TooltipProvider,
     TooltipTrigger,
 } from "@/shared/shadcn/ui/tooltip";
-
-const PR_STATE_CLASS: Record<TaskPullRequest["state"], string> = {
-    closed: "text-red-500",
-    merged: "text-purple-500",
-    open: "text-emerald-500",
-};
 
 const PR_STATE_ICON: Record<TaskPullRequest["state"], LucideIcon> = {
     closed: GitPullRequestClosed,

@@ -32,9 +32,9 @@ type TaskGitTabProperties = {
 };
 
 const PR_STATE_CLASS: Record<"merged" | GitPR["state"], string> = {
-    closed: "border-red-500/40 text-red-400",
-    merged: "border-violet-500/40 text-violet-400",
-    open: "border-emerald-500/40 text-emerald-400",
+    closed: "border-red-500/40 text-red-700 dark:text-red-400",
+    merged: "border-violet-500/40 text-violet-700 dark:text-violet-400",
+    open: "border-emerald-500/40 text-emerald-800 dark:text-emerald-400",
 };
 
 /**

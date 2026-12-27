@@ -20,6 +20,7 @@ import {
     PrDiffDialog,
     RequestReviewDialog,
 } from "@/features/git-integration/ui";
+import { PR_STATE_CLASS } from "@/features/tasks/model/constants";
 import { useGitLinkActions } from "@/features/tasks/model/use-git-link-actions";
 import { ApprovePrDialog } from "@/features/tasks/ui/approve-pr-dialog";
 import { ClosePrDialog } from "@/features/tasks/ui/close-pr-dialog";
@@ -28,12 +29,6 @@ import { MergePrDialog } from "@/features/tasks/ui/merge-pr-dialog";
 import { cn } from "@/shared/lib/utils";
 import { Button } from "@/shared/shadcn/ui/button";
 import { Spinner } from "@/shared/shadcn/ui/spinner";
-
-const PR_STATE_CLASS: Record<NonNullable<Task["pr"]>["state"], string> = {
-    closed: "text-red-500",
-    merged: "text-purple-500",
-    open: "text-emerald-500",
-};
 
 type GitLinkRowProperties = {
     /** Base branch of this Repository on the Board; null unless Development Board. */

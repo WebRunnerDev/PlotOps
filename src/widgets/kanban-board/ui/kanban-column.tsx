@@ -330,7 +330,7 @@ export function KanbanColumn({
                             {label}
                         </span>
                     )}
-                    <span className="ml-auto shrink-0 text-meta text-muted-foreground/70 tabular-nums">
+                    <span className="ml-auto shrink-0 text-meta text-muted-foreground tabular-nums">
                         {tasks.length}
                     </span>
                     {canManage ? (
