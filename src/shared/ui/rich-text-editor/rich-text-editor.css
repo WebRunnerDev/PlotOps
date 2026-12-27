@@ -4,6 +4,17 @@
     max-width: 33rem;
 }
 
+/* An aligned block stands where an image with the same alignment does. */
+.rich-text-measure
+    .ProseMirror
+    :is(p, h1, h2, h3)[style*="text-align: center"] {
+    margin-inline: auto;
+}
+
+.rich-text-measure .ProseMirror :is(p, h1, h2, h3)[style*="text-align: right"] {
+    margin-inline-start: auto;
+}
+
 .rich-text-measure .ProseMirror :is(th, td) :is(p, h1, h2, h3) {
     max-width: none;
 }

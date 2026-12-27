@@ -4,7 +4,6 @@ import {
     boardCard,
     enterGuestDemo,
     goToNotificationsFromBell,
-    GUEST_SEEDED_TASK_KEY,
     openSeededTaskDrawer,
 } from "./helpers/guest-watch";
 
@@ -161,14 +160,42 @@ test.describe("Board and Task visual hierarchy (TASK-371)", () => {
         });
     }
 
-    test("a 375px card shows its whole key beside the PRs", async ({
+    for (const align of ["center", "right"]) {
+        test(`Description text lines up with an image: ${align}`, async ({
+            page,
+        }) => {
+            const editor = await showDescription(
+                page,
+                `<p style="text-align: ${align}">Caption</p><img width="300" data-align="${align}" src="/favicon.svg">`
+            );
+            const edge = (selector: string) =>
+                editor
+                    .locator(selector)
+                    .first()
+                    .evaluate((node, side) => {
+                        const box = node.getBoundingClientRect();
+                        return side === "right"
+                            ? box.right
+                            : box.left + box.width / 2;
+                    }, align);
+            await expect.poll(() => width(editor.locator("img"))).toBe(300);
+
+            const difference = (await edge("p")) - (await edge("img"));
+            expect(Math.abs(difference)).toBeLessThanOrEqual(1);
+        });
+    }
+});
+
+test.describe("A card in Russian, 375px (TASK-371)", () => {
+    test.use({ locale: "ru-RU", viewport: { height: 812, width: 375 } });
+
+    // The longest top row: with "8 баллов" in it the key was cut off.
+    test("shows its whole key beside a blocker and two PRs", async ({
         page,
     }) => {
-        await page.setViewportSize({ height: 812, width: 375 });
-        const key = card(page, GUEST_SEEDED_TASK_KEY).getByText(
-            GUEST_SEEDED_TASK_KEY,
-            { exact: true }
-        );
+        await enterGuestDemo(page);
+        await expect(card(page, "FEAT-2").getByText("8 баллов")).toHaveCount(1);
+        const key = card(page, "FEAT-2").getByText("FEAT-2", { exact: true });
 
         expect(
             await key.evaluate((node) => node.scrollWidth <= node.clientWidth)
