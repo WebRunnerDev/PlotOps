@@ -7,6 +7,7 @@ export { DeadlineCalendar } from "./deadline-calendar";
 export { EpicBadge, EpicColorDot } from "./epic-badge";
 export { TaskCard } from "./task-card";
 export { TASK_CARD_OPEN_FOCUS_RING_CLASS } from "./task-card-open-focus";
+export { TaskDeadline } from "./task-deadline";
 export { TaskDrawer } from "./task-drawer";
 export { TaskDrawerSettings } from "./task-drawer-settings";
 export { TaskPeekDrawer } from "./task-peek-drawer";

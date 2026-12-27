@@ -1,0 +1,9 @@
+{
+    "changes": [
+        {
+            "kind": "fixed",
+            "en": "A done Task on the Board and in the Backlog no longer shows its Deadline as overdue.",
+            "ru": "У выполненной задачи на доске и в бэклоге дедлайн больше не помечен просроченным."
+        }
+    ]
+}

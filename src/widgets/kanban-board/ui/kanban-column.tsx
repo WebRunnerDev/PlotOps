@@ -383,6 +383,7 @@ export function KanbanColumn({
                         canDrag={canEdit}
                         draggedTaskId={draggedTaskId}
                         epicByTaskId={epicByTaskId}
+                        isDone={isDone}
                         labelsByTaskId={labelsByTaskId}
                         scrollElement={taskList}
                         selectionDragging={selectionDragging}

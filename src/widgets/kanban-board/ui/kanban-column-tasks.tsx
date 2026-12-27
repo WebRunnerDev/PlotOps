@@ -31,6 +31,8 @@ type KanbanColumnTasksProperties = {
     /** The Task being dragged, on any column; absent when none is. */
     draggedTaskId?: string;
     epicByTaskId?: ReadonlyMap<string, TaskCardEpic>;
+    /** This is a Done column. */
+    isDone: boolean;
     labelsByTaskId: ReadonlyMap<string, ProjectLabel[]>;
     /** The column's scroll container, once it is mounted. */
     scrollElement: HTMLDivElement | null;
@@ -59,6 +61,7 @@ export function KanbanColumnTasks({
     canDrag,
     draggedTaskId,
     epicByTaskId,
+    isDone,
     labelsByTaskId,
     scrollElement,
     selectionDragging,
@@ -129,6 +132,7 @@ export function KanbanColumnTasks({
                                 canDrag={canDrag}
                                 columnTaskIds={columnTaskIds}
                                 epic={epicByTaskId?.get(task.id)}
+                                isDone={isDone}
                                 labels={
                                     labelsByTaskId.get(task.id) ?? NO_LABELS
                                 }

@@ -17,7 +17,7 @@ import { SprintTaskTable } from "@/features/sprints/ui/sprint-task-table";
 
 type WindowedSprintTaskTableProperties = {
     canManage: boolean;
-    columns: ReadonlyArray<{ id: string; name: string }>;
+    columns: ReadonlyArray<{ id: string; isDone: boolean; name: string }>;
     containerId: string;
     draggingTaskIds: string[];
     epicsById?: ReadonlyMap<string, ProjectEpic>;

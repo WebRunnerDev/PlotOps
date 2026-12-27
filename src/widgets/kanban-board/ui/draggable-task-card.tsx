@@ -35,6 +35,7 @@ type DraggableTaskCardProperties = {
     canDrag: boolean;
     columnTaskIds: readonly string[];
     epic?: TaskCardEpic;
+    isDone: boolean;
     labels: ProjectLabel[];
     /** A card of this board's multi-selection is being dragged. */
     selectionDragging: boolean;
@@ -61,6 +62,7 @@ export const DraggableTaskCard = memo(function DraggableTaskCard({
     canDrag,
     columnTaskIds,
     epic,
+    isDone,
     labels,
     selectionDragging,
     selectionEnabled,
@@ -281,6 +283,7 @@ export const DraggableTaskCard = memo(function DraggableTaskCard({
         >
             <MemoTaskCard
                 epic={epic}
+                isDone={isDone}
                 keyboardDragDescribedBy={
                     canDrag ? attributes["aria-describedby"] : undefined
                 }

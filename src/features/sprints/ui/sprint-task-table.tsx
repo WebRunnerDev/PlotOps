@@ -11,7 +11,7 @@ import {
     type RowSelectionState,
     useReactTable,
 } from "@tanstack/react-table";
-import { Calendar, User } from "lucide-react";
+import { User } from "lucide-react";
 import { useCallback, useMemo, useRef } from "react";
 import { useTranslation } from "react-i18next";
 
@@ -34,12 +34,11 @@ import {
 } from "@/features/sprints/model/use-backlog-task-drag";
 import { BacklogEstimatePicker } from "@/features/sprints/ui/backlog-estimate-picker";
 import {
-    formatDeadline,
-    isDeadlineOverdue,
+    doneColumnIdSet,
     PRIORITY_DOT_CLASS,
     resolveCardEpic,
 } from "@/features/tasks";
-import { EpicBadge, TaskTypeIcon } from "@/features/tasks/ui";
+import { EpicBadge, TaskDeadline, TaskTypeIcon } from "@/features/tasks/ui";
 import { appLocale } from "@/shared/lib/app-locale";
 import {
     KEYBOARD_DRAG_HANDLE_ATTRIBUTE,
@@ -67,7 +66,7 @@ export const BACKLOG_KEYBOARD_DRAG_HINT_ID = "backlog-keyboard-drag-hint";
 type SprintTaskTableProperties = {
     canManage: boolean;
     /** Board columns — rows show the name of the Task's column as its status. */
-    columns: ReadonlyArray<{ id: string; name: string }>;
+    columns: ReadonlyArray<{ id: string; isDone: boolean; name: string }>;
     containerId: string;
     draggingTaskIds: string[];
     /** Project Epics — rows show the Task's (or its Parent's) Epic chip. */
@@ -173,6 +172,11 @@ export function SprintTaskTable({
         }
         return map;
     }, [boardColumns, t]);
+
+    const doneColumnIds = useMemo(
+        () => doneColumnIdSet(boardColumns),
+        [boardColumns]
+    );
 
     const canOpenTask = Boolean(onOpenTask);
 
@@ -408,19 +412,12 @@ export function SprintTaskTable({
                             </span>
                         );
                     }
-                    const overdue = isDeadlineOverdue(deadline);
                     return (
-                        <span
-                            className={cn(
-                                "inline-flex items-center gap-1 text-code",
-                                overdue
-                                    ? "text-destructive"
-                                    : "text-muted-foreground"
-                            )}
-                        >
-                            <Calendar aria-hidden className="size-3 shrink-0" />
-                            {formatDeadline(deadline, locale)}
-                        </span>
+                        <TaskDeadline
+                            className="text-code text-muted-foreground"
+                            deadline={deadline}
+                            isDone={doneColumnIds.has(row.original.status)}
+                        />
                     );
                 },
                 header: t("sprints.columnDeadline"),
@@ -431,6 +428,7 @@ export function SprintTaskTable({
         [
             canManage,
             canOpenTask,
+            doneColumnIds,
             epicsById,
             handleSelectClick,
             labelsById,

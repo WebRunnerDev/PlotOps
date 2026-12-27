@@ -2,7 +2,6 @@ import type { KeyboardEventHandler } from "react";
 
 import {
     Ban,
-    Calendar,
     Flag,
     GitBranch,
     GitMerge,
@@ -23,10 +22,6 @@ import {
     formatBranchName,
     isSharedBranch,
 } from "@/features/tasks/lib/format-branch";
-import {
-    formatDeadline,
-    isDeadlineOverdue,
-} from "@/features/tasks/lib/format-deadline";
 import { taskCardAccessibleName } from "@/features/tasks/lib/task-card-accessible-name";
 import {
     type TaskPrBadge,
@@ -39,9 +34,9 @@ import {
 } from "@/features/tasks/model/constants";
 import { EpicBadge } from "@/features/tasks/ui/epic-badge";
 import { TASK_CARD_OPEN_ATTRIBUTE } from "@/features/tasks/ui/task-card-open-focus";
+import { TaskDeadline } from "@/features/tasks/ui/task-deadline";
 import { useTaskRepositoryNames } from "@/features/tasks/ui/task-repository-names";
 import { TASK_TYPE_ICON } from "@/features/tasks/ui/task-type-icon";
-import { appLocale } from "@/shared/lib/app-locale";
 import { KEYBOARD_DRAG_HANDLE_ATTRIBUTE } from "@/shared/lib/keyboard-drag";
 import { cn } from "@/shared/lib/utils";
 import { Avatar, AvatarFallback, AvatarImage } from "@/shared/shadcn/ui/avatar";
@@ -74,6 +69,8 @@ const PR_STATE_ICON: Record<TaskPullRequest["state"], LucideIcon> = {
 
 type TaskCardProperties = {
     epic?: TaskCardEpic;
+    /** The Task sits in a Done column of this Board: never overdue. */
+    isDone: boolean;
     /**
      * Makes the open button the card's keyboard drag handle: Space on it
      * picks the card up (`HandleKeyboardSensor`), and it is described by the
@@ -115,6 +112,7 @@ type TaskCardSelection = {
 
 export function TaskCard({
     epic,
+    isDone,
     keyboardDragDescribedBy,
     keyboardDragHandleRef,
     labels,
@@ -127,8 +125,6 @@ export function TaskCard({
 }: TaskCardProperties) {
     const { t } = useTranslation("board");
     const assigneeName = task.assignee?.name;
-    const overdue =
-        task.deadline !== undefined && isDeadlineOverdue(task.deadline);
     const shared = task.branchName ? isSharedBranch(task.branchName) : false;
     const TypeIcon = TASK_TYPE_ICON[task.type];
     const typeLabel = t(`taskType.${task.type}`);
@@ -324,7 +320,7 @@ export function TaskCard({
                     ) : undefined}
                 </div>
 
-                <CardTitle className="text-ui font-semibold leading-snug text-foreground">
+                <CardTitle className="font-semibold text-foreground group-data-[size=sm]/card:font-semibold">
                     {onOpenKeyDown ? (
                         // No onClick: the click bubbles to the card, which
                         // opens the Task or toggles selection and skips the
@@ -393,7 +389,7 @@ export function TaskCard({
 
                 {epic ? (
                     <EpicBadge
-                        className="self-start"
+                        className="justify-self-start"
                         color={epic.color}
                         title={epic.title}
                         tooltip={t("epics.cardBadge", {
@@ -420,19 +416,11 @@ export function TaskCard({
             <CardContent className="flex items-center justify-between gap-2 pt-0">
                 <span className="flex min-w-0 items-center gap-2">
                     {task.deadline ? (
-                        <span
-                            className={cn(
-                                "inline-flex min-w-0 items-center gap-1 text-code",
-                                overdue
-                                    ? "text-destructive"
-                                    : "text-muted-foreground"
-                            )}
-                        >
-                            <Calendar aria-hidden className="size-3 shrink-0" />
-                            <span className="truncate">
-                                {formatDeadline(task.deadline, appLocale())}
-                            </span>
-                        </span>
+                        <TaskDeadline
+                            className="text-code text-muted-foreground"
+                            deadline={task.deadline}
+                            isDone={isDone}
+                        />
                     ) : undefined}
                     {task.priority ? (
                         <span

@@ -54,7 +54,6 @@ import {
 import {
     BoardTaskSelectionBar,
     BoardTaskToolbar,
-    TaskCard,
     TaskDrawer,
     TaskRepositoryNamesProvider,
 } from "@/features/tasks/ui";
@@ -71,6 +70,7 @@ import { useBoardDragSetup } from "@/widgets/kanban-board/model/use-board-drag-s
 import { useEscapeClearsSelection } from "@/widgets/kanban-board/model/use-escape-clears-selection";
 
 import { BoardLoading } from "./board-loading";
+import { DraggedTaskPreview } from "./dragged-task-preview";
 import { KanbanColumn } from "./kanban-column";
 
 type DragType = "column" | "task";
@@ -625,35 +625,27 @@ export function KanbanBoard({
 
                     <DragOverlay dropAnimation={dropAnimation}>
                         {activeTask ? (
-                            <div className="relative rotate-2 scale-[1.03] cursor-grabbing shadow-2xl shadow-primary/20 duration-150 ease-out animate-in zoom-in-95">
-                                <TaskCard
-                                    epic={epicByTaskId.get(activeTask.id)}
-                                    labels={
-                                        labelsByTaskId.get(activeTask.id) ?? []
-                                    }
-                                    sprintBadge={
-                                        showSprintBadge && activeTask.sprintId
-                                            ? sprintNameById.get(
-                                                  activeTask.sprintId
-                                              )
-                                            : undefined
-                                    }
-                                    subtaskProgress={subtaskProgressByTaskId.get(
-                                        activeTask.id
-                                    )}
-                                    task={activeTask}
-                                />
-                                {selectionDragging ? (
-                                    <span
-                                        aria-label={t("selection.dragCount", {
-                                            count: selectionIdsForBoard.size,
-                                        })}
-                                        className="absolute -top-2 -right-2 inline-flex min-w-5 items-center justify-center rounded-md border border-border bg-primary px-1.5 py-0.5 text-meta font-semibold text-primary-foreground shadow-sm"
-                                    >
-                                        {selectionIdsForBoard.size}
-                                    </span>
-                                ) : undefined}
-                            </div>
+                            <DraggedTaskPreview
+                                epic={epicByTaskId.get(activeTask.id)}
+                                isDone={doneColumnIds.has(activeTask.status)}
+                                labels={labelsByTaskId.get(activeTask.id) ?? []}
+                                selectedCount={
+                                    selectionDragging
+                                        ? selectionIdsForBoard.size
+                                        : undefined
+                                }
+                                sprintBadge={
+                                    showSprintBadge && activeTask.sprintId
+                                        ? sprintNameById.get(
+                                              activeTask.sprintId
+                                          )
+                                        : undefined
+                                }
+                                subtaskProgress={subtaskProgressByTaskId.get(
+                                    activeTask.id
+                                )}
+                                task={activeTask}
+                            />
                         ) : undefined}
                         {activeColumn ? (
                             <div className="flex h-40 w-72 items-start border border-border bg-card/95 p-3 opacity-95 shadow-lg ring-1 ring-primary/40">
