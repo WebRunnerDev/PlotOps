@@ -32,7 +32,7 @@ export function TaskDrawerHeader({
     return (
         <DrawerHeader
             className={cn(
-                "shrink-0 border-b border-primary/20 p-4 text-left",
+                "shrink-0 border-b border-primary/20 px-4 py-2.5 text-left",
                 isArchived &&
                     "bg-linear-to-t from-amber-500/50 to-transparent dark:from-amber-900/50 dark:to-transparent"
             )}
@@ -70,7 +70,11 @@ export function TaskDrawerHeader({
                 ) : undefined}
             </div>
             <DrawerTitle className="sr-only">{task.title}</DrawerTitle>
-            <DrawerDescription className="text-code text-muted-foreground">
+            <DrawerDescription
+                className={
+                    isArchived ? "text-code text-muted-foreground" : "sr-only"
+                }
+            >
                 {isArchived
                     ? t("archive.drawerDescription")
                     : t("drawerDescription")}

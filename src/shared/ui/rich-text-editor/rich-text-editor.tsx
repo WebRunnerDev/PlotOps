@@ -1278,7 +1278,7 @@ export const RichTextEditor = forwardRef<
                         ? "[&_.ProseMirror]:min-h-24"
                         : compact
                           ? "[&_.ProseMirror]:min-h-0"
-                          : "[&_.ProseMirror]:min-h-40",
+                          : "rich-text-measure [&_.ProseMirror]:min-h-40",
                     "[&_.ProseMirror]:w-full [&_.ProseMirror]:max-w-full [&_.ProseMirror]:overflow-x-hidden [&_.ProseMirror]:outline-none [&_.ProseMirror]:wrap-anywhere",
                     "[&_.ProseMirror>*]:max-w-full",
                     "[&_.ProseMirror_p]:max-w-full [&_.ProseMirror_h1]:max-w-full [&_.ProseMirror_h2]:max-w-full [&_.ProseMirror_h3]:max-w-full",

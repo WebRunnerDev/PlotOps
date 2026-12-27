@@ -1,3 +1,13 @@
+/* A line of text is at most about 75 characters (33rem at 14px). Tables, code
+   and images keep the full width of the field. */
+.rich-text-measure .ProseMirror :is(p, h1, h2, h3) {
+    max-width: 33rem;
+}
+
+.rich-text-measure .ProseMirror :is(th, td) :is(p, h1, h2, h3) {
+    max-width: none;
+}
+
 /* TipTap task items use a NodeView — live DOM has data-checked, not data-type on <li> */
 .rich-text-editor .ProseMirror ul[data-type="taskList"] {
     list-style: none;

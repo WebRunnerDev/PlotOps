@@ -114,6 +114,7 @@ export function BoardSprintControls({
                     onClick={() => setStartOpen(true)}
                     size="xs"
                     type="button"
+                    variant="outline"
                 >
                     <Play data-icon="inline-start" />
                     {t("sprints.startNamed", { name: startCandidate.name })}
