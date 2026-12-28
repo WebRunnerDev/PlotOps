@@ -5,7 +5,7 @@ begin;
 create extension if not exists pgtap with schema extensions;
 create extension if not exists pgrowlocks with schema extensions;
 
-select plan(15);
+select plan(18);
 
 select set_config('test.owner', 'c3051111-0000-0000-0000-000000000001', true);
 select set_config('test.manager', 'c3051111-0000-0000-0000-000000000002', true);
@@ -13,6 +13,8 @@ select set_config('test.team', 'c3052222-0000-0000-0000-000000000001', true);
 select set_config('test.project', 'c3053333-0000-0000-0000-000000000001', true);
 select set_config('test.whole_project', 'c3053333-0000-0000-0000-000000000002', true);
 select set_config('test.bare_board', 'c3054444-0000-0000-0000-000000000001', true);
+select set_config('test.last_column_board', 'c3054444-0000-0000-0000-000000000002', true);
+select set_config('test.rpc_lock_board', 'c3054444-0000-0000-0000-000000000003', true);
 
 set local role postgres;
 
@@ -63,6 +65,35 @@ select set_config(
   true
 );
 
+-- A Board whose only column holds a Task, and one with two columns.
+insert into public.boards (id, project_id, name, position)
+values
+  (current_setting('test.last_column_board')::uuid, current_setting('test.project')::uuid, 'Last column', 1),
+  (current_setting('test.rpc_lock_board')::uuid, current_setting('test.project')::uuid, 'RPC lock', 2);
+insert into public.board_columns (id, board_id, project_id, name, position)
+values
+  ('todo', current_setting('test.last_column_board')::uuid, current_setting('test.project')::uuid, 'To Do', 0),
+  ('todo', current_setting('test.rpc_lock_board')::uuid, current_setting('test.project')::uuid, 'To Do', 0),
+  ('done', current_setting('test.rpc_lock_board')::uuid, current_setting('test.project')::uuid, 'Done', 1);
+insert into public.tasks (project_id, board_id, title, status, position, author_id, task_type)
+values (
+  current_setting('test.project')::uuid, current_setting('test.last_column_board')::uuid,
+  'On the last column', 'todo', 0, current_setting('test.owner')::uuid, 'task'
+);
+
+-- Whether this transaction holds the guards' lock on the Board row.
+create or replace function pg_temp.board_is_locked(p_board_id uuid)
+returns boolean
+language sql
+as $$
+  select exists (
+    select 1
+    from extensions.pgrowlocks('public.boards') as l
+    where l.locked_row = (select b.ctid from public.boards as b where b.id = p_board_id)
+      and 'For No Key Update' = any (l.modes)
+  );
+$$;
+
 create or replace function pg_temp.as_user(uid uuid)
 returns void
 language plpgsql
@@ -108,13 +139,7 @@ select lives_ok(
 
 set local role postgres;
 select ok(
-  (
-    select 'For No Key Update' = any (l.modes)
-    from extensions.pgrowlocks('public.boards') as l
-    where l.locked_row = (
-      select b.ctid from public.boards as b where b.id = current_setting('test.board')::uuid
-    )
-  ),
+  pg_temp.board_is_locked(current_setting('test.board')::uuid),
   'deleting a column locks its Board, so two deletes count one after another'
 );
 select pg_temp.as_user(current_setting('test.manager')::uuid);
@@ -129,12 +154,32 @@ select throws_ok(
   'a Manager cannot delete the last column directly'
 );
 
+-- With a Task on the column the RPC must refuse before it moves Tasks: the
+-- trigger raises the same text, but only on the DELETE after that.
 select throws_ok(
-  format('select public.delete_board_column(%L, %L)', current_setting('test.board'), 'todo'),
+  format('select public.delete_board_column(%L, %L)', current_setting('test.last_column_board'), 'todo'),
   'P0001',
   'Cannot delete the last column',
-  'delete_board_column still refuses the last column'
+  'delete_board_column refuses the last column before it moves the Tasks on it'
 );
+
+-- The trigger takes the same lock, so it is off while the RPC's own is checked.
+set local role postgres;
+alter table public.board_columns disable trigger board_columns_guard_delete;
+select pg_temp.as_user(current_setting('test.manager')::uuid);
+
+select lives_ok(
+  format('select public.delete_board_column(%L, %L)', current_setting('test.rpc_lock_board'), 'done'),
+  'a Manager can delete a column that is not the last through delete_board_column'
+);
+
+set local role postgres;
+alter table public.board_columns enable trigger board_columns_guard_delete;
+select ok(
+  pg_temp.board_is_locked(current_setting('test.rpc_lock_board')::uuid),
+  'delete_board_column locks the Board itself, not only through the trigger'
+);
+select pg_temp.as_user(current_setting('test.manager')::uuid);
 
 -- ---------------------------------------------------------------------------
 -- Creating Boards
@@ -197,6 +242,17 @@ select lives_ok(
 
 select lives_ok(
   format('delete from public.boards where id = %L', current_setting('test.board')),
+  'a Manager can delete a Board with its last column'
+);
+
+set local role postgres;
+select is(
+  (
+    select count(*)::integer
+    from public.board_columns as bc
+    where bc.board_id = current_setting('test.board')::uuid
+  ),
+  0,
   'deleting a Board deletes its last column with it'
 );
 
