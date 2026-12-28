@@ -1,11 +1,8 @@
+import { z } from "zod";
 import { create } from "zustand";
-import { createJSONStorage, persist } from "zustand/middleware";
+import { persist } from "zustand/middleware";
 
-import {
-    safeGetItem,
-    safeRemoveItem,
-    safeSetItem,
-} from "@/shared/lib/safe-storage";
+import { savedStateOptions } from "@/shared/lib/saved-state";
 
 /** How the List query is edited: chips (Basic) or the query language (JQL). */
 export type ListQueryMode = "basic" | "jql";
@@ -13,16 +10,6 @@ export type ListQueryMode = "basic" | "jql";
 type ListQueryModeState = {
     mode: ListQueryMode;
     setMode: (mode: ListQueryMode) => void;
-};
-
-const safeLocalStorage = {
-    getItem: (name: string) => safeGetItem("localStorage", name),
-    removeItem: (name: string) => {
-        safeRemoveItem("localStorage", name);
-    },
-    setItem: (name: string, value: string) => {
-        safeSetItem("localStorage", name, value);
-    },
 };
 
 /**
@@ -35,10 +22,10 @@ export const useListQueryModeStore = create<ListQueryModeState>()(
             mode: "basic",
             setMode: (mode) => set({ mode }),
         }),
-        {
+        savedStateOptions({
             name: "plotops:list-query-mode",
             partialize: (state) => ({ mode: state.mode }),
-            storage: createJSONStorage(() => safeLocalStorage),
-        }
+            schema: z.object({ mode: z.enum(["basic", "jql"]) }),
+        })
     )
 );

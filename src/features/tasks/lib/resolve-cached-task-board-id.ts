@@ -20,7 +20,7 @@ export function resolveCachedTaskBoardId(
     }
 
     for (const [, cache] of queryClient.getQueriesData<BoardTasksCache>({
-        queryKey: [...taskKeys.all, "board", projectId],
+        queryKey: taskKeys.boardAll(projectId),
     })) {
         const boardId = cache?.tasks.find(
             (task) => task.id === taskId

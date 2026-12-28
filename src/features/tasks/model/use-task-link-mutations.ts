@@ -2,13 +2,11 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 
 import type { TaskLinkKind } from "@/entities/task";
 
+import { taskKeys } from "@/entities/task";
 import { isGuest } from "@/features/guest-mode";
 import { resolveTasksProvider } from "@/features/tasks/api/resolve-tasks-provider";
 import { requestTasksRefresh } from "@/features/tasks/model/tasks-realtime-channel";
-import {
-    activityKey,
-    invalidateAllTaskActivity,
-} from "@/features/tasks/model/use-task-activity";
+import { invalidateAllTaskActivity } from "@/features/tasks/model/use-task-activity";
 
 /** Add and remove Task Links between Tasks of a Project. */
 export function useTaskLinkMutations(projectId: string) {
@@ -33,10 +31,10 @@ export function useTaskLinkMutations(projectId: string) {
         onSuccess: (task, variables) => {
             requestTasksRefresh(queryClient, projectId);
             void queryClient.invalidateQueries({
-                queryKey: activityKey(task.id),
+                queryKey: taskKeys.activity(task.id),
             });
             void queryClient.invalidateQueries({
-                queryKey: activityKey(variables.targetTaskId),
+                queryKey: taskKeys.activity(variables.targetTaskId),
             });
         },
     });

@@ -16,7 +16,6 @@ import {
     task,
     tearDownBoardTasksTest,
 } from "./board-tasks.test-helper";
-import { activityKey } from "./use-task-activity";
 
 beforeEach(setUpBoardTasksTest);
 afterEach(tearDownBoardTasksTest);
@@ -57,7 +56,11 @@ describe("archiveTasks", () => {
 
     it("refreshes the Board, the archive and each Task's Activity", async () => {
         const board = await mountBoardTasks({ tasks: parentAndChild() });
-        const keys = [archivedKey, activityKey("child"), activityKey("other")];
+        const keys = [
+            archivedKey,
+            taskKeys.activity("child"),
+            taskKeys.activity("other"),
+        ];
         for (const key of keys) board.client.setQueryData(key, []);
         await act(() => board.api.archiveTasks(["child", "other"]));
 
@@ -128,7 +131,7 @@ describe("archiveTask", () => {
 describe("restoreTask", () => {
     it("restores onto this Board, then refreshes it, the archive and Activity", async () => {
         const board = await mountBoardTasks({ tasks: [] });
-        const keys = [archivedKey, activityKey("a")];
+        const keys = [archivedKey, taskKeys.activity("a")];
         for (const key of keys) board.client.setQueryData(key, []);
         await act(() => board.api.restoreTask("a"));
 

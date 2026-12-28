@@ -93,7 +93,7 @@ function collectDoneColumnIds(
         if (column.isDone) doneIds.add(column.id);
     }
     for (const [, columns] of queryClient.getQueriesData<BoardColumn[]>({
-        queryKey: [...boardKeys.all, "columns", projectId],
+        queryKey: boardKeys.projectColumns(projectId),
     })) {
         for (const column of columns ?? []) {
             if (column.isDone) doneIds.add(column.id);

@@ -1,5 +1,7 @@
 import { QueryClient } from "@tanstack/react-query";
 
+import { DEFAULT_STALE_TIME_MS } from "@/shared/api/stale-times";
+
 import { createAppRouter } from "./create-app-router";
 
 /**
@@ -12,12 +14,10 @@ import { createAppRouter } from "./create-app-router";
  * A tab hidden longer than 30 s still refetches on focus, which also heals
  * Realtime events missed while the socket was asleep.
  */
-const DEFAULT_QUERY_STALE_TIME_MS = 30_000;
-
 export const queryClient = new QueryClient({
     defaultOptions: {
         queries: {
-            staleTime: DEFAULT_QUERY_STALE_TIME_MS,
+            staleTime: DEFAULT_STALE_TIME_MS,
         },
     },
 });

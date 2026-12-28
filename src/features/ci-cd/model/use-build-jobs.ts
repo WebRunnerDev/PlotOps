@@ -1,4 +1,4 @@
-import { useQuery } from "@tanstack/react-query";
+import { skipToken, useQuery } from "@tanstack/react-query";
 
 import type {
     BuildsRepository,
@@ -15,6 +15,7 @@ import { canFetchProjectBuilds } from "@/features/ci-cd/lib/can-fetch-project-bu
 import { isInFlightStatus } from "@/features/ci-cd/lib/is-in-flight-status";
 import { ciKeys } from "@/features/ci-cd/model/query-keys";
 import { isGuest } from "@/features/guest-mode";
+import { BUILD_JOBS_STALE_TIME_MS } from "@/shared/api/stale-times";
 
 const IN_FLIGHT_REFETCH_MS = 5000;
 
@@ -36,14 +37,16 @@ export function useBuildJobs(
     return useQuery({
         enabled:
             enabled &&
-            Boolean(buildId) &&
             canFetchProjectBuilds({
                 githubAccessToken,
                 isGuest: guest,
                 projectId,
                 repositoryCount: repository ? 1 : 0,
             }),
-        queryFn: () => provider.listBuildJobs(repository!, buildId!),
+        queryFn:
+            repository && buildId
+                ? () => provider.listBuildJobs(repository, buildId)
+                : skipToken,
         queryKey: ciKeys.jobs(projectId, repository?.id ?? "", buildId ?? ""),
         refetchInterval: isInFlightStatus(buildStatus)
             ? IN_FLIGHT_REFETCH_MS
@@ -53,6 +56,6 @@ export function useBuildJobs(
             if (error instanceof CiCdUnauthorizedError) return false;
             return failureCount < 2;
         },
-        staleTime: 10_000,
+        staleTime: BUILD_JOBS_STALE_TIME_MS,
     });
 }

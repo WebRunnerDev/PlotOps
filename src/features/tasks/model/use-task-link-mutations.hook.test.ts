@@ -1,6 +1,8 @@
 import { act } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
+import { taskKeys } from "@/entities/task";
+
 import {
     mountBoardTasks,
     provider,
@@ -10,7 +12,6 @@ import {
     task,
     tearDownBoardTasksTest,
 } from "./board-tasks.test-helper";
-import { activityKey } from "./use-task-activity";
 
 beforeEach(setUpBoardTasksTest);
 afterEach(tearDownBoardTasksTest);
@@ -32,7 +33,7 @@ describe("createTaskLink", () => {
 
     it("refreshes the Board and both Tasks' Activity", async () => {
         const board = await mountBoardTasks({ tasks: [task("a"), task("b")] });
-        const keys = ["a", "b", "other"].map((id) => activityKey(id));
+        const keys = ["a", "b", "other"].map((id) => taskKeys.activity(id));
         for (const key of keys) board.client.setQueryData(key, []);
         await act(() => board.api.createTaskLink("a", "b"));
 
@@ -57,14 +58,14 @@ describe("createTaskLink", () => {
 describe("deleteTaskLink", () => {
     it("deletes the link and refreshes the Board and every Activity", async () => {
         const board = await mountBoardTasks({ tasks: [task("a")] });
-        board.client.setQueryData(activityKey("a"), []);
+        board.client.setQueryData(taskKeys.activity("a"), []);
         await act(() => board.api.deleteTaskLink("link"));
 
         expect(provider.deleteTaskLinkRecord).toHaveBeenCalledExactlyOnceWith(
             "link"
         );
         expect(
-            board.client.getQueryState(activityKey("a"))?.isInvalidated
+            board.client.getQueryState(taskKeys.activity("a"))?.isInvalidated
         ).toBe(true);
         await settle(REFRESH_MS);
         expect(provider.fetchBoardTasks).toHaveBeenCalledTimes(2);

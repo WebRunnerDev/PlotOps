@@ -13,6 +13,7 @@ import type {
     GuestSandbox,
 } from "../model/types";
 
+import { storedGuestSessionSchema } from "./guest-session-schema";
 import {
     recordGuestStatusChanges,
     withGuestDemoStatusHistory,
@@ -43,6 +44,9 @@ const guestSessionListeners = new Set<() => void>();
 /** Goes up on every leave, so a start still loading its seed can tell. */
 let leaveCount = 0;
 
+/** The last stored value read, parsed: hooks ask for it on every render. */
+let lastRead: undefined | { raw: string; session: null | StoredGuestSession };
+
 type StoredGuestSession = {
     identity: GuestDisplayIdentity;
     sandbox: GuestSandbox;
@@ -55,37 +59,7 @@ export function getGuestDisplayIdentity(): GuestDisplayIdentity | null {
 /** Deep-cloned sandbox for the active Guest Session, or null when not Guest. */
 export function getGuestSandbox(): GuestSandbox | null {
     const session = readSession();
-    if (!session) {
-        return null;
-    }
-    const sandbox = structuredClone(session.sandbox);
-    if (!Array.isArray(sandbox.comments)) {
-        sandbox.comments = [];
-    }
-    if (!Array.isArray(sandbox.taskLinks)) {
-        sandbox.taskLinks = [];
-    }
-    if (!Array.isArray(sandbox.customFieldDefinitions)) {
-        sandbox.customFieldDefinitions = [];
-    }
-    if (!Array.isArray(sandbox.customFieldValues)) {
-        sandbox.customFieldValues = [];
-    }
-    if (!Array.isArray(sandbox.taskWatchers)) {
-        sandbox.taskWatchers = [];
-    }
-    if (!Array.isArray(sandbox.savedFilters)) {
-        sandbox.savedFilters = [];
-    }
-    if (!Array.isArray(sandbox.statusChanges)) {
-        // Sessions stored before flow reports: demo history, kept on write.
-        withGuestDemoStatusHistory(sandbox);
-    }
-    ensureGuestDescriptionFields(sandbox);
-    migrateGuestTaskTypes(sandbox);
-    migrateGuestRepositories(sandbox);
-    ensureGuestGitLinkIds(sandbox);
-    return sandbox;
+    return session ? structuredClone(session.sandbox) : null;
 }
 
 /**
@@ -237,63 +211,8 @@ async function freshGuestSandbox(): Promise<GuestSandbox> {
     return withGuestDemoStatusHistory(await loadGuestDemoSeed());
 }
 
-function isGuestSandbox(value: unknown): value is GuestSandbox {
-    if (!value || typeof value !== "object") {
-        return false;
-    }
-    const record = value as Record<string, unknown>;
-    // Older sessions omit `comments` — treat as empty (migrate on read).
-    const commentsOk =
-        record.comments === undefined || Array.isArray(record.comments);
-    const taskLinksOk =
-        record.taskLinks === undefined || Array.isArray(record.taskLinks);
-    const taskWatchersOk =
-        record.taskWatchers === undefined || Array.isArray(record.taskWatchers);
-    const customFieldsOk =
-        record.customFieldDefinitions === undefined ||
-        Array.isArray(record.customFieldDefinitions);
-    const customFieldValuesOk =
-        record.customFieldValues === undefined ||
-        Array.isArray(record.customFieldValues);
-    return (
-        commentsOk &&
-        taskLinksOk &&
-        taskWatchersOk &&
-        customFieldsOk &&
-        customFieldValuesOk &&
-        Array.isArray(record.teams) &&
-        Array.isArray(record.projects) &&
-        Array.isArray(record.boards) &&
-        Array.isArray(record.tasks) &&
-        Array.isArray(record.sprints) &&
-        Array.isArray(record.activity) &&
-        Array.isArray(record.notifications) &&
-        Array.isArray(record.labels)
-    );
-}
-
 function isLegacyFeatureType(value: string): boolean {
     return value === "feature";
-}
-
-function isStoredGuestSession(value: unknown): value is StoredGuestSession {
-    if (!value || typeof value !== "object") {
-        return false;
-    }
-    const record = value as Record<string, unknown>;
-    const identity = record.identity;
-    if (!identity || typeof identity !== "object") {
-        return false;
-    }
-    const id = identity as Record<string, unknown>;
-    if (
-        typeof id.firstName !== "string" ||
-        typeof id.lastName !== "string" ||
-        typeof id.username !== "string"
-    ) {
-        return false;
-    }
-    return isGuestSandbox(record.sandbox);
 }
 
 /** Id a pre-ADR 0035 session's single Repository gets on migration. */
@@ -411,6 +330,23 @@ function notifyGuestSessionListeners(): void {
     }
 }
 
+/**
+ * A session in today's shape, or null when it is broken beyond the known
+ * older shapes: then nobody is a Guest, and the next start stores a new one.
+ */
+function parseSession(raw: string): null | StoredGuestSession {
+    try {
+        const session = JSON.parse(raw) as StoredGuestSession;
+        // Throws on a sandbox too broken to walk.
+        upgradeSandbox(session.sandbox);
+        return storedGuestSessionSchema.safeParse(session).success
+            ? session
+            : null;
+    } catch {
+        return null;
+    }
+}
+
 function persistSession(
     identity: GuestDisplayIdentity,
     sandbox: GuestSandbox
@@ -428,19 +364,44 @@ function persistSession(
     return session.identity;
 }
 
+/** The stored session. Shared between reads: clone before changing it. */
 function readSession(): null | StoredGuestSession {
     const raw = safeGetItem("sessionStorage", GUEST_SESSION_STORAGE_KEY);
     if (!raw) {
         return null;
     }
-
-    try {
-        const parsed: unknown = JSON.parse(raw);
-        if (!isStoredGuestSession(parsed)) {
-            return null;
-        }
-        return parsed;
-    } catch {
-        return null;
+    if (lastRead?.raw !== raw) {
+        lastRead = { raw, session: parseSession(raw) };
     }
+    return lastRead.session;
+}
+
+/** Bring a sandbox an older release stored to today's shape, in place. */
+function upgradeSandbox(sandbox: GuestSandbox): void {
+    if (!Array.isArray(sandbox.comments)) {
+        sandbox.comments = [];
+    }
+    if (!Array.isArray(sandbox.taskLinks)) {
+        sandbox.taskLinks = [];
+    }
+    if (!Array.isArray(sandbox.customFieldDefinitions)) {
+        sandbox.customFieldDefinitions = [];
+    }
+    if (!Array.isArray(sandbox.customFieldValues)) {
+        sandbox.customFieldValues = [];
+    }
+    if (!Array.isArray(sandbox.taskWatchers)) {
+        sandbox.taskWatchers = [];
+    }
+    if (!Array.isArray(sandbox.savedFilters)) {
+        sandbox.savedFilters = [];
+    }
+    if (!Array.isArray(sandbox.statusChanges)) {
+        // Sessions stored before flow reports: demo history, kept on write.
+        withGuestDemoStatusHistory(sandbox);
+    }
+    ensureGuestDescriptionFields(sandbox);
+    migrateGuestTaskTypes(sandbox);
+    migrateGuestRepositories(sandbox);
+    ensureGuestGitLinkIds(sandbox);
 }

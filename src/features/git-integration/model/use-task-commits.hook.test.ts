@@ -12,6 +12,8 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { GitHubApiError } from "@/features/git-integration/api/github-git-api";
 
 const search = vi.hoisted(() => vi.fn());
+const fetchBranch = vi.hoisted(() => vi.fn());
+const fetchCommit = vi.hoisted(() => vi.fn());
 
 vi.mock("@/features/auth", () => ({
     useAuth: () => ({ user: { id: "user-1" } }),
@@ -23,9 +25,18 @@ vi.mock("@/features/git-integration/api/github-commit-search", () => ({
     searchCommitsByTaskKey: search,
 }));
 
+vi.mock(
+    "@/features/git-integration/api/github-git-api",
+    async (importOriginal) => ({
+        ...(await importOriginal<object>()),
+        fetchCommitBySha: fetchCommit,
+        fetchLinkedBranchCommits: fetchBranch,
+    })
+);
+
 const { useTaskCommits } = await import("./use-git-data");
 
-const options = {
+const options: Parameters<typeof useTaskCommits>[0] = {
     linkedCommitSha: undefined,
     repositories: [
         { branchName: undefined, fullName: "acme/app", id: "repo-1" },
@@ -42,15 +53,22 @@ function appQueryClient() {
     });
 }
 
-function renderCommits(queryClient: QueryClient) {
+function renderCommits(
+    queryClient: QueryClient,
+    overrides: Partial<typeof options> = {}
+) {
     const wrapper = ({ children }: { children: ReactNode }) =>
         createElement(QueryClientProvider, { client: queryClient }, children);
-    return renderHook(() => useTaskCommits(options), { wrapper });
+    return renderHook(() => useTaskCommits({ ...options, ...overrides }), {
+        wrapper,
+    });
 }
 
 afterEach(() => {
     vi.useRealTimers();
     search.mockReset();
+    fetchBranch.mockReset();
+    fetchCommit.mockReset();
 });
 
 describe("useTaskCommits commit search", () => {
@@ -122,5 +140,63 @@ describe("useTaskCommits commit search", () => {
         });
 
         expect(search).toHaveBeenCalledTimes(1);
+    });
+});
+
+describe("useTaskCommits per Repository", () => {
+    it("Refresh asks only for what the Task has: no branch, no linked commit", async () => {
+        search.mockResolvedValue({});
+        const { result } = renderCommits(appQueryClient());
+        await waitFor(() => {
+            expect(result.current.isLoading).toBe(false);
+        });
+
+        await act(async () => {
+            result.current.refetch();
+        });
+
+        expect(search).toHaveBeenCalledTimes(2);
+        expect(fetchBranch).not.toHaveBeenCalled();
+        expect(fetchCommit).not.toHaveBeenCalled();
+        expect(result.current.isError).toBe(false);
+    });
+
+    it("the commits of a linked branch are read with its PR", async () => {
+        search.mockResolvedValue({});
+        fetchBranch.mockResolvedValue([]);
+        const { result } = renderCommits(appQueryClient(), {
+            repositories: [
+                {
+                    branchName: "feat/a",
+                    fullName: "acme/app",
+                    id: "repo-1",
+                    prNumber: 7,
+                },
+            ],
+        });
+        await waitFor(() => {
+            expect(result.current.isLoading).toBe(false);
+        });
+
+        expect(fetchBranch).toHaveBeenCalledExactlyOnceWith(
+            "acme/app",
+            { branchName: "feat/a", prNumber: 7 },
+            "token"
+        );
+    });
+
+    it("without a GitHub token nothing is asked", () => {
+        const { result } = renderCommits(appQueryClient(), {
+            linkedCommitSha: "abc",
+            repositories: [
+                { branchName: "feat/a", fullName: "acme/app", id: "repo-1" },
+            ],
+            token: null,
+        });
+
+        expect(result.current.enabled).toBe(false);
+        expect(search).not.toHaveBeenCalled();
+        expect(fetchBranch).not.toHaveBeenCalled();
+        expect(fetchCommit).not.toHaveBeenCalled();
     });
 });

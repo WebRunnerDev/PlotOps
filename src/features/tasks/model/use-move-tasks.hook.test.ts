@@ -23,7 +23,6 @@ import {
     tearDownBoardTasksTest,
     toastError,
 } from "./board-tasks.test-helper";
-import { activityKey } from "./use-task-activity";
 
 beforeEach(setUpBoardTasksTest);
 afterEach(tearDownBoardTasksTest);
@@ -47,7 +46,7 @@ const savedIntoDone = () =>
 describe("moveTasksToColumn", () => {
     it("shows the move at once and saves it", async () => {
         const board = await mountBoardTasks({ tasks: threeTasks() });
-        board.client.setQueryData(activityKey("a"), []);
+        board.client.setQueryData(taskKeys.activity("a"), []);
         const answer = deferred<void>();
         provider.persistTaskMoves.mockReturnValue(answer.promise);
         act(() => board.api.moveTasksToColumn(["a"], "doing"));
@@ -72,7 +71,7 @@ describe("moveTasksToColumn", () => {
         answer.resolve();
         await settle();
         expect(
-            board.client.getQueryState(activityKey("a"))?.isInvalidated
+            board.client.getQueryState(taskKeys.activity("a"))?.isInvalidated
         ).toBe(true);
     });
 

@@ -4,10 +4,7 @@ import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 
 const inviteSource = readFileSync(
-    path.join(
-        path.dirname(fileURLToPath(import.meta.url)),
-        "invite.$token.tsx"
-    ),
+    path.join(path.dirname(fileURLToPath(import.meta.url)), "invite-page.tsx"),
     "utf8"
 );
 

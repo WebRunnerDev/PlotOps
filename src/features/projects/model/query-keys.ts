@@ -6,8 +6,13 @@ export const projectKeys = {
     details: () => [...projectKeys.all, "detail"] as const,
     githubAppStatus: (projectId: string) =>
         [...projectKeys.detail(projectId), "github-app-status"] as const,
+    /** Collaborators of one GitHub repository (invite suggestions). */
+    githubCollaborators: (owner: string, repo: string) =>
+        ["github", "collaborators", owner, repo] as const,
     githubRepos: (userId: string) =>
         ["projects", "github-repos", userId] as const,
+    /** The GitHub account behind the viewer's token. */
+    githubUser: () => ["github", "authenticated-user"] as const,
     list: () => [...projectKeys.all, "list"] as const,
     listByTeam: (teamId: string) =>
         [...projectKeys.all, "list", "team", teamId] as const,

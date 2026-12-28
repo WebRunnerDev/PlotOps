@@ -1,6 +1,6 @@
 // Relative import, no `@/` alias: the MCP worker (tsconfig.mcp.json, no
 // paths) imports this file's types too.
-import type { Database as GeneratedDatabase, Json } from "./database.types";
+import type { Database as GeneratedDatabase } from "./database.types";
 
 export type { Json } from "./database.types";
 
@@ -88,8 +88,3 @@ type WidenKeys<T, Keys> = {
 type WidenReturns<Returns, Keys> = Returns extends readonly (infer Row)[]
     ? WidenKeys<Row, Keys>[]
     : WidenKeys<Returns, Keys>;
-
-/** Assert app values as Supabase `Json` for RPC / jsonb columns. */
-export function asJson(value: unknown): Json {
-    return value as Json;
-}

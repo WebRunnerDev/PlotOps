@@ -1,4 +1,9 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+    skipToken,
+    useMutation,
+    useQuery,
+    useQueryClient,
+} from "@tanstack/react-query";
 import { useRef } from "react";
 
 import type { BoardTasksCache } from "@/entities/task";
@@ -27,8 +32,9 @@ export function useSprintEvents(sprintId: string | undefined) {
     const provider = resolveSprintsProvider(isGuest());
 
     return useQuery({
-        enabled: Boolean(sprintId),
-        queryFn: () => provider.fetchSprintEvents(sprintId!),
+        queryFn: sprintId
+            ? () => provider.fetchSprintEvents(sprintId)
+            : skipToken,
         queryKey: sprintKeys.events(sprintId ?? ""),
     });
 }

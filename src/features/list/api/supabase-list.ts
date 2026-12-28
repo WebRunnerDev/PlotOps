@@ -5,7 +5,6 @@ import type { Database } from "@/shared/api/database.types";
 
 import { TASK_PRIORITIES, TASK_TYPES } from "@/entities/task";
 import { toListRpcArguments } from "@/features/list/lib/list-query";
-import { asJson } from "@/shared/api/database";
 import { supabase } from "@/shared/api/supabase";
 
 /**
@@ -38,7 +37,7 @@ export const supabaseListProvider: ListProvider = {
             p_comment_task_ids: commentTaskIds
                 ? [...commentTaskIds]
                 : undefined,
-            p_conditions: asJson(arguments_.p_conditions),
+            p_conditions: arguments_.p_conditions,
             p_limit: limit,
             p_offset: offset,
             p_project_id: projectId,

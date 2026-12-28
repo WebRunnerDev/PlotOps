@@ -8,4 +8,7 @@ export const teamKeys = {
         [...teamKeys.detail(teamId), "members"] as const,
     myMembership: (teamId: string, userId: string | undefined) =>
         [...teamKeys.detail(teamId), "my-membership", userId] as const,
+    /** An Owner's profile; a Guest's is the demo identity. */
+    ownerProfile: (ownerId: string | undefined, guest: boolean) =>
+        ["profiles", ownerId, guest ? "guest" : "auth"] as const,
 };

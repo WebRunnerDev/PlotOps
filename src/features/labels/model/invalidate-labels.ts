@@ -35,7 +35,7 @@ export function stripLabelIdFromTaskCaches(
     };
 
     queryClient.setQueriesData<BoardTasksCache>(
-        { queryKey: [...taskKeys.all, "board", projectId] },
+        { queryKey: taskKeys.boardAll(projectId) },
         (current) => {
             if (!current) return current;
             return {
@@ -46,7 +46,7 @@ export function stripLabelIdFromTaskCaches(
     );
 
     queryClient.setQueriesData<Task[]>(
-        { queryKey: [...taskKeys.all, "project", projectId] },
+        { queryKey: taskKeys.projectAll(projectId) },
         (current) => current?.map((task) => stripFromTask(task))
     );
 }

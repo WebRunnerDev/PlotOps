@@ -222,7 +222,7 @@ export function KanbanColumn({
 
         if (movedCount > 0) {
             void queryClient.invalidateQueries({
-                queryKey: [...taskKeys.all, "board", projectId],
+                queryKey: taskKeys.boardAll(projectId),
             });
             void queryClient.invalidateQueries({
                 queryKey: taskKeys.archived(projectId, boardId),

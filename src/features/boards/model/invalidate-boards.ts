@@ -8,7 +8,7 @@ export function invalidateBoardColumns(
     projectId: string
 ) {
     void queryClient.invalidateQueries({
-        queryKey: [...boardKeys.all, "columns", projectId],
+        queryKey: boardKeys.projectColumns(projectId),
     });
 }
 

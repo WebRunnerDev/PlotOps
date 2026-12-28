@@ -577,7 +577,7 @@ function invalidateDetails(
 ) {
     if (taskIds.size === 0) return;
     const entries = queryClient.getQueriesData<null | TaskDetails>({
-        queryKey: [...taskKeys.all, "details", projectId],
+        queryKey: taskKeys.detailsAll(projectId),
     });
     for (const [queryKey, details] of entries) {
         const own = taskIds.has(String(queryKey[3]));
@@ -668,7 +668,7 @@ function nextBlockerIds(
 function readCaches(queryClient: QueryClient, projectId: string) {
     const boards = queryClient
         .getQueriesData<BoardTasksCache>({
-            queryKey: [...taskKeys.all, "board", projectId],
+            queryKey: taskKeys.boardAll(projectId),
         })
         .flatMap(([queryKey, data]) =>
             data ? [{ boardId: String(queryKey[3]), data, queryKey }] : []

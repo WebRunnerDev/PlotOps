@@ -1,12 +1,17 @@
-import { beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createJSONStorage, persist } from "zustand/middleware";
 import { createStore } from "zustand/vanilla";
 
-import { DEFAULT_TEAM_TASKS_PREFERENCES } from "./team-tasks-view";
+import {
+    DEFAULT_TEAM_TASKS_PREFERENCES,
+    TEAM_TASKS_GROUP_BY,
+    TEAM_TASKS_SORT_FIELDS,
+} from "./team-tasks-view";
 import {
     createTeamTasksViewStoreState,
     resolveTeamTasksPreferences,
     type TeamTasksViewState,
+    useTeamTasksViewStore,
 } from "./team-tasks-view-store";
 
 function createTestStore(storage = memoryStorage()) {
@@ -83,5 +88,44 @@ describe("Team Tasks view store", () => {
             projectIds: ["project-a"],
             sort: { direction: "desc", field: "priority" },
         });
+    });
+});
+
+describe("a Team Tasks view saved by another release", () => {
+    const NAME = "plotops:team-tasks-view";
+
+    function load(byTeamId: unknown) {
+        const storage = memoryStorage();
+        storage.setItem(
+            NAME,
+            JSON.stringify({ state: { byTeamId }, version: 0 })
+        );
+        vi.stubGlobal("localStorage", storage);
+        useTeamTasksViewStore.setState({ byTeamId: {} });
+        // setState saved the reset: put the older value back.
+        storage.setItem(
+            NAME,
+            JSON.stringify({ state: { byTeamId }, version: 0 })
+        );
+        void useTeamTasksViewStore.persist.rehydrate();
+        return useTeamTasksViewStore.getState().byTeamId;
+    }
+
+    afterEach(() => {
+        vi.unstubAllGlobals();
+    });
+
+    it.each(TEAM_TASKS_GROUP_BY)("grouping by %s is kept", (groupBy) => {
+        const byTeamId = { "team-1": { groupBy } };
+        expect(load(byTeamId)).toEqual(byTeamId);
+    });
+
+    it.each(TEAM_TASKS_SORT_FIELDS)("sorting by %s is kept", (field) => {
+        const byTeamId = { "team-1": { sort: { direction: "asc", field } } };
+        expect(load(byTeamId)).toEqual(byTeamId);
+    });
+
+    it("an unknown grouping resets the view", () => {
+        expect(load({ "team-1": { groupBy: "moon" } })).toEqual({});
     });
 });

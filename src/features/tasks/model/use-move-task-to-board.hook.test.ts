@@ -20,7 +20,6 @@ import {
     task,
     tearDownBoardTasksTest,
 } from "./board-tasks.test-helper";
-import { activityKey } from "./use-task-activity";
 
 const targetColumns: BoardColumn[] = [
     { id: "backlog-2", isDone: false, name: "Backlog" },
@@ -71,7 +70,7 @@ describe("moveTaskToOtherBoard", () => {
             taskKeys.board(PROJECT_ID, OTHER_BOARD_ID),
             targetColumnsKey,
             boardKeys.list(PROJECT_ID),
-            activityKey("a"),
+            taskKeys.activity("a"),
         ];
         for (const key of keys) board.client.setQueryData(key, []);
         board.client.setQueryData(targetColumnsKey, targetColumns);

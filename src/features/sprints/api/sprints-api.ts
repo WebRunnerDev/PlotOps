@@ -5,7 +5,6 @@ import type {
     SprintState,
 } from "@/features/sprints/model/types";
 
-import { asJson } from "@/shared/api/database";
 import { getSessionUser } from "@/shared/api/session-user";
 import { supabase } from "@/shared/api/supabase";
 
@@ -62,13 +61,11 @@ export async function assignTasksToSprint(
     if (updates.length === 0) return;
 
     const { error } = await supabase.rpc("assign_tasks_to_sprint", {
-        p_updates: asJson(
-            updates.map((item) => ({
-                sprintId: item.sprintId,
-                sprintPosition: item.sprintPosition,
-                taskId: item.taskId,
-            }))
-        ),
+        p_updates: updates.map((item) => ({
+            sprintId: item.sprintId,
+            sprintPosition: item.sprintPosition,
+            taskId: item.taskId,
+        })),
     });
 
     if (error) throw error;
@@ -105,7 +102,7 @@ export async function closeSprint(
     carryoverByTaskId: Record<string, null | string>
 ): Promise<Sprint> {
     const { data, error } = await supabase.rpc("close_sprint", {
-        p_carryover_by_task_id: asJson(carryoverByTaskId),
+        p_carryover_by_task_id: carryoverByTaskId,
         p_completed_task_ids: completedTaskIds,
         p_sprint_id: sprintId,
     });
@@ -205,12 +202,10 @@ export async function reorderSprintMembership(
     if (updates.length === 0) return;
 
     const { error } = await supabase.rpc("assign_tasks_to_sprint", {
-        p_updates: asJson(
-            updates.map((item) => ({
-                sprintPosition: item.sprintPosition,
-                taskId: item.id,
-            }))
-        ),
+        p_updates: updates.map((item) => ({
+            sprintPosition: item.sprintPosition,
+            taskId: item.id,
+        })),
     });
 
     if (error) throw error;
