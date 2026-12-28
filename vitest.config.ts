@@ -20,6 +20,28 @@ export default defineConfig({
         },
     },
     test: {
+        // `npm run test:coverage`, and the `coverage` job in CI. No threshold
+        // yet. A file no test imports counts as 0%, not as missing.
+        coverage: {
+            exclude: [
+                "**/*.test.ts",
+                "**/*.test-helper.ts",
+                "src/app/locales/test-translator.ts",
+                "**/*.d.ts",
+                "src/app/routeTree.gen.ts",
+                "**/database.types.ts",
+                // Upstream code, not written here.
+                "src/shared/shadcn/ui/**",
+                "src/shared/vendor/**",
+            ],
+            include: [
+                "src/**/*.{ts,tsx}",
+                "supabase/functions/**/*.ts",
+                "workers/*/src/**/*.ts",
+            ],
+            provider: "v8",
+            reporter: ["text-summary", "html"],
+        },
         // See `process.env.TZ` above: a worker thread keeps its first zone.
         pool: "forks",
         projects: [

@@ -218,6 +218,7 @@ export default config(
             "dist",
             "dist-ssr",
             "node_modules",
+            "coverage",
             // wrangler dev / dry-run output
             "**/.wrangler",
             "src/app/routeTree.gen.ts",
