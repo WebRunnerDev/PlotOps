@@ -281,6 +281,11 @@ values (
   '{"c":"done:isNot"}'::jsonb
 );
 
+-- Run the deferred checks of the fixture rows (boards_have_a_column) now: a
+-- table with a check pending refuses the ALTER TABLE of the probes below.
+set constraints all immediate;
+set constraints all deferred;
+
 -- ---------------------------------------------------------------------------
 -- Matrix guards: no table slips through unscoped or unseeded
 -- ---------------------------------------------------------------------------
