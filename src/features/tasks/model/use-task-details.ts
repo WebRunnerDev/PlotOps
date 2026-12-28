@@ -1,4 +1,4 @@
-import { type QueryClient, useQuery } from "@tanstack/react-query";
+import { type QueryClient, skipToken, useQuery } from "@tanstack/react-query";
 
 import type { TaskDetails } from "@/entities/task";
 import type { TasksProvider } from "@/features/tasks/api/tasks-provider";
@@ -73,8 +73,10 @@ export function useTaskDetails(projectId: string, taskId: string | undefined) {
     const provider = resolveTasksProvider(isGuest());
 
     return useQuery({
-        enabled: Boolean(projectId && taskId),
-        queryFn: () => provider.fetchTaskDetails(taskId!),
+        queryFn:
+            projectId && taskId
+                ? () => provider.fetchTaskDetails(taskId)
+                : skipToken,
         queryKey: taskKeys.details(projectId, taskId ?? ""),
     });
 }

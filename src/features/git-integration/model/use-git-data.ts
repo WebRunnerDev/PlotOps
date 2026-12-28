@@ -1,4 +1,4 @@
-import { useQueries, useQuery } from "@tanstack/react-query";
+import { skipToken, useQueries, useQuery } from "@tanstack/react-query";
 
 import type { GitCommit } from "@/features/git-integration/api/github-git-api";
 
@@ -24,18 +24,17 @@ import {
     fetchPullRequestFiles,
     fetchPullRequestReviewerCandidates,
 } from "@/features/git-integration/api/github-git-api";
-import {
-    canFetchGitData,
-    canFetchPullRequestChecks,
-    canFetchPullRequestFiles,
-    canFetchTaskGitTab,
-} from "@/features/git-integration/lib/can-fetch-git-data";
+import { canFetchTaskGitTab } from "@/features/git-integration/lib/can-fetch-git-data";
 import {
     mergeRepositoryCommits,
     type RepositoryCommit,
 } from "@/features/git-integration/lib/merge-commits";
 import { shouldRetryCommitSearch } from "@/features/git-integration/lib/retry-commit-search";
 import { isGuest } from "@/features/guest-mode";
+import {
+    GITHUB_COMMIT_STALE_TIME_MS,
+    GITHUB_STALE_TIME_MS,
+} from "@/shared/api/stale-times";
 
 import { gitAuthFingerprint, gitKeys } from "./query-keys";
 
@@ -46,17 +45,29 @@ import { gitAuthFingerprint, gitKeys } from "./query-keys";
  * kept 10 minutes, not refetched on a return to the tab, and a refused
  * request is not retried; the list's Refresh button still fetches at once.
  */
+const TASK_KEY_SEARCH_STALE_TIME_MS = 10 * 60_000;
+
 const TASK_KEY_SEARCH_CACHE = {
     gcTime: 30 * 60_000,
     refetchOnWindowFocus: false,
     retry: shouldRetryCommitSearch,
-    staleTime: 10 * 60_000,
+    staleTime: TASK_KEY_SEARCH_STALE_TIME_MS,
 } as const;
+
+type GitQueryFunction<T> = (() => Promise<T>) | typeof skipToken;
 
 type GitQueryOptions = {
     branchName: string | undefined;
     repoFullName: string | undefined;
     token: null | string;
+};
+
+/** One of the per-Repository reads of `useTaskCommits`. */
+type RepositoryQuery = {
+    queryFn: GitQueryFunction<GitCommit[]>;
+    queryKey: readonly unknown[];
+    retry?: false;
+    staleTime: number;
 };
 
 type TaskCommitsOptions<R extends TaskCommitsRepository> = {
@@ -85,22 +96,29 @@ export function useBranchPullRequests({
     const authFingerprint = gitAuthFingerprint(user?.id);
 
     return useQuery({
-        enabled: canFetchGitData({
-            branchName,
-            isGuest: guest,
-            repoFullName,
-            token,
-        }),
-        queryFn: () =>
-            guest
-                ? fetchFixtureBranchPullRequests(repoFullName!, branchName!)
-                : fetchBranchPullRequests(repoFullName!, branchName!, token!),
+        queryFn:
+            repoFullName && branchName
+                ? gitQueryFunction(
+                      { guest, token },
+                      () =>
+                          fetchFixtureBranchPullRequests(
+                              repoFullName,
+                              branchName
+                          ),
+                      (token) =>
+                          fetchBranchPullRequests(
+                              repoFullName,
+                              branchName,
+                              token
+                          )
+                  )
+                : skipToken,
         queryKey: gitKeys.pullRequests(
             authFingerprint,
             repoFullName ?? "",
             branchName ?? ""
         ),
-        staleTime: 60_000,
+        staleTime: GITHUB_STALE_TIME_MS,
     });
 }
 
@@ -113,20 +131,23 @@ export function useCommitFiles(
     const { user } = useAuth();
     const guest = isGuest();
     const authFingerprint = gitAuthFingerprint(user?.id);
-    const hasAuth = Boolean(token) || guest;
 
     return useQuery({
-        enabled: Boolean(enabled && hasAuth && repoFullName && sha),
-        queryFn: () =>
-            guest
-                ? fetchFixtureCommitFiles(repoFullName!, sha!)
-                : fetchCommitFiles(repoFullName!, sha!, token!),
+        enabled,
+        queryFn:
+            repoFullName && sha
+                ? gitQueryFunction(
+                      { guest, token },
+                      () => fetchFixtureCommitFiles(repoFullName, sha),
+                      (token) => fetchCommitFiles(repoFullName, sha, token)
+                  )
+                : skipToken,
         queryKey: gitKeys.commitFiles(
             authFingerprint,
             repoFullName ?? "",
             sha ?? ""
         ),
-        staleTime: 5 * 60_000,
+        staleTime: GITHUB_COMMIT_STALE_TIME_MS,
     });
 }
 
@@ -140,16 +161,16 @@ export function usePullRequestChecks(
     const authFingerprint = gitAuthFingerprint(user?.id);
 
     return useQuery({
-        enabled: canFetchPullRequestChecks({
-            isGuest: guest,
-            prNumber,
-            repoFullName,
-            token,
-        }),
-        queryFn: () =>
-            guest
-                ? fetchFixturePullRequestChecks(repoFullName!, prNumber!)
-                : fetchPullRequestChecks(repoFullName!, prNumber!, token!),
+        queryFn:
+            repoFullName && prNumber !== undefined
+                ? gitQueryFunction(
+                      { guest, token },
+                      () =>
+                          fetchFixturePullRequestChecks(repoFullName, prNumber),
+                      (token) =>
+                          fetchPullRequestChecks(repoFullName, prNumber, token)
+                  )
+                : skipToken,
         queryKey: gitKeys.prChecks(
             authFingerprint,
             repoFullName ?? "",
@@ -157,7 +178,6 @@ export function usePullRequestChecks(
         ),
         refetchInterval: (query) =>
             query.state.data?.rollup === "pending" ? 15_000 : false,
-        staleTime: 30_000,
     });
 }
 
@@ -172,24 +192,26 @@ export function usePullRequestCommits(
     const authFingerprint = gitAuthFingerprint(user?.id);
 
     return useQuery({
-        enabled:
-            enabled &&
-            canFetchPullRequestFiles({
-                isGuest: guest,
-                prNumber,
-                repoFullName,
-                token,
-            }),
-        queryFn: () =>
-            guest
-                ? fetchFixturePullRequestCommits(repoFullName!, prNumber!)
-                : fetchPullRequestCommits(repoFullName!, prNumber!, token!),
+        enabled,
+        queryFn:
+            repoFullName && prNumber !== undefined
+                ? gitQueryFunction(
+                      { guest, token },
+                      () =>
+                          fetchFixturePullRequestCommits(
+                              repoFullName,
+                              prNumber
+                          ),
+                      (token) =>
+                          fetchPullRequestCommits(repoFullName, prNumber, token)
+                  )
+                : skipToken,
         queryKey: gitKeys.prCommits(
             authFingerprint,
             repoFullName ?? "",
             prNumber ?? 0
         ),
-        staleTime: 5 * 60_000,
+        staleTime: GITHUB_COMMIT_STALE_TIME_MS,
     });
 }
 
@@ -203,22 +225,22 @@ export function usePullRequestFiles(
     const authFingerprint = gitAuthFingerprint(user?.id);
 
     return useQuery({
-        enabled: canFetchPullRequestFiles({
-            isGuest: guest,
-            prNumber,
-            repoFullName,
-            token,
-        }),
-        queryFn: () =>
-            guest
-                ? fetchFixturePullRequestFiles(repoFullName!, prNumber!)
-                : fetchPullRequestFiles(repoFullName!, prNumber!, token!),
+        queryFn:
+            repoFullName && prNumber !== undefined
+                ? gitQueryFunction(
+                      { guest, token },
+                      () =>
+                          fetchFixturePullRequestFiles(repoFullName, prNumber),
+                      (token) =>
+                          fetchPullRequestFiles(repoFullName, prNumber, token)
+                  )
+                : skipToken,
         queryKey: gitKeys.prFiles(
             authFingerprint,
             repoFullName ?? "",
             prNumber ?? 0
         ),
-        staleTime: 5 * 60_000,
+        staleTime: GITHUB_COMMIT_STALE_TIME_MS,
     });
 }
 
@@ -234,23 +256,23 @@ export function usePullRequestReviewerCandidates(
     const authFingerprint = gitAuthFingerprint(user?.id);
 
     return useQuery({
-        enabled:
-            enabled &&
-            !guest &&
-            Boolean(token && repoFullName && prNumber !== undefined),
-        queryFn: ({ signal }) =>
-            fetchPullRequestReviewerCandidates(
-                repoFullName!,
-                prNumber!,
-                token!,
-                signal
-            ),
+        enabled: enabled && !guest,
+        queryFn:
+            token && repoFullName && prNumber !== undefined
+                ? ({ signal }) =>
+                      fetchPullRequestReviewerCandidates(
+                          repoFullName,
+                          prNumber,
+                          token,
+                          signal
+                      )
+                : skipToken,
         queryKey: gitKeys.prReviewers(
             authFingerprint,
             repoFullName ?? "",
             prNumber ?? 0
         ),
-        staleTime: 60_000,
+        staleTime: GITHUB_STALE_TIME_MS,
     });
 }
 
@@ -276,7 +298,6 @@ export function useTaskCommits<R extends TaskCommitsRepository>({
     const { user } = useAuth();
     const guest = isGuest();
     const authFingerprint = gitAuthFingerprint(user?.id);
-    const hasAuth = Boolean(token) || guest;
 
     const repoFullNames = repositories.map((repository) => repository.fullName);
     const searchEnabled = canFetchTaskGitTab({
@@ -287,23 +308,25 @@ export function useTaskCommits<R extends TaskCommitsRepository>({
     });
     const search = useQuery({
         enabled: searchEnabled,
-        queryFn: async (): Promise<Record<string, GitCommit[]>> =>
-            guest
-                ? Object.fromEntries(
-                      await Promise.all(
-                          repoFullNames.map(
-                              async (name) =>
-                                  [
-                                      name,
-                                      await fetchFixtureTaskKeyCommits(
-                                          name,
-                                          taskKey
-                                      ),
-                                  ] as const
-                          )
-                      )
-                  )
-                : searchCommitsByTaskKey(repoFullNames, taskKey, token!),
+        queryFn: gitQueryFunction<Record<string, GitCommit[]>>(
+            { guest, token },
+            async () =>
+                Object.fromEntries(
+                    await Promise.all(
+                        repoFullNames.map(
+                            async (name) =>
+                                [
+                                    name,
+                                    await fetchFixtureTaskKeyCommits(
+                                        name,
+                                        taskKey
+                                    ),
+                                ] as const
+                        )
+                    )
+                ),
+            (token) => searchCommitsByTaskKey(repoFullNames, taskKey, token)
+        ),
         queryKey: gitKeys.taskKeyCommits(
             authFingerprint,
             repoFullNames,
@@ -311,61 +334,66 @@ export function useTaskCommits<R extends TaskCommitsRepository>({
         ),
         ...TASK_KEY_SEARCH_CACHE,
     });
-    const perRepository = repositories.flatMap((repository) => {
-        const repoFullName = repository.fullName;
-        const branchName = repository.branchName;
-        const prNumber = repository.prNumber;
-        return [
-            {
-                enabled: canFetchGitData({
-                    branchName,
-                    isGuest: guest,
-                    repoFullName,
-                    token,
-                }),
-                queryFn: () =>
-                    guest
-                        ? fetchFixtureBranchCommits(repoFullName, branchName!)
-                        : fetchLinkedBranchCommits(
+    const perRepository = repositories.flatMap(
+        (repository): RepositoryQuery[] => {
+            const repoFullName = repository.fullName;
+            const branchName = repository.branchName;
+            const prNumber = repository.prNumber;
+            const readBranch = branchName
+                ? gitQueryFunction(
+                      { guest, token },
+                      () => fetchFixtureBranchCommits(repoFullName, branchName),
+                      (token) =>
+                          fetchLinkedBranchCommits(
                               repoFullName,
-                              { branchName: branchName!, prNumber },
-                              token!
-                          ),
-                queryKey: gitKeys.linkedBranchCommits(
-                    authFingerprint,
-                    repoFullName,
-                    branchName ?? "",
-                    prNumber
-                ),
-                staleTime: 60_000,
-            },
-            {
-                enabled: Boolean(hasAuth && linkedCommitSha),
-                queryFn: async (): Promise<GitCommit[]> => [
-                    guest
-                        ? await fetchFixtureCommitBySha(
-                              repoFullName,
-                              linkedCommitSha!
+                              { branchName, prNumber },
+                              token
                           )
-                        : await fetchCommitBySha(
+                  )
+                : skipToken;
+            const readLinkedCommit = linkedCommitSha
+                ? gitQueryFunction(
+                      { guest, token },
+                      async () => [
+                          await fetchFixtureCommitBySha(
                               repoFullName,
-                              linkedCommitSha!,
-                              token!
+                              linkedCommitSha
                           ),
-                ],
-                queryKey: [
-                    ...gitKeys.all,
-                    "linked-commit-list",
-                    authFingerprint,
-                    repoFullName,
-                    linkedCommitSha ?? "",
-                ] as const,
-                // A 404 only means the commit lives in another Repository.
-                retry: false,
-                staleTime: 5 * 60_000,
-            },
-        ];
-    });
+                      ],
+                      async (token) => [
+                          await fetchCommitBySha(
+                              repoFullName,
+                              linkedCommitSha,
+                              token
+                          ),
+                      ]
+                  )
+                : skipToken;
+            return [
+                {
+                    queryFn: readBranch,
+                    queryKey: gitKeys.linkedBranchCommits(
+                        authFingerprint,
+                        repoFullName,
+                        branchName ?? "",
+                        prNumber
+                    ),
+                    staleTime: GITHUB_STALE_TIME_MS,
+                },
+                {
+                    queryFn: readLinkedCommit,
+                    queryKey: gitKeys.linkedCommit(
+                        authFingerprint,
+                        repoFullName,
+                        linkedCommitSha ?? ""
+                    ),
+                    // A 404 only means the commit lives in another Repository.
+                    retry: false,
+                    staleTime: GITHUB_COMMIT_STALE_TIME_MS,
+                },
+            ];
+        }
+    );
 
     const repositoryResults = useQueries({ queries: perRepository });
     const results = [search, ...repositoryResults];
@@ -392,13 +420,29 @@ export function useTaskCommits<R extends TaskCommitsRepository>({
 
     return {
         commits: mergeRepositoryCommits(sources, linkedCommitSha),
-        enabled: searchEnabled || perRepository.some((query) => query.enabled),
+        enabled:
+            searchEnabled ||
+            repositoryResults.some((result) => result.isEnabled),
         isError: listResults.some((result) => result.isError),
         isLoading: results.some((result) => result.isLoading),
         refetch: () => {
+            // A skipped query has nothing to fetch: refetching it fails.
             for (const result of results) {
-                void result.refetch();
+                if (result.isEnabled) void result.refetch();
             }
         },
     };
+}
+
+/**
+ * How a Git query reads: the demo fixtures for a Guest, GitHub with the
+ * viewer's token otherwise. With neither there is nothing to ask: skipped.
+ */
+function gitQueryFunction<T>(
+    { guest, token }: { guest: boolean; token: null | string },
+    readFixture: () => Promise<T>,
+    readGitHub: (token: string) => Promise<T>
+): GitQueryFunction<T> {
+    if (guest) return readFixture;
+    return token ? () => readGitHub(token) : skipToken;
 }

@@ -26,6 +26,7 @@ import {
 } from "@/features/ci-cd/model/project-feed";
 import { ciKeys } from "@/features/ci-cd/model/query-keys";
 import { isGuest } from "@/features/guest-mode";
+import { BUILDS_STALE_TIME_MS } from "@/shared/api/stale-times";
 
 const POLL_MS = 10_000;
 
@@ -79,7 +80,7 @@ export function useProjectBuilds(
             if (error instanceof CiCdUnauthorizedError) return false;
             return failureCount < 2;
         },
-        staleTime: 15_000,
+        staleTime: BUILDS_STALE_TIME_MS,
     });
 
     const feed = useMemo(

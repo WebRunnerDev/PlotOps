@@ -5,6 +5,7 @@ import {
     fetchProjectMoveTargets,
     moveProjectToTeam,
 } from "@/features/projects/api/move-project-api";
+import { ALWAYS_STALE_MS } from "@/shared/api/stale-times";
 
 import { projectKeys } from "./query-keys";
 
@@ -41,6 +42,6 @@ export function useProjectMoveTargets(projectId: string, enabled: boolean) {
         enabled: enabled && Boolean(projectId),
         queryFn: () => fetchProjectMoveTargets(projectId),
         queryKey: projectKeys.moveTargets(projectId),
-        staleTime: 0,
+        staleTime: ALWAYS_STALE_MS,
     });
 }

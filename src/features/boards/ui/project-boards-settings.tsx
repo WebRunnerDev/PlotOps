@@ -1,4 +1,4 @@
-import { useQuery } from "@tanstack/react-query";
+import { skipToken, useQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { ChevronDown, ExternalLink, Plus, Trash2 } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
@@ -112,9 +112,9 @@ export function ProjectBoardsSettings({
     const [expandedId, setExpandedId] = useState<null | string>(null);
 
     const { data: hasTasks, isLoading: isCheckingTasks } = useQuery({
-        enabled: Boolean(deleteId),
-        queryFn: () =>
-            resolveBoardsProvider(isGuest()).boardHasTasks(deleteId!),
+        queryFn: deleteId
+            ? () => resolveBoardsProvider(isGuest()).boardHasTasks(deleteId)
+            : skipToken,
         queryKey: taskKeys.boardHasTasks(projectId, deleteId ?? ""),
     });
 

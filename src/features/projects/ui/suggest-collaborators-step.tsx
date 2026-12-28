@@ -11,6 +11,7 @@ import {
 import { useTurnstileToken } from "@/features/auth/ui";
 import { fetchRepoCollaborators } from "@/features/projects/api/github-api";
 import { planCollaboratorSuggestions } from "@/features/projects/lib/plan-collaborator-suggestions";
+import { projectKeys } from "@/features/projects/model/query-keys";
 import {
     inviteUrl,
     useCreateTeamInvite,
@@ -19,6 +20,7 @@ import {
     useTeamMembers,
     useTeamOwnerProfile,
 } from "@/features/teams";
+import { GITHUB_STALE_TIME_MS } from "@/shared/api/stale-times";
 import { Avatar, AvatarFallback, AvatarImage } from "@/shared/shadcn/ui/avatar";
 import { Badge } from "@/shared/shadcn/ui/badge";
 import { Button } from "@/shared/shadcn/ui/button";
@@ -65,8 +67,8 @@ export function SuggestCollaboratorsStep({
     } = useQuery({
         enabled: Boolean(accessToken && owner && repo),
         queryFn: () => fetchRepoCollaborators(owner, repo, accessToken),
-        queryKey: ["github", "collaborators", owner, repo],
-        staleTime: 60_000,
+        queryKey: projectKeys.githubCollaborators(owner, repo),
+        staleTime: GITHUB_STALE_TIME_MS,
     });
 
     const {
@@ -75,8 +77,8 @@ export function SuggestCollaboratorsStep({
     } = useQuery({
         enabled: Boolean(accessToken),
         queryFn: () => fetchGitHubAuthenticatedUser(accessToken),
-        queryKey: ["github", "authenticated-user"],
-        staleTime: 60_000,
+        queryKey: projectKeys.githubUser(),
+        staleTime: GITHUB_STALE_TIME_MS,
     });
 
     const contextLoading =

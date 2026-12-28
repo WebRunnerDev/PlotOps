@@ -1,5 +1,6 @@
 import {
     type QueryClient,
+    skipToken,
     useMutation,
     useQuery,
     useQueryClient,
@@ -20,6 +21,7 @@ import {
     buildGitHubCreateProjectInput,
     buildNameOnlyCreateProjectInput,
 } from "@/features/projects/model/build-create-project-input";
+import { ALWAYS_STALE_MS } from "@/shared/api/stale-times";
 
 import { invalidateTeamProjects } from "./invalidate-team-projects";
 import { projectKeys } from "./query-keys";
@@ -224,17 +226,17 @@ export function useRepositoryGitLinkCount(repositoryId: null | string) {
     const provider = resolveProjectsProvider(isGuest());
 
     return useQuery({
-        enabled: Boolean(repositoryId),
-        queryFn: async () => {
-            const { data, error } = await provider.countRepositoryGitLinks(
-                repositoryId!
-            );
-            if (error) throw error;
-            return data ?? 0;
-        },
+        queryFn: repositoryId
+            ? async () => {
+                  const { data, error } =
+                      await provider.countRepositoryGitLinks(repositoryId);
+                  if (error) throw error;
+                  return data ?? 0;
+              }
+            : skipToken,
         queryKey: projectKeys.repositoryGitLinkCount(repositoryId ?? ""),
         // Counted right before a destructive confirm — never serve a stale one.
-        staleTime: 0,
+        staleTime: ALWAYS_STALE_MS,
     });
 }
 

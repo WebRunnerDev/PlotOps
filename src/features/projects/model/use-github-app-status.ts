@@ -1,6 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 
 import { fetchGithubAppStatus } from "@/features/projects/api/github-app-status-api";
+import { GITHUB_STALE_TIME_MS } from "@/shared/api/stale-times";
 
 import { projectKeys } from "./query-keys";
 
@@ -15,6 +16,6 @@ export function useGithubAppStatus(projectId: string, enabled: boolean) {
         queryFn: () => fetchGithubAppStatus(projectId),
         queryKey: projectKeys.githubAppStatus(projectId),
         retry: 1,
-        staleTime: 60_000,
+        staleTime: GITHUB_STALE_TIME_MS,
     });
 }

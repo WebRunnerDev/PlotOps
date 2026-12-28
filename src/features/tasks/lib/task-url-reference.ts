@@ -65,7 +65,7 @@ function collectProjectTasks(
     }
 
     for (const [, cache] of queryClient.getQueriesData<BoardTasksCache>({
-        queryKey: [...taskKeys.all, "board", projectId],
+        queryKey: taskKeys.boardAll(projectId),
     })) {
         for (const task of cache?.tasks ?? []) {
             if (seen.has(task.id)) continue;
@@ -77,7 +77,7 @@ function collectProjectTasks(
     // A Board's archive: a link to an archived Task (deep link, #453 CL-8)
     // resolves once the drawer has loaded it.
     for (const [, list] of queryClient.getQueriesData<Task[]>({
-        queryKey: [...taskKeys.all, "archived", projectId],
+        queryKey: taskKeys.archivedAll(projectId),
     })) {
         for (const task of list ?? []) {
             if (seen.has(task.id)) continue;

@@ -31,6 +31,19 @@ export const gitKeys = {
             ...gitKeys.commits(authFingerprint, repoFullName, branchName),
             prNumber ?? null,
         ] as const,
+    /** The Task's hand-linked commit, looked up in one Repository. */
+    linkedCommit: (
+        authFingerprint: string,
+        repoFullName: string,
+        sha: string
+    ) =>
+        [
+            ...gitKeys.all,
+            "linked-commit-list",
+            authFingerprint,
+            repoFullName,
+            sha,
+        ] as const,
     prChecks: (
         authFingerprint: string,
         repoFullName: string,

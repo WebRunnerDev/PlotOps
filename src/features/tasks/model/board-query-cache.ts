@@ -87,7 +87,7 @@ export async function invalidateCrossBoardTasks(
 ): Promise<void> {
     await Promise.all([
         queryClient.invalidateQueries({
-            queryKey: [...taskKeys.all, "board-has-tasks", projectId],
+            queryKey: taskKeys.boardHasTasksAll(projectId),
         }),
         queryClient.invalidateQueries({ queryKey: taskKeys.teamAll() }),
     ]);
@@ -104,16 +104,16 @@ export async function invalidateTasksSlice(
 ): Promise<void> {
     await Promise.all([
         queryClient.invalidateQueries({
-            queryKey: [...taskKeys.all, "board", projectId],
+            queryKey: taskKeys.boardAll(projectId),
         }),
         invalidateCrossBoardTasks(queryClient, projectId),
         queryClient.invalidateQueries({
-            queryKey: [...taskKeys.all, "project", projectId],
+            queryKey: taskKeys.projectAll(projectId),
         }),
         // The open drawer's Description and Task Links (#426): lists no
         // longer carry them, so they refresh here.
         queryClient.invalidateQueries({
-            queryKey: [...taskKeys.all, "details", projectId],
+            queryKey: taskKeys.detailsAll(projectId),
         }),
         // Epic progress rolls up Task status / membership / Estimates.
         queryClient.invalidateQueries({

@@ -1,4 +1,9 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+    skipToken,
+    useMutation,
+    useQuery,
+    useQueryClient,
+} from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 
@@ -226,31 +231,32 @@ export function useTeamOwnerProfile(ownerId: string | undefined) {
     const guest = isGuest();
 
     return useQuery({
-        enabled: Boolean(ownerId),
-        queryFn: async () => {
-            if (guest) {
-                const identity = getGuestDisplayIdentity();
-                if (!identity || !ownerId) {
-                    throw new Error("No Guest Session");
-                }
-                return {
-                    avatar_url: null as null | string,
-                    first_name: identity.firstName,
-                    id: ownerId,
-                    last_name: identity.lastName,
-                    username: identity.username,
-                };
-            }
+        queryFn: ownerId
+            ? async () => {
+                  if (guest) {
+                      const identity = getGuestDisplayIdentity();
+                      if (!identity) {
+                          throw new Error("No Guest Session");
+                      }
+                      return {
+                          avatar_url: null as null | string,
+                          first_name: identity.firstName,
+                          id: ownerId,
+                          last_name: identity.lastName,
+                          username: identity.username,
+                      };
+                  }
 
-            const { data, error } = await supabase
-                .from("profiles")
-                .select("id, username, avatar_url, first_name, last_name")
-                .eq("id", ownerId!)
-                .single();
-            if (error) throw error;
-            return data;
-        },
-        queryKey: ["profiles", ownerId, guest ? "guest" : "auth"],
+                  const { data, error } = await supabase
+                      .from("profiles")
+                      .select("id, username, avatar_url, first_name, last_name")
+                      .eq("id", ownerId)
+                      .single();
+                  if (error) throw error;
+                  return data;
+              }
+            : skipToken,
+        queryKey: teamKeys.ownerProfile(ownerId, guest),
     });
 }
 

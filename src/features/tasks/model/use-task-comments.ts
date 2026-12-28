@@ -1,4 +1,5 @@
 import {
+    skipToken,
     useInfiniteQuery,
     useMutation,
     useQueryClient,
@@ -99,14 +100,18 @@ export function useTaskComments(taskId: string | undefined) {
     const guest = isGuest();
 
     const query = useInfiniteQuery({
-        enabled: Boolean(taskId),
         getNextPageParam: (page: TaskCommentsPage) => page.next,
         initialPageParam: undefined as CommentPageCursor | undefined,
-        queryFn: ({ pageParam }) =>
-            guest
-                ? pageCommentThreads(fetchGuestTaskComments(taskId!), pageParam)
-                : fetchTaskCommentsPage(taskId!, pageParam),
-        queryKey: commentsKey(taskId!),
+        queryFn: taskId
+            ? ({ pageParam }) =>
+                  guest
+                      ? pageCommentThreads(
+                            fetchGuestTaskComments(taskId),
+                            pageParam
+                        )
+                      : fetchTaskCommentsPage(taskId, pageParam)
+            : skipToken,
+        queryKey: commentsKey(taskId ?? ""),
     });
 
     const pages = query.data?.pages;

@@ -1,9 +1,10 @@
-import { useQuery } from "@tanstack/react-query";
+import { skipToken, useQuery } from "@tanstack/react-query";
 
 import type { GitHubRepo } from "@/features/projects/model/types";
 
 import { loadGuestDemoGitHubRepos, useIsGuest } from "@/features/guest-mode";
 import { fetchUserRepos } from "@/features/projects/api/github-api";
+import { GITHUB_STALE_TIME_MS } from "@/shared/api/stale-times";
 
 import { projectKeys } from "./query-keys";
 
@@ -16,14 +17,15 @@ export function useGitHubRepos(
     userId: null | string | undefined
 ) {
     const guest = useIsGuest();
+    const readRepos =
+        accessToken && userId ? () => fetchUserRepos(accessToken) : skipToken;
 
     return useQuery({
-        enabled: guest || Boolean(accessToken && userId),
-        queryFn: guest ? guestGitHubRepos : () => fetchUserRepos(accessToken!),
+        queryFn: guest ? guestGitHubRepos : readRepos,
         queryKey: guest
             ? projectKeys.githubRepos("guest")
             : projectKeys.githubRepos(userId ?? ""),
-        staleTime: 60_000,
+        staleTime: GITHUB_STALE_TIME_MS,
     });
 }
 
