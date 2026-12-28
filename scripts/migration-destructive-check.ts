@@ -35,7 +35,7 @@ type Statement = { line: number; text: string };
 
 /** In order: comments (one nested level), names, strings, dollar quotes. */
 const NOT_CODE =
-    /--[^\n]*|\/\*(?:\/\*[\s\S]*?\*\/|(?!\*\/)[\s\S])*\*\/|("[^"]*")|\be'(?:[^'\\]|\\[\s\S]|'')*'|'(?:[^']|'')*'|(\bdo\s+(?:language\s+\w+\s+)?)?(\$\w*\$)([\s\S]*?)\3/gi;
+    /--[^\n]*|\/\*(?:\/\*(?:(?!\*\/)[\s\S])*\*\/|(?!\*\/|\/\*)[\s\S])*\*\/|("[^"]*")|\be'(?:[^'\\]|\\[\s\S]|'')*'|'(?:[^']|'')*'|(\bdo\s+(?:language\s+\w+\s+)?)?(\$\w*\$)([\s\S]*?)\3/gi;
 
 const DROP_OBJECT =
     /^drop\s+(?:table|schema|type|view|materialized\s+view|sequence|domain|foreign\s+table)\b/i;
