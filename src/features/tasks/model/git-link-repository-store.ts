@@ -1,13 +1,10 @@
 import type { StateCreator } from "zustand";
 
+import { z } from "zod";
 import { create } from "zustand";
-import { createJSONStorage, persist } from "zustand/middleware";
+import { persist } from "zustand/middleware";
 
-import {
-    safeGetItem,
-    safeRemoveItem,
-    safeSetItem,
-} from "@/shared/lib/safe-storage";
+import { savedStateOptions } from "@/shared/lib/saved-state";
 
 /**
  * Last Repository each viewer chose for Create branch / PR on each Board
@@ -57,22 +54,17 @@ export const createGitLinkRepositoryStoreState: StateCreator<
         }),
 });
 
-const safeLocalStorage = {
-    getItem: (name: string) => safeGetItem("localStorage", name),
-    removeItem: (name: string) => {
-        safeRemoveItem("localStorage", name);
-    },
-    setItem: (name: string, value: string) => {
-        safeSetItem("localStorage", name, value);
-    },
-};
-
 export const useGitLinkRepositoryStore = create<GitLinkRepositoryState>()(
-    persist(createGitLinkRepositoryStoreState, {
-        name: "plotops:git-link-repository",
-        partialize: (state) => ({
-            lastRepositoryIdByKey: state.lastRepositoryIdByKey,
-        }),
-        storage: createJSONStorage(() => safeLocalStorage),
-    })
+    persist(
+        createGitLinkRepositoryStoreState,
+        savedStateOptions({
+            name: "plotops:git-link-repository",
+            partialize: (state) => ({
+                lastRepositoryIdByKey: state.lastRepositoryIdByKey,
+            }),
+            schema: z.object({
+                lastRepositoryIdByKey: z.record(z.string(), z.string()),
+            }),
+        })
+    )
 );

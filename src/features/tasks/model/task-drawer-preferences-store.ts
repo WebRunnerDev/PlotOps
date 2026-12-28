@@ -1,7 +1,7 @@
 import type { StateCreator } from "zustand";
 
 import { create } from "zustand";
-import { createJSONStorage, persist } from "zustand/middleware";
+import { persist } from "zustand/middleware";
 
 import {
     clampSideDrawerWidth,
@@ -9,11 +9,7 @@ import {
     isTaskDrawerSide,
     type TaskDrawerSide,
 } from "@/features/tasks/lib/resolve-task-drawer-placement";
-import {
-    safeGetItem,
-    safeRemoveItem,
-    safeSetItem,
-} from "@/shared/lib/safe-storage";
+import { safeLocalStorage } from "@/shared/lib/saved-state";
 
 export const TASK_COPY_METADATA_FIELDS = [
     "status",
@@ -97,16 +93,6 @@ export const createTaskDrawerPreferencesStoreState: StateCreator<
     sideDrawerWidthPx: DEFAULT_SIDE_DRAWER_WIDTH_PX,
 });
 
-const safeLocalStorage = {
-    getItem: (name: string) => safeGetItem("localStorage", name),
-    removeItem: (name: string) => {
-        safeRemoveItem("localStorage", name);
-    },
-    setItem: (name: string, value: string) => {
-        safeSetItem("localStorage", name, value);
-    },
-};
-
 function mergeCopyMetadataFields(
     persisted: unknown,
     legacyIncludeAll: unknown
@@ -177,6 +163,8 @@ export const useTaskDrawerPreferencesStore =
     create<TaskDrawerPreferencesState>()(
         persist(createTaskDrawerPreferencesStoreState, {
             merge: mergeTaskDrawerPreferences,
+            // `merge` reads every older shape field by field.
+            migrate: (saved) => saved as TaskDrawerPreferencesState,
             name: "plotops:task-drawer-preferences",
             partialize: (state) => ({
                 collapseLongDescription: state.collapseLongDescription,
@@ -187,7 +175,8 @@ export const useTaskDrawerPreferencesStore =
                 openAfterCreate: state.openAfterCreate,
                 sideDrawerWidthPx: state.sideDrawerWidthPx,
             }),
-            storage: createJSONStorage(() => safeLocalStorage),
+            storage: safeLocalStorage,
+            version: 1,
         })
     );
 

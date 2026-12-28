@@ -1,26 +1,13 @@
+import { z } from "zod";
 import { create } from "zustand";
-import { createJSONStorage, persist } from "zustand/middleware";
+import { persist } from "zustand/middleware";
 
-import {
-    safeGetItem,
-    safeRemoveItem,
-    safeSetItem,
-} from "@/shared/lib/safe-storage";
+import { savedStateOptions } from "@/shared/lib/saved-state";
 
 type SeenReleaseState = {
     /** Last release whose What's new entry this browser opened. */
     lastSeenVersion: null | string;
     markSeen: (version: string) => void;
-};
-
-const safeLocalStorage = {
-    getItem: (name: string) => safeGetItem("localStorage", name),
-    removeItem: (name: string) => {
-        safeRemoveItem("localStorage", name);
-    },
-    setItem: (name: string, value: string) => {
-        safeSetItem("localStorage", name, value);
-    },
 };
 
 export const useSeenReleaseStore = create<SeenReleaseState>()(
@@ -29,10 +16,10 @@ export const useSeenReleaseStore = create<SeenReleaseState>()(
             lastSeenVersion: null,
             markSeen: (version) => set({ lastSeenVersion: version }),
         }),
-        {
+        savedStateOptions({
             name: "plotops:whats-new-seen",
             partialize: (state) => ({ lastSeenVersion: state.lastSeenVersion }),
-            storage: createJSONStorage(() => safeLocalStorage),
-        }
+            schema: z.object({ lastSeenVersion: z.string().nullable() }),
+        })
     )
 );
