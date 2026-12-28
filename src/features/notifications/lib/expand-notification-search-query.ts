@@ -1,5 +1,7 @@
 import type { NotificationKind } from "@/features/notifications/model/types";
 
+import { TASK_PRIORITIES } from "@/entities/task";
+
 /**
  * A `common` namespace key (`notifications.kinds.assignment`) to its raw,
  * uninterpolated string in every UI language that has it. Search matches
@@ -50,7 +52,7 @@ const KIND_PHRASE_KEYS = {
     title_change: ["titleChange"],
 } as const satisfies Record<NotificationKind, readonly string[]>;
 
-const PRIORITY_VALUES = ["none", "urgent", "high", "medium", "low"] as const;
+const PRIORITY_VALUES = ["none", ...TASK_PRIORITIES] as const;
 
 /** Extra English stems users type that do not appear in raw `kind` (e.g. assigned vs assignment). */
 const KIND_ALIASES: Partial<Record<NotificationKind, readonly string[]>> = {

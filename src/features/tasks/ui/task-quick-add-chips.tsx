@@ -3,13 +3,12 @@ import { useTranslation } from "react-i18next";
 
 import type { QuickAddFields } from "@/features/tasks/lib/resolve-quick-add-defaults";
 
+import { TASK_PRIORITIES, WORK_ITEM_TASK_TYPES } from "@/entities/task";
 import { getLabelDotProperties, useProjectLabels } from "@/features/labels";
 import { useProjectPeople } from "@/features/projects";
 import {
     PRIORITY_CLASS,
-    TASK_PRIORITIES,
     TASK_TYPE_ICON_CLASS,
-    WORK_ITEM_TASK_TYPES,
 } from "@/features/tasks/model/constants";
 import { TASK_TYPE_ICON } from "@/features/tasks/ui/task-type-icon";
 import { cn } from "@/shared/lib/utils";

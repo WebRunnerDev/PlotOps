@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next";
 
 import type { EpicColor, ProjectEpic, Task, TaskType } from "@/entities/task";
 
+import { TASK_TYPES, WORK_ITEM_TASK_TYPES } from "@/entities/task";
 import {
     convertToEpicRefusal,
     EPIC_RULE_TOAST_KEY,
@@ -11,8 +12,6 @@ import {
     DEFAULT_EPIC_COLOR,
     EPIC_COLOR_SWATCH_CLASS,
     EPIC_COLORS,
-    TASK_TYPES,
-    WORK_ITEM_TASK_TYPES,
 } from "@/features/tasks/model/constants";
 import { EpicBadge, EpicColorDot } from "@/features/tasks/ui/epic-badge";
 import { TaskTypeIcon } from "@/features/tasks/ui/task-type-icon";

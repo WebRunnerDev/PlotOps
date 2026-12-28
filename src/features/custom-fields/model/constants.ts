@@ -10,13 +10,6 @@ export const CUSTOM_FIELD_DEFINITIONS_CAP = 10;
 /** Max plain-text value length — matches DB check (ADR 0024). */
 export const CUSTOM_FIELD_VALUE_MAX_LENGTH = 8192;
 
-export const CUSTOM_FIELD_TASK_TYPES: CustomFieldTaskType[] = [
-    "epic",
-    "story",
-    "task",
-    "bug",
-];
-
 const DESCRIPTION_SYSTEM_KEY: CustomFieldSystemKey = "description";
 
 /** Count toward the ≤10 cap (excludes Description and other system rows). */

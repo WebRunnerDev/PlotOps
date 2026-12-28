@@ -5,15 +5,6 @@ import type {
     TaskType,
 } from "@/entities/task";
 
-/** Every Task type, hierarchy order (Epic first). */
-export const TASK_TYPES: TaskType[] = ["epic", "story", "task", "bug"];
-
-/**
- * Level-0 types — quick-add, Board default, Subtasks. Epics are created
- * deliberately (Manager+) from the Backlog Epics panel, palette, or drawer.
- */
-export const WORK_ITEM_TASK_TYPES: TaskType[] = ["story", "task", "bug"];
-
 export const EPIC_COLORS: EpicColor[] = [
     "purple",
     "blue",
@@ -54,13 +45,6 @@ export const EPIC_COLOR_BADGE_CLASS: Record<EpicColor, string> = {
     teal: "border-teal-500/30 bg-teal-500/10 text-teal-700 dark:text-teal-300",
     yellow: "border-amber-500/30 bg-amber-400/15 text-amber-800 dark:text-amber-300",
 };
-
-export const TASK_PRIORITIES: TaskPriority[] = [
-    "urgent",
-    "high",
-    "medium",
-    "low",
-];
 
 /** Default priority for newly created tasks. */
 export const DEFAULT_TASK_PRIORITY: TaskPriority = "medium";

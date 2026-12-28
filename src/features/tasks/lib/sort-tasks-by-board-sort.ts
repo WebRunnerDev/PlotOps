@@ -1,6 +1,6 @@
 import type { Task, TaskPriority } from "@/entities/task";
 
-import { TASK_PRIORITIES } from "@/features/tasks/model/constants";
+import { TASK_PRIORITIES } from "@/entities/task";
 
 export type BoardSortDirection = "asc" | "desc";
 

@@ -11,7 +11,7 @@ import type {
     TeamTask,
 } from "@/entities/task";
 
-import { isTaskEstimate } from "@/entities/task";
+import { isTaskEstimate, isTaskPriority, isTaskType } from "@/entities/task";
 import { formatProfileDisplayName } from "@/features/auth";
 
 /**
@@ -169,10 +169,6 @@ type DatabaseTaskLinkPeer = {
     title: string;
 };
 
-const TASK_PRIORITIES = new Set<string>(["high", "low", "medium", "urgent"]);
-
-const TASK_TYPES = new Set<string>(["bug", "epic", "story", "task"]);
-
 const EPIC_COLORS = new Set<string>([
     "blue",
     "gray",
@@ -191,8 +187,7 @@ function toEpicColor(value: null | string | undefined): EpicColor | undefined {
 }
 
 function toTaskType(value: null | string): TaskType {
-    if (!value || !TASK_TYPES.has(value)) return "task";
-    return value as TaskType;
+    return isTaskType(value) ? value : "task";
 }
 
 const PR_STATES = new Set<string>(["closed", "merged", "open"]);
@@ -653,8 +648,7 @@ function toTaskPerson(profile: DatabaseProfile | null | undefined) {
 }
 
 function toTaskPriority(value: null | string): TaskPriority | undefined {
-    if (!value || !TASK_PRIORITIES.has(value)) return undefined;
-    return value as TaskPriority;
+    return isTaskPriority(value) ? value : undefined;
 }
 
 function withGitLinks(task: Task, gitLinks: TaskGitLink[]): Task {

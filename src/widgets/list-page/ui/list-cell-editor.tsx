@@ -7,8 +7,8 @@ import type { ListTask } from "@/features/list";
 import type { ListOptions } from "@/widgets/list-page/model/use-list-options";
 
 import { columnDisplayName } from "@/entities/board-column";
-import { TASK_ESTIMATE_VALUES } from "@/entities/task";
-import { PRIORITY_DOT_CLASS, TASK_PRIORITIES } from "@/features/tasks";
+import { TASK_ESTIMATE_VALUES, TASK_PRIORITIES } from "@/entities/task";
+import { PRIORITY_DOT_CLASS } from "@/features/tasks";
 import { DeadlineCalendar } from "@/features/tasks/ui";
 import { hasFinePointer } from "@/shared/lib/has-fine-pointer";
 import { cn } from "@/shared/lib/utils";

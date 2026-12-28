@@ -10,6 +10,7 @@ import type {
 import type { ListBulkColumns } from "@/widgets/list-page/lib/list-bulk-action";
 
 import { columnDisplayName } from "@/entities/board-column";
+import { TASK_PRIORITIES, TASK_TYPES } from "@/entities/task";
 import { useColumnsByBoardId, useProjectBoards } from "@/features/boards";
 import {
     type ProjectCustomField,
@@ -28,12 +29,7 @@ import {
     type Sprint,
     sprintKeys,
 } from "@/features/sprints";
-import {
-    TASK_PRIORITIES,
-    TASK_TYPES,
-    useProjectEpics,
-    useProjectTasks,
-} from "@/features/tasks";
+import { useProjectEpics, useProjectTasks } from "@/features/tasks";
 import { useTeamOwnerProfile } from "@/features/teams";
 import {
     type QueryLoad,

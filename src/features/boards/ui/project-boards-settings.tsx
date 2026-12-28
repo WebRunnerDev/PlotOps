@@ -15,7 +15,7 @@ import type {
 } from "@/features/boards/model/types";
 
 import { columnDisplayName } from "@/entities/board-column";
-import { taskKeys } from "@/entities/task";
+import { taskKeys, WORK_ITEM_TASK_TYPES } from "@/entities/task";
 import { resolveBoardsProvider } from "@/features/boards/api/resolve-boards-provider";
 import { parseAllowedHeadPatterns } from "@/features/boards/lib/allowed-head-patterns";
 import {
@@ -28,7 +28,6 @@ import {
 } from "@/features/boards/lib/base-branch-draft";
 import { boardDeleteErrorMessage } from "@/features/boards/lib/board-delete-error";
 import { boardColumnsQuery } from "@/features/boards/model/board-columns-query";
-import { BOARD_DEFAULT_TASK_TYPES } from "@/features/boards/model/constants";
 import {
     useBoardMutations,
     useProjectBoards,
@@ -633,16 +632,11 @@ function BoardSettingsCard({
                                         </span>
                                     </SelectTrigger>
                                     <SelectContent alignItemWithTrigger={false}>
-                                        {BOARD_DEFAULT_TASK_TYPES.map(
-                                            (type) => (
-                                                <SelectItem
-                                                    key={type}
-                                                    value={type}
-                                                >
-                                                    {t(`taskType.${type}`)}
-                                                </SelectItem>
-                                            )
-                                        )}
+                                        {WORK_ITEM_TASK_TYPES.map((type) => (
+                                            <SelectItem key={type} value={type}>
+                                                {t(`taskType.${type}`)}
+                                            </SelectItem>
+                                        ))}
                                     </SelectContent>
                                 </Select>
                                 <p className="text-meta text-muted-foreground">

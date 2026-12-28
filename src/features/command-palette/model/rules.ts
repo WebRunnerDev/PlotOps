@@ -1,3 +1,5 @@
+import type { TaskType } from "@/entities/task";
+
 export type CommandPaletteFocusedTask = {
     archivedAt?: null | string;
     boardId: string;
@@ -58,7 +60,7 @@ export type CommandPaletteTask = {
     title: string;
 };
 
-export type CommandPaletteTaskType = "bug" | "epic" | "story" | "task";
+export type CommandPaletteTaskType = TaskType;
 
 export type CommandPaletteVisibility = {
     createTask: boolean;

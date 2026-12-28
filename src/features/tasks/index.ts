@@ -80,9 +80,7 @@ export {
     EPIC_COLOR_SWATCH_CLASS,
     EPIC_COLORS,
     PRIORITY_DOT_CLASS,
-    TASK_PRIORITIES,
     TASK_TITLE_MAX_LENGTH,
-    TASK_TYPES,
 } from "./model/constants";
 export {
     editTasksOptimistically,

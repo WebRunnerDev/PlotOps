@@ -14,6 +14,7 @@ import { useTranslation } from "react-i18next";
 
 import type { EpicColor } from "@/entities/task";
 
+import { TASK_PRIORITIES } from "@/entities/task";
 import { getLabelDotProperties, type ProjectLabel } from "@/features/labels";
 import {
     type BoardTaskFilters,
@@ -25,7 +26,6 @@ import {
     toggleFilterValue,
     UNASSIGNED_ASSIGNEE_FILTER,
 } from "@/features/tasks/lib/filter-tasks";
-import { TASK_PRIORITIES } from "@/features/tasks/model/constants";
 import { BoardHideCompletedControl } from "@/features/tasks/ui/board-hide-completed-control";
 import { EpicColorDot } from "@/features/tasks/ui/epic-badge";
 import { cn } from "@/shared/lib/utils";

@@ -7,7 +7,7 @@ import type { Task, TaskType } from "@/entities/task";
 import type { BoardColumn } from "@/features/boards";
 
 import { columnDisplayName } from "@/entities/board-column";
-import { useTasksUiStore } from "@/entities/task";
+import { useTasksUiStore, WORK_ITEM_TASK_TYPES } from "@/entities/task";
 import { useBoardColumns, useProjectBoards } from "@/features/boards";
 import { useProjectLabels } from "@/features/labels";
 import { useProjectPeople } from "@/features/projects";
@@ -16,10 +16,7 @@ import {
     collectSubtaskLinkCandidates,
 } from "@/features/tasks/lib/collect-parent-task-candidates";
 import { PARENT_LINK_ERROR } from "@/features/tasks/lib/task-structure";
-import {
-    TASK_TITLE_MAX_LENGTH,
-    WORK_ITEM_TASK_TYPES,
-} from "@/features/tasks/model/constants";
+import { TASK_TITLE_MAX_LENGTH } from "@/features/tasks/model/constants";
 import { useProjectTasks } from "@/features/tasks/model/use-project-tasks";
 import { useSubtaskMutations } from "@/features/tasks/model/use-subtask-mutations";
 import { TaskCandidatesLoad } from "@/features/tasks/ui/task-candidates-load";
