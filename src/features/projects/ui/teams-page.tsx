@@ -24,6 +24,11 @@ import {
     HomeEmptyPreview,
     TeamCard,
 } from "@/features/teams/ui";
+import {
+    isBlockingQueryFailure,
+    isWaitingQuery,
+    toQueryLoad,
+} from "@/shared/lib/query-load-view";
 import { cn } from "@/shared/lib/utils";
 import { Alert, AlertDescription } from "@/shared/shadcn/ui/alert";
 import { Button } from "@/shared/shadcn/ui/button";
@@ -60,11 +65,12 @@ export function TeamsPage() {
         isError: teamsError,
         isLoading: teamsLoading,
     } = useTeams();
+    const projectsQuery = useProjects();
     const {
         data: projects = [],
         isError: projectsError,
         isLoading: projectsLoading,
-    } = useProjects();
+    } = projectsQuery;
 
     const ownedTeamCount = user ? countOwnedTeams(teams, user.id) : 0;
     const isOwnedTeamCapReached = ownedTeamCount >= TEAMS_OWNED_CAP;
@@ -98,9 +104,11 @@ export function TeamsPage() {
                       query
                   )
               );
+    const projectsLoad = toQueryLoad(projectsQuery);
     const isProjectSearchPending =
-        isTeamsView && isSearching && projectsLoading;
-    const isProjectSearchFailed = isTeamsView && isSearching && projectsError;
+        isTeamsView && isSearching && isWaitingQuery(projectsLoad);
+    const isProjectSearchFailed =
+        isTeamsView && isSearching && isBlockingQueryFailure(projectsLoad);
     const hasNoMatches =
         isSearching &&
         itemCount > 0 &&
@@ -111,7 +119,7 @@ export function TeamsPage() {
         (!isTeamsView || shownTeams.length === 0);
     const countLabel = [
         ...(isTeamsView ? [t("countTeams", { count: shownTeams.length })] : []),
-        ...(!isTeamsView || (isSearching && !isProjectSearchPending)
+        ...(!isTeamsView || (isSearching && projectsLoad.hasData)
             ? [t("countProjects", { count: shownProjectRows.length })]
             : []),
     ].join(" · ");
@@ -348,12 +356,17 @@ export function TeamsPage() {
                 )}
 
                 {isProjectSearchPending && (
-                    <div aria-hidden data-testid="home-search-pending">
-                        <Skeleton height={88} />
+                    <div role="status">
+                        <span className="sr-only">
+                            {t("searchLoadingProjects")}
+                        </span>
+                        <div aria-hidden>
+                            <Skeleton height={88} />
+                        </div>
                     </div>
                 )}
 
-                {isTeamsView && shownProjectRows.length > 0 && (
+                {isTeamsView && !isLoading && shownProjectRows.length > 0 && (
                     <h2 className="pt-2 text-h3">
                         {t("searchProjectsInTeams")}
                     </h2>

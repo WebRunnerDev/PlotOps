@@ -27,6 +27,7 @@
     "searchProjectsInTeams": "Projects in Teams",
     "searchNoMatchesTitle": "Nothing found",
     "searchNoMatchesDescription": "No matches for “{{query}}”.",
+    "searchLoadingProjects": "Loading Projects…",
     "searchClear": "Clear search",
     "createTeam": "Create Team",
     "createTeamTitle": "Create Team",

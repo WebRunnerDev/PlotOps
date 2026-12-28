@@ -55,7 +55,12 @@ type TeamProjectsPageProperties = {
     teamId: string;
 };
 
+/** One Team's Projects; `key` starts a new page state (search) per Team. */
 export function TeamProjectsPage({ teamId }: TeamProjectsPageProperties) {
+    return <TeamProjects key={teamId} teamId={teamId} />;
+}
+
+function TeamProjects({ teamId }: TeamProjectsPageProperties) {
     const { t } = useTranslation("home");
     const { githubAccessToken, user } = useAuth();
     const guest = isGuest();

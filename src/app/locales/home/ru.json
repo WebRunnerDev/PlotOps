@@ -31,6 +31,7 @@
     "searchProjectsInTeams": "Проекты в командах",
     "searchNoMatchesTitle": "Ничего не найдено",
     "searchNoMatchesDescription": "По запросу «{{query}}» совпадений нет.",
+    "searchLoadingProjects": "Загрузка проектов…",
     "searchClear": "Сбросить поиск",
     "createTeam": "Создать команду",
     "createTeamTitle": "Создать команду",

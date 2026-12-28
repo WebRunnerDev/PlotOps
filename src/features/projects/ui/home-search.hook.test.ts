@@ -138,20 +138,37 @@ describe("Home search, Teams view (TASK-328)", () => {
         expect(document.activeElement).toBe(screen.getByRole("searchbox"));
     });
 
-    it("does not say nothing was found while the Projects still load", () => {
-        mocks.projects = { data: undefined, isError: false, isLoading: true };
-        render(createElement(TeamsPage));
-        search("shop");
-        expect(screen.queryByText("searchNoMatchesTitle")).toBeNull();
-        expect(screen.getByTestId("home-search-pending")).toBeTruthy();
-    });
+    it.each([
+        { case: "load", isLoading: true },
+        {
+            case: "wait for the network (fetch paused offline)",
+            isLoading: false,
+        },
+    ])(
+        "says the Projects are loading, not nothing found, while they $case",
+        ({ isLoading }) => {
+            mocks.projects = { data: undefined, isError: false, isLoading };
+            render(createElement(TeamsPage));
+            search("shop");
+            expect(screen.queryByText("searchNoMatchesTitle")).toBeNull();
+            expect(screen.getByText("searchLoadingProjects")).toBeTruthy();
+        }
+    );
 
-    it("says the Projects failed to load instead of nothing found", () => {
+    it("says the Projects failed to load, and counts none of them", () => {
         mocks.projects = { data: undefined, isError: true, isLoading: false };
         render(createElement(TeamsPage));
         search("shop");
         expect(screen.queryByText("searchNoMatchesTitle")).toBeNull();
         expect(screen.getByText("projectsError")).toBeTruthy();
+        expect(screen.getByRole("status").textContent).toBe("countTeams:0");
+    });
+
+    it("shows no Projects heading while the Teams still load", () => {
+        mocks.teams = { data: undefined, isError: false, isLoading: true };
+        render(createElement(TeamsPage));
+        search("shop");
+        expect(screen.queryByText("searchProjectsInTeams")).toBeNull();
     });
 
     it("has no search field for a single Team without Projects", () => {
@@ -176,6 +193,15 @@ describe("Home search, All projects view (TASK-328)", () => {
 });
 
 describe("Team page search (TASK-328)", () => {
+    it("does not carry the search over to another Team", () => {
+        const { rerender } = render(
+            createElement(TeamProjectsPage, { teamId: "t1" })
+        );
+        search("shop");
+        rerender(createElement(TeamProjectsPage, { teamId: "t2" }));
+        expect(cards()).toEqual(["Project Shop", "Project Alphabet"]);
+    });
+
     it("shows only the matching Projects of the Team", () => {
         render(createElement(TeamProjectsPage, { teamId: "t1" }));
         search("shop");
