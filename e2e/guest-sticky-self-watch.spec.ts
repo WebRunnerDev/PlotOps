@@ -5,19 +5,12 @@ import {
     enterGuestDemo,
     goToNotificationsFromBell,
     GUEST_DEMO_ACTOR_NAME,
-    GUEST_SEEDED_TASK_KEY,
     isWatchingSelf,
-    openNotificationsBell,
     openSeededTaskDrawer,
     setSelfWatch,
     setTaskAssignee,
     watchToggle,
 } from "./helpers/guest-watch";
-
-const SELF_ASSIGNEE_CLEAR_COPY = [
-    "You are no longer the assignee",
-    "Assignee cleared",
-];
 
 test.describe("Guest sticky self Watch + Assignee clear", () => {
     test("Guest can Watch and Unwatch themselves from the drawer", async ({
@@ -89,38 +82,6 @@ test.describe("Guest sticky self Watch + Assignee clear", () => {
             "data-watching",
             "true"
         );
-    });
-
-    test("Actor's own Assignee clear does not add a self Notification", async ({
-        page,
-    }) => {
-        await enterGuestDemo(page);
-        await openSeededTaskDrawer(page);
-
-        await setSelfWatch(page, true);
-        await setTaskAssignee(page, "Unassigned");
-        await closeTaskDrawer(page);
-
-        const preview = await openNotificationsBell(page);
-        for (const copy of SELF_ASSIGNEE_CLEAR_COPY) {
-            await expect(preview.getByText(copy)).toHaveCount(0);
-        }
-
-        await page.getByTestId("notifications-view-all").click();
-        await expect(page).toHaveURL(/\/notifications/);
-        await expect(page.getByTestId("notifications-search")).toBeVisible();
-
-        for (const copy of SELF_ASSIGNEE_CLEAR_COPY) {
-            await expect(page.getByText(copy)).toHaveCount(0);
-        }
-
-        // Seeded FEAT-1 rows may still appear; assert no assignee-clear copy.
-        await expect(
-            page
-                .getByTestId("notification-item")
-                .filter({ hasText: GUEST_SEEDED_TASK_KEY })
-                .first()
-        ).toBeVisible();
     });
 
     test("helpers remain usable for inbox navigation after sticky clear", async ({

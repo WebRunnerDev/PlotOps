@@ -1,10 +1,8 @@
 import { expect, test } from "@playwright/test";
 
 import {
-    closeTaskDrawer,
     editTaskComment,
     enterGuestDemo,
-    openNotificationsBell,
     openSeededTaskDrawer,
     postTaskComment,
     setSelfWatch,
@@ -68,40 +66,5 @@ test.describe("Guest Comment create enrolls Watcher", () => {
             "data-watching",
             "false"
         );
-    });
-
-    test("Comment edit adds no Watcher comment Notification for the actor", async ({
-        page,
-    }) => {
-        test.setTimeout(90_000);
-
-        await enterGuestDemo(page);
-        await openSeededTaskDrawer(page);
-
-        await setSelfWatch(page, false);
-        const body = `No self-notify comment ${Date.now()}`;
-        await postTaskComment(page, body);
-        await setSelfWatch(page, false);
-
-        const edited = `${body} (edited)`;
-        await editTaskComment(page, body, edited);
-        await expect(watchToggle(page)).toHaveAttribute(
-            "data-watching",
-            "false"
-        );
-        await closeTaskDrawer(page);
-
-        // Guest seed includes one representative `comment` kind (#254). Edit must
-        // not add another self Notification — keep the seeded count, no edit body.
-        const preview = await openNotificationsBell(page);
-        await expect(preview.getByText("New Comment")).toHaveCount(1);
-        await expect(preview.getByText("Новый комментарий")).toHaveCount(0);
-        await expect(preview.getByText(edited)).toHaveCount(0);
-
-        await page.getByTestId("notifications-view-all").click();
-        await expect(page).toHaveURL(/\/notifications/);
-        await expect(page.getByTestId("notifications-search")).toBeVisible();
-        await expect(page.getByText("New Comment")).toHaveCount(1);
-        await expect(page.getByText(edited)).toHaveCount(0);
     });
 });

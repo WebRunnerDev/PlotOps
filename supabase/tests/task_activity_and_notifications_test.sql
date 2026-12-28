@@ -3,7 +3,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 
-select plan(51);
+select plan(52);
 
 select set_config('test.owner', 'b1111111-1111-1111-1111-111111111111', true);
 select set_config('test.manager', 'b2222222-2222-2222-2222-222222222222', true);
@@ -531,6 +531,34 @@ select ok(
       )
   ),
   'the client fan-out RPCs are gone'
+);
+
+-- ---------------------------------------------------------------------------
+-- An Assignee who clears themselves: the always-on previous_assignee row is
+-- for someone else's change
+-- ---------------------------------------------------------------------------
+
+select pg_temp.as_user(current_setting('test.manager')::uuid);
+select set_config(
+  'test.task_self_cleared',
+  public.create_task(
+    current_setting('test.board')::uuid,
+    'Assigned to its author',
+    jsonb_build_object('assignee_id', current_setting('test.manager'))
+  )::text,
+  true
+);
+select public.update_task_details(
+  current_setting('test.task_self_cleared')::uuid,
+  '{"assignee_id":null}'::jsonb,
+  null
+);
+
+select pg_temp.as_admin();
+select is(
+  pg_temp.notes('test.manager', 'assignee_change', 'test.task_self_cleared'),
+  0::bigint,
+  'an Assignee who clears themselves gets no assignee_change'
 );
 
 select * from finish();
