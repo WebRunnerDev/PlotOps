@@ -15,34 +15,33 @@ test.describe("Auth session restore — no sign-in flash", () => {
 
         await signInAs(page, "a");
 
+        // The prerendered `/` always holds the form, under a mask while a session
+        // is saved: look at what is on top of the field, not whether it exists.
         let sawEmailField = false;
         await page.exposeFunction("plotopsSawEmail", () => {
             sawEmailField = true;
         });
         await page.addInitScript(() => {
-            const notify = () => {
-                if (document.querySelector("#email")) {
+            const look = () => {
+                const box = document
+                    .querySelector("#email")
+                    ?.getBoundingClientRect();
+                const top =
+                    box &&
+                    document.elementFromPoint(
+                        box.x + box.width / 2,
+                        box.y + box.height / 2
+                    );
+                if (top?.id === "email") {
                     void (
                         globalThis as unknown as {
                             plotopsSawEmail?: () => void;
                         }
                     ).plotopsSawEmail?.();
                 }
+                requestAnimationFrame(look);
             };
-            const start = () => {
-                new MutationObserver(notify).observe(document.documentElement, {
-                    childList: true,
-                    subtree: true,
-                });
-                notify();
-            };
-            if (document.readyState === "loading") {
-                document.addEventListener("DOMContentLoaded", start, {
-                    once: true,
-                });
-            } else {
-                start();
-            }
+            requestAnimationFrame(look);
         });
 
         await page.goto("/", { waitUntil: "domcontentloaded" });

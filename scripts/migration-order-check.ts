@@ -19,7 +19,7 @@ import path from "node:path";
 import process from "node:process";
 import { fileURLToPath } from "node:url";
 
-const MIGRATIONS_DIR = "supabase/migrations";
+export const MIGRATIONS_DIR = "supabase/migrations";
 const VERSION = /^(\d{14})_.+\.sql$/;
 
 export type Report = { lines: string[]; ok: boolean };
@@ -59,19 +59,19 @@ export function checkMigrationOrder(
     return { lines, ok };
 }
 
-/** The 14-digit version of `<timestamp>_<name>.sql`, or undefined. */
-export function migrationVersion(file: string): string | undefined {
-    return VERSION.exec(file)?.[1];
-}
-
 /** File names under `supabase/migrations/` at a git revision. */
-function listMigrations(revision: string): string[] {
+export function listMigrations(revision: string): string[] {
     const output = execFileSync(
         "git",
         ["ls-tree", "--name-only", `${revision}:${MIGRATIONS_DIR}`],
         { encoding: "utf8" }
     );
     return output.split("\n").filter(Boolean);
+}
+
+/** The 14-digit version of `<timestamp>_<name>.sql`, or undefined. */
+export function migrationVersion(file: string): string | undefined {
+    return VERSION.exec(file)?.[1];
 }
 
 function main() {

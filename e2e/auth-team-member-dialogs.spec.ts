@@ -1,10 +1,10 @@
 import { expect, type Locator, type Page, test } from "@playwright/test";
-import { execFileSync } from "node:child_process";
 
 import {
     AUTH_E2E_USERS,
     authE2ESkipReason,
     isAuthE2EEnabled,
+    runLocalSql,
     signInAs,
 } from "./helpers/auth-harness";
 
@@ -33,7 +33,7 @@ function createTeam(
     ownerId: string,
     member: { role: string; userId: string }
 ): void {
-    runSql(`
+    runLocalSql(`
         delete from public.teams where id = '${teamId}';
         insert into public.teams (id, owner_id, name)
         values ('${teamId}', '${ownerId}', 'E2E Member Dialogs');
@@ -43,7 +43,7 @@ function createTeam(
 }
 
 function deleteTeam(teamId: string): void {
-    runSql(`delete from public.teams where id = '${teamId}';`);
+    runLocalSql(`delete from public.teams where id = '${teamId}';`);
 }
 
 function memberRow(page: Page, name: string): Locator {
@@ -62,33 +62,8 @@ async function openTeamSettings(page: Page, teamId: string): Promise<void> {
     ).toBeVisible({ timeout: 45_000 });
 }
 
-/** Single-value query against local Postgres (`-At`: bare value). */
-function queryValue(sql: string): string {
-    return runSql(sql, ["-At"]).trim();
-}
-
 function roleBadge(row: Locator): Locator {
     return row.locator('[data-slot="badge"]');
-}
-
-function runSql(sql: string, flags: string[] = []): string {
-    return execFileSync(
-        "docker",
-        [
-            "exec",
-            "-i",
-            "supabase_db_PlotOps",
-            "psql",
-            "-U",
-            "postgres",
-            "-v",
-            "ON_ERROR_STOP=1",
-            ...flags,
-            "-c",
-            sql,
-        ],
-        { encoding: "utf8", stdio: "pipe" }
-    );
 }
 
 test.describe("Team member actions confirm first (#441)", () => {
@@ -124,7 +99,7 @@ test.describe("Team member actions confirm first (#441)", () => {
             await expect(dialog).toBeHidden();
             await expect(row).toBeVisible();
             expect(
-                queryValue(
+                runLocalSql(
                     `select count(*) from public.team_members where team_id = '${TEAMS.remove}' and user_id = '${USER_B.id}';`
                 )
             ).toBe("1");
@@ -136,7 +111,7 @@ test.describe("Team member actions confirm first (#441)", () => {
             await expect(dialog).toBeHidden({ timeout: 15_000 });
             await expect(row).toHaveCount(0, { timeout: 15_000 });
             expect(
-                queryValue(
+                runLocalSql(
                     `select count(*) from public.team_members where team_id = '${TEAMS.remove}' and user_id = '${USER_B.id}';`
                 )
             ).toBe("0");
@@ -170,7 +145,7 @@ test.describe("Team member actions confirm first (#441)", () => {
             await expect(roleBadge(alpha)).toHaveText(/^owner$/i);
             await expect(roleBadge(bravo)).toHaveText(/^viewer$/i);
             expect(
-                queryValue(
+                runLocalSql(
                     `select owner_id from public.teams where id = '${TEAMS.transfer}';`
                 )
             ).toBe(USER_A.id);
@@ -189,12 +164,12 @@ test.describe("Team member actions confirm first (#441)", () => {
                 timeout: 15_000,
             });
             expect(
-                queryValue(
+                runLocalSql(
                     `select owner_id from public.teams where id = '${TEAMS.transfer}';`
                 )
             ).toBe(USER_B.id);
             expect(
-                queryValue(
+                runLocalSql(
                     `select role from public.team_members where team_id = '${TEAMS.transfer}' and user_id = '${USER_A.id}';`
                 )
             ).toBe("admin");
@@ -228,7 +203,7 @@ test.describe("Team member actions confirm first (#441)", () => {
             await expect(dialog).toBeHidden();
             await expect(leave).toBeVisible();
             expect(
-                queryValue(
+                runLocalSql(
                     `select count(*) from public.team_members where team_id = '${TEAMS.leave}' and user_id = '${USER_A.id}';`
                 )
             ).toBe("1");
@@ -241,7 +216,7 @@ test.describe("Team member actions confirm first (#441)", () => {
                 page.getByText(/You left the Team|Вы вышли из Команды/)
             ).toBeVisible({ timeout: 15_000 });
             expect(
-                queryValue(
+                runLocalSql(
                     `select count(*) from public.team_members where team_id = '${TEAMS.leave}' and user_id = '${USER_A.id}';`
                 )
             ).toBe("0");
