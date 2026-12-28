@@ -23,7 +23,6 @@ import {
     tearDownBoardTasksTest,
     toastError,
 } from "./board-tasks.test-helper";
-import { activityKey } from "./use-task-activity";
 
 beforeEach(setUpBoardTasksTest);
 afterEach(tearDownBoardTasksTest);
@@ -294,13 +293,13 @@ describe("updateTaskDetails", () => {
         ["refused", () => Promise.reject(new Error("refused"))],
     ])("refreshes the Board and Activity once %s", async (_name, answer) => {
         const board = await mountBoardTasks({ tasks: [full] });
-        board.client.setQueryData(activityKey("a"), []);
+        board.client.setQueryData(taskKeys.activity("a"), []);
         provider.updateTaskDetails.mockImplementation(answer);
         act(() => board.api.updateTaskDetails("a", { title: "New" }));
         await settle();
 
         expect(
-            board.client.getQueryState(activityKey("a"))?.isInvalidated
+            board.client.getQueryState(taskKeys.activity("a"))?.isInvalidated
         ).toBe(true);
         await settle(REFRESH_MS);
         expect(provider.fetchBoardTasks).toHaveBeenCalledTimes(2);
@@ -332,7 +331,7 @@ describe("updateTaskDetails", () => {
 describe("updateTaskStatus", () => {
     it("moves the Task at once, saves it and refreshes", async () => {
         const board = await mountBoardTasks({ tasks: [task("a")] });
-        board.client.setQueryData(activityKey("a"), []);
+        board.client.setQueryData(taskKeys.activity("a"), []);
         act(() => board.api.updateTaskStatus("a", "doing"));
 
         expect(board.cached("a")?.status).toBe("doing");
@@ -341,7 +340,7 @@ describe("updateTaskStatus", () => {
             status: "doing",
         });
         expect(
-            board.client.getQueryState(activityKey("a"))?.isInvalidated
+            board.client.getQueryState(taskKeys.activity("a"))?.isInvalidated
         ).toBe(true);
         await settle(REFRESH_MS);
         expect(provider.fetchBoardTasks).toHaveBeenCalledTimes(2);

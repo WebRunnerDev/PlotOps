@@ -1,13 +1,10 @@
 import type { StateCreator } from "zustand";
 
+import { z } from "zod";
 import { create } from "zustand";
-import { createJSONStorage, persist } from "zustand/middleware";
+import { persist } from "zustand/middleware";
 
-import {
-    safeGetItem,
-    safeRemoveItem,
-    safeSetItem,
-} from "@/shared/lib/safe-storage";
+import { savedStateOptions } from "@/shared/lib/saved-state";
 
 export type BoardSubtaskVisibilityState = {
     hideSubtasks: (boardId: string) => boolean;
@@ -42,23 +39,18 @@ export const createBoardSubtaskVisibilityStoreState: StateCreator<
         }),
 });
 
-const safeLocalStorage = {
-    getItem: (name: string) => safeGetItem("localStorage", name),
-    removeItem: (name: string) => {
-        safeRemoveItem("localStorage", name);
-    },
-    setItem: (name: string, value: string) => {
-        safeSetItem("localStorage", name, value);
-    },
-};
-
 export const useBoardSubtaskVisibilityStore =
     create<BoardSubtaskVisibilityState>()(
-        persist(createBoardSubtaskVisibilityStoreState, {
-            name: "plotops:board-hide-subtasks",
-            partialize: (state) => ({
-                hideSubtasksByBoardId: state.hideSubtasksByBoardId,
-            }),
-            storage: createJSONStorage(() => safeLocalStorage),
-        })
+        persist(
+            createBoardSubtaskVisibilityStoreState,
+            savedStateOptions({
+                name: "plotops:board-hide-subtasks",
+                partialize: (state) => ({
+                    hideSubtasksByBoardId: state.hideSubtasksByBoardId,
+                }),
+                schema: z.object({
+                    hideSubtasksByBoardId: z.record(z.string(), z.boolean()),
+                }),
+            })
+        )
     );

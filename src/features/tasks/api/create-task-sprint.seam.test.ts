@@ -12,7 +12,7 @@ describe("createTaskRecord sprint assign seam", () => {
         expect(source).toMatch(/rpc\("create_task"/);
         expect(source).toMatch(/p_board_id:\s*boardId/);
         expect(source).toMatch(/p_title:\s*normalizeTaskTitle/);
-        expect(source).toMatch(/p_options:\s*asJson\(options\)/);
+        expect(source).toMatch(/p_options:\s*options/);
         expect(source).not.toMatch(/\.from\("tasks"\)[\s\S]*\.insert\(/);
     });
 

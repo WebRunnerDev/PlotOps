@@ -11,6 +11,7 @@ import {
     removeTaskWatch,
 } from "@/features/notifications/api/notifications-api";
 import { notificationsKeys } from "@/features/notifications/model/query-keys";
+import { INBOX_STALE_TIME_MS } from "@/shared/api/stale-times";
 
 /** Add another Member as Watcher (Role-gated; Guest self-only at API). */
 export function useAddTaskWatcher(input: {
@@ -75,7 +76,7 @@ export function useTaskWatchers(input: { projectId: string; taskId: string }) {
             projectId: input.projectId,
             taskId: input.taskId,
         }),
-        staleTime: 5000,
+        staleTime: INBOX_STALE_TIME_MS,
     });
 }
 

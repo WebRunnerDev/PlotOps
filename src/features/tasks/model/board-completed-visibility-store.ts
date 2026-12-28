@@ -1,13 +1,10 @@
 import type { StateCreator } from "zustand";
 
+import { z } from "zod";
 import { create } from "zustand";
-import { createJSONStorage, persist } from "zustand/middleware";
+import { persist } from "zustand/middleware";
 
-import {
-    safeGetItem,
-    safeRemoveItem,
-    safeSetItem,
-} from "@/shared/lib/safe-storage";
+import { savedStateOptions } from "@/shared/lib/saved-state";
 
 export type BoardCompletedVisibilityState = {
     hideCompleted: (boardId: string) => boolean;
@@ -42,23 +39,18 @@ export const createBoardCompletedVisibilityStoreState: StateCreator<
         }),
 });
 
-const safeLocalStorage = {
-    getItem: (name: string) => safeGetItem("localStorage", name),
-    removeItem: (name: string) => {
-        safeRemoveItem("localStorage", name);
-    },
-    setItem: (name: string, value: string) => {
-        safeSetItem("localStorage", name, value);
-    },
-};
-
 export const useBoardCompletedVisibilityStore =
     create<BoardCompletedVisibilityState>()(
-        persist(createBoardCompletedVisibilityStoreState, {
-            name: "plotops:board-hide-completed",
-            partialize: (state) => ({
-                hideCompletedByBoardId: state.hideCompletedByBoardId,
-            }),
-            storage: createJSONStorage(() => safeLocalStorage),
-        })
+        persist(
+            createBoardCompletedVisibilityStoreState,
+            savedStateOptions({
+                name: "plotops:board-hide-completed",
+                partialize: (state) => ({
+                    hideCompletedByBoardId: state.hideCompletedByBoardId,
+                }),
+                schema: z.object({
+                    hideCompletedByBoardId: z.record(z.string(), z.boolean()),
+                }),
+            })
+        )
     );

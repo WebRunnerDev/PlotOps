@@ -1,17 +1,14 @@
 import type { StateCreator } from "zustand";
 
+import { z } from "zod";
 import { create } from "zustand";
-import { createJSONStorage, persist } from "zustand/middleware";
+import { persist } from "zustand/middleware";
 
 import {
     type BoardSortPreference,
     DEFAULT_BOARD_SORT,
 } from "@/features/tasks/lib/sort-tasks-by-board-sort";
-import {
-    safeGetItem,
-    safeRemoveItem,
-    safeSetItem,
-} from "@/shared/lib/safe-storage";
+import { savedStateOptions } from "@/shared/lib/saved-state";
 
 export type BoardSortState = {
     byBoardId: Record<string, BoardSortPreference>;
@@ -46,20 +43,26 @@ export const createBoardSortStoreState: StateCreator<
         }),
 });
 
-const safeLocalStorage = {
-    getItem: (name: string) => safeGetItem("localStorage", name),
-    removeItem: (name: string) => {
-        safeRemoveItem("localStorage", name);
-    },
-    setItem: (name: string, value: string) => {
-        safeSetItem("localStorage", name, value);
-    },
-};
+const savedBoardSortSchema = z.object({
+    byBoardId: z.record(
+        z.string(),
+        z.union([
+            z.object({ field: z.literal("manual") }),
+            z.object({
+                direction: z.enum(["asc", "desc"]),
+                field: z.enum(["created", "deadline", "priority", "title"]),
+            }),
+        ])
+    ),
+});
 
 export const useBoardSortStore = create<BoardSortState>()(
-    persist(createBoardSortStoreState, {
-        name: "plotops:board-sort",
-        partialize: (state) => ({ byBoardId: state.byBoardId }),
-        storage: createJSONStorage(() => safeLocalStorage),
-    })
+    persist(
+        createBoardSortStoreState,
+        savedStateOptions({
+            name: "plotops:board-sort",
+            partialize: (state) => ({ byBoardId: state.byBoardId }),
+            schema: savedBoardSortSchema,
+        })
+    )
 );

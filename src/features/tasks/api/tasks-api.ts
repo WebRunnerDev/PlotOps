@@ -15,6 +15,7 @@ import type {
 import type { BoardColumn } from "@/features/boards";
 import type { ProjectLabel } from "@/features/labels";
 import type { TaskTreeMove } from "@/features/tasks/api/tasks-provider";
+import type { Json } from "@/shared/api/database";
 
 import { parseTaskEstimate } from "@/entities/task";
 import { fetchBoardColumnIds } from "@/features/boards";
@@ -26,7 +27,6 @@ import {
 } from "@/features/tasks/lib/task-order";
 import { TASK_TITLE_MAX_LENGTH } from "@/features/tasks/model/constants";
 import { resolveRestoreTaskStatus } from "@/features/tasks/model/resolve-restore-task-status";
-import { asJson } from "@/shared/api/database";
 import { supabase } from "@/shared/api/supabase";
 
 import {
@@ -532,7 +532,7 @@ export async function createTaskRecord(
     sprintId?: string,
     extras?: CreateTaskRecordExtras
 ) {
-    const options: Record<string, unknown> = {
+    const options: Record<string, Json | undefined> = {
         project_id: projectId,
         status,
     };
@@ -556,7 +556,7 @@ export async function createTaskRecord(
 
     const { data, error } = await supabase.rpc("create_task", {
         p_board_id: boardId,
-        p_options: asJson(options),
+        p_options: options,
         p_title: normalizeTaskTitle(title),
     });
     if (error) throw error;
@@ -778,12 +778,10 @@ export async function fetchTeamTasks(teamId: string): Promise<TeamTask[]> {
  */
 export async function moveTaskTreeToBoard(input: TaskTreeMove) {
     const { error } = await supabase.rpc("move_task_tree_to_board", {
-        p_subtasks: asJson(
-            input.subtasks.map((subtask) => ({
-                id: subtask.taskId,
-                status: subtask.status,
-            }))
-        ),
+        p_subtasks: input.subtasks.map((subtask) => ({
+            id: subtask.taskId,
+            status: subtask.status,
+        })),
         p_target_board_id: input.targetBoardId,
         p_target_sprint_id: input.targetSprintId ?? undefined,
         p_target_status: input.targetStatus,
@@ -808,14 +806,12 @@ export async function persistTaskMoves(
     // Task still has `status` (#424).
     const { error } = await supabase.rpc("persist_task_moves", {
         p_board_id: boardId,
-        p_updates: asJson(
-            updates.map((item) => ({
-                id: item.id,
-                ...(item.keepStatus ? { keep_status: true } : {}),
-                position: item.position,
-                status: item.status,
-            }))
-        ),
+        p_updates: updates.map((item) => ({
+            id: item.id,
+            ...(item.keepStatus ? { keep_status: true } : {}),
+            position: item.position,
+            status: item.status,
+        })),
     });
 
     if (error) throw error;
@@ -899,7 +895,7 @@ export async function updateTaskDetails(
     // [], which clears them.
     const { error } = await supabase.rpc("update_task_details", {
         p_label_ids: labelIds === null ? [] : labelIds,
-        p_patch: asJson(nextPatch),
+        p_patch: nextPatch,
         p_task_id: taskId,
     });
 

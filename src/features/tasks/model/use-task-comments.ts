@@ -1,4 +1,5 @@
 import {
+    skipToken,
     useInfiniteQuery,
     useMutation,
     useQueryClient,
@@ -61,7 +62,7 @@ export function useCreateTaskComment(taskId: string, projectId: string) {
         },
         onSuccess: () => {
             void queryClient.invalidateQueries({
-                queryKey: commentsKey(taskId),
+                queryKey: taskKeys.comments(taskId),
             });
             // Comment create auto-enrolls Watch (DB trigger / Guest sandbox).
             void queryClient.invalidateQueries({ queryKey: watchersKey });
@@ -84,7 +85,7 @@ export function useDeleteTaskComment(taskId: string) {
         },
         onSuccess: () => {
             void queryClient.invalidateQueries({
-                queryKey: commentsKey(taskId),
+                queryKey: taskKeys.comments(taskId),
             });
         },
     });
@@ -99,14 +100,18 @@ export function useTaskComments(taskId: string | undefined) {
     const guest = isGuest();
 
     const query = useInfiniteQuery({
-        enabled: Boolean(taskId),
         getNextPageParam: (page: TaskCommentsPage) => page.next,
         initialPageParam: undefined as CommentPageCursor | undefined,
-        queryFn: ({ pageParam }) =>
-            guest
-                ? pageCommentThreads(fetchGuestTaskComments(taskId!), pageParam)
-                : fetchTaskCommentsPage(taskId!, pageParam),
-        queryKey: commentsKey(taskId!),
+        queryFn: taskId
+            ? ({ pageParam }) =>
+                  guest
+                      ? pageCommentThreads(
+                            fetchGuestTaskComments(taskId),
+                            pageParam
+                        )
+                      : fetchTaskCommentsPage(taskId, pageParam)
+            : skipToken,
+        queryKey: taskKeys.comments(taskId ?? ""),
     });
 
     const pages = query.data?.pages;
@@ -169,12 +174,8 @@ export function useUpdateTaskComment(taskId: string) {
         },
         onSuccess: () => {
             void queryClient.invalidateQueries({
-                queryKey: commentsKey(taskId),
+                queryKey: taskKeys.comments(taskId),
             });
         },
     });
-}
-
-function commentsKey(taskId: string) {
-    return [...taskKeys.all, "comments", taskId] as const;
 }

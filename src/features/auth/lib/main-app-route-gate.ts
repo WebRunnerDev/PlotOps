@@ -1,10 +1,10 @@
 import { redirect } from "@tanstack/react-router";
 
 import { hasMainAppAccess, isGuest } from "@/features/guest-mode";
-import { supabase } from "@/shared/api/supabase";
 
 import type { AuthContextValue } from "../model/types";
 
+import { signOutLocal } from "../api/auth-api";
 import { getVerifiedAuthUser } from "../model/verified-auth-user";
 import { isProfileGateRequired } from "./guest-profile-gate";
 import { requireAuthSession } from "./require-auth-session";
@@ -38,9 +38,7 @@ export async function mainAppRouteGate({
         // Network check at most once per access token, not per navigation.
         getUser: getVerifiedAuthUser,
         isGuest: guest,
-        signOutLocal: async () => {
-            await supabase.auth.signOut({ scope: "local" });
-        },
+        signOutLocal,
     });
     if (authGate === "redirect-sign-in") {
         return "no-access";

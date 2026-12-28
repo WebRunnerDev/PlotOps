@@ -4,10 +4,10 @@ import { useEffect, useRef } from "react";
 import {
     getVerifiedAuthUser,
     requireAuthSession,
+    signOutLocal,
     useAuth,
 } from "@/features/auth";
 import { isGuest } from "@/features/guest-mode";
-import { supabase } from "@/shared/api/supabase";
 
 /**
  * Re-check Auth on every settled location under main chrome, and whenever the
@@ -41,9 +41,7 @@ export function AuthSessionGuard() {
             const gate = await requireAuthSession({
                 getUser: getVerifiedAuthUser,
                 isGuest: false,
-                signOutLocal: async () => {
-                    await supabase.auth.signOut({ scope: "local" });
-                },
+                signOutLocal,
             });
 
             if (abort.signal.aborted) return;

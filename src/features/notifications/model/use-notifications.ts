@@ -22,6 +22,7 @@ import {
 import { notificationsKeys } from "@/features/notifications/model/query-keys";
 import { catchUpAfterReconnect } from "@/shared/api/realtime-catch-up";
 import { createRealtimeChannelRegistry } from "@/shared/api/realtime-channel-registry";
+import { INBOX_STALE_TIME_MS } from "@/shared/api/stale-times";
 import { supabase } from "@/shared/api/supabase";
 
 const joinNotificationsChannel = createRealtimeChannelRegistry();
@@ -132,7 +133,7 @@ export function useNotificationsList(input: {
             q: input.q,
         }),
         refetchOnWindowFocus: false,
-        staleTime: 5000,
+        staleTime: INBOX_STALE_TIME_MS,
     });
 }
 
@@ -170,7 +171,7 @@ export function useUnreadNotificationsCount(input?: { projectId?: string }) {
             });
         },
         queryKey: notificationsKeys.unreadCount(input?.projectId),
-        staleTime: 5000,
+        staleTime: INBOX_STALE_TIME_MS,
     });
 }
 
