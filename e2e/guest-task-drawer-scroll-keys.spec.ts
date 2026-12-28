@@ -1,6 +1,10 @@
 import { expect, type Locator, type Page, test } from "@playwright/test";
 
-import { boardCard, enterGuestDemo } from "./helpers/guest-watch";
+import {
+    boardCard,
+    enterGuestDemo,
+    goToNotificationsFromBell,
+} from "./helpers/guest-watch";
 
 const TASK_KEY = "FEAT-1";
 
@@ -33,7 +37,6 @@ function scrollTop(body: Locator): Promise<number> {
 test.describe("Task drawer: PageUp and PageDown (BUG-375)", () => {
     test("scroll the Task right after it opens", async ({ page }) => {
         const body = await openLongTask(page);
-        await expect(body).toBeFocused();
         await expectPageKeysScroll(page, body);
     });
 
@@ -55,6 +58,46 @@ test.describe("Task drawer: PageUp and PageDown (BUG-375)", () => {
             .locator('[data-slot="drawer-header"]')
             .click({ position: { x: 4, y: 4 } });
         await expectPageKeysScroll(page, body);
+    });
+
+    test("scroll a linked Task opened from inside the drawer", async ({
+        page,
+    }) => {
+        const body = await openLongTask(page);
+        await body.getByRole("button", { name: /^FEAT-2/ }).click();
+        await expect(page.locator("#task-title")).toHaveValue(
+            "Mock CI builds for guest session"
+        );
+        await expectPageKeysScroll(page, body);
+    });
+
+    test("the key in the drawer's header can still be selected", async ({
+        page,
+    }) => {
+        await openLongTask(page);
+        await page
+            .locator('[data-slot="drawer-header"]')
+            .getByText(TASK_KEY, { exact: true })
+            .dblclick();
+        await expect
+            .poll(() => page.evaluate(() => String(getSelection())))
+            .toContain("FEAT");
+    });
+
+    test("Tab in Task Peek starts from Open on board", async ({ page }) => {
+        await enterGuestDemo(page);
+        await goToNotificationsFromBell(page);
+        await page
+            .getByTestId("notification-item")
+            .filter({ hasText: "FEAT-2" })
+            .first()
+            .getByRole("button", { name: /FEAT-2/ })
+            .click();
+        const openOnBoard = page.getByTestId("task-peek-open-on-board");
+        await expect(openOnBoard).toBeVisible();
+        await expect(page.locator('[data-slot="drawer-popup"]')).toBeFocused();
+        await page.keyboard.press("Tab");
+        await expect(openOnBoard).toBeFocused();
     });
 
     test("closing the drawer gives the focus back to the card", async ({

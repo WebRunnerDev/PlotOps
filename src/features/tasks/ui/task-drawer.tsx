@@ -60,6 +60,17 @@ import { Drawer, DrawerContent } from "@/shared/shadcn/ui/drawer";
 /** Mobile: bottom sheet (swipe down + snap). Desktop: same shell, two-column body at md+. */
 const TASK_DRAWER_SNAP_POINTS = ["32rem", 0.92] as const;
 
+/** Keys the browser scrolls with; " " is Space. */
+const SCROLL_KEYS = new Set([
+    " ",
+    "ArrowDown",
+    "ArrowUp",
+    "End",
+    "Home",
+    "PageDown",
+    "PageUp",
+]);
+
 type TaskDrawerProperties = {
     boardId: string;
     githubToken: null | string;
@@ -233,7 +244,15 @@ export function TaskDrawer({
     useEffect(() => {
         setActivityOpen(false);
         setBottomSnapPoint(TASK_DRAWER_SNAP_POINTS[0]);
-        drawerBodyReference.current?.scrollTo({ top: 0 });
+        const drawerBody = drawerBodyReference.current;
+        drawerBody?.scrollTo({ top: 0 });
+        // Opening another Task from inside the drawer removes the clicked
+        // link; Firefox then leaves the focus on the page, outside the drawer.
+        if (document.activeElement === document.body) {
+            drawerBody
+                ?.closest<HTMLElement>('[data-slot="drawer-popup"]')
+                ?.focus({ preventScroll: true });
+        }
     }, [task?.id]);
 
     const handleOpenOnBoard = async () => {
@@ -295,11 +314,14 @@ export function TaskDrawer({
             >
                 <DrawerContent
                     className={drawerPlacement.contentClassName}
-                    // The popup holds the scroller, so PgUp / PgDn / Home / End
-                    // do nothing while the popup itself has the focus (on open,
-                    // after a click on plain text): hand it to the body.
-                    onFocus={(event) => {
+                    // On open and after a click on plain text the popup has
+                    // the focus, but the body inside it scrolls: hand it over
+                    // as a scroll key goes down, and the browser scrolls. Not
+                    // on focus: that drops a text selection being made in the
+                    // header and makes Tab skip the header's buttons.
+                    onKeyDown={(event) => {
                         if (event.target !== event.currentTarget) return;
+                        if (!SCROLL_KEYS.has(event.key)) return;
                         drawerBodyReference.current?.focus({
                             preventScroll: true,
                         });
