@@ -110,13 +110,16 @@ jobs:
                   npm run test:coverage -- --shard=${{ matrix.shard }}/4
                   --reporter=default --reporter=github-actions --reporter=blob
                   --outputFile.blob=.vitest-reports/blob-${{ matrix.shard }}.json
+            # `vitest` is required for a merge and coverage is not: a failed
+            # upload fails the `coverage` job, never this one.
             - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+              continue-on-error: true
               with:
                   name: vitest-blob-${{ matrix.shard }}
                   path: .vitest-reports/
                   include-hidden-files: true
                   if-no-files-found: error
-                  retention-days: 1
+                  retention-days: 7
 
     # One stable check named `vitest` on top of the shards: branch protection can
     # require it without listing shards, and the shard count can change without
@@ -150,8 +153,15 @@ jobs:
                   path: .vitest-reports
                   merge-multiple: true
             - name: Merge the shards' coverage
+              # Vitest merges whatever blobs it finds: without one shard the
+              # total would be too low and look real.
               run: |
                   set -o pipefail
+                  found=$(find .vitest-reports -name 'blob-*.json' | wc -l)
+                  if [ "$found" -ne 4 ]; then
+                      echo "::error::Coverage needs the blobs of all 4 vitest shards, found $found. Re-run all jobs."
+                      exit 1
+                  fi
                   NO_COLOR=1 npm run test:coverage -- --merge-reports=.vitest-reports | tee merged.txt
                   {
                       echo '### Unit test coverage'

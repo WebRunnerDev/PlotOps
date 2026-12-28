@@ -25,6 +25,8 @@ export default defineConfig({
         coverage: {
             exclude: [
                 "**/*.test.ts",
+                "**/*.test-helper.ts",
+                "src/app/locales/test-translator.ts",
                 "**/*.d.ts",
                 "src/app/routeTree.gen.ts",
                 "**/database.types.ts",
