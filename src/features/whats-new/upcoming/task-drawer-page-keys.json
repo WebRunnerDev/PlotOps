@@ -1,0 +1,9 @@
+{
+    "changes": [
+        {
+            "kind": "fixed",
+            "en": "Page Up and Page Down scroll an open Task right away, without first clicking a field in it.",
+            "ru": "Page Up и Page Down прокручивают открытую задачу сразу, без клика по полю внутри неё."
+        }
+    ]
+}
