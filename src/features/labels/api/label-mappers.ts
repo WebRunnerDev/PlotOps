@@ -1,10 +1,12 @@
 import type { LabelColor, ProjectLabel } from "@/features/labels/model/types";
-import type { Tables } from "@/shared/api/database";
 
-type DatabaseLabel = Pick<
-    Tables<"labels">,
-    "color" | "custom_color" | "id" | "name" | "project_id"
->;
+export type DatabaseLabel = {
+    color: string;
+    custom_color: null | string;
+    id: string;
+    name: string;
+    project_id: string;
+};
 
 const LABEL_COLORS = new Set<string>([
     "amber",

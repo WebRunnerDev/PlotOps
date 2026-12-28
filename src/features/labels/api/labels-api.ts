@@ -6,7 +6,7 @@ import type {
 
 import { supabase } from "@/shared/api/supabase";
 
-import { mapDatabaseLabel } from "./label-mappers";
+import { type DatabaseLabel, mapDatabaseLabel } from "./label-mappers";
 
 export async function createProjectLabel(
     projectId: string,
@@ -44,7 +44,8 @@ export async function fetchProjectLabels(
         .order("name", { ascending: true });
 
     if (error) throw error;
-    return (data ?? []).map((row) => mapDatabaseLabel(row));
+    const rows: DatabaseLabel[] = data ?? [];
+    return rows.map((row) => mapDatabaseLabel(row));
 }
 
 /**
