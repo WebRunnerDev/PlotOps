@@ -2,7 +2,7 @@
 // paths) imports this file's types too.
 import type { Database as GeneratedDatabase } from "./database.types";
 
-export type { Json } from "./database.types";
+export type { Json, Tables } from "./database.types";
 
 /** The generated schema with `NullableRpcFields` widened to `| null`. */
 export type Database = {

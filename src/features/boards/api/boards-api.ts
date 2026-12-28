@@ -6,6 +6,7 @@ import type {
     ProjectBoardRecord,
     UpdateBoardPatch,
 } from "@/features/boards/model/types";
+import type { Tables } from "@/shared/api/database";
 
 import { isWorkItemTaskType } from "@/entities/task";
 import {
@@ -14,24 +15,27 @@ import {
 } from "@/features/boards/lib/normalize-board-development-patch";
 import { supabase } from "@/shared/api/supabase";
 
-type DatabaseBoard = {
-    allowed_head_patterns: null | string[];
-    auto_assign_to_creator: boolean | null;
-    board_repositories?:
-        | null
-        | {
-              base_branch: string;
-              repository: null | { created_at: string };
-              repository_id: string;
-          }[];
-    default_task_type: null | string;
-    id: string;
-    is_development: boolean;
-    merge_target_column_id: null | string;
-    merge_target_mode: null | string;
-    name: string;
-    position: number;
-    project_id: string;
+type DatabaseBoard = Pick<
+    Tables<"boards">,
+    | "allowed_head_patterns"
+    | "auto_assign_to_creator"
+    | "default_task_type"
+    | "id"
+    | "is_development"
+    | "merge_target_column_id"
+    | "merge_target_mode"
+    | "name"
+    | "position"
+    | "project_id"
+> & {
+    board_repositories: Array<
+        Pick<Tables<"board_repositories">, "base_branch" | "repository_id"> & {
+            repository: null | Pick<
+                Tables<"project_repositories">,
+                "created_at"
+            >;
+        }
+    >;
 };
 
 const BOARD_SELECT =
@@ -65,17 +69,18 @@ export async function createBoard(
     });
 
     if (error) throw error;
-
-    const row = data as null | { id: string };
-    if (!row) {
+    if (!data) {
         throw new Error("create_board_with_columns returned no board");
     }
 
     if (isDevelopment && input.repositoryBaseBranches) {
-        await writeRepositoryBaseBranches(row.id, input.repositoryBaseBranches);
+        await writeRepositoryBaseBranches(
+            data.id,
+            input.repositoryBaseBranches
+        );
     }
 
-    return fetchBoard(row.id);
+    return fetchBoard(data.id);
 }
 
 export async function deleteBoard(boardId: string) {
@@ -91,7 +96,7 @@ export async function fetchBoard(boardId: string): Promise<ProjectBoardRecord> {
         .single();
 
     if (error) throw error;
-    return mapDatabaseBoard(data as DatabaseBoard);
+    return mapDatabaseBoard(data);
 }
 
 export async function fetchProjectBoards(
@@ -104,7 +109,7 @@ export async function fetchProjectBoards(
         .order("position", { ascending: true });
 
     if (error) throw error;
-    return (data as DatabaseBoard[]).map((row) => mapDatabaseBoard(row));
+    return data.map((row) => mapDatabaseBoard(row));
 }
 
 export async function updateBoard(boardId: string, patch: UpdateBoardPatch) {
@@ -133,7 +138,7 @@ export async function updateBoard(boardId: string, patch: UpdateBoardPatch) {
 
 function mapDatabaseBoard(row: DatabaseBoard): ProjectBoardRecord {
     // Repository order (oldest first) matches Project.repositories.
-    const repositoryBaseBranches = (row.board_repositories ?? [])
+    const repositoryBaseBranches = row.board_repositories
         .toSorted(
             (a, b) =>
                 Date.parse(a.repository?.created_at ?? "") -

@@ -15,7 +15,7 @@ import type {
 import type { BoardColumn } from "@/features/boards";
 import type { ProjectLabel } from "@/features/labels";
 import type { TaskTreeMove } from "@/features/tasks/api/tasks-provider";
-import type { Json } from "@/shared/api/database";
+import type { Json, Tables } from "@/shared/api/database";
 
 import { parseTaskEstimate } from "@/entities/task";
 import { fetchBoardColumnIds } from "@/features/boards";
@@ -31,10 +31,8 @@ import { supabase } from "@/shared/api/supabase";
 
 import {
     type DatabaseBoardTask,
-    type DatabaseProjectEpic,
     type DatabaseTaskBlockerLink,
     type DatabaseTaskColumnDone,
-    type DatabaseTaskDetails,
     type DatabaseTeamTask,
     inDoneColumn,
     mapDatabaseBoardTask,
@@ -73,17 +71,15 @@ type BlockerScope = { projectId: string } | { taskId: string };
  * A list query, filtered but not yet ordered or limited: `fetchAllPages`
  * adds the keyset cursor on `id`.
  */
-type ListQuery = {
-    gt(column: "id", value: string): ListQuery;
-    limit(count: number): PromiseLike<{ data: unknown; error: unknown }>;
-    order(column: "id", options: { ascending: true }): ListQuery;
+type ListQuery<T> = {
+    gt(column: "id", value: string): ListQuery<T>;
+    limit(count: number): PromiseLike<{ data: null | T[]; error: unknown }>;
+    order(column: "id", options: { ascending: true }): ListQuery<T>;
 };
 
 /** The `blocks` Task Links of an embed (the others are `relates_to`). */
-function blocksLinks<T extends { kind: string }>(
-    links: null | readonly T[]
-): T[] {
-    return (links ?? []).filter((link) => link.kind === "blocks");
+function blocksLinks<T extends { kind: string }>(links: readonly T[]): T[] {
+    return links.filter((link) => link.kind === "blocks");
 }
 
 /**
@@ -112,7 +108,7 @@ function byArchivedLatestFirst(
  * change both together.
  */
 async function fetchAllPages<T extends { id: string }>(
-    list: () => ListQuery
+    list: () => ListQuery<T>
 ): Promise<T[]> {
     const rows: T[] = [];
     let afterId: string | undefined;
@@ -122,7 +118,7 @@ async function fetchAllPages<T extends { id: string }>(
             .order("id", { ascending: true })
             .limit(LIST_PAGE_SIZE);
         if (error) throw error;
-        const chunk = (data ?? []) as T[];
+        const chunk = data ?? [];
         const lastId = chunk.at(-1)?.id;
         if (lastId === undefined) return rows;
         if (afterId !== undefined && compareIds(lastId, afterId) <= 0) {
@@ -142,7 +138,7 @@ async function fetchListTaskById(taskId: string): Promise<Task> {
         .single();
 
     if (error) throw error;
-    const [task] = await mapListTaskRows([data as DatabaseBoardTask], {
+    const [task] = await mapListTaskRows([data], {
         taskId,
     });
     return task ?? Promise.reject(new Error(`Task ${taskId} was not mapped`));
@@ -342,17 +338,18 @@ const CHANGED_TASK_SELECT = `${BOARD_TASK_SELECT},
     kind,
     target_task_id
   )
-`;
+` as const;
 
 /** Row of `CHANGED_TASK_SELECT`. */
 type DatabaseChangedTask = DatabaseBoardTask &
     DatabaseTaskColumnDone & {
         incoming_links: Array<
-            Omit<DatabaseTaskBlockerLink, "id" | "target_task_id"> & {
-                kind: string;
-            }
-        > | null;
-        outgoing_links: Array<{ kind: string; target_task_id: string }> | null;
+            Omit<DatabaseTaskBlockerLink, "id" | "target_task_id"> &
+                Pick<Tables<"task_links">, "kind">
+        >;
+        outgoing_links: Array<
+            Pick<Tables<"task_links">, "kind" | "target_task_id">
+        >;
     };
 
 /** Ids a by-id read puts in one `in` filter, so its URL stays short. */
@@ -630,7 +627,7 @@ export async function fetchChangedTasks(
                 taskIds.slice(start, start + CHANGED_TASK_IDS_PER_REQUEST)
             );
         if (error) throw error;
-        rows.push(...((data ?? []) as unknown as DatabaseChangedTask[]));
+        rows.push(...(data ?? []));
     }
     return rows.map((row) => ({
         // A Task in a Done column blocks nobody (BUG-299).
@@ -660,9 +657,7 @@ export async function fetchProjectEpics(
         p_project_id: projectId,
     });
     if (error) throw error;
-    return ((data ?? []) as DatabaseProjectEpic[]).map((row) =>
-        mapDatabaseProjectEpic(row)
-    );
+    return (data ?? []).map((row) => mapDatabaseProjectEpic(row));
 }
 
 /** Tasks for a Project (all Boards) — palette search and similar.
@@ -719,7 +714,7 @@ export async function fetchTaskDetails(
 
     if (error) throw error;
     if (!data) return null;
-    return mapDatabaseTaskDetails(data as unknown as DatabaseTaskDetails);
+    return mapDatabaseTaskDetails(data);
 }
 
 /** A Task's Labels as they are now: one read of its `task_labels` rows. */

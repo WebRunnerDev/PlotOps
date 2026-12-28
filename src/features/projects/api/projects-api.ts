@@ -4,32 +4,36 @@ import type {
     Project,
     ProjectRepository,
 } from "@/features/projects/model/types";
+import type { Tables } from "@/shared/api/database";
 
 import { ensureUserProfile } from "@/features/auth";
 import { verifyGitHubRepositories } from "@/features/projects/api/verify-github-repositories-api";
 import { supabase } from "@/shared/api/supabase";
 
-type ProjectRepositoryRow = {
-    created_at: string;
-    github_default_branch: string;
-    github_full_name: string;
-    github_html_url: string;
-    github_repo_id: number;
-    id: string;
-    is_private: boolean;
-};
-
-type ProjectRow = {
-    created_at: string;
-    description: null | string;
-    id: string;
-    is_private: boolean;
-    name: string;
-    repositories?: null | ProjectRepositoryRow[];
-    slug: string;
-    team?: null | { owner_id: string } | { owner_id: string }[];
-    team_id: string;
-    updated_at: string;
+type ProjectRow = Pick<
+    Tables<"projects">,
+    | "created_at"
+    | "description"
+    | "id"
+    | "is_private"
+    | "name"
+    | "slug"
+    | "team_id"
+    | "updated_at"
+> & {
+    repositories: Array<
+        Pick<
+            Tables<"project_repositories">,
+            | "created_at"
+            | "github_default_branch"
+            | "github_full_name"
+            | "github_html_url"
+            | "github_repo_id"
+            | "id"
+            | "is_private"
+        >
+    >;
+    team: null | Pick<Tables<"teams">, "owner_id">;
 };
 
 const PROJECT_SELECT = `
@@ -179,7 +183,7 @@ export async function fetchProject(projectId: string) {
         .eq("id", projectId)
         .limit(1);
 
-    const row = result.data?.[0] as ProjectRow | undefined;
+    const row = result.data?.[0];
 
     return {
         ...result,
@@ -196,7 +200,7 @@ export async function fetchProjects() {
     return {
         ...result,
         data: result.data
-            ? result.data.map((row) => mapProject(row as ProjectRow))
+            ? result.data.map((row) => mapProject(row))
             : result.data,
     };
 }
@@ -211,7 +215,7 @@ export async function fetchProjectsByTeam(teamId: string) {
     return {
         ...result,
         data: result.data
-            ? result.data.map((row) => mapProject(row as ProjectRow))
+            ? result.data.map((row) => mapProject(row))
             : result.data,
     };
 }
@@ -290,8 +294,7 @@ export function slugifyRepoName(name: string): string {
 }
 
 function mapProject(row: ProjectRow): Project {
-    const team = Array.isArray(row.team) ? row.team[0] : row.team;
-    const repositories: ProjectRepository[] = (row.repositories ?? [])
+    const repositories: ProjectRepository[] = row.repositories
         .toSorted(
             (a, b) =>
                 Date.parse(a.created_at) - Date.parse(b.created_at) ||
@@ -316,7 +319,7 @@ function mapProject(row: ProjectRow): Project {
         id: row.id,
         is_private: row.is_private,
         name: row.name,
-        owner_id: team?.owner_id ?? "",
+        owner_id: row.team?.owner_id ?? "",
         repositories,
         slug: row.slug,
         team_id: row.team_id,

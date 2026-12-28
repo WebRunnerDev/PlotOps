@@ -5,7 +5,7 @@ import type {
 
 import { supabase } from "@/shared/api/supabase";
 
-import { type DatabaseBoardColumn, mapDatabaseColumn } from "./board-mappers";
+import { mapDatabaseColumn } from "./board-mappers";
 
 export async function createBoardColumn(
     projectId: string,
@@ -79,9 +79,7 @@ export async function fetchBoardColumns(
         .order("position", { ascending: true });
 
     if (error) throw error;
-    return ((data ?? []) as DatabaseBoardColumn[]).map((row) =>
-        mapDatabaseColumn(row)
-    );
+    return (data ?? []).map((row) => mapDatabaseColumn(row));
 }
 
 /** Lightweight column list for move-to-Board UI. */

@@ -26,7 +26,7 @@ export async function createProjectLabel(
         .single();
 
     if (error) throw error;
-    return mapDatabaseLabel(data as DatabaseLabel);
+    return mapDatabaseLabel(data);
 }
 
 export async function deleteProjectLabel(labelId: string) {
@@ -44,9 +44,8 @@ export async function fetchProjectLabels(
         .order("name", { ascending: true });
 
     if (error) throw error;
-    return ((data ?? []) as DatabaseLabel[]).map((row) =>
-        mapDatabaseLabel(row)
-    );
+    const rows: DatabaseLabel[] = data ?? [];
+    return rows.map((row) => mapDatabaseLabel(row));
 }
 
 /**
@@ -73,19 +72,11 @@ export async function fetchProjectLabelTaggedTasks(
 
     if (error) throw error;
 
-    type Row = {
-        archived_at: null | string;
-        id: string;
-        task_key: string;
-        task_labels: Array<{ label_id: string }> | null;
-        title: string;
-    };
-
-    return ((data ?? []) as Row[]).map((row) => ({
+    return (data ?? []).map((row) => ({
         archivedAt: row.archived_at ?? undefined,
         id: row.id,
         key: row.task_key,
-        labelIds: row.task_labels?.map((item) => item.label_id) ?? [],
+        labelIds: row.task_labels.map((item) => item.label_id),
         title: row.title,
     }));
 }

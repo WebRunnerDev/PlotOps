@@ -11,10 +11,7 @@ import {
 } from "@/features/custom-fields/model/constants";
 import { supabase } from "@/shared/api/supabase";
 
-import {
-    type DatabaseCustomFieldDefinition,
-    mapDatabaseCustomField,
-} from "./custom-field-mappers";
+import { mapDatabaseCustomField } from "./custom-field-mappers";
 
 const DEFINITION_COLUMNS =
     "id, project_id, name, position, applies_to, system_key" as const;
@@ -30,9 +27,7 @@ export async function copyProjectCustomField(
         .single();
 
     if (sourceError) throw sourceError;
-    const mapped = mapDatabaseCustomField(
-        source as DatabaseCustomFieldDefinition
-    );
+    const mapped = mapDatabaseCustomField(source);
     if (mapped.systemKey) {
         throw new Error("System custom fields cannot be copied");
     }
@@ -72,7 +67,7 @@ export async function createProjectCustomField(
         .single();
 
     if (error) throw error;
-    return mapDatabaseCustomField(data as DatabaseCustomFieldDefinition);
+    return mapDatabaseCustomField(data);
 }
 
 export async function deleteProjectCustomField(fieldId: string): Promise<void> {
@@ -95,9 +90,7 @@ export async function fetchProjectCustomFields(
 
     if (error) throw error;
     return sortCustomFieldsByPosition(
-        ((data ?? []) as DatabaseCustomFieldDefinition[]).map((row) =>
-            mapDatabaseCustomField(row)
-        )
+        (data ?? []).map((row) => mapDatabaseCustomField(row))
     );
 }
 
@@ -137,38 +130,13 @@ export async function fetchProjectCustomFieldValueUsage(
 
     if (error) throw error;
 
-    type Row = {
-        field_id: string;
-        task_id: string;
-        tasks:
-            | Array<{
-                  archived_at: null | string;
-                  id: string;
-                  task_key: string;
-                  title: string;
-              }>
-            | null
-            | {
-                  archived_at: null | string;
-                  id: string;
-                  task_key: string;
-                  title: string;
-              };
-    };
-
-    return ((data ?? []) as Row[]).flatMap((row) => {
-        const task = Array.isArray(row.tasks) ? row.tasks[0] : row.tasks;
-        if (!task) return [];
-        return [
-            {
-                archivedAt: task.archived_at ?? undefined,
-                fieldId: row.field_id,
-                taskId: task.id,
-                taskKey: task.task_key,
-                title: task.title,
-            },
-        ];
-    });
+    return (data ?? []).map(({ field_id: fieldId, tasks: task }) => ({
+        archivedAt: task.archived_at ?? undefined,
+        fieldId,
+        taskId: task.id,
+        taskKey: task.task_key,
+        title: task.title,
+    }));
 }
 
 export async function fetchTaskCustomFieldValues(
@@ -180,13 +148,7 @@ export async function fetchTaskCustomFieldValues(
         .eq("task_id", taskId);
 
     if (error) throw error;
-    return (
-        (data ?? []) as Array<{
-            field_id: string;
-            task_id: string;
-            value: string;
-        }>
-    ).map((row) => ({
+    return (data ?? []).map((row) => ({
         fieldId: row.field_id,
         taskId: row.task_id,
         value: row.value,

@@ -1,17 +1,10 @@
-import type {
-    CustomFieldSystemKey,
-    CustomFieldTaskType,
-    ProjectCustomField,
-} from "@/features/custom-fields/model/types";
+import type { ProjectCustomField } from "@/features/custom-fields/model/types";
+import type { Tables } from "@/shared/api/database";
 
-export type DatabaseCustomFieldDefinition = {
-    applies_to: CustomFieldTaskType[];
-    id: string;
-    name: string;
-    position: number;
-    project_id: string;
-    system_key: CustomFieldSystemKey | null;
-};
+type DatabaseCustomFieldDefinition = Pick<
+    Tables<"custom_field_definitions">,
+    "applies_to" | "id" | "name" | "position" | "project_id" | "system_key"
+>;
 
 export function mapDatabaseCustomField(
     row: DatabaseCustomFieldDefinition
@@ -22,6 +15,6 @@ export function mapDatabaseCustomField(
         name: row.name,
         position: row.position,
         projectId: row.project_id,
-        systemKey: row.system_key ?? undefined,
+        systemKey: row.system_key === "description" ? "description" : undefined,
     };
 }
