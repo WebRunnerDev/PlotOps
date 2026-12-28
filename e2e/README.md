@@ -35,4 +35,4 @@ Helpers: `e2e/helpers/auth-harness.ts`. Specs:
 - `auth-session-restore.spec.ts`: a saved session shows no sign-in form.
 - `auth-cross-tab-sign-out.spec.ts`: sign-out reaches the other tab.
 
-A spec that writes builds its own throwaway Team (`runLocalSql`) and deletes it, so the seeded one stays as it was.
+New specs that write build their own throwaway Team (`runLocalSql`) and delete it. The Mention, Watcher and slow-load specs write to the seeded Task, so do not count on its Comments, Watchers or Description.

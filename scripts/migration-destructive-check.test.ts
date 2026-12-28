@@ -29,6 +29,29 @@ describe("destructiveStatements", () => {
         ["column type", "alter table a alter column b type bigint;"],
         ["column type, long form", "alter table a alter b set data type text;"],
         ["a function that is gone", "drop function if exists public.f(uuid);"],
+        [
+            "a function dropped next to one created again",
+            "drop function f(numeric(10, 2)), g(int); create function f() returns int language sql as $$ select 1 $$;",
+        ],
+        ["a type's attribute", "alter type t drop attribute x;"],
+        ["an attribute's type", "alter type t alter attribute x type int;"],
+        [
+            "column type, quoted name with a space",
+            'alter table a alter column "my col" type int;',
+        ],
+        [
+            "a drop between names with an apostrophe",
+            `create policy "Don't" on a; drop table b; create policy "Can't" on a;`,
+        ],
+        [
+            "a drop after a name with dashes",
+            'drop policy "a -- b" on a; drop table b;',
+        ],
+        [
+            "a drop after an escape string",
+            String.raw`select E'it\'s'; drop table a; select 'x';`,
+        ],
+        ["a drop after a nested comment", "/* a /* b */ c */ drop table a;"],
         ["inside a do block", "do $$ begin truncate public.a; end $$;"],
     ])("reports %s", (_, sql) => {
         expect(destructiveStatements(sql)).toHaveLength(1);
@@ -42,6 +65,10 @@ describe("destructiveStatements", () => {
         ["a default", "alter table a alter column b drop default;"],
         ["not null", "alter table a alter column b drop not null;"],
         ["renaming a constraint", "alter table a rename constraint c to d;"],
+        [
+            "a column named type",
+            "alter table a alter column type set not null;",
+        ],
         ["a truncate grant", "revoke truncate, delete on public.a from anon;"],
         [
             "a truncate trigger",

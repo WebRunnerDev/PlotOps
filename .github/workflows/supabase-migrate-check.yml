@@ -65,10 +65,11 @@ jobs:
               run: node scripts/migration-order-check.ts HEAD^1
 
             # Read from the API, not the event: a re-run keeps the old event and
-            # would miss a label added since. The release PR (dev -> main) brings
-            # only migrations that passed this on their own PRs.
+            # would miss a label added since. The release PR (this repo's dev ->
+            # main) brings only migrations that passed this on their own PRs; a
+            # fork's branch may be named dev too, so all three are checked.
             - name: Destructive migrations need the destructive-ok label
-              if: steps.filter.outputs.supabase == 'true' && github.head_ref != 'dev'
+              if: steps.filter.outputs.supabase == 'true' && !(github.base_ref == 'main' && github.head_ref == 'dev' && github.event.pull_request.head.repo.full_name == github.repository)
               env:
                   GH_TOKEN: ${{ github.token }}
                   PR: ${{ github.event.pull_request.number }}

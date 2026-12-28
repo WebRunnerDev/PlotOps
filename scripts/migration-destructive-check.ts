@@ -15,6 +15,10 @@
  * A reader of text, not a parser: comments, strings and function bodies are
  * blanked first (a body runs later), `do` blocks are read, and SQL built with
  * `execute format(…)` is not seen.
+ *
+ * Rule: SQL writes one thing in several ways (quoted names, optional words,
+ * lists, nested comments). A pattern added or changed here gets a test case per
+ * spelling, for what it must report and for the nearest thing it must not.
  */
 import { execFileSync } from "node:child_process";
 import path from "node:path";
@@ -29,20 +33,22 @@ import {
 
 type Statement = { line: number; text: string };
 
+/** In order: comments (one nested level), names, strings, dollar quotes. */
 const NOT_CODE =
-    /--[^\n]*|\/\*[\s\S]*?\*\/|'(?:[^']|'')*'|(\bdo\s+(?:language\s+\w+\s+)?)?(\$\w*\$)([\s\S]*?)\2/gi;
+    /--[^\n]*|\/\*(?:\/\*[\s\S]*?\*\/|(?!\*\/)[\s\S])*\*\/|("[^"]*")|\be'(?:[^'\\]|\\[\s\S]|'')*'|'(?:[^']|'')*'|(\bdo\s+(?:language\s+\w+\s+)?)?(\$\w*\$)([\s\S]*?)\3/gi;
 
 const DROP_OBJECT =
     /^drop\s+(?:table|schema|type|view|materialized\s+view|sequence|domain|foreign\s+table)\b/i;
 const DROP_FUNCTION =
-    /^drop\s+(?:function|procedure|routine)\s+(?:if\s+exists\s+)?([\w."]+)/i;
+    /^drop\s+(?:function|procedure|routine)\s+(?:if\s+exists\s+)?/i;
 /** `drop` as an action of ALTER TABLE; the column word is optional in SQL. */
 const DROP_COLUMN = /(?:^alter\s+table\s[^,]*?|,)\s*\bdrop\s+(?!constraint\b)/i;
 const ALTER_COLUMN_DROP =
     /\balter\s+(?:column\s+)?[\w"]+\s+drop\s+(?:default|not\s+null|identity|expression)\b/gi;
 const RENAME = /^alter\s[\s\S]*\brename\s+(?!constraint\b)/i;
 const COLUMN_TYPE =
-    /\balter\s+(?:column\s+)?[\w"]+\s+(?:set\s+data\s+)?type\b/i;
+    /\balter\s+(?:column\s+)?(?!column\b)[\w"]+\s+(?:set\s+data\s+)?type\b/i;
+const TYPE_ATTRIBUTE = /^alter\s+type\s[\s\S]*\b(?:drop|alter)\s+attribute\b/i;
 /** Objects whose rename or drop loses nothing. */
 const HARMLESS_ALTER = /^alter\s+(?:policy|trigger|index)\b/i;
 
@@ -89,11 +95,21 @@ export function destructiveStatements(sql: string): Statement[] {
     return found;
 }
 
-/** Spaces instead of comments, strings and bodies; line breaks stay. */
+/**
+ * Spaces instead of comments, strings and bodies; line breaks stay. A quoted
+ * name stays too, its odd characters as `_`, so that it reads as one word.
+ */
 function blankNotCode(sql: string): string {
     return sql.replaceAll(
         NOT_CODE,
-        (match: string, doWord?: string, tag?: string, body?: string) => {
+        (
+            match: string,
+            name?: string,
+            doWord?: string,
+            tag?: string,
+            body?: string
+        ) => {
+            if (name) return `"${name.slice(1, -1).replaceAll(/\W/g, "_")}"`;
             if (doWord && tag && body !== undefined) {
                 const blankTag = " ".repeat(tag.length);
                 return `${doWord.replaceAll(/\S/g, " ")}${blankTag}${blankNotCode(body)}${blankTag}`;
@@ -103,14 +119,24 @@ function blankNotCode(sql: string): string {
     );
 }
 
+/** Names in a DROP FUNCTION list, without their argument types. */
+function droppedFunctions(statement: string): string[] {
+    return statement
+        .replace(DROP_FUNCTION, "")
+        .replaceAll(/\((?:[^()]|\([^()]*\))*\)/g, "")
+        .split(",")
+        .map((name) => name.trim().split(" ")[0] ?? "");
+}
+
 function isDestructive(statement: string, code: string): boolean {
-    const dropped = DROP_FUNCTION.exec(statement)?.[1];
-    if (dropped) {
-        const name = dropped.replaceAll(/[.$]/g, String.raw`\$&`);
-        return !new RegExp(
-            String.raw`\bcreate\s+(?:or\s+replace\s+)?(?:function|procedure)\s+${name}\s*\(`,
-            "i"
-        ).test(code);
+    if (DROP_FUNCTION.test(statement)) {
+        return droppedFunctions(statement).some(
+            (name) =>
+                !new RegExp(
+                    String.raw`\bcreate\s+(?:or\s+replace\s+)?(?:function|procedure)\s+${name.replaceAll(".", String.raw`\.`)}\s*\(`,
+                    "i"
+                ).test(code)
+        );
     }
     if (DROP_OBJECT.test(statement) || /^truncate\b/i.test(statement)) {
         return true;
@@ -121,6 +147,7 @@ function isDestructive(statement: string, code: string): boolean {
     return (
         RENAME.test(statement) ||
         COLUMN_TYPE.test(statement) ||
+        TYPE_ATTRIBUTE.test(statement) ||
         DROP_COLUMN.test(statement.replaceAll(ALTER_COLUMN_DROP, ""))
     );
 }
