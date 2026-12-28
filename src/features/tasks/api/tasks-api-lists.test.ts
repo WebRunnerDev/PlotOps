@@ -86,7 +86,10 @@ function boardRow(index: number): DatabaseBoardTask {
         board_id: "board-1",
         created_at: "2026-11-01T00:00:00.000Z",
         deadline: null,
+        epic_color: null,
+        epic_id: null,
         estimate: null,
+        git_links: [],
         id: `task-${index}`,
         linked_commit_sha: null,
         parent_id: null,
@@ -97,7 +100,7 @@ function boardRow(index: number): DatabaseBoardTask {
         sprint_position: null,
         status: "todo",
         task_key: `TASK-${index + 1}`,
-        task_labels: null,
+        task_labels: [],
         task_type: "task",
         title: `Task ${index + 1}`,
     };
@@ -300,13 +303,16 @@ describe("fetchBoardTasks", () => {
         const blockerLinks: DatabaseTaskBlockerLink[] = [
             {
                 id: "link-1",
-                source: { archived_at: null },
+                source: { archived_at: null, column: null },
                 source_task_id: "elsewhere-1",
                 target_task_id: "task-0",
             },
             {
                 id: "link-2",
-                source: { archived_at: "2026-11-02T00:00:00.000Z" },
+                source: {
+                    archived_at: "2026-11-02T00:00:00.000Z",
+                    column: null,
+                },
                 source_task_id: "archived-1",
                 target_task_id: "task-1",
             },
@@ -343,7 +349,7 @@ describe("fetchBoardTasks", () => {
             { length: 1234 },
             (_, index) => ({
                 id: `link-${index}`,
-                source: { archived_at: null },
+                source: { archived_at: null, column: null },
                 source_task_id: `blocker-${index}`,
                 target_task_id: "task-0",
             })
@@ -376,7 +382,7 @@ describe("fetchChangedTasks", () => {
                 incoming_links: [
                     {
                         kind: "blocks",
-                        source: { archived_at: null },
+                        source: { archived_at: null, column: null },
                         source_task_id: "open-blocker",
                     },
                     {
@@ -386,7 +392,7 @@ describe("fetchChangedTasks", () => {
                     },
                     {
                         kind: "relates_to",
-                        source: { archived_at: null },
+                        source: { archived_at: null, column: null },
                         source_task_id: "related",
                     },
                 ],

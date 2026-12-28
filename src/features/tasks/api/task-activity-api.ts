@@ -3,28 +3,20 @@ import type {
     TaskActivityEvent,
     TaskActivityMetadata,
 } from "@/entities/task";
+import type { Tables } from "@/shared/api/database";
 
 import { formatProfileDisplayName } from "@/features/auth";
 import { TASK_ACTIVITY_FEED_LIMIT } from "@/features/tasks/model/constants";
 import { supabase } from "@/shared/api/supabase";
 
-type DatabaseActivityLog = {
-    action: string;
-    created_at: string;
-    id: string;
-    metadata: unknown;
-    project_id: string;
-    task_id: string;
-    user: DatabaseProfile | DatabaseProfile[] | null;
-    user_id: null | string;
-};
-
-type DatabaseProfile = {
-    avatar_url: null | string;
-    first_name: null | string;
-    id: string;
-    last_name: null | string;
-    username: null | string;
+type DatabaseActivityLog = Pick<
+    Tables<"activity_log">,
+    "action" | "created_at" | "id" | "metadata" | "task_id"
+> & {
+    user: null | Pick<
+        Tables<"profiles">,
+        "avatar_url" | "first_name" | "id" | "last_name" | "username"
+    >;
 };
 
 const ACTIVITY_SELECT = `
@@ -57,9 +49,7 @@ export async function fetchTaskActivity(
 
     return {
         ...result,
-        data: result.data?.map((row) =>
-            mapActivity(row as DatabaseActivityLog)
-        ),
+        data: result.data?.map((row) => mapActivity(row)),
     };
 }
 
@@ -103,13 +93,6 @@ export function parseMetadata(raw: unknown): TaskActivityMetadata {
     };
 }
 
-function asProfile(
-    value: DatabaseProfile | DatabaseProfile[] | null | undefined
-): DatabaseProfile | null {
-    if (!value) return null;
-    return Array.isArray(value) ? (value[0] ?? null) : value;
-}
-
 function isActivityField(value: unknown): value is TaskActivityChange["field"] {
     return (
         value === "archived" ||
@@ -131,7 +114,7 @@ function isActivityField(value: unknown): value is TaskActivityChange["field"] {
 }
 
 function mapActivity(row: DatabaseActivityLog): TaskActivityEvent {
-    const user = asProfile(row.user);
+    const { user } = row;
     const name = user ? formatProfileDisplayName(user) : "";
 
     return {

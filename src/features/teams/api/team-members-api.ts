@@ -2,6 +2,7 @@ import type {
     InviteTtlValue,
     ProjectMemberRole,
 } from "@/features/teams/model/access";
+import type { Tables } from "@/shared/api/database";
 
 import { expiresAtFromTtl, MEMBER_ROLES } from "@/features/teams/model/access";
 import { supabase } from "@/shared/api/supabase";
@@ -49,21 +50,21 @@ export type TeamMemberRow = {
     user_id: string;
 };
 
-export type TeamRow = {
-    created_at: string;
-    id: string;
-    name: string;
-    owner_id: string;
-    updated_at: string;
-};
+export type TeamRow = Pick<
+    Tables<"teams">,
+    "created_at" | "id" | "name" | "owner_id" | "updated_at"
+>;
 
-type ProfileSnippet = {
-    avatar_url: null | string;
-    first_name: null | string;
-    id: string;
-    last_name: null | string;
-    username: null | string;
-};
+type DatabaseTeamInvite = Omit<TeamInviteRow, "kind" | "role" | "status"> &
+    Pick<Tables<"team_invites">, "kind" | "role" | "status">;
+
+type DatabaseTeamMember = Omit<TeamMemberRow, "role"> &
+    Pick<Tables<"team_members">, "role">;
+
+type ProfileSnippet = Pick<
+    Tables<"profiles">,
+    "avatar_url" | "first_name" | "id" | "last_name" | "username"
+>;
 
 type TeamInviteStatus = "accepted" | "expired" | "pending" | "revoked";
 
@@ -148,9 +149,7 @@ export async function createTeamInvite(input: {
 
     return {
         ...result,
-        data: result.data
-            ? mapInvite(result.data as Record<string, unknown>)
-            : null,
+        data: result.data ? mapInvite(result.data) : null,
     };
 }
 
@@ -197,7 +196,7 @@ export async function fetchTeam(teamId: string) {
 
     return {
         ...result,
-        data: result.data as null | TeamRow,
+        data: result.data,
     };
 }
 
@@ -210,9 +209,7 @@ export async function fetchTeamInvites(teamId: string) {
 
     return {
         ...result,
-        data: result.data?.map((row) =>
-            mapInvite(row as Record<string, unknown>)
-        ),
+        data: result.data?.map((row) => mapInvite(row)),
     };
 }
 
@@ -225,9 +222,7 @@ export async function fetchTeamMembers(teamId: string) {
 
     return {
         ...result,
-        data: result.data?.map((row) =>
-            mapMember(row as Record<string, unknown>)
-        ),
+        data: result.data?.map((row) => mapMember(row)),
     };
 }
 
@@ -258,9 +253,7 @@ export async function revokeTeamInvite(inviteId: string) {
 
     return {
         ...result,
-        data: result.data
-            ? mapInvite(result.data as Record<string, unknown>)
-            : null,
+        data: result.data ? mapInvite(result.data) : null,
     };
 }
 
@@ -301,55 +294,23 @@ export async function updateTeamMemberRole(
 
     return {
         ...result,
-        data: result.data
-            ? mapMember(result.data as Record<string, unknown>)
-            : null,
+        data: result.data ? mapMember(result.data) : null,
     };
-}
-
-function asProfile(
-    value: null | ProfileSnippet | ProfileSnippet[] | undefined
-): null | ProfileSnippet {
-    if (!value) return null;
-    return Array.isArray(value) ? (value[0] ?? null) : value;
 }
 
 function isMemberRole(value: unknown): value is ProjectMemberRole {
     return (MEMBER_ROLES as readonly string[]).includes(String(value));
 }
 
-function mapInvite(row: Record<string, unknown>): TeamInviteRow {
-    const kind = row.kind === "open" ? "open" : "email";
+function mapInvite(row: DatabaseTeamInvite): TeamInviteRow {
     return {
-        accepted_by: (row.accepted_by as null | string) ?? null,
-        claimed_by: (row.claimed_by as null | string) ?? null,
-        claimed_profile: asProfile(
-            row.claimed_profile as null | ProfileSnippet | ProfileSnippet[]
-        ),
-        created_at: row.created_at as string,
-        email: (row.email as null | string) ?? null,
-        expires_at: (row.expires_at as null | string) ?? null,
-        id: row.id as string,
-        invited_by: row.invited_by as string,
-        kind,
-        redeem_count: Number(row.redeem_count ?? 0),
+        ...row,
+        kind: row.kind === "open" ? "open" : "email",
         role: row.role as ProjectMemberRole,
         status: row.status as TeamInviteStatus,
-        team_id: row.team_id as string,
-        token: row.token as string,
-        updated_at: row.updated_at as string,
     };
 }
 
-function mapMember(row: Record<string, unknown>): TeamMemberRow {
-    return {
-        created_at: row.created_at as string,
-        profile: asProfile(
-            row.profile as null | ProfileSnippet | ProfileSnippet[]
-        ),
-        role: row.role as ProjectMemberRole,
-        team_id: row.team_id as string,
-        updated_at: row.updated_at as string,
-        user_id: row.user_id as string,
-    };
+function mapMember(row: DatabaseTeamMember): TeamMemberRow {
+    return { ...row, role: row.role as ProjectMemberRole };
 }

@@ -4,37 +4,40 @@ import type {
     SprintEventType,
     SprintState,
 } from "@/features/sprints/model/types";
+import type { Tables } from "@/shared/api/database";
 
 import { getSessionUser } from "@/shared/api/session-user";
 import { supabase } from "@/shared/api/supabase";
 
-type DatabaseSprint = {
-    board_id: string;
-    canceled_at: null | string;
-    closed_at: null | string;
-    committed_task_ids: null | string[];
-    completed_task_ids: null | string[];
-    created_at: string;
-    ends_on: null | string;
-    goal: null | string;
-    id: string;
-    name: string;
-    project_id: string;
-    started_at: null | string;
-    starts_on: null | string;
-    state: string;
-};
+type DatabaseSprint = Pick<
+    Tables<"sprints">,
+    | "board_id"
+    | "canceled_at"
+    | "closed_at"
+    | "committed_task_ids"
+    | "completed_task_ids"
+    | "created_at"
+    | "ends_on"
+    | "goal"
+    | "id"
+    | "name"
+    | "project_id"
+    | "started_at"
+    | "starts_on"
+    | "state"
+>;
 
-type DatabaseSprintEvent = {
-    actor_id: null | string;
-    created_at: string;
-    event_type: string;
-    id: string;
-    payload: null | Record<string, unknown>;
-    project_id: string;
-    sprint_id: string;
-    task_id: null | string;
-};
+type DatabaseSprintEvent = Pick<
+    Tables<"sprint_events">,
+    | "actor_id"
+    | "created_at"
+    | "event_type"
+    | "id"
+    | "payload"
+    | "project_id"
+    | "sprint_id"
+    | "task_id"
+>;
 
 const SPRINT_STATES = new Set<string>([
     "active",
@@ -93,7 +96,7 @@ export async function cancelSprint(sprintId: string): Promise<Sprint> {
     });
 
     if (error) throw error;
-    return mapSprint(data as DatabaseSprint);
+    return mapSprint(data);
 }
 
 export async function closeSprint(
@@ -108,7 +111,7 @@ export async function closeSprint(
     });
 
     if (error) throw error;
-    return mapSprint(data as DatabaseSprint);
+    return mapSprint(data);
 }
 
 export async function createDraftSprint(
@@ -135,7 +138,7 @@ export async function createDraftSprint(
         .single();
 
     if (error) throw error;
-    return mapSprint(data as DatabaseSprint);
+    return mapSprint(data);
 }
 
 export function defaultSprintEndDate(startIso: string, days = 14): string {
@@ -176,7 +179,7 @@ export async function fetchBoardSprints(boardId: string): Promise<Sprint[]> {
         .order("created_at", { ascending: false });
 
     if (error) throw error;
-    return ((data ?? []) as DatabaseSprint[]).map((row) => mapSprint(row));
+    return (data ?? []).map((row) => mapSprint(row));
 }
 
 export async function fetchSprintEvents(
@@ -191,9 +194,7 @@ export async function fetchSprintEvents(
         .order("created_at", { ascending: true });
 
     if (error) throw error;
-    return ((data ?? []) as DatabaseSprintEvent[]).map((row) =>
-        mapSprintEvent(row)
-    );
+    return (data ?? []).map((row) => mapSprintEvent(row));
 }
 
 export async function reorderSprintMembership(
@@ -223,7 +224,7 @@ export async function startSprint(
     });
 
     if (error) throw error;
-    return mapSprint(data as DatabaseSprint);
+    return mapSprint(data);
 }
 
 /** Local calendar YYYY-MM-DD (not UTC — avoids evening timezone roll-forward). */
@@ -261,8 +262,8 @@ function mapSprint(row: DatabaseSprint): Sprint {
         boardId: row.board_id,
         canceledAt: row.canceled_at ?? undefined,
         closedAt: row.closed_at ?? undefined,
-        committedTaskIds: row.committed_task_ids ?? [],
-        completedTaskIds: row.completed_task_ids ?? [],
+        committedTaskIds: row.committed_task_ids,
+        completedTaskIds: row.completed_task_ids,
         createdAt: row.created_at,
         endsOn: row.ends_on ?? undefined,
         goal: row.goal ?? undefined,
@@ -285,7 +286,10 @@ function mapSprintEvent(row: DatabaseSprintEvent): SprintEvent {
         createdAt: row.created_at,
         eventType,
         id: row.id,
-        payload: row.payload ?? {},
+        payload:
+            typeof row.payload === "object" && !Array.isArray(row.payload)
+                ? row.payload
+                : {},
         projectId: row.project_id,
         sprintId: row.sprint_id,
         taskId: row.task_id ?? undefined,

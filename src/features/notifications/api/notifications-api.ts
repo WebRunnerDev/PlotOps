@@ -3,6 +3,7 @@ import type {
     NotificationKind,
     TaskWatcher,
 } from "@/features/notifications/model/types";
+import type { Database } from "@/shared/api/database";
 
 import { formatProfileDisplayName } from "@/features/auth";
 import { notificationSearchCopy } from "@/features/notifications/api/notification-search-copy";
@@ -12,30 +13,8 @@ import { resolveNotificationActor } from "@/features/notifications/lib/resolve-n
 import { getSessionUser } from "@/shared/api/session-user";
 import { supabase } from "@/shared/api/supabase";
 
-type DatabaseNotificationRow = {
-    actor_avatar_url?: null | string;
-    actor_first_name?: null | string;
-    actor_id?: null | string;
-    actor_last_name?: null | string;
-    actor_username?: null | string;
-    created_at: string;
-    id: string;
-    kind: string;
-    metadata: unknown;
-    project_id: string;
-    read_at: null | string;
-    task_id: string;
-    task_key: string;
-    task_title: string;
-};
-
-type ProfileRow = {
-    avatar_url: null | string;
-    first_name: null | string;
-    id: string;
-    last_name: null | string;
-    username: null | string;
-};
+type DatabaseNotificationRow =
+    Database["public"]["Functions"]["list_notifications_for_recipient"]["Returns"][number];
 
 export async function addTaskWatch(input: {
     projectId: string;
@@ -98,10 +77,8 @@ export async function fetchNotificationsList(input: {
     );
     if (error) throw error;
 
-    const rows = (data ?? []) as DatabaseNotificationRow[];
-
     return {
-        items: rows.map((row) => mapNotificationRow(row)),
+        items: (data ?? []).map((row) => mapNotificationRow(row)),
     };
 }
 
@@ -146,9 +123,7 @@ export async function fetchTaskWatchers(input: {
     if (error) throw error;
 
     const watchers: TaskWatcher[] = [];
-    for (const row of data ?? []) {
-        const raw = (row as { user?: null | ProfileRow | ProfileRow[] }).user;
-        const profile = Array.isArray(raw) ? (raw[0] ?? null) : (raw ?? null);
+    for (const { user: profile } of data ?? []) {
         if (!profile) continue;
         watchers.push({
             avatarUrl: profile.avatar_url,

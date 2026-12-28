@@ -10,6 +10,7 @@ import type {
     TaskType,
     TeamTask,
 } from "@/entities/task";
+import type { Database, Tables } from "@/shared/api/database";
 
 import { isTaskEstimate, isTaskPriority, isTaskType } from "@/entities/task";
 import { formatProfileDisplayName } from "@/features/auth";
@@ -19,112 +20,95 @@ import { formatProfileDisplayName } from "@/features/auth";
  * people, Labels and Git links. No `description`, no Task Link embeds.
  */
 export type DatabaseBoardTask = DatabaseBoardTaskColumns & {
-    archived_by_profile: DatabaseProfile | DatabaseProfile[] | null;
-    assignee: DatabaseProfile | DatabaseProfile[] | null;
-    author: DatabaseProfile | DatabaseProfile[] | null;
-    git_links?: DatabaseTaskGitLink[] | null;
+    archived_by_profile: DatabaseProfile | null;
+    assignee: DatabaseProfile | null;
+    author: DatabaseProfile | null;
+    git_links: DatabaseTaskGitLink[];
     /** Resolved client-side by `withResolvedParentKeys`, not selected. */
-    parent?: Array<DatabaseParentReference> | DatabaseParentReference | null;
-    task_labels: Array<{ label_id: string }> | null;
+    parent?: DatabaseParentReference | null;
+    task_labels: Array<Pick<Tables<"task_labels">, "label_id">>;
 };
 
 /**
  * The `tasks` columns of a list row — what a Realtime `tasks` payload
  * carries too (#427).
  */
-export type DatabaseBoardTaskColumns = {
-    archived_at: null | string;
-    archived_by: null | string;
-    assignee_id: null | string;
-    author_id: null | string;
-    board_id: string;
-    created_at: string;
-    deadline: null | string;
-    epic_color?: null | string;
-    epic_id?: null | string;
-    estimate: null | number;
-    id: string;
-    linked_commit_sha: null | string;
-    parent_id?: null | string;
-    position: number;
-    priority: null | string;
-    project_id: string;
-    sprint_id: null | string;
-    sprint_position: null | number;
-    status: string;
-    task_key: string;
-    task_type: string;
-    title: string;
-};
-
-/** Row of RPC `project_epics`. */
-export type DatabaseProjectEpic = {
-    archived_at: null | string;
-    board_id: string;
-    created_at: string;
-    done_count: number;
-    epic_color: null | string;
-    id: string;
-    is_done: boolean;
-    points_done: number;
-    points_total: number;
-    status: string;
-    task_count: number;
-    task_key: string;
-    title: string;
-    unestimated_count: number;
-};
+export type DatabaseBoardTaskColumns = Pick<
+    Tables<"tasks">,
+    | "archived_at"
+    | "archived_by"
+    | "assignee_id"
+    | "author_id"
+    | "board_id"
+    | "created_at"
+    | "deadline"
+    | "epic_color"
+    | "epic_id"
+    | "estimate"
+    | "id"
+    | "linked_commit_sha"
+    | "parent_id"
+    | "position"
+    | "priority"
+    | "project_id"
+    | "sprint_id"
+    | "sprint_position"
+    | "status"
+    | "task_key"
+    | "task_type"
+    | "title"
+>;
 
 /**
  * Row of the blockers lookup: one `blocks` Task Link, its source's archive
  * and whether the source sits in a Done column.
  */
-export type DatabaseTaskBlockerLink = {
-    id: string;
-    source: Array<DatabaseTaskBlockerSource> | DatabaseTaskBlockerSource | null;
-    source_task_id: string;
-    target_task_id: string;
+export type DatabaseTaskBlockerLink = Pick<
+    Tables<"task_links">,
+    "id" | "source_task_id" | "target_task_id"
+> & {
+    source: DatabaseTaskBlockerSource | null;
 };
 
 /** A Task's own column, embedded through `tasks_board_column_fkey`. */
 export type DatabaseTaskColumnDone = {
-    column?: Array<{ is_done: boolean }> | null | { is_done: boolean };
+    column: null | Pick<Tables<"board_columns">, "is_done">;
 };
 
-/** Row of `TASK_DETAILS_SELECT`: what only the drawer reads. */
-export type DatabaseTaskDetails = {
-    description: null | string;
-    id: string;
-    incoming_links?: DatabaseTaskLinkEmbed[] | null;
-    outgoing_links?: DatabaseTaskLinkEmbed[] | null;
-};
-
-/** Embedded `task_git_links` row. */
-export type DatabaseTaskGitLink = {
-    branch_name: null | string;
-    created_at?: string;
-    id: string;
-    pr_number: null | number;
-    pr_state: null | string;
-    pr_url: null | string;
-    repository_id: string;
-};
+/**
+ * Embedded `task_git_links` row. `created_at` is optional: a Realtime
+ * payload may come without it.
+ */
+export type DatabaseTaskGitLink = Partial<
+    Pick<Tables<"task_git_links">, "created_at">
+> &
+    Pick<
+        Tables<"task_git_links">,
+        | "branch_name"
+        | "id"
+        | "pr_number"
+        | "pr_state"
+        | "pr_url"
+        | "repository_id"
+    >;
 
 /** Row of the Team Tasks select — a Task with its Project and Board names. */
-export type DatabaseTeamTask = {
-    assignee: DatabaseProfile | DatabaseProfile[] | null;
-    board: Array<{ name: string }> | null | { name: string };
-    board_id: string;
-    created_at: string;
-    deadline: null | string;
-    id: string;
-    priority: null | string;
-    project: Array<{ name: string }> | null | { name: string };
-    project_id: string;
-    status: string;
-    task_key: string;
-    task_type: string;
-    title: string;
+export type DatabaseTeamTask = Pick<
+    Tables<"tasks">,
+    | "board_id"
+    | "created_at"
+    | "deadline"
+    | "id"
+    | "priority"
+    | "project_id"
+    | "status"
+    | "task_key"
+    | "task_type"
+    | "title"
+> & {
+    assignee: DatabaseProfile | null;
+    board: null | Pick<Tables<"boards">, "name">;
+    project: null | Pick<Tables<"projects">, "name">;
 };
 
 /** Column lookup for Team Tasks — column ids are only unique per Board. */
@@ -136,38 +120,36 @@ export type TeamTaskColumn = {
 };
 
 /** Parent Task fields resolved client-side for Subtask badges / Epic inheritance. */
-type DatabaseParentReference = {
-    epic_id?: null | string;
-    task_key: string;
+type DatabaseParentReference = Pick<Tables<"tasks">, "epic_id" | "task_key">;
+
+type DatabaseProfile = Pick<
+    Tables<"profiles">,
+    "avatar_url" | "first_name" | "id" | "last_name" | "username"
+>;
+
+/** Row of RPC `project_epics`. */
+type DatabaseProjectEpic =
+    Database["public"]["Functions"]["project_epics"]["Returns"][number];
+
+type DatabaseTaskBlockerSource = DatabaseTaskColumnDone &
+    Pick<Tables<"tasks">, "archived_at">;
+
+/** Row of `TASK_DETAILS_SELECT`: what only the drawer reads. */
+type DatabaseTaskDetails = Pick<Tables<"tasks">, "description" | "id"> & {
+    incoming_links: Array<
+        DatabaseTaskLinkEmbed & { source: DatabaseTaskLinkPeer | null }
+    >;
+    outgoing_links: Array<
+        DatabaseTaskLinkEmbed & { target: DatabaseTaskLinkPeer | null }
+    >;
 };
 
-type DatabaseProfile = {
-    avatar_url: null | string;
-    first_name: null | string;
-    id: string;
-    last_name: null | string;
-    username: null | string;
-};
+type DatabaseTaskLinkEmbed = Pick<Tables<"task_links">, "id" | "kind">;
 
-type DatabaseTaskBlockerSource = DatabaseTaskColumnDone & {
-    archived_at: null | string;
-};
-
-type DatabaseTaskLinkEmbed = {
-    id: string;
-    kind: string;
-    source?: DatabaseTaskLinkPeer | DatabaseTaskLinkPeer[] | null;
-    target?: DatabaseTaskLinkPeer | DatabaseTaskLinkPeer[] | null;
-};
-
-type DatabaseTaskLinkPeer = {
-    archived_at?: null | string;
-    board_id?: string;
-    id: string;
-    status?: string;
-    task_key: string;
-    title: string;
-};
+type DatabaseTaskLinkPeer = Pick<
+    Tables<"tasks">,
+    "archived_at" | "board_id" | "id" | "status" | "task_key" | "title"
+>;
 
 const EPIC_COLORS = new Set<string>([
     "blue",
@@ -239,8 +221,7 @@ const TASK_COLUMN_TYPES: {
 
 /** The Task's column is a Done column. An unread column counts as open. */
 export function inDoneColumn(row: DatabaseTaskColumnDone): boolean {
-    const column = Array.isArray(row.column) ? row.column[0] : row.column;
-    return column?.is_done === true;
+    return row.column?.is_done === true;
 }
 
 /**
@@ -251,29 +232,22 @@ export function mapDatabaseBoardTask(
     row: DatabaseBoardTask,
     blockerIds: readonly string[] = []
 ): Task {
-    const labelIds = row.task_labels?.map((item) => item.label_id) ?? [];
+    const labelIds = row.task_labels.map((item) => item.label_id);
     const gitLinks = toGitLinks(row.git_links);
     const firstGitLink = gitLinks[0];
-    const assignee = Array.isArray(row.assignee)
-        ? row.assignee[0]
-        : row.assignee;
-    const author = Array.isArray(row.author) ? row.author[0] : row.author;
-    const archivedBy = Array.isArray(row.archived_by_profile)
-        ? row.archived_by_profile[0]
-        : row.archived_by_profile;
 
     return {
         ...taskColumnFields(row),
-        archivedBy: toTaskPerson(archivedBy),
-        assignee: toTaskPerson(assignee),
-        author: toTaskPerson(author),
+        archivedBy: toTaskPerson(row.archived_by_profile),
+        assignee: toTaskPerson(row.assignee),
+        author: toTaskPerson(row.author),
         blockerIds: blockerIds.length > 0 ? [...blockerIds] : undefined,
         branchName: firstGitLink?.branchName,
         gitLinks: gitLinks.length > 0 ? gitLinks : undefined,
         hasOpenBlocker: blockerIds.length > 0,
         labelIds: labelIds.length > 0 ? labelIds : undefined,
-        parentEpicId: firstParent(row)?.epic_id ?? undefined,
-        parentKey: firstParent(row)?.task_key ?? undefined,
+        parentEpicId: row.parent?.epic_id ?? undefined,
+        parentKey: row.parent?.task_key ?? undefined,
         pr: firstGitLink?.pr,
     };
 }
@@ -313,17 +287,12 @@ export function mapDatabaseTeamTask(
     row: DatabaseTeamTask,
     columns: ReadonlyMap<string, TeamTaskColumn>
 ): TeamTask {
-    const assignee = Array.isArray(row.assignee)
-        ? row.assignee[0]
-        : row.assignee;
-    const board = Array.isArray(row.board) ? row.board[0] : row.board;
-    const project = Array.isArray(row.project) ? row.project[0] : row.project;
     const column = columns.get(teamTaskColumnKey(row.board_id, row.status));
 
     return {
-        assignee: toTaskPerson(assignee),
+        assignee: toTaskPerson(row.assignee),
         boardId: row.board_id,
-        boardName: board?.name ?? "",
+        boardName: row.board?.name ?? "",
         createdAt: row.created_at,
         deadline: row.deadline ?? undefined,
         id: row.id,
@@ -331,7 +300,7 @@ export function mapDatabaseTeamTask(
         key: row.task_key,
         priority: toTaskPriority(row.priority),
         projectId: row.project_id,
-        projectName: project?.name ?? "",
+        projectName: row.project?.name ?? "",
         status: row.status,
         statusName: column?.name ?? row.status,
         title: row.title,
@@ -351,7 +320,7 @@ export function openBlockerIdsByTask(
 ): Map<string, string[]> {
     const blockers = new Map<string, string[]>();
     for (const row of rows) {
-        const source = Array.isArray(row.source) ? row.source[0] : row.source;
+        const { source } = row;
         if (source?.archived_at != undefined) continue;
         if (source && inDoneColumn(source)) continue;
         const ids = blockers.get(row.target_task_id) ?? [];
@@ -506,20 +475,6 @@ export function withTaskGitLink(task: Task, row: DatabaseTaskGitLink): Task {
     return withGitLinks(task, gitLinks);
 }
 
-function firstParent(
-    row: DatabaseBoardTask
-): DatabaseParentReference | undefined {
-    const parent = Array.isArray(row.parent) ? row.parent[0] : row.parent;
-    return parent ?? undefined;
-}
-
-function firstPeer(
-    value: DatabaseTaskLinkPeer | DatabaseTaskLinkPeer[] | null | undefined
-): DatabaseTaskLinkPeer | undefined {
-    if (!value) return undefined;
-    return Array.isArray(value) ? value[0] : value;
-}
-
 function isTaskColumnValue(
     value: unknown,
     type: (typeof TASK_COLUMN_TYPES)[keyof DatabaseBoardTaskColumns]
@@ -605,7 +560,7 @@ function toPullRequest(row: DatabaseTaskGitLink): TaskPullRequest | undefined {
 
 function toRelatedPeer(
     link: DatabaseTaskLinkEmbed,
-    other: DatabaseTaskLinkPeer | undefined,
+    other: DatabaseTaskLinkPeer | null,
     direction: "incoming" | "outgoing"
 ): TaskLinkPeer | undefined {
     if ((link.kind !== "relates_to" && link.kind !== "blocks") || !other) {
@@ -615,22 +570,22 @@ function toRelatedPeer(
         direction,
         id: link.id,
         kind: link.kind,
-        otherBoardId: other.board_id ?? "",
+        otherBoardId: other.board_id,
         otherId: other.id,
         otherKey: other.task_key,
-        otherStatus: other.status ?? "",
+        otherStatus: other.status,
         otherTitle: other.title,
     };
 }
 
 function toRelatedTasks(row: DatabaseTaskDetails): TaskLinkPeer[] | undefined {
     const peers: TaskLinkPeer[] = [];
-    for (const link of row.outgoing_links ?? []) {
-        const peer = toRelatedPeer(link, firstPeer(link.target), "outgoing");
+    for (const link of row.outgoing_links) {
+        const peer = toRelatedPeer(link, link.target, "outgoing");
         if (peer) peers.push(peer);
     }
-    for (const link of row.incoming_links ?? []) {
-        const peer = toRelatedPeer(link, firstPeer(link.source), "incoming");
+    for (const link of row.incoming_links) {
+        const peer = toRelatedPeer(link, link.source, "incoming");
         if (peer) peers.push(peer);
     }
     return peers.length > 0 ? peers : undefined;

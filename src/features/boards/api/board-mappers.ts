@@ -1,13 +1,10 @@
 import type { BoardColumn } from "@/features/boards/model/types";
+import type { Tables } from "@/shared/api/database";
 
-export type DatabaseBoardColumn = {
-    board_id: string;
-    id: string;
-    is_done: boolean;
-    name: string;
-    position: number;
-    project_id: string;
-};
+type DatabaseBoardColumn = Pick<
+    Tables<"board_columns">,
+    "id" | "is_done" | "name"
+>;
 
 export function mapDatabaseColumn(row: DatabaseBoardColumn): BoardColumn {
     return {

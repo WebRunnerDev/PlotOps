@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import type { DatabaseBoardTask } from "./board-mappers";
+import type { DatabaseBoardTask, DatabaseTeamTask } from "./board-mappers";
 
 import {
     mapDatabaseBoardTask,
@@ -26,7 +26,10 @@ function databaseTask(
         board_id: "board",
         created_at: "2026-07-15T12:00:00.000Z",
         deadline: null,
+        epic_color: null,
+        epic_id: null,
         estimate: null,
+        git_links: [],
         id: "task-1",
         linked_commit_sha: null,
         parent: null,
@@ -38,7 +41,7 @@ function databaseTask(
         sprint_position: null,
         status: "todo",
         task_key: "TASK-1",
-        task_labels: null,
+        task_labels: [],
         task_type: "task",
         title: "Sample",
         ...overrides,
@@ -116,7 +119,7 @@ describe("mapDatabaseBoardTask", () => {
     it("maps Parent id and key when the Task is a Subtask", () => {
         const task = mapDatabaseBoardTask(
             databaseTask({
-                parent: { task_key: "FEAT-1" },
+                parent: { epic_id: null, task_key: "FEAT-1" },
                 parent_id: "parent-1",
             })
         );
@@ -180,17 +183,20 @@ describe("openBlockerIdsByTask", () => {
     it("groups blocks links by the blocked Task and skips archived blockers", () => {
         const blockers = openBlockerIdsByTask([
             {
-                source: { archived_at: null },
+                source: { archived_at: null, column: null },
                 source_task_id: "blocker-1",
                 target_task_id: "task-1",
             },
             {
-                source: [{ archived_at: null }],
+                source: { archived_at: null, column: null },
                 source_task_id: "blocker-2",
                 target_task_id: "task-1",
             },
             {
-                source: { archived_at: "2026-11-01T00:00:00.000Z" },
+                source: {
+                    archived_at: "2026-11-01T00:00:00.000Z",
+                    column: null,
+                },
                 source_task_id: "archived-blocker",
                 target_task_id: "task-2",
             },
@@ -208,7 +214,7 @@ describe("openBlockerIdsByTask", () => {
                 target_task_id: "task-1",
             },
             {
-                source: { archived_at: null, column: [{ is_done: false }] },
+                source: { archived_at: null, column: { is_done: false } },
                 source_task_id: "open-blocker",
                 target_task_id: "task-1",
             },
@@ -236,7 +242,10 @@ describe("mapDatabaseTaskDetails", () => {
                     id: "link-in",
                     kind: "relates_to",
                     source: {
+                        archived_at: null,
+                        board_id: "board-2",
                         id: "task-0",
+                        status: "todo",
                         task_key: "FEAT-1",
                         title: "Incoming peer",
                     },
@@ -247,7 +256,10 @@ describe("mapDatabaseTaskDetails", () => {
                     id: "link-out",
                     kind: "relates_to",
                     target: {
+                        archived_at: null,
+                        board_id: "board-2",
                         id: "task-2",
+                        status: "todo",
                         task_key: "FEAT-2",
                         title: "Outgoing peer",
                     },
@@ -262,20 +274,20 @@ describe("mapDatabaseTaskDetails", () => {
                 direction: "outgoing",
                 id: "link-out",
                 kind: "relates_to",
-                otherBoardId: "",
+                otherBoardId: "board-2",
                 otherId: "task-2",
                 otherKey: "FEAT-2",
-                otherStatus: "",
+                otherStatus: "todo",
                 otherTitle: "Outgoing peer",
             },
             {
                 direction: "incoming",
                 id: "link-in",
                 kind: "relates_to",
-                otherBoardId: "",
+                otherBoardId: "board-2",
                 otherId: "task-0",
                 otherKey: "FEAT-1",
-                otherStatus: "",
+                otherStatus: "todo",
                 otherTitle: "Incoming peer",
             },
         ]);
@@ -291,7 +303,9 @@ describe("mapDatabaseTaskDetails", () => {
                     kind: "blocks",
                     source: {
                         archived_at: null,
+                        board_id: "board-2",
                         id: "task-9",
+                        status: "todo",
                         task_key: "TASK-9",
                         title: "Blocker",
                     },
@@ -306,10 +320,10 @@ describe("mapDatabaseTaskDetails", () => {
                 direction: "incoming",
                 id: "link-block",
                 kind: "blocks",
-                otherBoardId: "",
+                otherBoardId: "board-2",
                 otherId: "task-9",
                 otherKey: "TASK-9",
-                otherStatus: "",
+                otherStatus: "todo",
                 otherTitle: "Blocker",
             },
         ]);
@@ -337,7 +351,7 @@ describe("mapDatabaseTeamTask", () => {
         task_key: "BUG-4",
         task_type: "bug",
         title: "Fix login",
-    };
+    } satisfies DatabaseTeamTask;
 
     it("resolves the column by Board, since column ids repeat across Boards", () => {
         const columns = new Map([

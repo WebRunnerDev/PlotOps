@@ -1,4 +1,5 @@
 import type { TaskComment } from "@/entities/task";
+import type { Tables } from "@/shared/api/database";
 
 import { formatProfileDisplayName } from "@/features/auth";
 import {
@@ -9,24 +10,14 @@ import {
 import { getSessionUser } from "@/shared/api/session-user";
 import { supabase } from "@/shared/api/supabase";
 
-type DatabaseProfile = {
-    avatar_url: null | string;
-    first_name: null | string;
-    id: string;
-    last_name: null | string;
-    username: null | string;
-};
-
-type DatabaseTaskComment = {
-    author: DatabaseProfile | DatabaseProfile[] | null;
-    author_id: null | string;
-    body: string;
-    created_at: string;
-    id: string;
-    parent_id: null | string;
-    project_id: string;
-    task_id: string;
-    updated_at: string;
+type DatabaseTaskComment = Pick<
+    Tables<"task_comments">,
+    "body" | "created_at" | "id" | "parent_id" | "task_id" | "updated_at"
+> & {
+    author: null | Pick<
+        Tables<"profiles">,
+        "avatar_url" | "first_name" | "id" | "last_name" | "username"
+    >;
 };
 
 const COMMENT_SELECT = `
@@ -73,9 +64,7 @@ export async function createTaskComment(input: {
 
     return {
         ...result,
-        data: result.data
-            ? mapComment(result.data as DatabaseTaskComment)
-            : null,
+        data: result.data ? mapComment(result.data) : null,
     };
 }
 
@@ -120,7 +109,7 @@ export async function fetchTaskCommentsPage(
     if (roots.error) throw roots.error;
     if (count?.error) throw count.error;
 
-    const pageRoots = (roots.data as DatabaseTaskComment[]).slice(0, limit);
+    const pageRoots = roots.data.slice(0, limit);
     const last = pageRoots.at(-1);
     let replies: DatabaseTaskComment[] = [];
     if (pageRoots.length > 0) {
@@ -133,7 +122,7 @@ export async function fetchTaskCommentsPage(
             )
             .order("created_at", { ascending: true });
         if (result.error) throw result.error;
-        replies = result.data as DatabaseTaskComment[];
+        replies = result.data;
     }
 
     return {
@@ -158,21 +147,12 @@ export async function updateTaskComment(commentId: string, body: string) {
 
     return {
         ...result,
-        data: result.data
-            ? mapComment(result.data as DatabaseTaskComment)
-            : null,
+        data: result.data ? mapComment(result.data) : null,
     };
 }
 
-function asProfile(
-    value: DatabaseProfile | DatabaseProfile[] | null | undefined
-): DatabaseProfile | null {
-    if (!value) return null;
-    return Array.isArray(value) ? (value[0] ?? null) : value;
-}
-
 function mapComment(row: DatabaseTaskComment): TaskComment {
-    const author = asProfile(row.author);
+    const { author } = row;
     const name = author ? formatProfileDisplayName(author) : "";
 
     return {

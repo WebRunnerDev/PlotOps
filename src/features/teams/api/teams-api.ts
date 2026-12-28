@@ -1,5 +1,3 @@
-import type { TeamRow } from "@/features/teams/api/team-members-api";
-
 import { ensureUserProfile } from "@/features/auth";
 import { supabase } from "@/shared/api/supabase";
 
@@ -27,7 +25,7 @@ export async function createTeam(name: string) {
 
     return {
         ...result,
-        data: result.data as null | TeamRow,
+        data: result.data,
     };
 }
 
@@ -57,7 +55,7 @@ export async function fetchTeams() {
 
     return {
         ...result,
-        data: (result.data ?? null) as null | TeamRow[],
+        data: result.data,
     };
 }
 
@@ -72,6 +70,6 @@ export async function updateTeam(teamId: string, name: string) {
 
     return {
         ...result,
-        data: result.data as null | TeamRow,
+        data: result.data,
     };
 }
