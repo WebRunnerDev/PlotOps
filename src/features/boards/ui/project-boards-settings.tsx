@@ -15,7 +15,11 @@ import type {
 } from "@/features/boards/model/types";
 
 import { columnDisplayName } from "@/entities/board-column";
-import { taskKeys, WORK_ITEM_TASK_TYPES } from "@/entities/task";
+import {
+    isWorkItemTaskType,
+    taskKeys,
+    WORK_ITEM_TASK_TYPES,
+} from "@/entities/task";
 import { resolveBoardsProvider } from "@/features/boards/api/resolve-boards-provider";
 import { parseAllowedHeadPatterns } from "@/features/boards/lib/allowed-head-patterns";
 import {
@@ -614,11 +618,7 @@ function BoardSettingsCard({
                                 </Label>
                                 <Select
                                     onValueChange={(value) => {
-                                        if (
-                                            value === "bug" ||
-                                            value === "story" ||
-                                            value === "task"
-                                        ) {
+                                        if (isWorkItemTaskType(value)) {
                                             setDefaultTaskType(value);
                                         }
                                     }}
