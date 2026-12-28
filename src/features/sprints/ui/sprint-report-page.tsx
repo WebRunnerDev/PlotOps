@@ -30,8 +30,9 @@ import { useRetryFocus } from "@/shared/lib/use-retry-focus";
 import { cn } from "@/shared/lib/utils";
 import { Alert, AlertDescription } from "@/shared/shadcn/ui/alert";
 import { Button, buttonVariants } from "@/shared/shadcn/ui/button";
-import { Spinner } from "@/shared/shadcn/ui/spinner";
+import { Skeleton } from "@/shared/shadcn/ui/skeleton";
 import { ConfirmDialog } from "@/shared/ui/confirm-dialog";
+import { SkeletonRegion } from "@/shared/ui/loading-skeletons";
 
 type SprintReportPageProperties = {
     boardId: string;
@@ -96,9 +97,7 @@ export function SprintReportPage({
         return (
             <SprintsPageFrame>
                 {backLink}
-                <div className="flex h-48 items-center justify-center">
-                    <Spinner className="size-8 text-primary" />
-                </div>
+                <SprintReportSkeleton />
             </SprintsPageFrame>
         );
     }
@@ -276,5 +275,25 @@ export function SprintReportPage({
                 repositories={project?.repositories ?? []}
             />
         </SprintsPageFrame>
+    );
+}
+
+/** Title and dates, the stat tiles, then the chart. */
+function SprintReportSkeleton() {
+    return (
+        <SkeletonRegion className="flex flex-col gap-6">
+            <div className="flex flex-col gap-3">
+                <Skeleton className="h-8 w-3/5 max-w-72" />
+                <Skeleton className="h-4 w-2/5 max-w-48" />
+            </div>
+            <div className="grid grid-cols-2 gap-px sm:grid-cols-4">
+                {["committed", "completed", "added", "carryover"].map(
+                    (stat) => (
+                        <Skeleton className="h-20 rounded-none" key={stat} />
+                    )
+                )}
+            </div>
+            <Skeleton className="h-64 w-full rounded-none" />
+        </SkeletonRegion>
     );
 }

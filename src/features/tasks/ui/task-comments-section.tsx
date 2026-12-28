@@ -43,8 +43,8 @@ import {
 } from "@/shared/lib/app-locale";
 import { cn } from "@/shared/lib/utils";
 import { Button } from "@/shared/shadcn/ui/button";
-import { Spinner } from "@/shared/shadcn/ui/spinner";
 import { ConfirmDialog } from "@/shared/ui/confirm-dialog";
+import { SkeletonList } from "@/shared/ui/loading-skeletons";
 import {
     type MentionCandidate,
     RichTextEditor,
@@ -385,7 +385,7 @@ export function TaskCommentsSection({
             </h3>
 
             {isLoading ? (
-                <Spinner className="size-5 text-primary" />
+                <SkeletonList frame="plain" leading="avatar" secondLine />
             ) : isError ? (
                 <div className="flex flex-col items-start gap-2">
                     <p className="text-ui text-destructive">

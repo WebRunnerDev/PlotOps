@@ -35,8 +35,8 @@ import {
     SelectTrigger,
     SelectValue,
 } from "@/shared/shadcn/ui/select";
-import { Spinner } from "@/shared/shadcn/ui/spinner";
 import { ConfirmDialog } from "@/shared/ui/confirm-dialog";
+import { SkeletonList } from "@/shared/ui/loading-skeletons";
 
 /** An irreversible member action waiting for the user to confirm it. */
 type MemberAction = {
@@ -180,7 +180,7 @@ export function TeamMembersList({
                         : t("members.peopleCount", { count: peopleCount })}
                 </h3>
                 {membersLoading ? (
-                    <Spinner className="size-5 text-primary" />
+                    <SkeletonList frame="people" leading="avatar" />
                 ) : visiblePeopleCount === 0 ? (
                     <p className="text-ui text-muted-foreground">
                         {t("members.noSearchMatches")}
