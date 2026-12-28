@@ -167,7 +167,7 @@ values (
 );
 
 insert into public.labels (project_id, name, color)
-values (current_setting('test.project_a')::uuid, 'matrix-label', '#ff0000');
+values (current_setting('test.project_a')::uuid, 'matrix-label', 'red');
 
 insert into public.task_labels (task_id, label_id)
 select current_setting('test.task_a')::uuid, id
@@ -280,6 +280,11 @@ values (
   'personal',
   '{"c":"done:isNot"}'::jsonb
 );
+
+-- Run the deferred checks of the fixture rows (boards_have_a_column) now: a
+-- table with a check pending refuses the ALTER TABLE of the probes below.
+set constraints all immediate;
+set constraints all deferred;
 
 -- ---------------------------------------------------------------------------
 -- Matrix guards: no table slips through unscoped or unseeded

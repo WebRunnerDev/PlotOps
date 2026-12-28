@@ -1,13 +1,27 @@
 -- Per-user Team caps + per-Team Project cap (ADR 0032)
 begin;
 create extension if not exists pgtap with schema extensions;
+create extension if not exists pgrowlocks with schema extensions;
 
-select plan(13);
+select plan(15);
 
 select set_config('test.owner', 'aaaaaaaa-0000-0000-0000-00000000000a', true);
 select set_config('test.joiner', 'bbbbbbbb-0000-0000-0000-00000000000b', true);
 
 set local role postgres;
+
+-- Whether this transaction holds the caps' lock on the user's profile row.
+create or replace function pg_temp.profile_is_locked(p_user_id uuid)
+returns boolean
+language sql
+as $$
+  select exists (
+    select 1
+    from extensions.pgrowlocks('public.profiles') as l
+    where l.locked_row = (select p.ctid from public.profiles as p where p.id = p_user_id)
+      and 'For No Key Update' = any (l.modes)
+  );
+$$;
 
 -- Two principals under test plus 12 one-Team hosts for the joiner to join.
 insert into auth.users (id, aud, role, email, encrypted_password, email_confirmed_at, raw_app_meta_data, raw_user_meta_data, created_at, updated_at)
@@ -60,6 +74,11 @@ select is(
   'three owned Teams fit under the cap'
 );
 
+select ok(
+  pg_temp.profile_is_locked(current_setting('test.owner')::uuid),
+  'creating a Team locks its Owner''s profile, so two new Teams count one after another'
+);
+
 select throws_ok(
   $$insert into public.teams (owner_id, name)
     values ('aaaaaaaa-0000-0000-0000-00000000000a'::uuid, 'Overflow')$$,
@@ -80,14 +99,6 @@ select
   'Host ' || n
 from generate_series(1, 12) as n;
 
--- A Team the joiner owns, for the transfer-demotion exemption below.
-insert into public.teams (id, owner_id, name)
-values (
-  'dddddddd-0000-0000-0000-000000000099'::uuid,
-  'bbbbbbbb-0000-0000-0000-00000000000b'::uuid,
-  'Joiner own'
-);
-
 insert into public.team_members (team_id, user_id, role)
 select
   ('dddddddd-0000-0000-0000-' || lpad(n::text, 12, '0'))::uuid,
@@ -102,6 +113,11 @@ select is(
   'ten joined Teams fit under the cap'
 );
 
+select ok(
+  pg_temp.profile_is_locked(current_setting('test.joiner')::uuid),
+  'joining a Team locks the new Member''s profile, so two joins count one after another'
+);
+
 select throws_ok(
   $$insert into public.team_members (team_id, user_id, role)
     values (
@@ -112,6 +128,15 @@ select throws_ok(
   'P0001',
   null,
   'an eleventh joined Team is rejected'
+);
+
+-- A Team the joiner owns, for the exemption below. Created only here: creating
+-- it locks the joiner's profile too, which would hide a missing lock above.
+insert into public.teams (id, owner_id, name)
+values (
+  'dddddddd-0000-0000-0000-000000000099'::uuid,
+  'bbbbbbbb-0000-0000-0000-00000000000b'::uuid,
+  'Joiner own'
 );
 
 -- transfer_team_ownership demotes the Owner to a Member row while

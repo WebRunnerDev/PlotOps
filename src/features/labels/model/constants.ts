@@ -2,6 +2,7 @@ import type { CSSProperties } from "react";
 
 import type { LabelColor, ProjectLabel } from "./types";
 
+/** Picker order. By hand: `labels.color` is text, limited to these by `labels_color_known`. */
 export const LABEL_COLORS: LabelColor[] = [
     "red",
     "orange",

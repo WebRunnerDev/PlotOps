@@ -30,7 +30,7 @@ export const TASK_TYPES: readonly TaskType[] =
 export const WORK_ITEM_TASK_TYPES: readonly WorkItemTaskType[] =
     TASK_TYPES.filter((type) => type !== "epic");
 
-/** Most urgent first. By hand: `tasks.priority` is text, the DB has no enum. */
+/** Most urgent first. By hand: `tasks.priority` is text, limited to these by `tasks_priority_known`. */
 export const TASK_PRIORITIES = ["urgent", "high", "medium", "low"] as const;
 
 export type TaskPriority = (typeof TASK_PRIORITIES)[number];
