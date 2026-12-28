@@ -15,8 +15,9 @@ Columns on the DEV board: `inbox` (id `todo`) → `To Do` → `In Progress` → 
 - **Create a ticket**: `create_task` with `board_id`, `title`, `description`, `task_type`
   (`task` / `bug` / `story`), `priority`, `epic_id`. Without `status` it lands in the first column
   (inbox on DEV). The description is TipTap HTML (`<p>`, `<ul>`, `<code>` …), not Markdown.
-- **Read a ticket**: `get_task` with `task_key` (e.g. `TASK-196`): text, comments, labels,
-  parent / subtasks, epic, `blocks` / `blocked_by` / `relates_to` links, and the `git` names.
+- **Read a ticket**: `get_task` with `task_key` (e.g. `TASK-196`) and `project_id` (keys repeat
+  across Projects): text, comments, labels, parent / subtasks, epic, `blocks` / `blocked_by` /
+  `relates_to` links, and the `git` names.
 - **List tickets**: `list_tasks` with `project_id` and filters: `board_id`, `status` (column id),
   `epic_id`, `parent_id`, `assignee_id` (`me`, `unassigned` or a user id), `q` (title or key).
 - **Comment**: `add_comment` (`parent_id` to reply to a root comment).
