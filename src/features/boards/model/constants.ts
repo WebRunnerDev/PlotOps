@@ -1,6 +1,6 @@
 import { DEFAULT_BOARD_COLUMNS } from "@/entities/board-column";
 
-import type { BoardColumn, BoardDefaultTaskType } from "./types";
+import type { BoardColumn } from "./types";
 
 /**
  * Default statuses — each is a kanban column. Names are editable on the board;
@@ -9,10 +9,3 @@ import type { BoardColumn, BoardDefaultTaskType } from "./types";
 export const DEFAULT_KANBAN_COLUMNS: BoardColumn[] = DEFAULT_BOARD_COLUMNS.map(
     ({ id, isDone, name }) => ({ id, isDone, name })
 );
-
-/** Options for boards.default_task_type — level-0 types only (never Epic). */
-export const BOARD_DEFAULT_TASK_TYPES: BoardDefaultTaskType[] = [
-    "story",
-    "task",
-    "bug",
-];

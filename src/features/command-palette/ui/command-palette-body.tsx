@@ -14,7 +14,7 @@ import type {
     DestinationContext,
 } from "@/shared/lib/destinations";
 
-import { useTasksUiStore } from "@/entities/task";
+import { TASK_TYPES, useTasksUiStore } from "@/entities/task";
 import { useAuth } from "@/features/auth";
 import { buildPaletteMembers } from "@/features/command-palette/lib/build-palette-members";
 import {
@@ -80,12 +80,17 @@ import {
 } from "@/shared/shadcn/ui/command";
 import { Label } from "@/shared/shadcn/ui/label";
 
-const CREATE_TASK_TYPES: CommandPaletteTaskType[] = [
-    "task",
-    "story",
-    "bug",
-    "epic",
-];
+/** Where "Create …" of a type stands: the everyday ones first, Epic last. */
+const CREATE_ORDER: Record<CommandPaletteTaskType, number> = {
+    bug: 2,
+    epic: 3,
+    story: 1,
+    task: 0,
+};
+
+const CREATE_TASK_TYPES = TASK_TYPES.toSorted(
+    (a, b) => CREATE_ORDER[a] - CREATE_ORDER[b]
+);
 
 /**
  * The Ctrl+K palette's dialog. Loaded on the first open and mounted from then

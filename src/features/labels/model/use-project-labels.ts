@@ -1,5 +1,3 @@
-import type { RealtimeChannel } from "@supabase/supabase-js";
-
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect } from "react";
 
@@ -7,7 +5,6 @@ import type { LabelColor, ProjectLabel } from "@/features/labels/model/types";
 
 import { isGuest } from "@/features/guest-mode";
 import { resolveLabelsProvider } from "@/features/labels/api/resolve-labels-provider";
-import { isUniqueViolation } from "@/features/labels/lib/is-unique-violation";
 import { LABEL_COLORS } from "@/features/labels/model/constants";
 import {
     invalidateProjectLabels,
@@ -15,14 +12,12 @@ import {
 } from "@/features/labels/model/invalidate-labels";
 import { labelKeys } from "@/features/labels/model/query-keys";
 import { catchUpAfterReconnect } from "@/shared/api/realtime-catch-up";
+import { createRealtimeChannelRegistry } from "@/shared/api/realtime-channel-registry";
 import { supabase } from "@/shared/api/supabase";
+import { isUniqueViolation } from "@/shared/lib/postgres-errors";
 import { toQueryLoad } from "@/shared/lib/query-load-view";
 
-/** Ref-count Realtime channels so multiple mounts share one `labels` subscription. */
-const labelChannels = new Map<
-    string,
-    { channel: RealtimeChannel; subscribers: number }
->();
+const joinLabelsChannel = createRealtimeChannelRegistry();
 
 export function useProjectLabels(projectId: string) {
     const queryClient = useQueryClient();
@@ -257,39 +252,23 @@ export function useProjectLabels(projectId: string) {
     };
 }
 
-function releaseLabelsChannel(projectId: string) {
-    const entry = labelChannels.get(projectId);
-    if (!entry) return;
-    entry.subscribers -= 1;
-    if (entry.subscribers > 0) return;
-    void supabase.removeChannel(entry.channel);
-    labelChannels.delete(projectId);
-}
-
 function subscribeLabelsChannel(
     projectId: string,
     onLabelsChange: () => void
 ): () => void {
-    const existing = labelChannels.get(projectId);
-    if (existing) {
-        existing.subscribers += 1;
-        return () => releaseLabelsChannel(projectId);
-    }
-
-    const channel = supabase
-        .channel(`labels:${projectId}:${crypto.randomUUID()}`)
-        .on(
-            "postgres_changes",
-            {
-                event: "*",
-                filter: `project_id=eq.${projectId}`,
-                schema: "public",
-                table: "labels",
-            },
-            onLabelsChange
-        )
-        .subscribe(catchUpAfterReconnect(onLabelsChange));
-
-    labelChannels.set(projectId, { channel, subscribers: 1 });
-    return () => releaseLabelsChannel(projectId);
+    return joinLabelsChannel(projectId, () =>
+        supabase
+            .channel(`labels:${projectId}:${crypto.randomUUID()}`)
+            .on(
+                "postgres_changes",
+                {
+                    event: "*",
+                    filter: `project_id=eq.${projectId}`,
+                    schema: "public",
+                    table: "labels",
+                },
+                onLabelsChange
+            )
+            .subscribe(catchUpAfterReconnect(onLabelsChange))
+    );
 }

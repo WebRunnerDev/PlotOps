@@ -1,5 +1,3 @@
-import type { RealtimeChannel } from "@supabase/supabase-js";
-
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect } from "react";
 
@@ -9,10 +7,7 @@ import type {
 } from "@/features/custom-fields/model/types";
 
 import { resolveCustomFieldsProvider } from "@/features/custom-fields/api/resolve-custom-fields-provider";
-import {
-    isCustomFieldCapExceeded,
-    isUniqueViolation,
-} from "@/features/custom-fields/lib/errors";
+import { isCustomFieldCapExceeded } from "@/features/custom-fields/lib/errors";
 import {
     invalidateCustomFieldValueUsage,
     invalidateProjectCustomFields,
@@ -20,13 +15,12 @@ import {
 import { customFieldKeys } from "@/features/custom-fields/model/query-keys";
 import { isGuest } from "@/features/guest-mode";
 import { catchUpAfterReconnect } from "@/shared/api/realtime-catch-up";
+import { createRealtimeChannelRegistry } from "@/shared/api/realtime-channel-registry";
 import { supabase } from "@/shared/api/supabase";
+import { isUniqueViolation } from "@/shared/lib/postgres-errors";
 import { toQueryLoad } from "@/shared/lib/query-load-view";
 
-const definitionChannels = new Map<
-    string,
-    { channel: RealtimeChannel; subscribers: number }
->();
+const joinDefinitionsChannel = createRealtimeChannelRegistry();
 
 export function useProjectCustomFields(projectId: string) {
     const queryClient = useQueryClient();
@@ -201,39 +195,25 @@ export function useProjectCustomFields(projectId: string) {
     };
 }
 
-function releaseDefinitionsChannel(projectId: string) {
-    const entry = definitionChannels.get(projectId);
-    if (!entry) return;
-    entry.subscribers -= 1;
-    if (entry.subscribers > 0) return;
-    void supabase.removeChannel(entry.channel);
-    definitionChannels.delete(projectId);
-}
-
 function subscribeDefinitionsChannel(
     projectId: string,
     onChange: () => void
 ): () => void {
-    const existing = definitionChannels.get(projectId);
-    if (existing) {
-        existing.subscribers += 1;
-        return () => releaseDefinitionsChannel(projectId);
-    }
-
-    const channel = supabase
-        .channel(`custom_field_definitions:${projectId}:${crypto.randomUUID()}`)
-        .on(
-            "postgres_changes",
-            {
-                event: "*",
-                filter: `project_id=eq.${projectId}`,
-                schema: "public",
-                table: "custom_field_definitions",
-            },
-            onChange
-        )
-        .subscribe(catchUpAfterReconnect(onChange));
-
-    definitionChannels.set(projectId, { channel, subscribers: 1 });
-    return () => releaseDefinitionsChannel(projectId);
+    return joinDefinitionsChannel(projectId, () =>
+        supabase
+            .channel(
+                `custom_field_definitions:${projectId}:${crypto.randomUUID()}`
+            )
+            .on(
+                "postgres_changes",
+                {
+                    event: "*",
+                    filter: `project_id=eq.${projectId}`,
+                    schema: "public",
+                    table: "custom_field_definitions",
+                },
+                onChange
+            )
+            .subscribe(catchUpAfterReconnect(onChange))
+    );
 }

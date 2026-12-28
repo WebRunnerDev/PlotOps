@@ -1,3 +1,4 @@
+import type { TaskPriority, TaskType } from "./constants";
 import type { TaskEstimate } from "./task-estimate";
 
 /** Board Tasks query cache: active Tasks of one Board plus their positions. */
@@ -200,8 +201,6 @@ export type TaskLinkPeer = {
     otherTitle: string;
 };
 
-export type TaskPriority = "high" | "low" | "medium" | "urgent";
-
 export type TaskPullRequest = {
     number: number;
     state: "closed" | "merged" | "open";
@@ -209,12 +208,6 @@ export type TaskPullRequest = {
 };
 
 export type TaskStatus = string;
-
-/**
- * Jira-like hierarchy: `epic` (level 1) groups `story` / `task` / `bug` (level 0);
- * Subtasks are any level-0 type with a Parent Task.
- */
-export type TaskType = "bug" | "epic" | "story" | "task";
 
 /**
  * Lean Task row for Team Tasks — the cross-Project list of one Team.

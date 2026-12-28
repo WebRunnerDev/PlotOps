@@ -12,8 +12,7 @@ import type { useTaskBoardMove } from "@/features/tasks/model/use-task-board-mov
 import type { useUpdateTask } from "@/features/tasks/model/use-update-task";
 
 import { columnDisplayName } from "@/entities/board-column";
-import { TASK_ESTIMATE_VALUES } from "@/entities/task";
-import { TASK_PRIORITIES } from "@/features/tasks/model/constants";
+import { TASK_ESTIMATE_VALUES, TASK_PRIORITIES } from "@/entities/task";
 import { TaskDeadlineField } from "@/features/tasks/ui/task-deadline-field";
 import {
     FIELD_CONTROL_CLASS,

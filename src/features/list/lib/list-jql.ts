@@ -24,7 +24,8 @@
  * - Errors carry a code, the offset they start at and the words to show; the
  *   UI words them (`list.jql.errors.*`).
  */
-import { TASK_PRIORITIES, TASK_TYPES } from "@/features/tasks";
+
+import { TASK_PRIORITIES, TASK_TYPES } from "@/entities/task";
 
 import {
     DEFAULT_LIST_QUERY,

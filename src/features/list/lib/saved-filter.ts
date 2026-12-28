@@ -9,6 +9,7 @@
  * decides, this only shapes the UI.
  */
 import { capabilitiesForRole, type ProjectAccessRole } from "@/features/teams";
+import { isUniqueViolation } from "@/shared/lib/postgres-errors";
 
 import {
     encodeListConditions,
@@ -79,7 +80,7 @@ export function savedFilterErrorKind(
 ): "cap" | "forbidden" | "nameTaken" | "other" {
     if (!error || typeof error !== "object") return "other";
     const { code, hint } = error as { code?: unknown; hint?: unknown };
-    if (code === "23505") return "nameTaken";
+    if (isUniqueViolation(error)) return "nameTaken";
     if (code === "P0001" && hint === "saved_filters_cap") return "cap";
     if (code === "42501") return "forbidden";
     return "other";

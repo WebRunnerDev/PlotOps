@@ -7,6 +7,7 @@ import type {
     UpdateBoardPatch,
 } from "@/features/boards/model/types";
 
+import { isWorkItemTaskType } from "@/entities/task";
 import {
     normalizeBoardDevelopmentPatch,
     normalizeRepositoryBaseBranches,
@@ -37,8 +38,6 @@ const BOARD_SELECT =
     "id, project_id, name, position, allowed_head_patterns, default_task_type, auto_assign_to_creator, is_development, merge_target_mode, merge_target_column_id, board_repositories (repository_id, base_branch, repository:project_repositories (created_at))";
 
 const MERGE_TARGET_MODES = new Set<string>(["column", "last_column", "none"]);
-
-const TASK_TYPES = new Set<string>(["bug", "story", "task"]);
 
 export async function boardHasTasks(boardId: string): Promise<boolean> {
     const { count, error } = await supabase
@@ -164,8 +163,7 @@ function mapDatabaseBoard(row: DatabaseBoard): ProjectBoardRecord {
 function toDefaultTaskType(
     value: null | string | undefined
 ): BoardDefaultTaskType {
-    if (!value || !TASK_TYPES.has(value)) return "task";
-    return value as BoardDefaultTaskType;
+    return isWorkItemTaskType(value) ? value : "task";
 }
 
 function toMergeTarget(

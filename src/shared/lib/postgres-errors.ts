@@ -1,9 +1,9 @@
-/** Postgres unique_violation — e.g. projects_team_github_repo_unique. */
+/** Postgres unique_violation, as PostgREST and RPC errors carry it. */
 export function isUniqueViolation(error: unknown): boolean {
     return (
         typeof error === "object" &&
         error !== null &&
         "code" in error &&
-        (error as { code?: unknown }).code === "23505"
+        error.code === "23505"
     );
 }

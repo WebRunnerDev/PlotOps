@@ -24,6 +24,7 @@ import {
     taskContentOf,
     taskPreviewOf,
 } from "./task-content.ts";
+import { PRIORITIES, TASK_TYPES } from "./task-values.ts";
 import { inputJsonSchema, toolArgumentsOf } from "./tool-input.ts";
 import {
     asRecord,
@@ -40,8 +41,6 @@ import {
 } from "./tool-io.ts";
 import { WHOAMI_TOOL } from "./whoami.ts";
 
-const TASK_TYPES = ["bug", "epic", "story", "task"] as const;
-const PRIORITIES = ["high", "low", "medium", "urgent"] as const;
 /** Fibonacci story points (ADR 0020); the DB check refuses anything else. */
 const ESTIMATES = new Set([1, 2, 3, 5, 8, 13, 21]);
 /** Label preset colours, as Project Settings offers them. */

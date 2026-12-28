@@ -20,6 +20,7 @@ import {
     profileNamesFromUserMetadata,
 } from "@/features/auth/lib/user-display";
 import { supabase } from "@/shared/api/supabase";
+import { isUniqueViolation } from "@/shared/lib/postgres-errors";
 
 export type { UserProfile } from "@/features/auth/api/profile-schema";
 
@@ -142,7 +143,7 @@ export async function ensureUserProfile(
         .from("profiles")
         .insert(insertRow);
 
-    if (insertError && insertError.code !== "23505") {
+    if (insertError && !isUniqueViolation(insertError)) {
         throw insertError;
     }
 }

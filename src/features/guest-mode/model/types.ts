@@ -1,3 +1,5 @@
+import type { TaskPriority, TaskType, WorkItemTaskType } from "@/entities/task";
+
 /**
  * Local Guest Mode sandbox snapshot (sessionStorage).
  * Provider tickets map these shapes onto domain reads/writes.
@@ -27,7 +29,7 @@ export type GuestBoard = {
     allowedHeadPatterns: string[];
     autoAssignToCreator?: boolean;
     columns: GuestBoardColumn[];
-    defaultTaskType: "bug" | "story" | "task";
+    defaultTaskType: WorkItemTaskType;
     id: string;
     /** Git branch mapping (Base branch + Allowed head patterns). */
     isDevelopment?: boolean;
@@ -47,7 +49,7 @@ export type GuestBoard = {
 
 /** Project-scoped custom text field definition (Guest sandbox). */
 export type GuestCustomFieldDefinition = {
-    appliesTo: Array<"bug" | "epic" | "story" | "task">;
+    appliesTo: TaskType[];
     id: string;
     name: string;
     position: number;
@@ -241,13 +243,13 @@ export type GuestTask = {
     /** Present when this Task is a Subtask of a Parent Task. */
     parentId?: string;
     position: number;
-    priority?: "high" | "low" | "medium" | "urgent";
+    priority?: TaskPriority;
     projectId: string;
     sprintId?: string;
     sprintPosition?: number;
     status: string;
     title: string;
-    type: "bug" | "epic" | "story" | "task";
+    type: TaskType;
 };
 
 type GuestBoardColumn = {

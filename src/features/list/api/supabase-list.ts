@@ -3,8 +3,8 @@ import type { ListProvider } from "@/features/list/api/list-provider";
 import type { ListTask } from "@/features/list/model/types";
 import type { Database } from "@/shared/api/database.types";
 
+import { TASK_PRIORITIES, TASK_TYPES } from "@/entities/task";
 import { toListRpcArguments } from "@/features/list/lib/list-query";
-import { TASK_PRIORITIES, TASK_TYPES } from "@/features/tasks";
 import { asJson } from "@/shared/api/database";
 import { supabase } from "@/shared/api/supabase";
 

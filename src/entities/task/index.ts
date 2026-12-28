@@ -1,3 +1,16 @@
+export {
+    isTaskPriority,
+    isTaskType,
+    isWorkItemTaskType,
+    TASK_PRIORITIES,
+    TASK_TYPES,
+    WORK_ITEM_TASK_TYPES,
+} from "./model/constants";
+export type {
+    TaskPriority,
+    TaskType,
+    WorkItemTaskType,
+} from "./model/constants";
 export { taskKeys, taskMoveMutationKey } from "./model/query-keys";
 export {
     isTaskEstimate,
@@ -22,10 +35,8 @@ export type {
     TaskKeyMatch,
     TaskLinkKind,
     TaskLinkPeer,
-    TaskPriority,
     TaskPullRequest,
     TaskStatus,
-    TaskType,
     TeamTask,
 } from "./model/types";
 export { useTasksUiStore } from "./model/use-tasks-ui-store";

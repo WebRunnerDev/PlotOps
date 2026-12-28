@@ -41,7 +41,6 @@ export {
 export { isWithinColumnDragEnabled } from "./lib/is-within-column-drag-enabled";
 export {
     quickAddFieldsFromDraft,
-    resolveQuickAddDefaults,
     toQuickAddDraftMeta,
 } from "./lib/resolve-quick-add-defaults";
 export type { QuickAddFields } from "./lib/resolve-quick-add-defaults";
@@ -81,9 +80,7 @@ export {
     EPIC_COLOR_SWATCH_CLASS,
     EPIC_COLORS,
     PRIORITY_DOT_CLASS,
-    TASK_PRIORITIES,
     TASK_TITLE_MAX_LENGTH,
-    TASK_TYPES,
 } from "./model/constants";
 export {
     editTasksOptimistically,
@@ -101,6 +98,7 @@ export { useCreateTask } from "./model/use-create-task";
 export { useMoveTasks } from "./model/use-move-tasks";
 export { useProjectEpics } from "./model/use-project-epics";
 export { useProjectTasks } from "./model/use-project-tasks";
+export { useQuickAddDefaults } from "./model/use-quick-add-defaults";
 export { useTaskByKey } from "./model/use-task-details";
 export { useTeamTasks } from "./model/use-team-tasks";
 export { useUpdateTask } from "./model/use-update-task";

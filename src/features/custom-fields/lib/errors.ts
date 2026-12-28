@@ -12,13 +12,3 @@ export function isCustomFieldCapExceeded(error: unknown): boolean {
             message.toLowerCase().includes("custom field"))
     );
 }
-
-/** Postgres unique_violation — e.g. custom_field_definitions_project_name_unique. */
-export function isUniqueViolation(error: unknown): boolean {
-    return (
-        typeof error === "object" &&
-        error !== null &&
-        "code" in error &&
-        (error as { code?: unknown }).code === "23505"
-    );
-}

@@ -1,5 +1,6 @@
 import type { TaskPriority, TaskType } from "@/entities/task";
 
+import { isTaskPriority, isTaskType } from "@/entities/task";
 import { TASK_TITLE_MAX_LENGTH } from "@/features/tasks/model/constants";
 import {
     safeGetItem,
@@ -9,14 +10,6 @@ import {
 
 const CREATE_PREFIX = "plotops:task-draft:create:";
 const CREATE_BACKLOG_PREFIX = "plotops:task-draft:create-backlog:";
-
-const TASK_TYPES = new Set<TaskType>(["bug", "epic", "story", "task"]);
-const TASK_PRIORITIES = new Set<TaskPriority>([
-    "high",
-    "low",
-    "medium",
-    "urgent",
-]);
 
 export type CreateTaskDraft = CreateTaskDraftMeta & {
     title: string;
@@ -154,17 +147,14 @@ function parseMeta(parsed: Record<string, unknown>): CreateTaskDraftMeta {
 
     // Drafts saved before ADR 0031 say `feature` — now `story`.
     const rawType = parsed.type === "feature" ? "story" : parsed.type;
-    if (typeof rawType === "string" && TASK_TYPES.has(rawType as TaskType)) {
-        meta.type = rawType as TaskType;
+    if (isTaskType(rawType)) {
+        meta.type = rawType;
     }
 
     if (parsed.priority === null) {
         meta.priority = null;
-    } else if (
-        typeof parsed.priority === "string" &&
-        TASK_PRIORITIES.has(parsed.priority as TaskPriority)
-    ) {
-        meta.priority = parsed.priority as TaskPriority;
+    } else if (isTaskPriority(parsed.priority)) {
+        meta.priority = parsed.priority;
     }
 
     const assigneeId = parseAssigneeId(parsed.assigneeId);

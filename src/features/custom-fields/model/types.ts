@@ -1,8 +1,10 @@
+import type { TaskType } from "@/entities/task";
+
 /** Built-in definition key — values for `description` live on `tasks.description`. */
 export type CustomFieldSystemKey = "description";
 
-/** Built-in Task type — mirrors `public.task_type` / tasks.TaskType. */
-export type CustomFieldTaskType = "bug" | "epic" | "story" | "task";
+/** Built-in Task type — `public.task_type`. */
+export type CustomFieldTaskType = TaskType;
 
 /** Minimal Task ref for Settings usage (delete confirm / counts). */
 export type CustomFieldValueUsage = {

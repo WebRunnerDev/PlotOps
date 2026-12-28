@@ -1,3 +1,5 @@
+import type { WorkItemTaskType } from "@/entities/task";
+
 export type BoardColumn = {
     id: string;
     /** Close Sprint pre-checks Tasks in this column as completed. ≤1 per board. */
@@ -5,11 +7,8 @@ export type BoardColumn = {
     name: string;
 };
 
-/**
- * Level-0 slice of tasks.TaskType (Epic excluded by `boards_default_task_type_not_epic`).
- * Kept local so `boards` stays a leaf module.
- */
-export type BoardDefaultTaskType = "bug" | "story" | "task";
+/** The DB check `boards_default_task_type_not_epic` refuses an Epic. */
+export type BoardDefaultTaskType = WorkItemTaskType;
 
 /**
  * Development Board: where `github-webhook` moves a Task after its PR merges

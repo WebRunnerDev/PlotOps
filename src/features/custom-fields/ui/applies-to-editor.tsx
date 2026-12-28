@@ -2,7 +2,7 @@ import { useTranslation } from "react-i18next";
 
 import type { CustomFieldTaskType } from "@/features/custom-fields/model/types";
 
-import { CUSTOM_FIELD_TASK_TYPES } from "@/features/custom-fields/model/constants";
+import { TASK_TYPES } from "@/entities/task";
 import { Checkbox } from "@/shared/shadcn/ui/checkbox";
 
 /** The Task types a Custom field applies to; the last one stays ticked. */
@@ -23,7 +23,7 @@ export function AppliesToEditor({
                 {t("customFieldSettings.appliesTo")}
             </legend>
             <div className="flex flex-wrap gap-3">
-                {CUSTOM_FIELD_TASK_TYPES.map((type) => {
+                {TASK_TYPES.map((type) => {
                     const checked = selected.includes(type);
                     return (
                         <label
