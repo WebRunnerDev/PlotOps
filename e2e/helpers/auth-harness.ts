@@ -12,7 +12,8 @@ import { afterNextPaint } from "./settle";
 /**
  * Auth Playwright harness against local Supabase seed
  * (`supabase/seed-e2e-auth.sql`). Users A (Owner), B (Viewer), C (Contributor).
- * Opt-in via `E2E_AUTH=1` so default Guest CI stays green without Docker Auth.
+ * Opt-in via `E2E_AUTH=1`, which CI's `e2e (signed in)` job sets: the Guest runs
+ * have no Supabase.
  *
  * Docs: docs/SUPABASE.md → Auth e2e harness.
  */
@@ -101,24 +102,13 @@ export function authE2ESkipReason(): string {
 
 /** Wipe Auth e2e users' inbox rows so "newest" assertions are not polluted. */
 export async function clearAuthE2ENotifications(): Promise<void> {
-    execFileSync(
-        "docker",
-        [
-            "exec",
-            "-i",
-            "supabase_db_PlotOps",
-            "psql",
-            "-U",
-            "postgres",
-            "-c",
-            `delete from public.notifications
-             where recipient_id in (
-               'c0000000-0000-4000-8000-000000000001',
-               'c0000000-0000-4000-8000-000000000002',
-               'c0000000-0000-4000-8000-000000000003'
-             );`,
-        ],
-        { stdio: "pipe" }
+    runLocalSql(
+        `delete from public.notifications
+         where recipient_id in (
+           'c0000000-0000-4000-8000-000000000001',
+           'c0000000-0000-4000-8000-000000000002',
+           'c0000000-0000-4000-8000-000000000003'
+         );`
     );
 }
 
@@ -345,15 +335,6 @@ export async function postCommentMentioning(
     await composer.click();
     await insertMentionInEditor(page, composer, mentioneeDisplayName);
     await page.keyboard.type(` ${marker}`);
-    const mentionFanOut = page.waitForResponse(
-        (response) =>
-            isRpcResponse(response, "create_notifications_for_mentions"),
-        { timeout: 20_000 }
-    );
-    const watcherFanOut = page.waitForResponse(
-        (response) => isRpcResponse(response, "create_task_notifications"),
-        { timeout: 20_000 }
-    );
     await page.getByRole("button", { name: /Post comment|Отправить/i }).click();
     await expect(
         page.getByText(/Comment posted|Комментарий добавлен/i)
@@ -364,7 +345,6 @@ export async function postCommentMentioning(
             .getByRole("textbox")
             .filter({ hasText: marker })
     ).toBeVisible({ timeout: 15_000 });
-    await Promise.all([mentionFanOut, watcherFanOut]);
     return marker;
 }
 
@@ -376,26 +356,14 @@ export async function postCommentMentioning(
 export async function readAuthE2ENotificationKinds(): Promise<
     Record<AuthE2EUserKey, string[]>
 > {
-    const output = execFileSync(
-        "docker",
-        [
-            "exec",
-            "-i",
-            "supabase_db_PlotOps",
-            "psql",
-            "-U",
-            "postgres",
-            "-At",
-            "-c",
-            `select recipient_id, kind from public.notifications
-             where recipient_id in (
-               'c0000000-0000-4000-8000-000000000001',
-               'c0000000-0000-4000-8000-000000000002',
-               'c0000000-0000-4000-8000-000000000003'
-             )
-             order by created_at, id;`,
-        ],
-        { encoding: "utf8", stdio: "pipe" }
+    const output = runLocalSql(
+        `select recipient_id, kind from public.notifications
+         where recipient_id in (
+           'c0000000-0000-4000-8000-000000000001',
+           'c0000000-0000-4000-8000-000000000002',
+           'c0000000-0000-4000-8000-000000000003'
+         )
+         order by created_at, id;`
     );
 
     const kinds: Record<AuthE2EUserKey, string[]> = { a: [], b: [], c: [] };
@@ -428,7 +396,17 @@ export async function removeManagedWatcher(
  * otherwise skips Description mention Notifications on re-runs.
  */
 export async function resetAuthSharedTaskDescription(): Promise<void> {
-    execFileSync(
+    runLocalSql(
+        "update public.tasks set description = '<p>Opened by both User A and User B in separate Playwright contexts.</p>' where id = 'c0000000-0000-4000-8000-000000000030';"
+    );
+}
+
+/**
+ * Runs SQL in the local Supabase Postgres container, as `postgres` (no RLS).
+ * Returns bare values (`-At`), trimmed. Never reaches a remote database.
+ */
+export function runLocalSql(sql: string): string {
+    return execFileSync(
         "docker",
         [
             "exec",
@@ -437,11 +415,14 @@ export async function resetAuthSharedTaskDescription(): Promise<void> {
             "psql",
             "-U",
             "postgres",
+            "-v",
+            "ON_ERROR_STOP=1",
+            "-At",
             "-c",
-            "update public.tasks set description = '<p>Opened by both User A and User B in separate Playwright contexts.</p>' where id = 'c0000000-0000-4000-8000-000000000030';",
+            sql,
         ],
-        { stdio: "pipe" }
-    );
+        { encoding: "utf8", stdio: "pipe" }
+    ).trim();
 }
 
 /**
@@ -462,17 +443,7 @@ export async function saveDescriptionMentioning(
     await page.keyboard.press("Backspace");
     await insertMentionInEditor(page, editor, mentioneeDisplayName);
     await page.keyboard.type(` ${marker}`);
-    const mentionFanOut = page.waitForResponse(
-        (response) =>
-            isRpcResponse(response, "create_notifications_for_mentions"),
-        { timeout: 20_000 }
-    );
-    const watcherFanOut = page.waitForResponse(
-        (response) => isRpcResponse(response, "create_task_notifications"),
-        { timeout: 20_000 }
-    );
     await commitDescriptionViaBlur(page, editor, marker);
-    await Promise.all([mentionFanOut, watcherFanOut]);
     return marker;
 }
 

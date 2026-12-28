@@ -11,9 +11,9 @@ Uses the client-side Guest Session (“Try demo”). No local Supabase required.
 
 Guest Watch helpers: `e2e/helpers/guest-watch.ts`.
 
-## Auth harness (opt-in)
+## Auth harness (local Supabase)
 
-Multi-user Watch coverage against **local Docker Supabase** (A Owner, B Viewer, C Contributor). Specs under `e2e/auth-*.spec.ts` **skip** unless `E2E_AUTH=1`.
+Multi-user Watch coverage against **local Docker Supabase** (A Owner, B Viewer, C Contributor). Specs under `e2e/auth-*.spec.ts` **skip** unless `E2E_AUTH=1`. CI runs them in the `e2e (signed in)` job (`ci.yml`).
 
 Full setup: [docs/SUPABASE.md → Auth e2e harness](../docs/SUPABASE.md).
 
@@ -24,4 +24,15 @@ npm run build
 npm run test:e2e:auth
 ```
 
-Helpers: `e2e/helpers/auth-harness.ts`. Specs: `e2e/auth-harness.spec.ts` (smoke), `e2e/auth-manage-watchers.spec.ts` (#256), `e2e/auth-mentionee-dedupe.spec.ts` (#257).
+Helpers: `e2e/helpers/auth-harness.ts`. Specs:
+
+- `auth-core-flows.spec.ts`: create a Task, drag it, start and complete a Sprint, accept a Team invite.
+- `auth-harness.spec.ts`: two people open the shared Task.
+- `auth-manage-watchers.spec.ts`: manage Watchers, the Viewer's limits.
+- `auth-mentionee-dedupe.spec.ts`: one notification per person for a Mention.
+- `auth-team-member-dialogs.spec.ts`: Remove, Make Owner and Leave ask first.
+- `auth-description-slow-load.spec.ts`: a slow load does not wipe a Description.
+- `auth-session-restore.spec.ts`: a saved session shows no sign-in form.
+- `auth-cross-tab-sign-out.spec.ts`: sign-out reaches the other tab.
+
+A spec that writes builds its own throwaway Team (`runLocalSql`) and deletes it, so the seeded one stays as it was.

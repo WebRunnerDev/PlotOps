@@ -177,8 +177,8 @@ jobs:
 
     # Guest-mode e2e against the built app, one job per browser so they run in
     # parallel. PRs run chromium only; pushes to main and manual
-    # runs add firefox and webkit; pushes to dev skip them (see the header). Auth specs skip here: they need local Supabase
-    # (E2E_AUTH=1). fail-fast is off so one browser failing does not hide the others.
+    # runs add firefox and webkit; pushes to dev skip them (see the header). Auth specs skip here: `auth-e2e` runs them
+    # on local Supabase. fail-fast is off so one browser failing does not hide the others.
     browser-compat:
         name: e2e (${{ matrix.browser }})
         if: ${{ !(github.event_name == 'push' && github.ref == 'refs/heads/dev') }}
@@ -215,12 +215,50 @@ jobs:
                       test-results/
                   retention-days: 7
 
-    # One stable check named `e2e` on top of the per-browser jobs, like `vitest`:
-    # branch protection can require it whatever browsers the event runs.
+    # The signed-in specs (`e2e/auth-*.spec.ts`) on a local Supabase: the only e2e
+    # that go through the real PostgREST, RPCs and RLS. `supabase start` applies the
+    # migrations and the seed with the e2e users. Never point this at a remote.
+    auth-e2e:
+        name: e2e (signed in)
+        if: ${{ !(github.event_name == 'push' && github.ref == 'refs/heads/dev') }}
+        runs-on: ubuntu-latest
+        timeout-minutes: 30
+        env:
+            # Cloudflare's public always-pass Turnstile pair: GoTrue asks for a
+            # captcha (config.toml), and the app must send one it accepts.
+            SUPABASE_AUTH_CAPTCHA_SECRET: 1x0000000000000000000000000000000AA
+            VITE_TURNSTILE_SITE_KEY: 1x00000000000000000000AA
+        steps:
+            - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+            - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+              with:
+                  node-version-file: .nvmrc
+                  cache: npm
+            - run: npm ci
+            - run: npx playwright install --with-deps chromium
+            - uses: supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13 # v3.2.0
+              with:
+                  version: 2.109.1
+            - name: Start local Supabase
+              run: supabase start -x studio,logflare,vector,imgproxy,edge-runtime
+            - name: Build the app on it
+              run: |
+                  eval "$(supabase status -o env)"
+                  VITE_SUPABASE_URL="$API_URL" VITE_SUPABASE_PUBLISHABLE_KEY="$ANON_KEY" npm run build
+            - run: npm run test:e2e:auth
+            - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+              if: failure()
+              with:
+                  name: playwright-report-auth
+                  path: test-results/
+                  retention-days: 7
+
+    # One stable check named `e2e` on top of the e2e jobs, like `vitest`: branch
+    # protection can require it whatever browsers the event runs.
     e2e:
         name: e2e
         if: ${{ always() && !(github.event_name == 'push' && github.ref == 'refs/heads/dev') }}
-        needs: browser-compat
+        needs: [browser-compat, auth-e2e]
         runs-on: ubuntu-latest
         steps:
-            - run: test "${{ needs.browser-compat.result }}" = success
+            - run: test "${{ needs.browser-compat.result }} ${{ needs.auth-e2e.result }}" = "success success"

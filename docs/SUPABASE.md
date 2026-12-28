@@ -236,7 +236,7 @@ There are no `VITE_GUEST_*` product env vars. Local seed credentials are for opt
 
 ### Auth e2e harness (Playwright, local Supabase)
 
-Multi-user Watch e2e (#255+) needs Team Members on one Project (A Owner, B Viewer, C Contributor for Mentionee vs Watcher). Default `npm run test:e2e` (CI) does **not** start Docker or hit Supabase — Auth specs **skip** unless `E2E_AUTH=1`.
+Multi-user Watch e2e (#255+) needs Team Members on one Project (A Owner, B Viewer, C Contributor for Mentionee vs Watcher). Default `npm run test:e2e` does **not** start Docker or hit Supabase — Auth specs **skip** unless `E2E_AUTH=1`. In CI the `e2e (signed in)` job runs them on its own local stack.
 
 | Field       | Value                                                  |
 | ----------- | ------------------------------------------------------ |
@@ -270,7 +270,7 @@ CAPTCHA: either omit `VITE_TURNSTILE_SITE_KEY` and set `[auth.captcha] enabled =
 
 ```bash
 npm run build             # embeds VITE_* — rebuild after changing .env.local
-npm run test:e2e:auth     # E2E_AUTH=1 → e2e/auth-*.spec.ts (smoke + manage Watchers + Mentionee dedupe)
+npm run test:e2e:auth     # E2E_AUTH=1 → e2e/auth-*.spec.ts (core flows, Watchers, Mentions, Team member dialogs, session; list in e2e/README.md)
 # or against Vite: E2E_AUTH=1 E2E_USE_DEV=true npx playwright test e2e/auth-*.spec.ts --project=chromium
 ```
 
@@ -278,7 +278,7 @@ Helpers: `e2e/helpers/auth-harness.ts` (`signInAs`, `createAuthBrowserPair`, `op
 
 | Situation                                      | Expected                                                   |
 | ---------------------------------------------- | ---------------------------------------------------------- |
-| `E2E_AUTH` unset (default CI / Guest e2e)      | Auth specs **skip**; Guest suite stays green               |
+| `E2E_AUTH` unset (Guest e2e)                   | Auth specs **skip**; Guest suite stays green               |
 | `E2E_AUTH=1` but Docker/seed/env wrong         | Spec **fails** (do not skip) — fix local Auth env          |
 | Production PlotOps remote / real OAuth secrets | **Out of scope** for this harness — local email users only |
 
