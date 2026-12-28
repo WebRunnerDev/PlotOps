@@ -1140,6 +1140,9 @@ isOneToOne: false
 "list_where_sql":
 { Args: { "p_depth"?: number,"p_node": Json }; Returns: string
                            },
+"lock_project_for_guard":
+{ Args: { "p_project_id": string }; Returns: undefined
+                           },
 "lock_sprint_for_task_membership":
 { Args: { "p_sprint_id": string }; Returns: undefined
                            },
