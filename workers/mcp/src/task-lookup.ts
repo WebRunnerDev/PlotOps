@@ -44,6 +44,15 @@ export async function ambiguousKeyRefusal(
     );
 }
 
+/** `update_task` saved some fields before the Sprint change was refused: says which. */
+export function partialSaveRefusal(saved: string[], cause: unknown): Error {
+    const reason = cause instanceof Error ? cause.message : String(cause);
+    return new Error(
+        `Saved ${saved.join(", ")}; only the Sprint change was refused: ${reason}`,
+        { cause }
+    );
+}
+
 /** Refuses a list_tasks call that passes none of LIST_TASKS_SCOPE_FIELDS. */
 export async function requireListTasksScope(
     arguments_: Partial<

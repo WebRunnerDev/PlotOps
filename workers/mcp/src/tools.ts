@@ -28,6 +28,7 @@ import {
 import {
     ambiguousKeyRefusal,
     LIST_TASKS_SCOPE,
+    partialSaveRefusal,
     requireListTasksScope,
 } from "./task-lookup.ts";
 import { PRIORITIES, TASK_TYPES } from "./task-values.ts";
@@ -1487,11 +1488,7 @@ async function updateTask(
             await setSprint(taskId, sprintId, context);
         } catch (error) {
             if (saved.length === 0) throw error;
-            const reason =
-                error instanceof Error ? error.message : String(error);
-            throw new Error(
-                `Saved ${saved.join(", ")}; only the Sprint change was refused: ${reason}`
-            );
+            throw partialSaveRefusal(saved, error);
         }
     }
 
