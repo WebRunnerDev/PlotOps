@@ -23,7 +23,7 @@ const PROTOCOL_VERSION = "2025-06-18";
 const SUPPORTED_PROTOCOLS = new Set(["2024-11-05", "2025-03-26", "2025-06-18"]);
 
 export const SERVER_INSTRUCTIONS = [
-    "PlotOps project tracker. Use list_projects, then list_boards and list_tasks. Status is a board column id (see list_boards). You act as the signed-in user; RLS applies.",
+    "PlotOps project tracker. Use list_projects, then list_boards and list_tasks. Status is a board column id (see list_boards). Task keys repeat across Projects: pass get_task project_id with task_key when you know the Project. You act as the signed-in user; RLS applies.",
     "How PlotOps works and where a page or setting is (Roles, Boards, Sprints, GitHub, what MCP cannot do): read get_guide before telling the user how to do something in PlotOps.",
     "To assign work, find people with list_members and pass their user_id as assignee_id.",
     "Model structure with fields, never with text in the description: epic_id (list_epics), parent_id for Parent Task / Subtask, and link_tasks for blocks / relates_to. get_task returns these relations.",

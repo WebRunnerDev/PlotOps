@@ -1,0 +1,9 @@
+{
+    "changes": [
+        {
+            "kind": "fixed",
+            "en": "An AI agent connected over MCP finds the right Task sooner: when several Projects have the same Task key, or a search names no Project, the refusal lists the Projects to choose from.",
+            "ru": "ИИ-агент, подключённый по MCP, быстрее находит нужную задачу: если один ключ задачи есть в нескольких проектах или в поиске не указан проект, отказ перечисляет проекты, из которых выбрать."
+        }
+    ]
+}

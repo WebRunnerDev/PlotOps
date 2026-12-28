@@ -11,12 +11,6 @@ describe("tool input validation", () => {
         user: { id: "user-1" } as never,
     };
 
-    it("requires project_id or board_id for list_tasks", async () => {
-        await expect(
-            callTool("list_tasks", {}, context)
-        ).rejects.toBeInstanceOf(ToolInputError);
-    });
-
     it("rejects unknown tools", async () => {
         await expect(callTool("explode", {}, context)).rejects.toBeInstanceOf(
             ToolInputError
@@ -1773,6 +1767,192 @@ describe("Task keys as agents pass them (BUG-309)", () => {
             )
         ).rejects.toThrow('get_task with task_key "BUG-309"');
         expect(fake.rpcs).toEqual([]);
+    });
+});
+
+/** A Task several Projects have the key of, as get_task's refusal reads it. */
+function keyMatch(projectId: string, project: string, title: string) {
+    return {
+        id: TASK_ID,
+        project: { name: project },
+        project_id: projectId,
+        title,
+    };
+}
+
+describe("finding the right Task on the first call (BUG-374)", () => {
+    const OTHER_PROJECT_ID = "99999999-9999-4999-8999-999999999999";
+
+    it("get_task refuses a key several Projects have, naming each match's Project, project_id and title", async () => {
+        const fake = scriptedSupabase({
+            tasks: [
+                keyMatch(PROJECT_ID, "Web", "Login form"),
+                keyMatch(OTHER_PROJECT_ID, "Mobile", "Dark theme"),
+            ],
+        });
+        await expect(
+            callTool(
+                "get_task",
+                { task_key: "web-7" },
+                contextWith(fake.supabase)
+            )
+        ).rejects.toThrow(
+            new ToolInputError(
+                `WEB-7 exists in several Projects; pass one project_id with task_key: "Login form" in Web (project_id ${PROJECT_ID}); "Dark theme" in Mobile (project_id ${OTHER_PROJECT_ID})`
+            )
+        );
+        expect(fake.queries[1]?.filters).toEqual(
+            expect.arrayContaining([
+                ["eq", "task_key", "WEB-7"],
+                ["is", "archived_at", null],
+            ])
+        );
+    });
+
+    it("get_task with include_archived names archived matches too", async () => {
+        const fake = scriptedSupabase({
+            tasks: [
+                keyMatch(PROJECT_ID, "Web", "Login form"),
+                keyMatch(OTHER_PROJECT_ID, "Mobile", "Dark theme"),
+            ],
+        });
+        await expect(
+            callTool(
+                "get_task",
+                { include_archived: true, task_key: "WEB-7" },
+                contextWith(fake.supabase)
+            )
+        ).rejects.toThrow("exists in several Projects");
+        const filters = fake.queries[1]?.filters;
+        expect(filters).toContainEqual(["eq", "task_key", "WEB-7"]);
+        expect(filters).not.toContainEqual(["is", "archived_at", null]);
+    });
+
+    it("get_task names at most 20 matches and says there are more", async () => {
+        const fake = scriptedSupabase({
+            tasks: Array.from({ length: 21 }, (_, index) =>
+                keyMatch(PROJECT_ID, `Project ${index + 1}`, "Login form")
+            ),
+        });
+        const refusal = await callTool(
+            "get_task",
+            { task_key: "WEB-7" },
+            contextWith(fake.supabase)
+        ).catch(String);
+        expect(refusal).toContain("in Project 20 (");
+        expect(refusal).not.toContain("in Project 21 (");
+        expect(refusal).toMatch(/; and more \(list_projects\)$/);
+        expect(fake.queries[1]?.filters).toContainEqual(["limit", 21]);
+    });
+
+    it.each([
+        { column: "epic_id", field: "epic_id" },
+        { column: "parent_id", field: "parent_id" },
+        { column: "sprint_id", field: "sprint_id" },
+        { column: "task_labels.label_id", field: "label_id" },
+    ])(
+        "list_tasks takes $field alone as its scope",
+        async ({ column, field }) => {
+            const fake = scriptedSupabase({
+                tasks: [{ id: TASK_ID, title: "Login form" }],
+            });
+            const result = await callTool(
+                "list_tasks",
+                { [field]: PARENT_ID },
+                contextWith(fake.supabase)
+            );
+            expect(JSON.parse(result.text)).toEqual({
+                tasks: [{ id: TASK_ID, title: "Login form" }],
+            });
+            expect(fake.queries[0]?.filters).toContainEqual([
+                "eq",
+                column,
+                PARENT_ID,
+            ]);
+        }
+    );
+
+    it.each([
+        { arguments_: {}, case: "no filter" },
+        { arguments_: { q: "login" }, case: "only q" },
+        { arguments_: { assignee_id: "me" }, case: "only assignee_id" },
+        { arguments_: { backlog: true }, case: "only backlog" },
+        { arguments_: { status: "todo" }, case: "only status" },
+    ])(
+        "list_tasks with $case is refused, naming the user's Projects, and reads no Tasks",
+        async ({ arguments_ }) => {
+            const fake = scriptedSupabase({
+                projects: [
+                    { id: OTHER_PROJECT_ID, name: "Mobile" },
+                    { id: PROJECT_ID, name: "Web" },
+                ],
+            });
+            await expect(
+                callTool("list_tasks", arguments_, contextWith(fake.supabase))
+            ).rejects.toThrow(
+                new ToolInputError(
+                    `list_tasks needs project_id, board_id, epic_id, parent_id, sprint_id or label_id. Your Projects: Mobile (project_id ${OTHER_PROJECT_ID}); Web (project_id ${PROJECT_ID})`
+                )
+            );
+            expect(fake.queries.map((query) => query.table)).toEqual([
+                "projects",
+            ]);
+        }
+    );
+
+    it("list_tasks names at most 20 Projects and says there are more", async () => {
+        const fake = scriptedSupabase({
+            projects: Array.from({ length: 21 }, (_, index) => ({
+                id: PROJECT_ID,
+                name: `Project ${index + 1}`,
+            })),
+        });
+        const refusal = await callTool(
+            "list_tasks",
+            {},
+            contextWith(fake.supabase)
+        ).catch(String);
+        expect(refusal).toContain("Project 20 (");
+        expect(refusal).not.toContain("Project 21 (");
+        expect(refusal).toMatch(/; and more \(list_projects\)$/);
+        expect(fake.queries[0]?.filters).toContainEqual(["limit", 21]);
+    });
+
+    it("list_tasks tells a user without Projects that there are none", async () => {
+        const fake = scriptedSupabase({ projects: [] });
+        await expect(
+            callTool("list_tasks", {}, contextWith(fake.supabase))
+        ).rejects.toThrow(/Your Projects: none$/);
+    });
+
+    it.each([
+        {
+            source: "initialize instructions",
+            text: async () => {
+                const { SERVER_INSTRUCTIONS } = await import("./mcp.ts");
+                return SERVER_INSTRUCTIONS;
+            },
+        },
+        { source: "get_task", text: () => toolText("get_task") },
+        {
+            source: "get_task project_id",
+            text: () => toolText("get_task", "project_id"),
+        },
+    ])(
+        "$source says keys repeat across Projects, so project_id goes with task_key",
+        async ({ text }) => {
+            expect(await text()).toMatch(
+                /keys repeat across Projects[^\n]*project_id with task_key/i
+            );
+        }
+    );
+
+    it("list_tasks says which scope it needs and that get_task reads a known key", async () => {
+        const text = await toolText("list_tasks");
+        expect(text).toMatch(
+            /needs project_id, board_id, epic_id, parent_id, sprint_id or label_id/i
+        );
+        expect(text).toMatch(/known key[^.]*get_task/i);
     });
 });
 

@@ -2,6 +2,7 @@ import { z } from "zod";
 
 import type { Json } from "../../../src/shared/api/database.types.ts";
 
+import { LIST_BOARDS_TOOL } from "./boards.ts";
 import { taskGitNaming } from "./git-naming.ts";
 import { GUIDE_TOOL } from "./guide.ts";
 import {
@@ -24,6 +25,11 @@ import {
     taskContentOf,
     taskPreviewOf,
 } from "./task-content.ts";
+import {
+    ambiguousKeyRefusal,
+    LIST_TASKS_SCOPE,
+    missingScopeRefusal,
+} from "./task-lookup.ts";
 import { PRIORITIES, TASK_TYPES } from "./task-values.ts";
 import { inputJsonSchema, toolArgumentsOf } from "./tool-input.ts";
 import {
@@ -383,10 +389,8 @@ async function getTask(
                 : "Task not found (archived Tasks need include_archived: true)"
         );
     }
-    if (rows.length > 1) {
-        throw new ToolInputError(
-            "Multiple tasks match that key; pass project_id or task_id"
-        );
+    if (rows.length > 1 && taskKey) {
+        throw await ambiguousKeyRefusal(taskKey, includeArchived, context);
     }
     const task = rows[0]!;
 
@@ -418,52 +422,6 @@ async function getTask(
 
 function labelIdsOf(value: string[]): string[] {
     return value.map((id) => requireUuid(id, "label_ids[]"));
-}
-
-async function listBoards(
-    arguments_: z.infer<typeof LIST_BOARDS_INPUT>,
-    context: ToolContext
-): Promise<ToolResult> {
-    const projectId = requireUuid(arguments_.project_id, "project_id");
-    const { data: boards, error: boardsError } = await context.supabase
-        .from("boards")
-        .select("id, name, position, project_id, is_development")
-        .eq("project_id", projectId)
-        .order("position");
-    if (boardsError) throw new Error(boardsError.message);
-
-    const boardIds = (boards ?? []).map((board: { id: string }) => board.id);
-    if (boardIds.length === 0) {
-        return { text: jsonText({ boards: [] }) };
-    }
-
-    const { data: columns, error: columnsError } = await context.supabase
-        .from("board_columns")
-        .select("id, name, position, is_done, board_id")
-        .in("board_id", boardIds)
-        .order("position");
-    if (columnsError) throw new Error(columnsError.message);
-
-    const columnsByBoard = new Map<string, unknown[]>();
-    for (const column of columns ?? []) {
-        const list = columnsByBoard.get(column.board_id) ?? [];
-        list.push({
-            id: column.id,
-            is_done: column.is_done,
-            name: column.name,
-            position: column.position,
-        });
-        columnsByBoard.set(column.board_id, list);
-    }
-
-    return {
-        text: jsonText({
-            boards: (boards ?? []).map((board: { id: string }) => ({
-                ...board,
-                columns: columnsByBoard.get(board.id) ?? [],
-            })),
-        }),
-    };
 }
 
 async function listLabels(
@@ -881,8 +839,14 @@ async function listTasks(
     const limit = listLimitOf(arguments_.limit);
     const offset = listOffsetOf(arguments_.offset);
 
-    if (!projectId && !boardId) {
-        throw new ToolInputError("project_id or board_id is required");
+    const parentId = optionalUuid(arguments_.parent_id, "parent_id");
+    const epicId = optionalUuid(arguments_.epic_id, "epic_id");
+    const sprintId = optionalUuid(arguments_.sprint_id, "sprint_id");
+    const labelId = optionalUuid(arguments_.label_id, "label_id");
+
+    // Each of these belongs to one Project, so any of them bounds the list.
+    if (!(projectId || boardId || epicId || parentId || sprintId || labelId)) {
+        throw await missingScopeRefusal(context);
     }
     if (query && query.length > MAX_SEARCH_LENGTH) {
         throw new ToolInputError(
@@ -890,12 +854,10 @@ async function listTasks(
         );
     }
 
-    const sprintId = optionalUuid(arguments_.sprint_id, "sprint_id");
     const backlog = arguments_.backlog === true;
     if (sprintId && backlog) {
         throw new ToolInputError("Pass sprint_id or backlog, not both");
     }
-    const labelId = optionalUuid(arguments_.label_id, "label_id");
     const { priority, task_type: taskType } = arguments_;
 
     // The inner join keeps only Tasks carrying the Label; the select keeps
@@ -917,9 +879,7 @@ async function listTasks(
     if (status) request = request.eq("status", status);
     if (!includeArchived) request = request.is("archived_at", null);
 
-    const parentId = optionalUuid(arguments_.parent_id, "parent_id");
     if (parentId) request = request.eq("parent_id", parentId);
-    const epicId = optionalUuid(arguments_.epic_id, "epic_id");
     if (epicId) request = request.eq("epic_id", epicId);
     if (sprintId) request = request.eq("sprint_id", sprintId);
     // Backlog = not in any Sprint; Epics never join Sprints nor show there.
@@ -1600,8 +1560,6 @@ const TASK_TYPE_INPUT = z.enum(TASK_TYPES).optional();
 
 const LIST_PROJECTS_INPUT = z.strictObject({ limit: LIMIT_INPUT });
 
-const LIST_BOARDS_INPUT = z.strictObject({ project_id: z.string() });
-
 const LIST_MEMBERS_INPUT = z.strictObject({ project_id: z.string() });
 
 const LIST_EPICS_INPUT = z.strictObject({
@@ -1659,7 +1617,12 @@ const GET_TASK_INPUT = z.strictObject({
         .boolean()
         .describe("Also find an archived Task (e.g. to restore_task it)")
         .optional(),
-    project_id: z.string().optional(),
+    project_id: z
+        .string()
+        .describe(
+            "Task keys repeat across Projects: pass project_id with task_key when you know the Project"
+        )
+        .optional(),
     task_id: z.string().optional(),
     task_key: z
         .string()
@@ -1822,14 +1785,7 @@ export const TOOLS: ToolDefinition[] = [
         name: "list_projects",
         readOnly: true,
     }),
-    defineTool({
-        description:
-            "List boards in a project, including columns (id, name, is_done).",
-        handler: listBoards,
-        input: LIST_BOARDS_INPUT,
-        name: "list_boards",
-        readOnly: true,
-    }),
+    LIST_BOARDS_TOOL,
     defineTool({
         description:
             "List people in a project's team (owner and members, any role) with user_id, display name and role. Use user_id for assignee_id or @mentions.",
@@ -1870,15 +1826,14 @@ export const TOOLS: ToolDefinition[] = [
         readOnly: true,
     }),
     defineTool({
-        description:
-            "List tasks. Filter by project, board, column status, assignee (UUID from list_members, me, or unassigned), parent (Subtasks of a task), epic (Tasks in an Epic), Sprint (sprint_id from list_sprints, or backlog), Label (label_id from list_labels), task_type, priority, and title/key search. Archived Tasks are left out unless include_archived is true.",
+        description: `List tasks. Needs ${LIST_TASKS_SCOPE}. Read a known key with get_task, not q. Filter by project, board, column status, assignee (UUID from list_members, me, or unassigned), parent (Subtasks of a task), epic (Tasks in an Epic), Sprint (sprint_id from list_sprints, or backlog), Label (label_id from list_labels), task_type, priority, and title/key search. Archived Tasks are left out unless include_archived is true.`,
         handler: listTasks,
         input: LIST_TASKS_INPUT,
         name: "list_tasks",
         readOnly: true,
     }),
     defineTool({
-        description: `Read one task with its comments, labels, custom_fields (those that apply to its type: field_id, name, value), watchers (user_id, name) and structured relations: parent, subtasks, epic (epic_tasks when the task is an Epic) and links (blocks / blocked_by / relates_to, each with link_id). Archived Tasks only with include_archived. Change history: get_task_activity. ${TASK_CONTENT_DESCRIPTION} ${GIT_NAMING_DESCRIPTION}`,
+        description: `Read one task by task_id or task_key (keys repeat across Projects: pass project_id with task_key when you know it) with its comments, labels, custom_fields (those that apply to its type: field_id, name, value), watchers (user_id, name) and structured relations: parent, subtasks, epic (epic_tasks when the task is an Epic) and links (blocks / blocked_by / relates_to, each with link_id). Archived Tasks only with include_archived. Change history: get_task_activity. ${TASK_CONTENT_DESCRIPTION} ${GIT_NAMING_DESCRIPTION}`,
         handler: getTask,
         input: GET_TASK_INPUT,
         name: "get_task",
