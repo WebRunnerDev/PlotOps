@@ -55,11 +55,8 @@ export type TeamRow = Pick<
     "created_at" | "id" | "name" | "owner_id" | "updated_at"
 >;
 
-type DatabaseTeamInvite = Omit<TeamInviteRow, "kind" | "role" | "status"> &
-    Pick<Tables<"team_invites">, "kind" | "role" | "status">;
-
-type DatabaseTeamMember = Omit<TeamMemberRow, "role"> &
-    Pick<Tables<"team_members">, "role">;
+type DatabaseTeamInvite = Omit<TeamInviteRow, "kind"> &
+    Pick<Tables<"team_invites">, "kind">;
 
 type ProfileSnippet = Pick<
     Tables<"profiles">,
@@ -222,7 +219,7 @@ export async function fetchTeamMembers(teamId: string) {
 
     return {
         ...result,
-        data: result.data?.map((row) => mapMember(row)),
+        data: result.data satisfies null | TeamMemberRow[],
     };
 }
 
@@ -294,7 +291,7 @@ export async function updateTeamMemberRole(
 
     return {
         ...result,
-        data: result.data ? mapMember(result.data) : null,
+        data: result.data satisfies null | TeamMemberRow,
     };
 }
 
@@ -303,14 +300,5 @@ function isMemberRole(value: unknown): value is ProjectMemberRole {
 }
 
 function mapInvite(row: DatabaseTeamInvite): TeamInviteRow {
-    return {
-        ...row,
-        kind: row.kind === "open" ? "open" : "email",
-        role: row.role as ProjectMemberRole,
-        status: row.status as TeamInviteStatus,
-    };
-}
-
-function mapMember(row: DatabaseTeamMember): TeamMemberRow {
-    return { ...row, role: row.role as ProjectMemberRole };
+    return { ...row, kind: row.kind === "open" ? "open" : "email" };
 }

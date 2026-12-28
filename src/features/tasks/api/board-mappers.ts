@@ -75,23 +75,6 @@ export type DatabaseTaskColumnDone = {
     column: null | Pick<Tables<"board_columns">, "is_done">;
 };
 
-/**
- * Embedded `task_git_links` row. `created_at` is optional: a Realtime
- * payload may come without it.
- */
-export type DatabaseTaskGitLink = Partial<
-    Pick<Tables<"task_git_links">, "created_at">
-> &
-    Pick<
-        Tables<"task_git_links">,
-        | "branch_name"
-        | "id"
-        | "pr_number"
-        | "pr_state"
-        | "pr_url"
-        | "repository_id"
-    >;
-
 /** Row of the Team Tasks select — a Task with its Project and Board names. */
 export type DatabaseTeamTask = Pick<
     Tables<"tasks">,
@@ -143,6 +126,23 @@ type DatabaseTaskDetails = Pick<Tables<"tasks">, "description" | "id"> & {
         DatabaseTaskLinkEmbed & { target: DatabaseTaskLinkPeer | null }
     >;
 };
+
+/**
+ * Embedded `task_git_links` row. `created_at` is optional: a Realtime
+ * payload may come without it.
+ */
+type DatabaseTaskGitLink = Partial<
+    Pick<Tables<"task_git_links">, "created_at">
+> &
+    Pick<
+        Tables<"task_git_links">,
+        | "branch_name"
+        | "id"
+        | "pr_number"
+        | "pr_state"
+        | "pr_url"
+        | "repository_id"
+    >;
 
 type DatabaseTaskLinkEmbed = Pick<Tables<"task_links">, "id" | "kind">;
 
