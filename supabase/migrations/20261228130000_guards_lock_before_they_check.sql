@@ -19,9 +19,12 @@
 -- editing Tasks goes on. It waits on an edit of the Project or profile itself.
 -- A write that leaves the checked columns alone takes no lock.
 --
--- Order: a trigger runs with the row being written already locked, so the
--- Project comes after a Task or Board row. Do not take this lock and then update
--- Tasks in the same transaction: a Parent change on one of them would deadlock.
+-- Order: the Task or Board row first, then the Project. An UPDATE or DELETE has
+-- its own row locked before the trigger runs. An INSERT has not, and its foreign
+-- keys lock the Board only after the trigger, so the Parent guard locks the Board
+-- itself first; otherwise a new Subtask and a delete of its Board deadlock.
+-- Do not take the Project lock and then update Tasks in the same transaction: a
+-- Parent change on one of them would deadlock.
 
 -- ---------------------------------------------------------------------------
 -- The Project lock
@@ -47,6 +50,31 @@ $$;
 
 revoke all on function public.lock_project_for_guard(uuid) from public, anon;
 grant execute on function public.lock_project_for_guard(uuid) to authenticated, service_role;
+
+-- ---------------------------------------------------------------------------
+-- The Board lock of a Task
+-- ---------------------------------------------------------------------------
+
+-- The lock the foreign key takes anyway, only earlier. `for key share` waits on
+-- a delete of the Board and on nothing else: not on an edit of the Board, nor on
+-- `delete_board_column`, which goes on to move Tasks. Security definer as above.
+create or replace function public.lock_board_for_task(p_board_id uuid)
+returns void
+language plpgsql
+volatile
+security definer
+set search_path = ''
+as $$
+begin
+  perform 1
+  from public.boards as b
+  where b.id = p_board_id
+  for key share;
+end;
+$$;
+
+revoke all on function public.lock_board_for_task(uuid) from public, anon;
+grant execute on function public.lock_board_for_task(uuid) to authenticated, service_role;
 
 -- ---------------------------------------------------------------------------
 -- Parent Task: one level, no cycle (body of 20261210120000)
@@ -98,7 +126,8 @@ begin
   end if;
 
   -- Both checks below read other Tasks: wait for a Parent change in progress
-  -- in this Project, then read what it left.
+  -- in this Project, then read what it left. The Board goes first (Order above).
+  perform public.lock_board_for_task(new.board_id);
   perform public.lock_project_for_guard(v_parent_project_id);
 
   if exists (

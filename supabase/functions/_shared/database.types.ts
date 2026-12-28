@@ -1143,6 +1143,9 @@ isOneToOne: false
 "lock_board_for_guard":
 { Args: { "p_board_id": string }; Returns: undefined
                            },
+"lock_board_for_task":
+{ Args: { "p_board_id": string }; Returns: undefined
+                           },
 "lock_project_for_guard":
 { Args: { "p_project_id": string }; Returns: undefined
                            },

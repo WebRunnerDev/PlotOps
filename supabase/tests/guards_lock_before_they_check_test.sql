@@ -10,7 +10,7 @@ begin;
 create extension if not exists pgtap with schema extensions;
 create extension if not exists pgrowlocks with schema extensions;
 
-select plan(16);
+select plan(19);
 
 select set_config('test.owner', 'c2271111-0000-0000-0000-000000000001', true);
 select set_config('test.contributor', 'c2271111-0000-0000-0000-000000000002', true);
@@ -53,7 +53,8 @@ values (
 insert into public.projects (team_id, name, slug)
 select current_setting('test.team')::uuid, slug, slug
 from unnest(array[
-  'link-subtask', 'new-subtask', 'detach-subtask', 'blocks', 'relates-to', 'edit', 'delete-board'
+  'link-subtask', 'new-subtask', 'detach-subtask', 'blocks', 'relates-to', 'save-subtask',
+  'delete-account', 'delete-board', 'board-first'
 ]) as slug;
 
 insert into public.tasks (project_id, board_id, title, status, position, author_id, task_type)
@@ -114,12 +115,15 @@ begin
 end;
 $$;
 
--- A Subtask of 'detach-subtask', linked with triggers off so that the fixture
--- itself takes no lock.
+-- In these two Projects 'second' is a Subtask of 'first', linked with triggers
+-- off so that the fixture itself takes no lock.
 set local session_replication_role = replica;
 update public.tasks
 set parent_id = pg_temp.task_id('detach-subtask', 'first')
 where id = pg_temp.task_id('detach-subtask', 'second');
+update public.tasks
+set parent_id = pg_temp.task_id('save-subtask', 'first')
+where id = pg_temp.task_id('save-subtask', 'second');
 set local session_replication_role = origin;
 
 insert into public.boards (project_id, name, position)
@@ -173,10 +177,10 @@ select lives_ok(
 );
 select lives_ok(
   format(
-    'update public.tasks set title = %L, parent_id = null where id = %L',
-    'renamed', pg_temp.task_id('edit', 'first')
+    'update public.tasks set title = %L, parent_id = %L where id = %L',
+    'renamed', pg_temp.task_id('save-subtask', 'first'), pg_temp.task_id('save-subtask', 'second')
   ),
-  'a Contributor can save a root Task with its empty Parent'
+  'a Contributor can save a Subtask with its own Parent'
 );
 
 select pg_temp.as_user(current_setting('test.owner')::uuid);
@@ -200,7 +204,7 @@ select ok(pg_temp.project_is_locked('new-subtask'), 'creating a Subtask locks th
 select ok(pg_temp.project_is_locked('blocks'), 'adding a blocks link locks the Project');
 select ok(pg_temp.project_is_locked('delete-board'), 'deleting a Board locks the Project');
 select ok(not pg_temp.project_is_locked('relates-to'), 'a relates_to link does not lock the Project');
-select ok(not pg_temp.project_is_locked('edit'), 'saving an unchanged Parent does not lock the Project');
+select ok(not pg_temp.project_is_locked('save-subtask'), 'saving an unchanged Parent does not lock the Project');
 select ok(not pg_temp.project_is_locked('detach-subtask'), 'clearing a Parent does not lock the Project');
 
 -- Deleting an account clears task_links.created_by, which fires the link guard
@@ -208,9 +212,9 @@ select ok(not pg_temp.project_is_locked('detach-subtask'), 'clearing a Parent do
 set local session_replication_role = replica;
 insert into public.task_links (project_id, source_task_id, target_task_id, kind, created_by)
 values (
-  pg_temp.project_id('edit'),
-  pg_temp.task_id('edit', 'renamed'),
-  pg_temp.task_id('edit', 'second'),
+  pg_temp.project_id('delete-account'),
+  pg_temp.task_id('delete-account', 'first'),
+  pg_temp.task_id('delete-account', 'second'),
   'blocks',
   current_setting('test.contributor')::uuid
 );
@@ -218,8 +222,80 @@ set local session_replication_role = origin;
 delete from auth.users where id = current_setting('test.contributor')::uuid;
 
 select ok(
-  not pg_temp.project_is_locked('edit'),
+  not pg_temp.project_is_locked('delete-account'),
   'deleting the account that made a blocks link does not lock the Project'
+);
+
+-- A new Subtask locks its Board before the Project, as deleting that Board does;
+-- the other way round the two deadlock. The foreign key locks the Board as well,
+-- only later, so the state is read at the moment the Project lock is asked for:
+-- the helper is replaced until the rollback. Last in the file for that reason.
+-- The Board and its column are added with triggers off: a foreign key check of
+-- the fixture would lock the Board already.
+select set_config('test.locked_first_board', 'c2274444-0000-0000-0000-000000000001', true);
+
+set local session_replication_role = replica;
+insert into public.boards (id, project_id, name, position)
+values (
+  current_setting('test.locked_first_board')::uuid,
+  pg_temp.project_id('board-first'),
+  'Locked first', 1
+);
+insert into public.board_columns (id, board_id, project_id, name, position)
+values (
+  'todo', current_setting('test.locked_first_board')::uuid,
+  pg_temp.project_id('board-first'), 'To Do', 0
+);
+set local session_replication_role = origin;
+
+create or replace function pg_temp.locked_first_board_is_locked()
+returns boolean
+language sql
+as $$
+  select exists (
+    select 1
+    from extensions.pgrowlocks('public.boards') as l
+    where l.locked_row = (
+      select b.ctid
+      from public.boards as b
+      where b.id = current_setting('test.locked_first_board')::uuid
+    )
+  );
+$$;
+
+create or replace function public.lock_project_for_guard(p_project_id uuid)
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  perform set_config(
+    'test.board_locked_before_project',
+    pg_temp.locked_first_board_is_locked()::text,
+    true
+  );
+end;
+$$;
+
+select ok(not pg_temp.locked_first_board_is_locked(), 'fixture: the Board is not locked before the write');
+
+select pg_temp.as_user(current_setting('test.owner')::uuid);
+select lives_ok(
+  format(
+    'insert into public.tasks (project_id, board_id, parent_id, title, status, position, author_id, task_type)
+     values (%L, %L, %L, %L, %L, 0, %L, %L)',
+    pg_temp.project_id('board-first'), current_setting('test.locked_first_board'),
+    pg_temp.task_id('board-first', 'first'), 'Child', 'todo', current_setting('test.owner'), 'task'
+  ),
+  'the Owner can create a Subtask on another Board than its Parent'
+);
+set local role postgres;
+
+select is(
+  current_setting('test.board_locked_before_project', true),
+  'true',
+  'creating a Subtask locks its Board before the Project'
 );
 
 select * from finish();
