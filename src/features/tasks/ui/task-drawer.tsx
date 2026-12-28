@@ -295,6 +295,15 @@ export function TaskDrawer({
             >
                 <DrawerContent
                     className={drawerPlacement.contentClassName}
+                    // The popup holds the scroller, so PgUp / PgDn / Home / End
+                    // do nothing while the popup itself has the focus (on open,
+                    // after a click on plain text): hand it to the body.
+                    onFocus={(event) => {
+                        if (event.target !== event.currentTarget) return;
+                        drawerBodyReference.current?.focus({
+                            preventScroll: true,
+                        });
+                    }}
                     style={drawerPlacement.contentStyle}
                 >
                     {task ? (
@@ -344,8 +353,10 @@ export function TaskDrawer({
                                 )}
 
                                 <div
-                                    className="@container/task-drawer scrollbar-board min-h-0 w-full min-w-0 flex-1 overflow-y-auto px-4 pt-4 pb-8"
+                                    className="@container/task-drawer scrollbar-board min-h-0 w-full min-w-0 flex-1 overflow-y-auto px-4 pt-4 pb-8 outline-none"
+                                    data-testid="task-drawer-body"
                                     ref={drawerBodyReference}
+                                    tabIndex={-1}
                                 >
                                     <div className="mx-auto grid w-full min-w-0 max-w-7xl grid-cols-1 gap-6 @3xl/task-drawer:grid-cols-[minmax(0,2fr)_auto_minmax(0,1fr)] @3xl/task-drawer:items-stretch @3xl/task-drawer:gap-8">
                                         {/* Title and Description */}
