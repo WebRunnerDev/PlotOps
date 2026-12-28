@@ -1,6 +1,6 @@
 import { Link } from "@tanstack/react-router";
 import { FolderGit2, ListChecks, Plus, Settings } from "lucide-react";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import Skeleton from "react-loading-skeleton";
 import { toast } from "sonner";
@@ -11,6 +11,10 @@ import { useAuth } from "@/features/auth";
 import { GitHubReconnectButton } from "@/features/auth/ui";
 import { isGuest } from "@/features/guest-mode";
 import {
+    matchesSearch,
+    projectSearchTexts,
+} from "@/features/projects/lib/home-search";
+import {
     canAddProjectToTeam,
     TEAM_PROJECTS_CAP,
 } from "@/features/projects/model/limits";
@@ -19,6 +23,10 @@ import {
     useProjectsByTeam,
 } from "@/features/projects/model/use-projects";
 import { AddProjectDialog } from "@/features/projects/ui/add-project-dialog";
+import {
+    HomeSearchField,
+    HomeSearchNoMatches,
+} from "@/features/projects/ui/home-search";
 import { ProjectCard } from "@/features/projects/ui/project-card";
 import { useTeam, useTeamAccess } from "@/features/teams";
 import { Alert, AlertDescription } from "@/shared/shadcn/ui/alert";
@@ -72,6 +80,14 @@ export function TeamProjectsPage({ teamId }: TeamProjectsPageProperties) {
     const [isAddOpen, setIsAddOpen] = useState(false);
     const [projectToRemove, setProjectToRemove] = useState<null | Project>(
         null
+    );
+    const [search, setSearch] = useState("");
+    const searchReference = useRef<HTMLInputElement>(null);
+    // One card needs no search; a search left from before does not hide it.
+    const canSearch = projects.length > 1;
+    const query = canSearch ? search.trim() : "";
+    const shownProjects = projects.filter((project) =>
+        matchesSearch(projectSearchTexts(project), query)
     );
 
     const isLoading =
@@ -243,9 +259,35 @@ export function TeamProjectsPage({ teamId }: TeamProjectsPageProperties) {
                 </Empty>
             )}
 
-            {projects.length > 0 && (
+            {canSearch ? (
+                <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+                    <HomeSearchField
+                        className="w-full sm:max-w-sm"
+                        inputReference={searchReference}
+                        label={t("searchProjectsLabel")}
+                        onChange={setSearch}
+                        value={search}
+                    />
+                    <p
+                        className="shrink-0 font-mono text-meta text-muted-foreground tabular-nums"
+                        role="status"
+                    >
+                        {t("countProjects", { count: shownProjects.length })}
+                    </p>
+                </div>
+            ) : null}
+
+            {projects.length > 0 && shownProjects.length === 0 ? (
+                <HomeSearchNoMatches
+                    inputReference={searchReference}
+                    onClear={() => setSearch("")}
+                    query={query}
+                />
+            ) : null}
+
+            {shownProjects.length > 0 && (
                 <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                    {projects.map((project, index) => (
+                    {shownProjects.map((project, index) => (
                         <ProjectCard
                             index={index}
                             isRemoving={
