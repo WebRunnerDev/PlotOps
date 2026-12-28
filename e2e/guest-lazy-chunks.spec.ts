@@ -157,7 +157,7 @@ test.describe("Lazy editor, diff and route chunks", () => {
         const dialog = page.getByRole("dialog");
         await expect(dialog).toContainText("#43");
         await expect(
-            dialog.getByRole("status", { name: "Loading" })
+            dialog.getByRole("status").filter({ hasText: "Loading diff" })
         ).toBeVisible();
 
         expect(heldRequests.length).toBeGreaterThan(0);

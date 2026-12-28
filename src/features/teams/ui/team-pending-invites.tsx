@@ -76,7 +76,7 @@ export function TeamPendingInvites({
                       })}
             </h3>
             {invitesLoading ? (
-                <SkeletonList frame="people" rows={2} secondLine />
+                <SkeletonList frame="people" lines={2} rows={2} />
             ) : pendingInvitesTotal === 0 ? (
                 <p className="text-ui text-muted-foreground">
                     {t("members.noPending")}

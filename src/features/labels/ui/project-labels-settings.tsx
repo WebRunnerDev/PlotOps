@@ -221,7 +221,7 @@ export function ProjectLabelsSettings({
             </div>
 
             {labelsApi.isLoading ? (
-                <SkeletonList frame="panel" leading="dot" search />
+                <SkeletonList frame="panel" leading="dot" toolbar="search" />
             ) : labelsApi.error ? (
                 <div className="flex flex-col items-start gap-3">
                     <Alert variant="destructive">

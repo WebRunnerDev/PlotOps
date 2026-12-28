@@ -34,12 +34,14 @@ export function PrDiffSkeleton() {
     return (
         <SkeletonRegion
             className="flex flex-col md:flex-row"
+            fill
             label={t("git.loadingDiff")}
         >
-            <div className="border-b border-border px-3 py-2 md:hidden">
+            <div className="flex flex-col gap-2 border-b border-border px-3 py-2 md:hidden">
+                <Skeleton className="h-8 w-full" />
                 <Skeleton className="h-8 w-full" />
             </div>
-            <div className="hidden w-56 shrink-0 flex-col gap-3 px-3 py-3 md:flex md:w-72">
+            <div className="hidden w-56 shrink-0 flex-col gap-3 border-r border-border px-3 py-3 md:flex md:w-72">
                 <Skeleton className="h-8 w-full" />
                 {FILE_WIDTHS.map((width) => (
                     <Skeleton className={cn("h-3.5", width)} key={width} />

@@ -385,7 +385,7 @@ export function TaskCommentsSection({
             </h3>
 
             {isLoading ? (
-                <SkeletonList frame="plain" leading="avatar" secondLine />
+                <SkeletonList frame="plain" leading="avatar" lines={2} />
             ) : isError ? (
                 <div className="flex flex-col items-start gap-2">
                     <p className="text-ui text-destructive">

@@ -257,7 +257,7 @@ export function ProjectCustomFieldsSettings({
             </div>
 
             {fieldsApi.isLoading ? (
-                <SkeletonList frame="panel" search secondLine />
+                <SkeletonList frame="panel" lines={4} toolbar="wideSearch" />
             ) : fieldsApi.error ? (
                 <Alert variant="destructive">
                     <AlertDescription>

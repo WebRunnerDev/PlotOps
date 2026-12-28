@@ -32,14 +32,7 @@ export function TaskActivitySection({
     taskId,
 }: TaskActivitySectionProperties) {
     const { t } = useTranslation("board");
-    const {
-        data: events = [],
-        isFetching,
-        isLoading,
-    } = useTaskActivity(taskId, open);
-
-    const showSkeleton =
-        open && (isLoading || (isFetching && events.length === 0));
+    const { data: events = [], isLoading } = useTaskActivity(taskId, open);
 
     return (
         <Collapsible onOpenChange={onOpenChange} open={open}>
@@ -57,11 +50,11 @@ export function TaskActivitySection({
                 </CollapsibleTrigger>
 
                 <CollapsibleContent>
-                    {showSkeleton ? (
+                    {isLoading ? (
                         <SkeletonList
                             frame="cards"
                             leading="avatar"
-                            secondLine
+                            lines={2}
                         />
                     ) : events.length === 0 ? (
                         <p className="text-ui text-muted-foreground">

@@ -278,22 +278,25 @@ export function SprintReportPage({
     );
 }
 
-/** Title and dates, the stat tiles, then the chart. */
+/** The page header, then the report panel: completion, stat tiles, chart. */
 function SprintReportSkeleton() {
     return (
-        <SkeletonRegion className="flex flex-col gap-6">
-            <div className="flex flex-col gap-3">
-                <Skeleton className="h-8 w-3/5 max-w-72" />
-                <Skeleton className="h-4 w-2/5 max-w-48" />
+        <SkeletonRegion className="flex flex-col gap-8">
+            <div className="flex flex-col gap-4 border-b border-primary/25 pb-5">
+                <Skeleton className="h-7 w-40" />
+                <Skeleton className="h-10 w-3/5 max-w-72" />
+                <Skeleton className="h-5 w-2/5 max-w-48" />
             </div>
-            <div className="grid grid-cols-2 gap-px sm:grid-cols-4">
-                {["committed", "completed", "added", "carryover"].map(
-                    (stat) => (
-                        <Skeleton className="h-20 rounded-none" key={stat} />
-                    )
-                )}
+            <div className="flex flex-col gap-5 border border-border bg-card/50 px-3 py-4 sm:px-4">
+                <Skeleton className="h-5 w-40" />
+                <Skeleton className="h-1.5 w-full" />
+                <div className="grid grid-cols-2 gap-px sm:grid-cols-4">
+                    {["done", "remaining", "committed", "scope"].map((stat) => (
+                        <Skeleton className="h-18 rounded-none" key={stat} />
+                    ))}
+                </div>
+                <Skeleton className="h-64 w-full rounded-none" />
             </div>
-            <Skeleton className="h-64 w-full rounded-none" />
         </SkeletonRegion>
     );
 }

@@ -256,7 +256,11 @@ export function BoardArchiveDialog({
                     </DialogHeader>
 
                     {isLoading ? (
-                        <SkeletonList frame="cards" secondLine />
+                        <SkeletonList
+                            frame="cards"
+                            lines={4}
+                            toolbar={canDelete ? "checkbox" : undefined}
+                        />
                     ) : isError ? (
                         <p className="text-sm text-destructive">
                             {t("archive.loadFailed")}

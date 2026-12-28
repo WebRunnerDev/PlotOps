@@ -28,7 +28,7 @@ import {
 import { appLocale } from "@/shared/lib/app-locale";
 import { cn } from "@/shared/lib/utils";
 import { Button } from "@/shared/shadcn/ui/button";
-import { Spinner } from "@/shared/shadcn/ui/spinner";
+import { SkeletonList } from "@/shared/ui/loading-skeletons";
 
 type SprintReportPanelProperties = {
     boardId: string;
@@ -341,7 +341,7 @@ function SprintEventLog({
             <h3 className="text-ui font-medium">
                 {t("sprints.reportActivity")}
             </h3>
-            {isLoading ? <Spinner className="size-4" /> : null}
+            {isLoading ? <SkeletonList frame="panel" /> : null}
             {!isLoading && ordered.length === 0 ? (
                 <p className="text-sm text-muted-foreground">
                     {t("sprints.reportActivityEmpty")}
