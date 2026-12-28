@@ -1956,8 +1956,11 @@ describe("finding the right Task on the first call (BUG-374)", () => {
     });
 });
 
-async function changeStatusWith(tables: Record<string, unknown[]>) {
-    const fake = scriptedSupabase(tables);
+async function changeStatusWith(
+    tables: Record<string, unknown[]>,
+    scripted?: Parameters<typeof scriptedSupabase>[1]
+) {
+    const fake = scriptedSupabase(tables, scripted);
     const result = await callTool(
         "change_status",
         { column_id: "todo", task_id: TASK_ID },
@@ -2077,10 +2080,19 @@ describe("where a merge moves the Task (TASK-373)", () => {
     it.each([
         { case: "Task", tables: { boards: [DEVELOPMENT_BOARD], tasks: [] } },
         { case: "Board", tables: { boards: [], tasks: [TASK] } },
+        {
+            case: "columns",
+            scripted: {
+                readErrors: {
+                    board_columns: { code: "57014", message: "timeout" },
+                },
+            },
+            tables: { boards: [DEVELOPMENT_BOARD], tasks: [TASK] },
+        },
     ])(
         "change_status leaves merge_target_column out when the $case cannot be read after the move",
-        async ({ tables }) => {
-            const { payload } = await changeStatusWith(tables);
+        async ({ scripted, tables }) => {
+            const { payload } = await changeStatusWith(tables, scripted);
             expect(payload).toMatchObject({
                 column_id: "todo",
                 task_id: TASK_ID,
@@ -2097,6 +2109,12 @@ describe("where a merge moves the Task (TASK-373)", () => {
             );
         }
     );
+
+    it("change_status says a key only in the PR body needs a closing keyword", async () => {
+        expect(await toolText("change_status")).toMatch(
+            /key only in the PR body[^.]*Closes KEY/
+        );
+    });
 });
 
 describe("tools without other coverage", () => {

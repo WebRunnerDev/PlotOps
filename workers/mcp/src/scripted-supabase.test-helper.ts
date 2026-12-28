@@ -13,9 +13,10 @@ type Write = {
 /**
  * A stand-in for the user's Supabase client in MCP tool tests. Table rows are
  * returned for every select; filters are recorded, not applied. A write
- * returns `tables["table:op"]`, else the table's rows. A select's `count` is
- * `counts[table]`, else the number of rows. A Storage download returns
- * `objects[path]` from the `task-media` bucket, else "Object not found".
+ * returns `tables["table:op"]`, else the table's rows. `readErrors[table]`
+ * fails every select of a table, `writeErrors[table]` every write. A select's
+ * `count` is `counts[table]`, else the number of rows. A Storage download
+ * returns `objects[path]` from the `task-media` bucket, else "Object not found".
  *
  * Rule: since rows come back for any filter, a test that relies on a read
  * asserts that read's filters (`queries[…].filters`), e.g. the Task id it
@@ -26,6 +27,7 @@ export function scriptedSupabase(
     scripted: {
         counts?: Record<string, number>;
         objects?: Record<string, Blob>;
+        readErrors?: Record<string, DbError>;
         rpcData?: Record<string, unknown>;
         rpcErrors?: Record<string, DbError>;
         writeErrors?: Record<string, DbError>;
@@ -39,7 +41,8 @@ export function scriptedSupabase(
     const calls: string[] = [];
 
     const builder = (table: string, filters: Filter[], write?: Write) => {
-        const error = write ? (scripted.writeErrors?.[table] ?? null) : null;
+        const errors = write ? scripted.writeErrors : scripted.readErrors;
+        const error = errors?.[table] ?? null;
         const rows = write
             ? (tables[`${table}:${write.op}`] ?? tables[table] ?? [])
             : (tables[table] ?? []);

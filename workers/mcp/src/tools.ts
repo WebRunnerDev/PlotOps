@@ -1853,7 +1853,7 @@ export const TOOLS: ToolDefinition[] = [
         readOnly: false,
     }),
     defineTool({
-        description: `Move a task to another board column (status). Appends at the end of the column. Uses the same Done-column gates as the kanban board. Returns merge_target_column (id, name): where PlotOps itself moves this Task once all its PRs are merged into the Base branch; null = a merge does not move it. ${GIT_NAMING_DESCRIPTION}`,
+        description: `Move a task to another board column (status). Appends at the end of the column. Uses the same Done-column gates as the kanban board. Returns merge_target_column (id, name): where PlotOps itself moves this Task once all its PRs are merged into the Base branch; null = a merge does not move it. A key only in the PR body needs a closing keyword (Closes KEY) for that move. ${GIT_NAMING_DESCRIPTION}`,
         handler: changeStatus,
         input: CHANGE_STATUS_INPUT,
         name: "change_status",

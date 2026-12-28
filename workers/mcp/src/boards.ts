@@ -128,7 +128,9 @@ async function listBoards(
 /**
  * The Board's merge target column by the webhook's own rule (ADR 0033). A PR
  * counts as merged only in the Board's Base branch, so a Board without one
- * (not a Development Board, or no Repository) moves nothing.
+ * (not a Development Board, or no Repository) gets null: no merge moves a Task
+ * there. The webhook can still move one when its last open PR is closed without
+ * merge and another PR was merged earlier.
  */
 function mergeTargetColumnOf(
     board: MergeBoard,
