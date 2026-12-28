@@ -1841,7 +1841,7 @@ describe("finding the right Task on the first call (BUG-374)", () => {
         ).catch(String);
         expect(refusal).toContain("in Project 20 (");
         expect(refusal).not.toContain("in Project 21 (");
-        expect(refusal).toMatch(/; and more \(list_projects\)$/);
+        expect(refusal).toMatch(/; and more; ask the user which Project$/);
         expect(fake.queries[1]?.filters).toContainEqual(["limit", 21]);
     });
 
@@ -1914,7 +1914,7 @@ describe("finding the right Task on the first call (BUG-374)", () => {
         ).catch(String);
         expect(refusal).toContain("Project 20 (");
         expect(refusal).not.toContain("Project 21 (");
-        expect(refusal).toMatch(/; and more \(list_projects\)$/);
+        expect(refusal).toMatch(/; and more \(list_projects with limit 100\)$/);
         expect(fake.queries[0]?.filters).toContainEqual(["limit", 21]);
     });
 

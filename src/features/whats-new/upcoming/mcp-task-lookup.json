@@ -2,8 +2,13 @@
     "changes": [
         {
             "kind": "fixed",
-            "en": "An AI agent connected over MCP finds the right Task sooner: when several Projects have the same Task key, or a search names no Project, the refusal lists the Projects to choose from.",
-            "ru": "ИИ-агент, подключённый по MCP, быстрее находит нужную задачу: если один ключ задачи есть в нескольких проектах или в поиске не указан проект, отказ перечисляет проекты, из которых выбрать."
+            "en": "When several Projects have the same Task key, or a Task search does not say where to look, an AI agent connected over MCP gets a list of Projects to choose from.",
+            "ru": "Если один ключ задачи есть в нескольких проектах или в поиске задач не указано, где искать, ИИ-агент, подключённый по MCP, получает список проектов на выбор."
+        },
+        {
+            "kind": "new",
+            "en": "An AI agent connected over MCP can search Tasks by an Epic, Sprint, Label or Parent Task alone, without naming the Project or Board.",
+            "ru": "ИИ-агент, подключённый по MCP, может искать задачи только по эпику, спринту, метке или родительской задаче, не указывая проект или доску."
         },
         {
             "kind": "new",

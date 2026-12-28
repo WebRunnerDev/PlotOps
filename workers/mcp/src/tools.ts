@@ -28,7 +28,7 @@ import {
 import {
     ambiguousKeyRefusal,
     LIST_TASKS_SCOPE,
-    missingScopeRefusal,
+    requireListTasksScope,
 } from "./task-lookup.ts";
 import { PRIORITIES, TASK_TYPES } from "./task-values.ts";
 import { inputJsonSchema, toolArgumentsOf } from "./tool-input.ts";
@@ -845,10 +845,7 @@ async function listTasks(
     const sprintId = optionalUuid(arguments_.sprint_id, "sprint_id");
     const labelId = optionalUuid(arguments_.label_id, "label_id");
 
-    // Each of these belongs to one Project, so any of them bounds the list.
-    if (!(projectId || boardId || epicId || parentId || sprintId || labelId)) {
-        throw await missingScopeRefusal(context);
-    }
+    await requireListTasksScope(arguments_, context);
     if (query && query.length > MAX_SEARCH_LENGTH) {
         throw new ToolInputError(
             `q must be at most ${MAX_SEARCH_LENGTH} characters`

@@ -1,16 +1,26 @@
-import { type ToolContext, ToolInputError } from "./tool-io.ts";
+import { optionalUuid, type ToolContext, ToolInputError } from "./tool-io.ts";
 
 /**
  * Refusals of a Task lookup that names no one Project. Each lists the ids to
- * choose from, so the agent's next call succeeds without another read.
+ * choose from, up to MAX_REFUSAL_CHOICES, and past that says how to find the
+ * rest.
  */
 
 /** Most Tasks or Projects a refusal names for the retry to choose from. */
 const MAX_REFUSAL_CHOICES = 20;
 
 /** Fields that each bound list_tasks to one Project; it needs one of them. */
-export const LIST_TASKS_SCOPE =
-    "project_id, board_id, epic_id, parent_id, sprint_id or label_id";
+const LIST_TASKS_SCOPE_FIELDS = [
+    "project_id",
+    "board_id",
+    "epic_id",
+    "parent_id",
+    "sprint_id",
+    "label_id",
+] as const;
+
+/** The same fields as prose: "project_id, board_id, … or label_id". */
+export const LIST_TASKS_SCOPE = `${LIST_TASKS_SCOPE_FIELDS.slice(0, -1).join(", ")} or ${LIST_TASKS_SCOPE_FIELDS.at(-1)}`;
 
 /** The refusal of a key several Projects have, with the project_id of each. */
 export async function ambiguousKeyRefusal(
@@ -30,12 +40,34 @@ export async function ambiguousKeyRefusal(
             `"${match.title}" in ${match.project.name} (project_id ${match.project_id})`
     );
     return new ToolInputError(
-        `${taskKey} exists in several Projects; pass one project_id with task_key: ${choicesOf(matches)}`
+        `${taskKey} exists in several Projects; pass one project_id with task_key: ${choicesOf(matches, "and more; ask the user which Project")}`
     );
 }
 
+/** Refuses a list_tasks call that passes none of LIST_TASKS_SCOPE_FIELDS. */
+export async function requireListTasksScope(
+    arguments_: Partial<
+        Record<(typeof LIST_TASKS_SCOPE_FIELDS)[number], string>
+    >,
+    context: ToolContext
+): Promise<void> {
+    const isScoped = LIST_TASKS_SCOPE_FIELDS.some((field) =>
+        optionalUuid(arguments_[field], field)
+    );
+    if (!isScoped) throw await missingScopeRefusal(context);
+}
+
+/** The first MAX_REFUSAL_CHOICES choices, then `more` when some are left out. */
+function choicesOf(choices: string[], more: string): string {
+    if (choices.length === 0) return "none";
+    return [
+        ...choices.slice(0, MAX_REFUSAL_CHOICES),
+        ...(choices.length > MAX_REFUSAL_CHOICES ? [more] : []),
+    ].join("; ");
+}
+
 /** list_tasks's refusal of a call no Project bounds, with the ids to pass. */
-export async function missingScopeRefusal(
+async function missingScopeRefusal(
     context: ToolContext
 ): Promise<ToolInputError> {
     const { data, error } = await context.supabase
@@ -48,17 +80,6 @@ export async function missingScopeRefusal(
         (project) => `${project.name} (project_id ${project.id})`
     );
     return new ToolInputError(
-        `list_tasks needs ${LIST_TASKS_SCOPE}. Your Projects: ${choicesOf(projects)}`
+        `list_tasks needs ${LIST_TASKS_SCOPE}. Your Projects: ${choicesOf(projects, "and more (list_projects with limit 100)")}`
     );
-}
-
-/** The first MAX_REFUSAL_CHOICES choices; list_projects names the rest. */
-function choicesOf(choices: string[]): string {
-    if (choices.length === 0) return "none";
-    return [
-        ...choices.slice(0, MAX_REFUSAL_CHOICES),
-        ...(choices.length > MAX_REFUSAL_CHOICES
-            ? ["and more (list_projects)"]
-            : []),
-    ].join("; ");
 }
