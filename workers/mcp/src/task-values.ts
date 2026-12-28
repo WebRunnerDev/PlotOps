@@ -3,5 +3,5 @@ import { Constants } from "../../../src/shared/api/database.types.ts";
 
 export const TASK_TYPES = Constants.public.Enums.task_type;
 
-/** By hand, as `TASK_PRIORITIES` in the app: `tasks.priority` is text, not an enum. */
+/** By hand, as `TASK_PRIORITIES` in the app: `tasks.priority` is text with a CHECK, not an enum. */
 export const PRIORITIES = ["high", "low", "medium", "urgent"] as const;

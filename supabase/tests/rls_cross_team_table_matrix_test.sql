@@ -167,7 +167,7 @@ values (
 );
 
 insert into public.labels (project_id, name, color)
-values (current_setting('test.project_a')::uuid, 'matrix-label', '#ff0000');
+values (current_setting('test.project_a')::uuid, 'matrix-label', 'red');
 
 insert into public.task_labels (task_id, label_id)
 select current_setting('test.task_a')::uuid, id
