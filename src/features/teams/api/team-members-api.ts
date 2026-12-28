@@ -41,15 +41,6 @@ export type TeamInviteRow = {
     updated_at: string;
 };
 
-export type TeamMemberRow = {
-    created_at: string;
-    profile: null | ProfileSnippet;
-    role: ProjectMemberRole;
-    team_id: string;
-    updated_at: string;
-    user_id: string;
-};
-
 export type TeamRow = Pick<
     Tables<"teams">,
     "created_at" | "id" | "name" | "owner_id" | "updated_at"
@@ -64,6 +55,15 @@ type ProfileSnippet = Pick<
 >;
 
 type TeamInviteStatus = "accepted" | "expired" | "pending" | "revoked";
+
+type TeamMemberRow = {
+    created_at: string;
+    profile: null | ProfileSnippet;
+    role: ProjectMemberRole;
+    team_id: string;
+    updated_at: string;
+    user_id: string;
+};
 
 const MEMBER_SELECT = `
   team_id,
