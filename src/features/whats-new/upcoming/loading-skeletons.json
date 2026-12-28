@@ -1,0 +1,9 @@
+{
+    "changes": [
+        {
+            "kind": "improved",
+            "en": "The Sprint report, Comments, Activity, Diff, Archive, Labels, Custom fields and Team Members show an outline of their content while they load.",
+            "ru": "Отчёт спринта, «Комментарии», «Активность», «Diff», «Архив», «Метки», «Пользовательские поля» и «Участники Команды» при загрузке показывают очертания будущего содержимого."
+        }
+    ]
+}

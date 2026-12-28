@@ -16,7 +16,7 @@ import {
     useTeamInvites,
 } from "@/features/teams/model/use-team-members";
 import { Button } from "@/shared/shadcn/ui/button";
-import { Spinner } from "@/shared/shadcn/ui/spinner";
+import { SkeletonList } from "@/shared/ui/loading-skeletons";
 
 type TeamPendingInvitesProperties = {
     actor: MemberActionActor | null;
@@ -76,7 +76,7 @@ export function TeamPendingInvites({
                       })}
             </h3>
             {invitesLoading ? (
-                <Spinner className="size-5 text-primary" />
+                <SkeletonList frame="people" lines={2} rows={2} />
             ) : pendingInvitesTotal === 0 ? (
                 <p className="text-ui text-muted-foreground">
                     {t("members.noPending")}

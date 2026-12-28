@@ -16,7 +16,7 @@ import {
     CollapsibleContent,
     CollapsibleTrigger,
 } from "@/shared/shadcn/ui/collapsible";
-import { Spinner } from "@/shared/shadcn/ui/spinner";
+import { SkeletonList } from "@/shared/ui/loading-skeletons";
 
 type TaskActivitySectionProperties = {
     onOpenChange: (open: boolean) => void;
@@ -32,14 +32,7 @@ export function TaskActivitySection({
     taskId,
 }: TaskActivitySectionProperties) {
     const { t } = useTranslation("board");
-    const {
-        data: events = [],
-        isFetching,
-        isLoading,
-    } = useTaskActivity(taskId, open);
-
-    const showSpinner =
-        open && (isLoading || (isFetching && events.length === 0));
+    const { data: events = [], isLoading } = useTaskActivity(taskId, open);
 
     return (
         <Collapsible onOpenChange={onOpenChange} open={open}>
@@ -57,8 +50,12 @@ export function TaskActivitySection({
                 </CollapsibleTrigger>
 
                 <CollapsibleContent>
-                    {showSpinner ? (
-                        <Spinner className="size-5 text-primary" />
+                    {isLoading ? (
+                        <SkeletonList
+                            frame="cards"
+                            leading="avatar"
+                            lines={2}
+                        />
                     ) : events.length === 0 ? (
                         <p className="text-ui text-muted-foreground">
                             {t("activity.empty")}

@@ -55,8 +55,8 @@ import {
     SelectTrigger,
     SelectValue,
 } from "@/shared/shadcn/ui/select";
-import { Spinner } from "@/shared/shadcn/ui/spinner";
 import { ConfirmDialog } from "@/shared/ui/confirm-dialog";
+import { SkeletonList } from "@/shared/ui/loading-skeletons";
 
 const EMPTY_TASKS: LabelTaggedTask[] = [];
 const TASKS_PAGE_SIZE = 5;
@@ -221,9 +221,7 @@ export function ProjectLabelsSettings({
             </div>
 
             {labelsApi.isLoading ? (
-                <div className="flex items-center justify-center py-10">
-                    <Spinner className="size-6 text-primary" />
-                </div>
+                <SkeletonList frame="panel" leading="dot" toolbar="search" />
             ) : labelsApi.error ? (
                 <div className="flex flex-col items-start gap-3">
                     <Alert variant="destructive">

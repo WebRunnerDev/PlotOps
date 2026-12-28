@@ -9,8 +9,9 @@ import {
     DialogHeader,
     DialogTitle,
 } from "@/shared/shadcn/ui/dialog";
-import { Spinner } from "@/shared/shadcn/ui/spinner";
 import { ChunkErrorBoundary, ChunkLoadFailed } from "@/shared/ui/chunk-load";
+
+import { PrDiffSkeleton } from "./pr-diff-skeleton";
 
 type PrDiffDialogProperties = ComponentProps<typeof PrDiffDialogImpl>;
 
@@ -44,9 +45,7 @@ export function PrDiffDialog(properties: PrDiffDialogProperties) {
             <Suspense
                 fallback={
                     <PrDiffDialogShell {...properties}>
-                        <div className="flex flex-1 items-center justify-center">
-                            <Spinner />
-                        </div>
+                        <PrDiffSkeleton />
                     </PrDiffDialogShell>
                 }
             >

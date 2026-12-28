@@ -30,6 +30,7 @@ import {
 import { ScrollArea } from "@/shared/shadcn/ui/scroll-area";
 import { Spinner } from "@/shared/shadcn/ui/spinner";
 import { ConfirmDialog } from "@/shared/ui/confirm-dialog";
+import { SkeletonList } from "@/shared/ui/loading-skeletons";
 
 type BoardArchiveDialogProperties = {
     boardId: string;
@@ -255,9 +256,11 @@ export function BoardArchiveDialog({
                     </DialogHeader>
 
                     {isLoading ? (
-                        <div className="flex justify-center py-8">
-                            <Spinner className="size-6 text-primary" />
-                        </div>
+                        <SkeletonList
+                            frame="cards"
+                            lines={4}
+                            toolbar={canDelete ? "checkbox" : undefined}
+                        />
                     ) : isError ? (
                         <p className="text-sm text-destructive">
                             {t("archive.loadFailed")}

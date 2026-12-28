@@ -57,8 +57,8 @@ import {
     SelectTrigger,
     SelectValue,
 } from "@/shared/shadcn/ui/select";
-import { Spinner } from "@/shared/shadcn/ui/spinner";
 import { ConfirmDialog } from "@/shared/ui/confirm-dialog";
+import { SkeletonList } from "@/shared/ui/loading-skeletons";
 
 const EMPTY_USAGE: CustomFieldValueUsage[] = [];
 const TASKS_PAGE_SIZE = 5;
@@ -257,9 +257,7 @@ export function ProjectCustomFieldsSettings({
             </div>
 
             {fieldsApi.isLoading ? (
-                <div className="flex justify-center py-8">
-                    <Spinner className="size-6 text-primary" />
-                </div>
+                <SkeletonList frame="panel" lines={4} toolbar="wideSearch" />
             ) : fieldsApi.error ? (
                 <Alert variant="destructive">
                     <AlertDescription>

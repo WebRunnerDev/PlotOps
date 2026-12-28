@@ -51,7 +51,8 @@ import {
     SelectTrigger,
     SelectValue,
 } from "@/shared/shadcn/ui/select";
-import { Spinner } from "@/shared/shadcn/ui/spinner";
+
+import { DiffFileSkeleton, PrDiffSkeleton } from "./pr-diff-skeleton";
 
 type DiffTheme = "dark" | "light";
 
@@ -340,12 +341,7 @@ export function PrDiffDialog({
                 </DialogHeader>
 
                 {isLoading ? (
-                    <div className="flex flex-1 flex-col items-center justify-center gap-2">
-                        <Spinner className="size-6 text-primary" />
-                        <p className="text-ui text-muted-foreground">
-                            {t("git.loadingDiff")}
-                        </p>
-                    </div>
+                    <PrDiffSkeleton />
                 ) : isError ? (
                     <div className="flex flex-1 flex-col items-center justify-center gap-3">
                         <p className="text-ui text-muted-foreground">
@@ -537,12 +533,7 @@ export function PrDiffDialog({
                             {sidebarMode === "commits" &&
                             commitFilesLoading &&
                             !displayFile ? (
-                                <div className="flex h-full flex-col items-center justify-center gap-2">
-                                    <Spinner className="size-5 text-primary" />
-                                    <p className="text-muted-foreground text-ui">
-                                        {t("git.loadingCommitFiles")}
-                                    </p>
-                                </div>
+                                <DiffFileSkeleton />
                             ) : sidebarMode === "commits" &&
                               commitFilesError &&
                               !displayFile ? (
