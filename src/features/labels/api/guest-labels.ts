@@ -7,18 +7,9 @@ import type {
 } from "@/features/labels/model/types";
 
 import { getGuestSandbox, updateGuestSandbox } from "@/features/guest-mode";
+import { LABEL_COLORS } from "@/features/labels/model/constants";
 
-const LABEL_COLORS = new Set<string>([
-    "amber",
-    "blue",
-    "cyan",
-    "gray",
-    "green",
-    "orange",
-    "pink",
-    "purple",
-    "red",
-]);
+const KNOWN_LABEL_COLORS = new Set<string>(LABEL_COLORS);
 
 function assertUniqueName(
     labels: GuestLabel[],
@@ -44,7 +35,7 @@ function assertUniqueName(
 
 function mapLabel(label: GuestLabel): ProjectLabel {
     return {
-        color: LABEL_COLORS.has(label.color)
+        color: KNOWN_LABEL_COLORS.has(label.color)
             ? (label.color as LabelColor)
             : "gray",
         ...(label.customColor ? { customColor: label.customColor } : {}),

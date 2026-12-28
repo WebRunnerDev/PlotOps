@@ -1,5 +1,7 @@
 import type { LabelColor, ProjectLabel } from "@/features/labels/model/types";
 
+import { LABEL_COLORS } from "@/features/labels/model/constants";
+
 export type DatabaseLabel = {
     color: string;
     custom_color: null | string;
@@ -8,17 +10,7 @@ export type DatabaseLabel = {
     project_id: string;
 };
 
-const LABEL_COLORS = new Set<string>([
-    "amber",
-    "blue",
-    "cyan",
-    "gray",
-    "green",
-    "orange",
-    "pink",
-    "purple",
-    "red",
-]);
+const KNOWN_LABEL_COLORS = new Set<string>(LABEL_COLORS);
 
 export function mapDatabaseLabel(row: DatabaseLabel): ProjectLabel {
     return {
@@ -31,5 +23,5 @@ export function mapDatabaseLabel(row: DatabaseLabel): ProjectLabel {
 }
 
 function toLabelColor(value: string): LabelColor {
-    return LABEL_COLORS.has(value) ? (value as LabelColor) : "gray";
+    return KNOWN_LABEL_COLORS.has(value) ? (value as LabelColor) : "gray";
 }
