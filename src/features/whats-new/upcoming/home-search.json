@@ -1,0 +1,9 @@
+{
+    "changes": [
+        {
+            "kind": "new",
+            "en": "Search on Home finds a Team or a Project in any of your Teams, and a Team's page has its own Project search.",
+            "ru": "Поиск на главной находит команду или проект в любой из ваших команд, а на странице команды есть свой поиск по проектам."
+        }
+    ]
+}

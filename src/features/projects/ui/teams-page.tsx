@@ -1,14 +1,22 @@
 import { useNavigate } from "@tanstack/react-router";
 import { Plus } from "lucide-react";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import Skeleton from "react-loading-skeleton";
 
 import { useAuth } from "@/features/auth";
 import { useIsGuest } from "@/features/guest-mode";
 import { GuestMcpCard } from "@/features/mcp-showcase/ui";
+import {
+    matchesSearch,
+    projectSearchTexts,
+} from "@/features/projects/lib/home-search";
 import { buildHomeAllProjects } from "@/features/projects/model/build-home-all-projects";
 import { useProjects } from "@/features/projects/model/use-projects";
+import {
+    HomeSearchField,
+    HomeSearchNoMatches,
+} from "@/features/projects/ui/home-search";
 import { ProjectCard } from "@/features/projects/ui/project-card";
 import { countOwnedTeams, TEAMS_OWNED_CAP, useTeams } from "@/features/teams";
 import {
@@ -16,6 +24,11 @@ import {
     HomeEmptyPreview,
     TeamCard,
 } from "@/features/teams/ui";
+import {
+    isBlockingQueryFailure,
+    isWaitingQuery,
+    toQueryLoad,
+} from "@/shared/lib/query-load-view";
 import { cn } from "@/shared/lib/utils";
 import { Alert, AlertDescription } from "@/shared/shadcn/ui/alert";
 import { Button } from "@/shared/shadcn/ui/button";
@@ -44,16 +57,20 @@ export function TeamsPage() {
     const guest = useIsGuest();
     const [isCreateOpen, setIsCreateOpen] = useState(false);
     const [view, setView] = useState<HomeView>("teams");
+    /** `undefined` until the first search: cards then reveal one by one. */
+    const [search, setSearch] = useState<string>();
+    const searchReference = useRef<HTMLInputElement>(null);
     const {
         data: teams = [],
         isError: teamsError,
         isLoading: teamsLoading,
     } = useTeams();
+    const projectsQuery = useProjects();
     const {
         data: projects = [],
         isError: projectsError,
         isLoading: projectsLoading,
-    } = useProjects();
+    } = projectsQuery;
 
     const ownedTeamCount = user ? countOwnedTeams(teams, user.id) : 0;
     const isOwnedTeamCapReached = ownedTeamCount >= TEAMS_OWNED_CAP;
@@ -67,6 +84,49 @@ export function TeamsPage() {
         : projectsLoading || teamsLoading;
     const isError = isTeamsView ? teamsError : projectsError;
     const itemCount = isTeamsView ? teams.length : allProjectRows.length;
+
+    // One card needs no search; a search left from before does not hide it.
+    const canSearch = teams.length + projects.length > 1;
+    const query = canSearch ? (search ?? "").trim() : "";
+    const isSearching = query !== "";
+    const shownTeams = teams.filter((team) =>
+        matchesSearch([team.name], query)
+    );
+    // In the Teams view Projects show only as search results.
+    const shownProjectRows =
+        isTeamsView && !isSearching
+            ? []
+            : allProjectRows.filter(({ project, teamName }) =>
+                  matchesSearch(
+                      isTeamsView
+                          ? projectSearchTexts(project)
+                          : [...projectSearchTexts(project), teamName],
+                      query
+                  )
+              );
+    const projectsLoad = toQueryLoad(projectsQuery);
+    const isProjectSearchPending =
+        isTeamsView && isSearching && isWaitingQuery(projectsLoad);
+    const isProjectSearchFailed =
+        isTeamsView && isSearching && isBlockingQueryFailure(projectsLoad);
+    const hasNoMatches =
+        isSearching &&
+        itemCount > 0 &&
+        !isLoading &&
+        !isProjectSearchPending &&
+        !isProjectSearchFailed &&
+        shownProjectRows.length === 0 &&
+        (!isTeamsView || shownTeams.length === 0);
+    const countLabel = [
+        ...(isTeamsView ? [t("countTeams", { count: shownTeams.length })] : []),
+        ...(!isTeamsView || (isSearching && projectsLoad.hasData)
+            ? [t("countProjects", { count: shownProjectRows.length })]
+            : []),
+    ].join(" · ");
+    const revealStyle = (index: number) =>
+        search === undefined
+            ? { animationDelay: `${220 + index * 70}ms` }
+            : undefined;
 
     return (
         <div className="relative flex min-w-0 flex-col gap-10 wrap-break-word px-4 py-8 sm:gap-12 sm:py-10">
@@ -147,13 +207,28 @@ export function TeamsPage() {
                     </div>
 
                     {!isLoading && !isError ? (
-                        <p className="font-mono text-meta text-muted-foreground tabular-nums">
-                            {isTeamsView
-                                ? t("countTeams", { count: itemCount })
-                                : t("countProjects", { count: itemCount })}
+                        <p
+                            className="font-mono text-meta text-muted-foreground tabular-nums"
+                            role="status"
+                        >
+                            {countLabel}
                         </p>
                     ) : undefined}
                 </div>
+
+                {canSearch ? (
+                    <HomeSearchField
+                        className="w-full motion-reveal [animation-delay:200ms] sm:max-w-sm"
+                        inputReference={searchReference}
+                        label={
+                            isTeamsView
+                                ? t("searchTeamsLabel")
+                                : t("searchProjectsLabel")
+                        }
+                        onChange={setSearch}
+                        value={search ?? ""}
+                    />
+                ) : undefined}
             </header>
 
             {guest ? (
@@ -248,15 +323,23 @@ export function TeamsPage() {
                         </div>
                     )}
 
-                {isTeamsView && !isLoading && teams.length > 0 && (
+                {hasNoMatches ? (
+                    <HomeSearchNoMatches
+                        inputReference={searchReference}
+                        onClear={() => {
+                            setSearch("");
+                        }}
+                        query={query}
+                    />
+                ) : undefined}
+
+                {isTeamsView && !isLoading && shownTeams.length > 0 && (
                     <ul className="grid list-none grid-cols-1 gap-3 p-0 sm:grid-cols-2 sm:gap-4">
-                        {teams.map((team, index) => (
+                        {shownTeams.map((team, index) => (
                             <li
                                 className="motion-reveal min-w-0"
                                 key={team.id}
-                                style={{
-                                    animationDelay: `${220 + index * 70}ms`,
-                                }}
+                                style={revealStyle(index)}
                             >
                                 <TeamCard index={index} team={team} />
                             </li>
@@ -264,23 +347,48 @@ export function TeamsPage() {
                     </ul>
                 )}
 
-                {!isTeamsView && !isLoading && allProjectRows.length > 0 && (
+                {isProjectSearchFailed && (
+                    <Alert variant="destructive">
+                        <AlertDescription>
+                            {t("projectsError")}
+                        </AlertDescription>
+                    </Alert>
+                )}
+
+                {isProjectSearchPending && (
+                    <div role="status">
+                        <span className="sr-only">
+                            {t("searchLoadingProjects")}
+                        </span>
+                        <div aria-hidden>
+                            <Skeleton height={88} />
+                        </div>
+                    </div>
+                )}
+
+                {isTeamsView && !isLoading && shownProjectRows.length > 0 && (
+                    <h2 className="pt-2 text-h3">
+                        {t("searchProjectsInTeams")}
+                    </h2>
+                )}
+
+                {!isLoading && shownProjectRows.length > 0 && (
                     <ul className="grid list-none grid-cols-1 gap-3 p-0 sm:grid-cols-2 sm:gap-4">
-                        {allProjectRows.map(({ project, teamName }, index) => (
-                            <li
-                                className="motion-reveal min-w-0"
-                                key={project.id}
-                                style={{
-                                    animationDelay: `${220 + index * 70}ms`,
-                                }}
-                            >
-                                <ProjectCard
-                                    index={index}
-                                    project={project}
-                                    teamName={teamName || undefined}
-                                />
-                            </li>
-                        ))}
+                        {shownProjectRows.map(
+                            ({ project, teamName }, index) => (
+                                <li
+                                    className="motion-reveal min-w-0"
+                                    key={project.id}
+                                    style={revealStyle(index)}
+                                >
+                                    <ProjectCard
+                                        index={index}
+                                        project={project}
+                                        teamName={teamName || undefined}
+                                    />
+                                </li>
+                            )
+                        )}
                     </ul>
                 )}
             </div>
