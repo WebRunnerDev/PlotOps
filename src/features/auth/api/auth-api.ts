@@ -193,6 +193,14 @@ export async function signOut() {
     return supabase.auth.signOut();
 }
 
+/**
+ * Ends the session of this browser only, for a session the server no longer
+ * knows. It clears the localStorage entry every open tab shares.
+ */
+export async function signOutLocal(): Promise<void> {
+    await supabase.auth.signOut({ scope: "local" });
+}
+
 export async function signUpWithPassword(
     credentials: SignUpCredentials,
     captcha?: AuthCaptchaOptions

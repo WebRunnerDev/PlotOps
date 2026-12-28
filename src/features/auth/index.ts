@@ -1,3 +1,4 @@
+export { signOutLocal } from "./api/auth-api";
 export { ensureUserProfile } from "./api/profile-api";
 export {
     DEMO_ACCOUNT_BADGE_I18N_KEY,

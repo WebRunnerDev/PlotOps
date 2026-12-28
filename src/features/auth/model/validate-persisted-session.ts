@@ -1,12 +1,12 @@
 import type { Session } from "@supabase/supabase-js";
 
+import { signOutLocal } from "@/features/auth/api/auth-api";
 import { isDeadSessionError } from "@/features/auth/lib/dead-session-error";
 import { clearGitHubAccessToken } from "@/features/auth/model/github-token";
 import {
     getVerifiedAuthUser,
     resetVerifiedAuthUser,
 } from "@/features/auth/model/verified-auth-user";
-import { supabase } from "@/shared/api/supabase";
 
 export type ValidatePersistedSessionOptions = {
     signal?: AbortSignal;
@@ -23,7 +23,7 @@ export type ValidatePersistedSessionOptions = {
  * while PostgREST has no JWT, so RLS returns "project not found / no access".
  *
  * Only a dead session is cleared. A transient error keeps the stored session:
- * `signOut({ scope: "local" })` wipes the localStorage entry all tabs share,
+ * `signOutLocal` wipes the localStorage entry all tabs share,
  * so one tab offline after sleep, or losing a refresh race to another tab,
  * used to log out every tab.
  */
@@ -46,7 +46,7 @@ export async function validatePersistedSession(
     }
 
     resetVerifiedAuthUser();
-    await supabase.auth.signOut({ scope: "local" });
+    await signOutLocal();
     clearGitHubAccessToken();
     return null;
 }
