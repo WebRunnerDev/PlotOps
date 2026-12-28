@@ -2,7 +2,7 @@ import { z } from "zod";
 
 import type { Json } from "../../../src/shared/api/database.types.ts";
 
-import { LIST_BOARDS_TOOL } from "./boards.ts";
+import { LIST_BOARDS_TOOL, loadMergeTargetColumn } from "./boards.ts";
 import { taskGitNaming } from "./git-naming.ts";
 import { GUIDE_TOOL } from "./guide.ts";
 import {
@@ -579,11 +579,11 @@ async function changeStatus(
         })
     );
 
-    // Naming is a hint: the status change already succeeded, so a failed
-    // lookup only drops `git`.
+    // Naming and the merge target are hints: the status change already
+    // succeeded, so a failed lookup only drops them.
     const { data: task } = await context.supabase
         .from("tasks")
-        .select("task_key, title, task_type")
+        .select("task_key, title, task_type, board_id")
         .eq("id", taskId)
         .single();
 
@@ -593,6 +593,7 @@ async function changeStatus(
         text: jsonText({
             column_id: columnId,
             git: gitNamingOf(task),
+            merge_target_column: await loadMergeTargetColumn(task, context),
             task_id: taskId,
         }),
     };
@@ -1855,7 +1856,7 @@ export const TOOLS: ToolDefinition[] = [
         readOnly: false,
     }),
     defineTool({
-        description: `Move a task to another board column (status). Appends at the end of the column. Uses the same Done-column gates as the kanban board. ${GIT_NAMING_DESCRIPTION}`,
+        description: `Move a task to another board column (status). Appends at the end of the column. Uses the same Done-column gates as the kanban board. Returns merge_target_column (id, name): where PlotOps itself moves this Task once all its PRs are merged into the Base branch; null = a merge does not move it. ${GIT_NAMING_DESCRIPTION}`,
         handler: changeStatus,
         input: CHANGE_STATUS_INPUT,
         name: "change_status",

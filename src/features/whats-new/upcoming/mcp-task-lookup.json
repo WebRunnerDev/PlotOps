@@ -4,6 +4,11 @@
             "kind": "fixed",
             "en": "An AI agent connected over MCP finds the right Task sooner: when several Projects have the same Task key, or a search names no Project, the refusal lists the Projects to choose from.",
             "ru": "ИИ-агент, подключённый по MCP, быстрее находит нужную задачу: если один ключ задачи есть в нескольких проектах или в поиске не указан проект, отказ перечисляет проекты, из которых выбрать."
+        },
+        {
+            "kind": "new",
+            "en": "An AI agent connected over MCP sees whether a Board moves a Task after its PRs merge, and to which column.",
+            "ru": "ИИ-агент, подключённый по MCP, видит, переносит ли доска задачу после мержа её PR и в какую колонку."
         }
     ]
 }

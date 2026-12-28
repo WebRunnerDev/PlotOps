@@ -1956,6 +1956,149 @@ describe("finding the right Task on the first call (BUG-374)", () => {
     });
 });
 
+async function changeStatusWith(tables: Record<string, unknown[]>) {
+    const fake = scriptedSupabase(tables);
+    const result = await callTool(
+        "change_status",
+        { column_id: "todo", task_id: TASK_ID },
+        contextWith(fake.supabase)
+    );
+    return { fake, payload: payloadOf<object>(result) };
+}
+
+describe("where a merge moves the Task (TASK-373)", () => {
+    // Out of position order: the last column is the one with the highest position.
+    const COLUMNS = [
+        { id: "done", name: "Done", position: 2 },
+        { id: "todo", name: "To Do", position: 0 },
+        { id: "qa", name: "QA", position: 1 },
+    ].map((column) => ({ ...column, board_id: BOARD_ID, is_done: false }));
+    const DEVELOPMENT_BOARD = {
+        board_repositories: [{ base_branch: "main" }],
+        id: BOARD_ID,
+        merge_target_column_id: null as null | string,
+        merge_target_mode: "last_column",
+    };
+    const DONE = { id: "done", name: "Done" };
+    const QA = { id: "qa", name: "QA" };
+
+    const CASES = [
+        {
+            board: DEVELOPMENT_BOARD,
+            case: "set to the last column",
+            expected: DONE,
+        },
+        {
+            board: {
+                ...DEVELOPMENT_BOARD,
+                merge_target_column_id: "qa",
+                merge_target_mode: "column",
+            },
+            case: "set to a chosen column",
+            expected: QA,
+        },
+        {
+            board: {
+                ...DEVELOPMENT_BOARD,
+                merge_target_column_id: "gone",
+                merge_target_mode: "column",
+            },
+            case: "set to a column it no longer has",
+            expected: null,
+        },
+        {
+            board: { ...DEVELOPMENT_BOARD, merge_target_mode: "none" },
+            case: "set to not move",
+            expected: null,
+        },
+        {
+            board: { ...DEVELOPMENT_BOARD, board_repositories: [] },
+            case: "without a Base branch (not a Development Board)",
+            expected: null,
+        },
+    ];
+
+    it.each(CASES)(
+        "list_boards: a Board $case has merge_target_column $expected",
+        async ({ board, expected }) => {
+            const fake = scriptedSupabase({
+                board_columns: COLUMNS,
+                boards: [board],
+            });
+            const { boards } = payloadOf<{ boards: object[] }>(
+                await callTool(
+                    "list_boards",
+                    { project_id: PROJECT_ID },
+                    contextWith(fake.supabase)
+                )
+            );
+            expect(boards[0]).toMatchObject({ merge_target_column: expected });
+            expect(boards[0]).not.toHaveProperty("merge_target_mode");
+            expect(boards[0]).not.toHaveProperty("board_repositories");
+        }
+    );
+
+    const TASK = {
+        board_id: BOARD_ID,
+        task_key: "WEB-9",
+        task_type: "task",
+        title: "Login form",
+    };
+
+    it.each(CASES)(
+        "change_status: a Task on a Board $case gets merge_target_column $expected",
+        async ({ board, expected }) => {
+            const { fake, payload } = await changeStatusWith({
+                board_columns: COLUMNS,
+                boards: [board],
+                tasks: [TASK],
+            });
+            expect(payload).toMatchObject({ merge_target_column: expected });
+            const filtersOf = (table: string) =>
+                fake.queries.find((query) => query.table === table)?.filters;
+            expect(filtersOf("boards")).toContainEqual(["eq", "id", BOARD_ID]);
+            expect(filtersOf("board_columns")).toContainEqual([
+                "eq",
+                "board_id",
+                BOARD_ID,
+            ]);
+        }
+    );
+
+    it("change_status: an Epic gets merge_target_column null, whatever its Board is set to", async () => {
+        const { payload } = await changeStatusWith({
+            board_columns: COLUMNS,
+            boards: [DEVELOPMENT_BOARD],
+            tasks: [{ ...TASK, task_type: "epic" }],
+        });
+        expect(payload).toMatchObject({ merge_target_column: null });
+    });
+
+    it.each([
+        { case: "Task", tables: { boards: [DEVELOPMENT_BOARD], tasks: [] } },
+        { case: "Board", tables: { boards: [], tasks: [TASK] } },
+    ])(
+        "change_status leaves merge_target_column out when the $case cannot be read after the move",
+        async ({ tables }) => {
+            const { payload } = await changeStatusWith(tables);
+            expect(payload).toMatchObject({
+                column_id: "todo",
+                task_id: TASK_ID,
+            });
+            expect(payload).not.toHaveProperty("merge_target_column");
+        }
+    );
+
+    it.each(["list_boards", "change_status"])(
+        "%s describes merge_target_column and its null",
+        async (name) => {
+            expect(await toolText(name)).toMatch(
+                /merge_target_column[^\n]*null/
+            );
+        }
+    );
+});
+
 describe("tools without other coverage", () => {
     const LINK_ID = "66666666-6666-4666-8666-666666666666";
     const OTHER_BOARD_ID = "77777777-7777-4777-8777-777777777777";
@@ -2022,8 +2165,22 @@ describe("tools without other coverage", () => {
                 },
             ],
             boards: [
-                { id: BOARD_ID, name: "Dev", position: 0 },
-                { id: OTHER_BOARD_ID, name: "Bugs", position: 1 },
+                {
+                    board_repositories: [{ base_branch: "main" }],
+                    id: BOARD_ID,
+                    merge_target_column_id: null,
+                    merge_target_mode: "last_column",
+                    name: "Dev",
+                    position: 0,
+                },
+                {
+                    board_repositories: [],
+                    id: OTHER_BOARD_ID,
+                    merge_target_column_id: null,
+                    merge_target_mode: "last_column",
+                    name: "Bugs",
+                    position: 1,
+                },
             ],
         });
         const result = await callTool(
@@ -2050,12 +2207,14 @@ describe("tools without other coverage", () => {
                         },
                     ],
                     id: BOARD_ID,
+                    merge_target_column: { id: "done", name: "Done" },
                     name: "Dev",
                     position: 0,
                 },
                 {
                     columns: [],
                     id: OTHER_BOARD_ID,
+                    merge_target_column: null,
                     name: "Bugs",
                     position: 1,
                 },
@@ -2082,9 +2241,7 @@ describe("tools without other coverage", () => {
         );
 
         expect(JSON.parse(result.text)).toEqual({ boards: [] });
-        expect(fake.calls).toEqual([
-            "select boards id, name, position, project_id, is_development",
-        ]);
+        expect(fake.queries.map((query) => query.table)).toEqual(["boards"]);
     });
 
     it("list_boards requires a UUID project_id", async () => {
