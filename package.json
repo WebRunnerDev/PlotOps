@@ -29,6 +29,7 @@
         "db:status": "supabase migration list --linked",
         "db:new": "supabase migration new",
         "db:check-order": "node scripts/migration-order-check.ts origin/dev",
+        "db:check-destructive": "node scripts/migration-destructive-check.ts origin/dev",
         "db:start": "supabase start",
         "db:stop": "supabase stop",
         "db:reset": "supabase db reset",

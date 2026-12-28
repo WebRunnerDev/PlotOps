@@ -38,6 +38,9 @@ npm run db:reset          # wipe local DB, re-run all migrations + [db.seed] sql
 ```
 
 A new migration must sort after the newest one in the base branch: `db reset` applies files in any order, but `db push` on `main` refuses a file older than the last migration in prod. The `supabase-migrate-check` PR gate runs [`scripts/migration-order-check.ts`](../scripts/migration-order-check.ts) for this; `npm run db:check-order` runs it against `origin/dev` (`git fetch` first). If a branch sat open while newer migrations landed, rename its file with a fresh timestamp (`npm run db:new -- <name>`, then move the SQL over).
+| `npm run db:check-destructive` | New migrations that can lose data |
+
+A migration that can lose data or break the running app (drops or renames a table, column or function, `TRUNCATE`, a column's type) fails the PR check until a person puts the `destructive-ok` label on the PR. After any migration run `npm run db:types` and commit both files: the PR check compares them with the schema.
 
 Keep remote credentials in `.env`. Use `.env.local` only while developing against Docker (both are gitignored). Delete or rename `.env.local` to point the app back at remote.
 

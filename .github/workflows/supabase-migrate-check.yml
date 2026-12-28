@@ -1,14 +1,22 @@
 # PR gate: apply all migrations on a fresh local DB (no remote), then run the
-# pgTAP tests and the GitHub Edge Function integration tests against it.
+# pgTAP tests and the GitHub Edge Function integration tests against it. Before
+# that, new migrations are read for statements that can lose data, and after it
+# the generated database types are compared with the schema.
 # Required status check name: supabase-migrate-check
 name: supabase-migrate-check
 
 on:
     pull_request:
+        # The label types: `destructive-ok` changes the result.
+        types: [opened, synchronize, reopened, labeled, unlabeled]
 
 concurrency:
     group: supabase-migrate-check-${{ github.event.pull_request.number || github.ref }}
     cancel-in-progress: true
+
+permissions:
+    contents: read
+    pull-requests: read
 
 jobs:
     supabase-migrate-check:
@@ -36,6 +44,8 @@ jobs:
                         - 'supabase/tests/**'
                         - '.github/workflows/supabase-migrate-check.yml'
                         - 'scripts/migration-order-check.ts'
+                        - 'scripts/migration-destructive-check.ts'
+                        - 'src/shared/api/database.types.ts'
                         - 'supabase/functions/github-webhook/**'
                         - 'supabase/functions/github-backfill/**'
                         - 'supabase/functions/_shared/**'
@@ -53,6 +63,19 @@ jobs:
             - name: New migrations sort after the base branch's latest
               if: steps.filter.outputs.supabase == 'true'
               run: node scripts/migration-order-check.ts HEAD^1
+
+            # Read from the API, not the event: a re-run keeps the old event and
+            # would miss a label added since. The release PR (dev -> main) brings
+            # only migrations that passed this on their own PRs.
+            - name: Destructive migrations need the destructive-ok label
+              if: steps.filter.outputs.supabase == 'true' && github.head_ref != 'dev'
+              env:
+                  GH_TOKEN: ${{ github.token }}
+                  PR: ${{ github.event.pull_request.number }}
+              run: |
+                  labels=$(gh pr view "$PR" --json labels --jq '.labels[].name')
+                  if grep -qx 'destructive-ok' <<< "$labels"; then allow=--allow; fi
+                  node scripts/migration-destructive-check.ts HEAD^1 ${allow:-}
 
             - name: Setup Supabase CLI
               if: steps.filter.outputs.supabase == 'true'
@@ -81,6 +104,17 @@ jobs:
             - name: Install node deps
               if: steps.filter.outputs.supabase == 'true'
               run: npm ci --ignore-scripts
+
+            # The npm CLI of package-lock, as `npm run db:types` uses locally: the
+            # pinned CLI above writes the same types in another format.
+            - name: Generated database types match the migrations
+              if: steps.filter.outputs.supabase == 'true'
+              run: |
+                  npm run db:types
+                  if ! git diff --exit-code -- src/shared/api/database.types.ts supabase/functions/_shared/database.types.ts; then
+                      echo "::error::database.types.ts is out of step with supabase/migrations. Apply the migrations locally, run \`npm run db:types\` and commit both files."
+                      exit 1
+                  fi
 
             - name: Integration tests (Edge Functions against local Supabase)
               if: steps.filter.outputs.supabase == 'true'
