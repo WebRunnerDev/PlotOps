@@ -25,9 +25,9 @@ import {
     useProjectPeople,
 } from "@/features/projects";
 import {
+    boardSprintsQuery,
     resolveSprintsProvider,
     type Sprint,
-    sprintKeys,
 } from "@/features/sprints";
 import { useProjectEpics, useProjectTasks } from "@/features/tasks";
 import { useTeamOwnerProfile } from "@/features/teams";
@@ -143,10 +143,9 @@ export function useListOptions(projectId: string): ListOptions {
     const sprintsProvider = resolveSprintsProvider(isGuest());
     const sprintResults = useQueries({
         combine: allSprints,
-        queries: boards.map((board) => ({
-            queryFn: () => sprintsProvider.fetchBoardSprints(board.id),
-            queryKey: sprintKeys.board(board.id),
-        })),
+        queries: boards.map((board) =>
+            boardSprintsQuery(sprintsProvider, board.id)
+        ),
     });
     const sprints = sprintResults.sprints;
     const guest = isGuest();
