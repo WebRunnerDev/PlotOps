@@ -8,7 +8,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 
-select plan(14);
+select plan(15);
 
 select set_config('test.owner', 'c2930000-0000-0000-0000-000000000001', true);
 select set_config('test.outsider', 'c2930000-0000-0000-0000-000000000002', true);
@@ -19,7 +19,8 @@ select set_config('test.other_board', 'c2930000-0000-0000-0000-000000000005', tr
 select set_config('test.task_moved', 'c2930000-0000-0000-0000-000000000011', true);
 select set_config('test.task_changes_board', 'c2930000-0000-0000-0000-000000000012', true);
 select set_config('test.task_same_status', 'c2930000-0000-0000-0000-000000000013', true);
--- RPC cases, on a Board of their own.
+-- RPC cases, on a Board of their own but for the Task of another Board.
+select set_config('test.task_on_another_board', current_setting('test.task_moved'), true);
 select set_config('test.flow_board', 'c2930000-0000-0000-0000-000000000006', true);
 select set_config('test.task_moved_in_window', 'c2930000-0000-0000-0000-000000000021', true);
 select set_config('test.task_moved_before_window', 'c2930000-0000-0000-0000-000000000022', true);
@@ -225,16 +226,22 @@ update public.tasks
 set status = 'doing'
 where board_id = current_setting('test.flow_board')::uuid;
 
--- Put the recorded history on a calendar: created in April; then moved in May,
--- before `test.since`, or in June, after it.
+-- Put the recorded history on a calendar: moved in May, before `test.since`,
+-- or in June, after it; created in April. The creation rows are written last,
+-- so rows read in table order are not in time order.
 update public.task_status_changes as c
 set changed_at = case
-  when c.from_status is null then '2026-04-01T00:00:00Z'::timestamptz
   when c.task_id = current_setting('test.task_moved_before_window')::uuid
     then '2026-05-01T00:00:00Z'::timestamptz
   else '2026-06-10T00:00:00Z'::timestamptz
 end
-where c.board_id = current_setting('test.flow_board')::uuid;
+where c.board_id = current_setting('test.flow_board')::uuid
+  and c.from_status is not null;
+
+update public.task_status_changes as c
+set changed_at = '2026-04-01T00:00:00Z'
+where c.board_id = current_setting('test.flow_board')::uuid
+  and c.from_status is null;
 
 -- `tasks_archive_guard` archives at `now()` whatever date it is given.
 alter table public.tasks disable trigger tasks_archive_guard;
@@ -330,6 +337,27 @@ select ok(
   'a Task archived after p_since is among the Tasks'
 );
 
+select is(
+  (
+    select t
+    from jsonb_array_elements(current_setting('test.answer')::jsonb -> 'tasks') as t
+    where t ->> 'id' = current_setting('test.task_archived_in_window')
+  ),
+  (
+    select jsonb_build_object(
+      'id', t.id,
+      'key', t.task_key,
+      'title', 'task_archived_in_window',
+      'status', 'doing',
+      'created_at', t.created_at,
+      'archived_at', '2026-06-15T00:00:00Z'::timestamptz
+    )
+    from public.tasks as t
+    where t.id = current_setting('test.task_archived_in_window')::uuid
+  ),
+  'a Task comes with its key, title, column, creation and archive dates'
+);
+
 select ok(
   not pg_temp.has_task(
     current_setting('test.answer')::jsonb -> 'tasks',
@@ -357,7 +385,7 @@ select ok(
 select ok(
   not pg_temp.has_task(
     current_setting('test.answer')::jsonb -> 'tasks',
-    'id', 'test.task_moved'
+    'id', 'test.task_on_another_board'
   ),
   'a Task of another Board is left out'
 );
