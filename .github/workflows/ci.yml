@@ -103,7 +103,20 @@ jobs:
                   node-version-file: .nvmrc
                   cache: npm
             - run: npm ci
-            - run: npm test -- --shard=${{ matrix.shard }}/4
+            # The blob holds this shard's results and coverage for the
+            # `coverage` job. Naming a reporter drops the defaults, so they are
+            # listed again: github-actions marks a failure on the PR diff.
+            - run: >-
+                  npm run test:coverage -- --shard=${{ matrix.shard }}/4
+                  --reporter=default --reporter=github-actions --reporter=blob
+                  --outputFile.blob=.vitest-reports/blob-${{ matrix.shard }}.json
+            - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+              with:
+                  name: vitest-blob-${{ matrix.shard }}
+                  path: .vitest-reports/
+                  include-hidden-files: true
+                  if-no-files-found: error
+                  retention-days: 1
 
     # One stable check named `vitest` on top of the shards: branch protection can
     # require it without listing shards, and the shard count can change without
@@ -115,6 +128,42 @@ jobs:
         runs-on: ubuntu-latest
         steps:
             - run: test "${{ needs.test.result }}" = success
+
+    # Merges the shards' coverage into one report: totals on the run's summary
+    # page, the per-file HTML in the `coverage` artifact. It only informs: no
+    # threshold, and branch protection does not require it.
+    coverage:
+        name: coverage
+        needs: test
+        runs-on: ubuntu-latest
+        timeout-minutes: 10
+        steps:
+            - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+            - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+              with:
+                  node-version-file: .nvmrc
+                  cache: npm
+            - run: npm ci
+            - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+              with:
+                  pattern: vitest-blob-*
+                  path: .vitest-reports
+                  merge-multiple: true
+            - name: Merge the shards' coverage
+              run: |
+                  set -o pipefail
+                  NO_COLOR=1 npm run test:coverage -- --merge-reports=.vitest-reports | tee merged.txt
+                  {
+                      echo '### Unit test coverage'
+                      echo '```text'
+                      grep -E '^(Statements|Branches|Functions|Lines) ' merged.txt
+                      echo '```'
+                  } >> "$GITHUB_STEP_SUMMARY"
+            - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+              with:
+                  name: coverage
+                  path: coverage/
+                  retention-days: 7
 
     # Guest-mode e2e against the built app, one job per browser so they run in
     # parallel. PRs run chromium only; pushes to main and manual

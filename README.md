@@ -225,30 +225,31 @@ With `.env.local` present, the app talks to local Supabase (`127.0.0.1:54321`). 
 
 ### Other scripts
 
-| Script                         | Purpose                                        |
-| ------------------------------ | ---------------------------------------------- |
-| `npm run build`                | Typecheck + production build                   |
-| `npm run typecheck`            | TypeScript project build check                 |
-| `npm run lint`                 | ESLint                                         |
-| `npm run format`               | Format with Prettier                           |
-| `npm test`                     | Run Vitest once                                |
-| `npm run test:watch`           | Vitest watch mode                              |
-| `npm run db:status`            | List remote vs local migrations (read-only)    |
-| `npm run db:start` / `db:stop` | Local Supabase (Docker)                        |
-| `npm run db:reset`             | Reset local DB from migrations                 |
-| `npm run db:local-status`      | Local URL + keys                               |
-| `npm run db:new -- <name>`     | Create a new migration                         |
-| `npm run db:push`              | Emergency remote apply only (not day-to-day)   |
-| `npm run shadcn:add -- <name>` | Add a shadcn/ui component                      |
-| `npm run shadcn:exports`       | Regenerate shadcn barrel exports               |
-| `npm run secrets:scan`         | gitleaks on staged files (same as pre-commit)  |
-| `npm run secrets:scan:history` | gitleaks full git history scan                 |
-| `npm run mcp:dev`              | Local Cloudflare Worker MCP server             |
-| `npm run mcp:deploy`           | Deploy the MCP Worker (release does this)      |
-| `npm run mcp:check`            | Bundle the MCP Worker, no upload (CI)          |
-| `npm run web:dev`              | Serve `dist/` through the frontend Worker      |
-| `npm run web:deploy`           | Deploy the frontend Worker (release does this) |
-| `npm run web:check`            | Bundle the frontend Worker, no upload          |
+| Script                         | Purpose                                               |
+| ------------------------------ | ----------------------------------------------------- |
+| `npm run build`                | Typecheck + production build                          |
+| `npm run typecheck`            | TypeScript project build check                        |
+| `npm run lint`                 | ESLint                                                |
+| `npm run format`               | Format with Prettier                                  |
+| `npm test`                     | Run Vitest once                                       |
+| `npm run test:coverage`        | Run Vitest once with a coverage report in `coverage/` |
+| `npm run test:watch`           | Vitest watch mode                                     |
+| `npm run db:status`            | List remote vs local migrations (read-only)           |
+| `npm run db:start` / `db:stop` | Local Supabase (Docker)                               |
+| `npm run db:reset`             | Reset local DB from migrations                        |
+| `npm run db:local-status`      | Local URL + keys                                      |
+| `npm run db:new -- <name>`     | Create a new migration                                |
+| `npm run db:push`              | Emergency remote apply only (not day-to-day)          |
+| `npm run shadcn:add -- <name>` | Add a shadcn/ui component                             |
+| `npm run shadcn:exports`       | Regenerate shadcn barrel exports                      |
+| `npm run secrets:scan`         | gitleaks on staged files (same as pre-commit)         |
+| `npm run secrets:scan:history` | gitleaks full git history scan                        |
+| `npm run mcp:dev`              | Local Cloudflare Worker MCP server                    |
+| `npm run mcp:deploy`           | Deploy the MCP Worker (release does this)             |
+| `npm run mcp:check`            | Bundle the MCP Worker, no upload (CI)                 |
+| `npm run web:dev`              | Serve `dist/` through the frontend Worker             |
+| `npm run web:deploy`           | Deploy the frontend Worker (release does this)        |
+| `npm run web:check`            | Bundle the frontend Worker, no upload                 |
 
 Pre-commit (Husky): gitleaks on staged changes, then lint-staged (ESLint `--fix` + Prettier). Hooks install via `npm install` (`prepare`).
 
