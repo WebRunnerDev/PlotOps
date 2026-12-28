@@ -24,7 +24,11 @@ import {
     fetchPullRequestFiles,
     fetchPullRequestReviewerCandidates,
 } from "@/features/git-integration/api/github-git-api";
-import { canFetchTaskGitTab } from "@/features/git-integration/lib/can-fetch-git-data";
+import {
+    canFetchPullRequestChecks,
+    canFetchPullRequestFiles,
+    canFetchTaskGitTab,
+} from "@/features/git-integration/lib/can-fetch-git-data";
 import {
     mergeRepositoryCommits,
     type RepositoryCommit,
@@ -161,6 +165,12 @@ export function usePullRequestChecks(
     const authFingerprint = gitAuthFingerprint(user?.id);
 
     return useQuery({
+        enabled: canFetchPullRequestChecks({
+            isGuest: guest,
+            prNumber,
+            repoFullName,
+            token,
+        }),
         queryFn:
             repoFullName && prNumber !== undefined
                 ? gitQueryFunction(
@@ -192,7 +202,14 @@ export function usePullRequestCommits(
     const authFingerprint = gitAuthFingerprint(user?.id);
 
     return useQuery({
-        enabled,
+        enabled:
+            enabled &&
+            canFetchPullRequestFiles({
+                isGuest: guest,
+                prNumber,
+                repoFullName,
+                token,
+            }),
         queryFn:
             repoFullName && prNumber !== undefined
                 ? gitQueryFunction(
@@ -225,6 +242,12 @@ export function usePullRequestFiles(
     const authFingerprint = gitAuthFingerprint(user?.id);
 
     return useQuery({
+        enabled: canFetchPullRequestFiles({
+            isGuest: guest,
+            prNumber,
+            repoFullName,
+            token,
+        }),
         queryFn:
             repoFullName && prNumber !== undefined
                 ? gitQueryFunction(

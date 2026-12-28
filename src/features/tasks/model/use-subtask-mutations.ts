@@ -7,7 +7,6 @@ import { isGuest } from "@/features/guest-mode";
 import { resolveTasksProvider } from "@/features/tasks/api/resolve-tasks-provider";
 import { setTasksCache } from "@/features/tasks/model/board-query-cache";
 import { requestTasksRefresh } from "@/features/tasks/model/tasks-realtime-channel";
-import { activityKey } from "@/features/tasks/model/use-task-activity";
 
 /** Create Subtasks; set or clear a Task's Parent Task. */
 export function useSubtaskMutations(projectId: string, boardId: string) {
@@ -45,11 +44,11 @@ export function useSubtaskMutations(projectId: string, boardId: string) {
             requestTasksRefresh(queryClient, projectId);
             if (task.parentId) {
                 void queryClient.invalidateQueries({
-                    queryKey: activityKey(task.parentId),
+                    queryKey: taskKeys.activity(task.parentId),
                 });
             }
             void queryClient.invalidateQueries({
-                queryKey: activityKey(task.id),
+                queryKey: taskKeys.activity(task.id),
             });
         },
     });
@@ -65,10 +64,10 @@ export function useSubtaskMutations(projectId: string, boardId: string) {
         onSuccess: (task, variables) => {
             requestTasksRefresh(queryClient, projectId);
             void queryClient.invalidateQueries({
-                queryKey: activityKey(task.id),
+                queryKey: taskKeys.activity(task.id),
             });
             void queryClient.invalidateQueries({
-                queryKey: activityKey(variables.parentId),
+                queryKey: taskKeys.activity(variables.parentId),
             });
         },
     });
@@ -91,11 +90,11 @@ export function useSubtaskMutations(projectId: string, boardId: string) {
             }));
             requestTasksRefresh(queryClient, projectId);
             void queryClient.invalidateQueries({
-                queryKey: activityKey(taskId),
+                queryKey: taskKeys.activity(taskId),
             });
             if (previousParentId) {
                 void queryClient.invalidateQueries({
-                    queryKey: activityKey(previousParentId),
+                    queryKey: taskKeys.activity(previousParentId),
                 });
             }
         },

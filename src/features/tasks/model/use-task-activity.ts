@@ -5,10 +5,6 @@ import { isGuest } from "@/features/guest-mode";
 import { fetchGuestTaskActivity } from "@/features/tasks/api/guest-task-activity";
 import { fetchTaskActivity } from "@/features/tasks/api/task-activity-api";
 
-export function activityKey(taskId: string) {
-    return [...taskKeys.activityAll(), taskId] as const;
-}
-
 /** The drawer's Activity feeds: the database wrote their rows with the write. */
 export function invalidateAllTaskActivity(queryClient: QueryClient) {
     void queryClient.invalidateQueries({
@@ -31,6 +27,6 @@ export function useTaskActivity(taskId: string | undefined, enabled: boolean) {
                   return data ?? [];
               }
             : skipToken,
-        queryKey: activityKey(taskId ?? ""),
+        queryKey: taskKeys.activity(taskId ?? ""),
     });
 }

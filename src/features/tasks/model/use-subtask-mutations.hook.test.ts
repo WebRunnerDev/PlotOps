@@ -1,6 +1,8 @@
 import { act } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
+import { taskKeys } from "@/entities/task";
+
 import {
     deferred,
     mountBoardTasks,
@@ -12,7 +14,6 @@ import {
     task,
     tearDownBoardTasksTest,
 } from "./board-tasks.test-helper";
-import { activityKey } from "./use-task-activity";
 
 beforeEach(setUpBoardTasksTest);
 afterEach(tearDownBoardTasksTest);
@@ -24,12 +25,12 @@ const staleActivityAfter = async (
     action: () => Promise<unknown>
 ) => {
     for (const taskId of taskIds) {
-        board.client.setQueryData(activityKey(taskId), []);
+        board.client.setQueryData(taskKeys.activity(taskId), []);
     }
     await act(action);
     return taskIds.filter(
         (taskId) =>
-            board.client.getQueryState(activityKey(taskId))?.isInvalidated
+            board.client.getQueryState(taskKeys.activity(taskId))?.isInvalidated
     );
 };
 

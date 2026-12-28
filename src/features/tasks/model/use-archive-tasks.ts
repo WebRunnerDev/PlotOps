@@ -14,7 +14,6 @@ import {
     type TasksCacheRollback,
 } from "@/features/tasks/model/optimistic-tasks-edit";
 import { requestTasksRefresh } from "@/features/tasks/model/tasks-realtime-channel";
-import { activityKey } from "@/features/tasks/model/use-task-activity";
 
 /** Archive a Board's Tasks and restore them, one or many. */
 export function useArchiveTasks(projectId: string, boardId: string) {
@@ -46,7 +45,7 @@ export function useArchiveTasks(projectId: string, boardId: string) {
             });
             for (const taskId of taskIds) {
                 void queryClient.invalidateQueries({
-                    queryKey: activityKey(taskId),
+                    queryKey: taskKeys.activity(taskId),
                 });
             }
         },
@@ -67,7 +66,7 @@ export function useArchiveTasks(projectId: string, boardId: string) {
                 queryKey: taskKeys.archived(projectId, boardId),
             });
             void queryClient.invalidateQueries({
-                queryKey: activityKey(taskId),
+                queryKey: taskKeys.activity(taskId),
             });
         },
     });

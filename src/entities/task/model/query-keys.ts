@@ -5,6 +5,8 @@
 import type { QueryKey } from "@tanstack/react-query";
 
 export const taskKeys = {
+    /** A Task's Activity feed. */
+    activity: (taskId: string) => [...taskKeys.activityAll(), taskId] as const,
     /** Every Task's Activity feed. */
     activityAll: () => [...taskKeys.all, "activity"] as const,
     all: ["tasks"] as const,
@@ -32,6 +34,9 @@ export const taskKeys = {
     /** A Task looked up by its key, archived included (deep link). */
     byKey: (projectId: string, taskKey: string) =>
         [...taskKeys.all, "by-key", projectId, taskKey] as const,
+    /** A Task's Comments, page by page. */
+    comments: (taskId: string) =>
+        [...taskKeys.all, "comments", taskId] as const,
     /** Description and Task Link peers of one Task — the drawer's (#426). */
     details: (projectId: string, taskId: string) =>
         [...taskKeys.detailsAll(projectId), taskId] as const,

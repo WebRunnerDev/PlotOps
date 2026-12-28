@@ -62,7 +62,7 @@ export function useCreateTaskComment(taskId: string, projectId: string) {
         },
         onSuccess: () => {
             void queryClient.invalidateQueries({
-                queryKey: commentsKey(taskId),
+                queryKey: taskKeys.comments(taskId),
             });
             // Comment create auto-enrolls Watch (DB trigger / Guest sandbox).
             void queryClient.invalidateQueries({ queryKey: watchersKey });
@@ -85,7 +85,7 @@ export function useDeleteTaskComment(taskId: string) {
         },
         onSuccess: () => {
             void queryClient.invalidateQueries({
-                queryKey: commentsKey(taskId),
+                queryKey: taskKeys.comments(taskId),
             });
         },
     });
@@ -111,7 +111,7 @@ export function useTaskComments(taskId: string | undefined) {
                         )
                       : fetchTaskCommentsPage(taskId, pageParam)
             : skipToken,
-        queryKey: commentsKey(taskId ?? ""),
+        queryKey: taskKeys.comments(taskId ?? ""),
     });
 
     const pages = query.data?.pages;
@@ -174,12 +174,8 @@ export function useUpdateTaskComment(taskId: string) {
         },
         onSuccess: () => {
             void queryClient.invalidateQueries({
-                queryKey: commentsKey(taskId),
+                queryKey: taskKeys.comments(taskId),
             });
         },
     });
-}
-
-function commentsKey(taskId: string) {
-    return [...taskKeys.all, "comments", taskId] as const;
 }
