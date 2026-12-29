@@ -41,3 +41,20 @@ export function selectPublishedEntries(
             compareVersions(entry.version, currentVersion) <= 0
     );
 }
+
+/**
+ * Releases that came out after the last one this browser opened. None on a
+ * first visit: marking every release would tell nothing apart.
+ */
+export function selectUnseenReleases(
+    entries: readonly WhatsNewEntry[],
+    lastSeenVersion: null | string
+): WhatsNewEntry[] {
+    if (lastSeenVersion === null) return [];
+
+    return entries.filter(
+        (entry) =>
+            entry.version !== null &&
+            compareVersions(entry.version, lastSeenVersion) > 0
+    );
+}

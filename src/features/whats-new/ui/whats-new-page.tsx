@@ -1,21 +1,30 @@
 import { useRouter } from "@tanstack/react-router";
-import { format, parseISO } from "date-fns";
-import { ArrowLeft, ExternalLink } from "lucide-react";
-import { useEffect } from "react";
+import {
+    ArrowLeft,
+    ExternalLink,
+    type LucideIcon,
+    Sparkles,
+    TrendingUp,
+    Wrench,
+} from "lucide-react";
+import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { PLOTOPS_VERSION } from "@/shared/config/app-version";
 import { PLOTOPS_GITHUB_URL } from "@/shared/config/open-source";
-import { appLocale, dateLocaleFor } from "@/shared/lib/app-locale";
+import { appLocale } from "@/shared/lib/app-locale";
 import { buildWhatsNewPageSeo } from "@/shared/lib/page-seo-config";
 import { usePageSeo } from "@/shared/lib/use-page-seo";
 import { cn } from "@/shared/lib/utils";
 import { Badge } from "@/shared/shadcn/ui/badge";
 import { Button } from "@/shared/shadcn/ui/button";
 
+import { formatEntryDate, shortEntryLabel } from "../lib/entry-labels";
+import { groupChanges } from "../lib/group-changes";
 import {
     latestPublishedVersion,
     selectPublishedEntries,
+    selectUnseenReleases,
 } from "../model/published-entries";
 import {
     WHATS_NEW_ENTRIES,
@@ -24,11 +33,13 @@ import {
     type WhatsNewLocale,
 } from "../model/releases";
 import { useSeenReleaseStore } from "../model/seen-release-store";
+import { useCurrentEntryId } from "../model/use-current-entry-id";
+import { jumpInPlace, VersionBar, VersionRail } from "./version-nav";
 
-const KIND_CLASS_NAMES: Record<WhatsNewChangeKind, string> = {
-    fixed: "border-border text-muted-foreground",
-    improved: "border-border text-foreground/80",
-    new: "border-primary/50 bg-primary/10 text-primary",
+const KIND_ICONS: Record<WhatsNewChangeKind, LucideIcon> = {
+    fixed: Wrench,
+    improved: TrendingUp,
+    new: Sparkles,
 };
 
 export function WhatsNewPage() {
@@ -36,6 +47,17 @@ export function WhatsNewPage() {
     const router = useRouter();
     const locale = appLocale();
     const entries = selectPublishedEntries(WHATS_NEW_ENTRIES, PLOTOPS_VERSION);
+    // Read once, before the effect below records this visit.
+    const [lastSeenVersion] = useState(
+        () => useSeenReleaseStore.getState().lastSeenVersion
+    );
+    const unseen = selectUnseenReleases(entries, lastSeenVersion);
+    const currentId = useCurrentEntryId(entries.map((entry) => entry.id));
+    const navItems = entries.map((entry) => ({
+        id: entry.id,
+        isUnseen: unseen.includes(entry),
+        label: shortEntryLabel(entry, locale),
+    }));
     const markSeen = useSeenReleaseStore((state) => state.markSeen);
 
     usePageSeo(buildWhatsNewPageSeo(t));
@@ -59,7 +81,7 @@ export function WhatsNewPage() {
     };
 
     return (
-        <div className="mx-auto flex w-full min-w-0 max-w-3xl flex-col gap-10 px-4 py-8 wrap-break-word sm:gap-14 sm:py-12 [view-transition-name:main-content]">
+        <div className="mx-auto flex w-full min-w-0 max-w-3xl flex-col gap-8 px-4 py-8 wrap-break-word sm:gap-10 sm:py-12 lg:max-w-5xl [view-transition-name:main-content]">
             <Button
                 className="w-fit min-w-0 self-start"
                 onClick={handleBack}
@@ -77,9 +99,18 @@ export function WhatsNewPage() {
                 </p>
                 <h1 className="text-h1 text-foreground">{t("title")}</h1>
                 <div aria-hidden className="h-px w-14 bg-primary/70" />
-                <p className="max-w-xl text-body text-muted-foreground">
+                <p className="max-w-xl text-body text-foreground/75">
                     {t("intro")}
                 </p>
+                {unseen.length > 0 ? (
+                    <p className="flex min-w-0 items-baseline gap-2 text-ui text-foreground">
+                        <span
+                            aria-hidden
+                            className="size-2 shrink-0 rounded-full bg-primary"
+                        />
+                        {t("newSinceLastVisit", { total: unseen.length })}
+                    </p>
+                ) : null}
                 <div className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-2">
                     <span className="font-mono text-meta text-foreground tabular-nums">
                         {t("currentVersion", {
@@ -87,7 +118,7 @@ export function WhatsNewPage() {
                         })}
                     </span>
                     <a
-                        className="inline-flex items-center gap-1 text-meta text-muted-foreground underline underline-offset-2 hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
+                        className="inline-flex min-h-8 items-center gap-1 text-meta text-foreground/75 underline underline-offset-2 hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
                         href={`${PLOTOPS_GITHUB_URL}/blob/main/CHANGELOG.md`}
                         rel="noreferrer"
                         target="_blank"
@@ -98,113 +129,126 @@ export function WhatsNewPage() {
                 </div>
             </header>
 
-            <ol
-                aria-label={t("timelineLabel")}
-                className="relative flex min-w-0 flex-col border-l border-border"
-            >
-                {entries.map((entry) => (
-                    <WhatsNewEntryItem
-                        entry={entry}
-                        key={entry.id}
-                        locale={locale}
-                    />
-                ))}
-            </ol>
+            <div className="flex min-w-0 flex-col gap-8 lg:grid lg:grid-cols-[11rem_minmax(0,1fr)] lg:gap-14">
+                <VersionBar currentId={currentId} items={navItems} />
+                <VersionRail currentId={currentId} items={navItems} />
+                <ol
+                    aria-label={t("timelineLabel")}
+                    className="relative flex min-w-0 flex-col border-l border-border"
+                >
+                    {entries.map((entry) => (
+                        <WhatsNewEntryItem
+                            entry={entry}
+                            isUnseen={unseen.includes(entry)}
+                            key={entry.id}
+                            locale={locale}
+                        />
+                    ))}
+                </ol>
+            </div>
         </div>
     );
 }
 
-function formatEntryDate(entry: WhatsNewEntry, locale: WhatsNewLocale) {
-    const dateLocale = dateLocaleFor(locale);
-    const to = format(parseISO(entry.date), "d MMM yyyy", {
-        locale: dateLocale,
-    });
-
-    if (!entry.from) {
-        return to;
-    }
-
-    const from = format(parseISO(entry.from), "d MMM", { locale: dateLocale });
-    return `${from} – ${to}`;
-}
-
 function WhatsNewEntryItem({
     entry,
+    isUnseen,
     locale,
 }: {
     entry: WhatsNewEntry;
+    isUnseen: boolean;
     locale: WhatsNewLocale;
 }) {
     const { t } = useTranslation("whatsNew");
     const isRelease = entry.version !== null;
+    const title = entry.title?.[locale];
 
     return (
+        // The last entry fills the window, so a jump to any of the last ones
+        // can bring it to the top like the rest.
         <li
-            className="relative flex min-w-0 scroll-mt-24 flex-col gap-4 pb-12 pl-6 last:pb-0 sm:pl-8"
+            className="relative flex min-w-0 scroll-mt-20 flex-col gap-5 pb-14 pl-6 last:min-h-[calc(100dvh-5rem)] last:pb-0 sm:pl-8 lg:scroll-mt-12"
             id={entry.id}
         >
             <span
                 aria-hidden
                 className={cn(
-                    "absolute top-1.5 -left-[5px] size-2.5 rotate-45 border",
+                    "absolute top-2.5 -left-[5px] size-2.5 rotate-45 border",
                     isRelease
                         ? "border-primary bg-primary"
                         : "border-border bg-background"
                 )}
             />
-            <div className="flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-1">
-                <span
-                    className={cn(
-                        "font-mono text-meta uppercase tracking-[0.08em] tabular-nums",
-                        isRelease ? "text-primary" : "text-muted-foreground"
-                    )}
-                >
-                    {isRelease ? `v${entry.version}` : t("period")}
-                </span>
-                <time
-                    className="font-mono text-meta text-muted-foreground tabular-nums"
-                    dateTime={entry.date}
-                >
-                    {formatEntryDate(entry, locale)}
-                </time>
-            </div>
             <div className="flex min-w-0 flex-col gap-2">
-                <h2 className="text-h2 text-foreground">
-                    <a
-                        className="hover:underline focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
-                        href={`#${entry.id}`}
-                    >
-                        {entry.title?.[locale] ??
-                            t("releaseTitle", { version: entry.version })}
-                    </a>
-                </h2>
+                <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
+                    <h2 className="min-w-0 text-h2 text-foreground">
+                        <a
+                            className="hover:underline focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
+                            href={`#${entry.id}`}
+                            onClick={(event) => {
+                                jumpInPlace(event, entry.id);
+                            }}
+                        >
+                            {title ??
+                                t("releaseTitle", { version: entry.version })}
+                        </a>
+                    </h2>
+                    {isUnseen ? (
+                        <Badge
+                            className="h-5 border-primary bg-primary/10"
+                            variant="outline"
+                        >
+                            {t("newBadge")}
+                        </Badge>
+                    ) : null}
+                </div>
+                <p className="flex min-w-0 flex-wrap gap-x-3 gap-y-1 text-meta text-foreground/75 tabular-nums">
+                    {/* An untitled release already has its version above. */}
+                    {title ? (
+                        <span className="text-foreground">
+                            {isRelease ? `v${entry.version}` : t("period")}
+                        </span>
+                    ) : null}
+                    <time dateTime={entry.date}>
+                        {formatEntryDate(entry, locale)}
+                    </time>
+                </p>
                 {entry.summary ? (
-                    <p className="max-w-2xl text-body text-muted-foreground">
+                    <p className="max-w-2xl text-body text-foreground/75">
                         {entry.summary[locale]}
                     </p>
                 ) : null}
             </div>
-            <ul className="flex min-w-0 flex-col gap-3 sm:gap-2.5">
-                {entry.changes.map((change) => (
-                    <li
-                        className="flex min-w-0 flex-col items-start gap-1 sm:grid sm:grid-cols-[6.5rem_minmax(0,1fr)] sm:gap-3"
-                        key={change.en}
+            {groupChanges(entry.changes).map(({ changes, kind }) => {
+                const Icon = KIND_ICONS[kind];
+                return (
+                    <section
+                        className="grid min-w-0 gap-3 border-t border-border pt-4 sm:grid-cols-[8.5rem_minmax(0,1fr)] sm:gap-6"
+                        key={kind}
                     >
-                        <Badge
-                            className={cn(
-                                "mt-0.5 h-5 font-mono text-[0.625rem] uppercase tracking-[0.06em] sm:w-full sm:justify-start",
-                                KIND_CLASS_NAMES[change.kind]
-                            )}
-                            variant="outline"
-                        >
-                            {t(`kind.${change.kind}`)}
-                        </Badge>
-                        <span className="min-w-0 text-sm leading-relaxed text-foreground/85">
-                            {change[locale]}
-                        </span>
-                    </li>
-                ))}
-            </ul>
+                        <h3 className="flex items-center gap-2 self-start text-ui text-foreground sm:min-h-6">
+                            <Icon
+                                aria-hidden
+                                className={cn(
+                                    "size-4 shrink-0",
+                                    kind === "new"
+                                        ? "text-primary"
+                                        : "text-muted-foreground"
+                                )}
+                            />
+                            {t(`kind.${kind}`)}
+                            <span className="text-foreground/75 tabular-nums">
+                                {changes.length}
+                            </span>
+                        </h3>
+                        <ul className="flex min-w-0 list-disc flex-col gap-2.5 pl-4 text-sm leading-relaxed text-foreground/85 marker:text-muted-foreground">
+                            {changes.map((change) => (
+                                <li key={change.en}>{change[locale]}</li>
+                            ))}
+                        </ul>
+                    </section>
+                );
+            })}
         </li>
     );
 }

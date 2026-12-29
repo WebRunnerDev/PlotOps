@@ -1,0 +1,14 @@
+{
+    "changes": [
+        {
+            "kind": "improved",
+            "en": "The What's new page marks the releases that came out since your last visit, groups each release into New, Improved and Fixed, and has a Jump to a version list.",
+            "ru": "Страница «Что нового» отмечает релизы, вышедшие с прошлого визита, делит каждый релиз на «Новое», «Улучшено» и «Исправлено», а список «Перейти к версии» сразу открывает нужный релиз."
+        },
+        {
+            "kind": "fixed",
+            "en": "Back on the What's new page leaves the page even after you opened a link to a release on it.",
+            "ru": "Кнопка «Назад» на странице «Что нового» уводит со страницы и после перехода по ссылке на релиз внутри неё."
+        }
+    ]
+}

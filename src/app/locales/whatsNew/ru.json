@@ -3,6 +3,7 @@
     "eyebrow": "История изменений",
     "fullChangelog": "Технический changelog на GitHub",
     "intro": "Всё, что менялось в PlotOps, — от первой доски до текущего релиза.",
+    "jumpLabel": "Перейти к версии",
     "kind": {
         "fixed": "Исправлено",
         "improved": "Улучшено",
@@ -10,6 +11,7 @@
     },
     "menuLabel": "Что нового",
     "newBadge": "Новый релиз",
+    "newSinceLastVisit": "Новых релизов с прошлого визита: {{total}}",
     "period": "До 1.0",
     "releaseTitle": "PlotOps {{version}}",
     "seo": {

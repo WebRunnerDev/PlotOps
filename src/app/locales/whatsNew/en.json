@@ -3,6 +3,7 @@
     "eyebrow": "Changelog",
     "fullChangelog": "Technical changelog on GitHub",
     "intro": "Everything that changed in PlotOps, from the first board to the current release.",
+    "jumpLabel": "Jump to a version",
     "kind": {
         "fixed": "Fixed",
         "improved": "Improved",
@@ -10,6 +11,7 @@
     },
     "menuLabel": "What's new",
     "newBadge": "New release",
+    "newSinceLastVisit": "New releases since your last visit: {{total}}",
     "period": "Before 1.0",
     "releaseTitle": "PlotOps {{version}}",
     "seo": {
