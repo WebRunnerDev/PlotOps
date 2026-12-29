@@ -1,4 +1,4 @@
-import type { WhatsNewEntry } from "./releases";
+import type { WhatsNewEntry } from "../model/releases";
 
 /** Numeric SemVer compare on `MAJOR.MINOR.PATCH` (pre-release tags unused). */
 export function compareVersions(a: string, b: string): number {
@@ -39,5 +39,22 @@ export function selectPublishedEntries(
         (entry) =>
             entry.version === null ||
             compareVersions(entry.version, currentVersion) <= 0
+    );
+}
+
+/**
+ * Releases that came out after the last one this browser opened. None on a
+ * first visit: marking every release would tell nothing apart.
+ */
+export function selectUnseenReleases(
+    entries: readonly WhatsNewEntry[],
+    lastSeenVersion: null | string
+): WhatsNewEntry[] {
+    if (lastSeenVersion === null) return [];
+
+    return entries.filter(
+        (entry) =>
+            entry.version !== null &&
+            compareVersions(entry.version, lastSeenVersion) > 0
     );
 }

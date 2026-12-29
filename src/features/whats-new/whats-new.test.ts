@@ -12,7 +12,7 @@ import {
     compareVersions,
     latestPublishedVersion,
     selectPublishedEntries,
-} from "./model/published-entries";
+} from "./lib/published-entries";
 import { WHATS_NEW_ENTRIES } from "./model/releases";
 
 const root = path.resolve(
