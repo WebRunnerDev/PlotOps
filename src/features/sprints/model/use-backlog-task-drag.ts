@@ -3,6 +3,7 @@ import type { Row, RowSelectionState } from "@tanstack/react-table";
 import { useDraggable } from "@dnd-kit/core";
 
 import type { Task } from "@/entities/task";
+import type { BacklogTableFeatures } from "@/features/sprints/lib/backlog-table-features";
 
 import { KEYBOARD_DRAG_HANDLE_ATTRIBUTE } from "@/shared/lib/keyboard-drag";
 
@@ -46,16 +47,12 @@ export function useBacklogTaskDrag({
     containerId: string;
     /** The row's Task id; the narrow-screen card's own (`backlogCardDragId`). */
     draggableId: string;
-    row: Row<Task>;
+    row: Row<BacklogTableFeatures, Task>;
     rowSelection: RowSelectionState;
 }) {
     const isSelected = row.getIsSelected();
     const canDrag = canManage;
-    const selectedIds = Object.keys(rowSelection).filter(
-        (id) => rowSelection[id]
-    );
-    const dragTaskIds =
-        isSelected && selectedIds.length > 0 ? selectedIds : [row.id];
+    const dragTaskIds = isSelected ? Object.keys(rowSelection) : [row.id];
     // dnd-kit's `attributes` (role="button", tabIndex) are left off: they made
     // each row a focus stop wrapped around the title button (#440). That
     // button is the row's keyboard drag handle instead (TASK-255).
