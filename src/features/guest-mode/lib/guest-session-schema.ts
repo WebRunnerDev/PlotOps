@@ -59,6 +59,7 @@ export const guestSandboxSchema = z.object({
     labels: z.array(
         z.object({ color: text, id: text, name: text, projectId: text })
     ),
+    lastTaskNumbers: z.record(text, z.number()).optional(),
     notifications: z.array(
         z.object({
             createdAt: text,

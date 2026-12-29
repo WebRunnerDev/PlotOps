@@ -1,5 +1,5 @@
 # PR gate: apply all migrations on a fresh local DB (no remote), then run the
-# pgTAP tests and the GitHub Edge Function integration tests against it. Before
+# pgTAP tests and the integration tests (`*.integration.test.ts`) against it. Before
 # that, new migrations are read for statements that can lose data, and after it
 # the generated database types are compared with the schema.
 # Required status check name: supabase-migrate-check
@@ -49,6 +49,10 @@ jobs:
                         - 'supabase/functions/github-webhook/**'
                         - 'supabase/functions/github-backfill/**'
                         - 'supabase/functions/_shared/**'
+                        # The TasksProvider contract runs on this stack too.
+                        - 'src/features/tasks/api/**'
+                        - 'src/features/tasks/lib/epic-rules.ts'
+                        - 'src/features/tasks/lib/task-structure.ts'
                         - 'vitest.integration.config.ts'
                         - 'package-lock.json'
 
@@ -99,9 +103,10 @@ jobs:
               if: steps.filter.outputs.supabase == 'true'
               run: supabase test db
 
-            # Edge Function code against the real PostgREST and Postgres of the
-            # stack above (`*.integration.test.ts`, kept out of `npm test`):
-            # paging past max_rows, a signed webhook delivery.
+            # Edge Function code and the app's Tasks provider against the real
+            # PostgREST and Postgres of the stack above (`*.integration.test.ts`,
+            # kept out of `npm test`): paging past max_rows, a signed webhook
+            # delivery, the rules Guest Mode writes again.
             - name: Install node deps
               if: steps.filter.outputs.supabase == 'true'
               run: npm ci --ignore-scripts
@@ -117,7 +122,7 @@ jobs:
                       exit 1
                   fi
 
-            - name: Integration tests (Edge Functions against local Supabase)
+            - name: Integration tests (against local Supabase)
               if: steps.filter.outputs.supabase == 'true'
               run: |
                   eval "$(supabase status -o env)"
