@@ -30,6 +30,10 @@ export default defineConfig({
     resolve: {
         alias: {
             "@": path.resolve(import.meta.dirname, "./src"),
+            "@domain": path.resolve(
+                import.meta.dirname,
+                "./supabase/functions/_shared/domain"
+            ),
         },
     },
     ssr: {

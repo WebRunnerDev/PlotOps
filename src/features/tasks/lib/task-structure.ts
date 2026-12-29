@@ -5,6 +5,8 @@
  * client UX call this; Postgres RPCs re-implement the same checks.
  */
 
+import type { TaskLinkKind } from "@domain/task-values";
+
 export type ParentArchiveRefusal = "active_subtasks";
 
 export type ParentDeleteRefusal = "subtasks_exist";
@@ -44,8 +46,6 @@ export type TaskLinkEdge = {
     sourceId: string;
     targetId: string;
 };
-
-export type TaskLinkKind = "blocks" | "relates_to";
 
 export type TaskLinkRefusal =
     | "blocks_cycle"

@@ -1,7 +1,7 @@
 /**
- * Task key matching shared by the app and the Edge Functions (ADR 0035
- * «Auto-link»): commit lists in the drawer and the webhook / backfill find
- * keys the same way. Pure — runs in Deno, Node and the browser.
+ * Task key matching shared by the app, the Edge Functions and the MCP Worker
+ * (ADR 0035 «Auto-link»): commit lists in the drawer and the webhook /
+ * backfill find keys the same way.
  */
 
 /**
@@ -11,6 +11,9 @@
  * and `TASK-12` never yields `TASK-1`.
  */
 const TASK_KEY_PATTERN = /(?<![A-Za-z0-9])([A-Za-z]+-\d+)(?!\d)/g;
+
+/** A text that is one task key and nothing else, in any case. */
+const WHOLE_TASK_KEY_PATTERN = /^[a-z]+-\d+$/i;
 
 /**
  * All task keys found in free text (branch name, PR title / body, commit
@@ -31,6 +34,11 @@ export function extractTaskKeysFromText(text: string): string[] {
     }
 
     return keys;
+}
+
+/** Whether the whole text is one task key (`TASK-12`, `bug-5`). */
+export function isTaskKey(text: string): boolean {
+    return WHOLE_TASK_KEY_PATTERN.test(text);
 }
 
 /** Trim and strip `refs/heads/` / `origin/` prefixes. */

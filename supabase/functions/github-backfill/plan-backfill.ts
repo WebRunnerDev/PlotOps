@@ -1,6 +1,6 @@
 import type { GithubBranch, GithubPullRequest } from "./github-repo-api.ts";
 
-import { normalizeGitReference } from "../_shared/task-key.ts";
+import { normalizeGitReference } from "../_shared/domain/task-key.ts";
 import {
     type CandidateTask,
     matchTasks,

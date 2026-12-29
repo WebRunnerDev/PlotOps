@@ -1,3 +1,5 @@
+import type { EpicColor, TaskLinkKind } from "@domain/task-values";
+
 import type { TaskPriority, TaskType } from "./constants";
 import type { TaskEstimate } from "./task-estimate";
 
@@ -6,18 +8,6 @@ export type BoardTasksCache = {
     taskPositions: Map<string, number>;
     tasks: Task[];
 };
-
-/** Epic badge palette (mirrors `tasks_epic_color_known`). */
-export type EpicColor =
-    | "blue"
-    | "gray"
-    | "green"
-    | "orange"
-    | "pink"
-    | "purple"
-    | "red"
-    | "teal"
-    | "yellow";
 
 /** An Epic with rollup progress over its (non-archived) Tasks — see `project_epics`. */
 export type ProjectEpic = {
@@ -188,7 +178,7 @@ export type TaskKeyMatch = {
     key: string;
 };
 
-export type TaskLinkKind = "blocks" | "relates_to";
+export type { EpicColor, TaskLinkKind } from "@domain/task-values";
 
 export type TaskLinkPeer = {
     direction: "incoming" | "outgoing";

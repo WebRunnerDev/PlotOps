@@ -1,3 +1,5 @@
+import type { TaskLinkKind } from "@domain/task-values";
+
 import type { TaskType } from "@/entities/task";
 
 export type CommandPaletteFocusedTask = {
@@ -75,7 +77,7 @@ type CommandPaletteJumpKind = "blocker" | "parent";
 
 type CommandPaletteRelatedTask = {
     direction: "incoming" | "outgoing";
-    kind: "blocks" | "relates_to";
+    kind: TaskLinkKind;
     otherId: string;
 };
 

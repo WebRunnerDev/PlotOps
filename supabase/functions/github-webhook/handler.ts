@@ -7,13 +7,13 @@ import {
     type CorsPolicy,
     preflightResponse,
 } from "../_shared/cors.ts";
+import { createSlidingWindowRateLimiter } from "../_shared/domain/sliding-window-rate-limit.ts";
 import {
     jsonResponse,
     parseJsonBody,
     readBodyText,
     withErrorBoundary,
 } from "../_shared/http.ts";
-import { createSlidingWindowRateLimiter } from "../_shared/sliding-window-rate-limit.ts";
 import {
     syncClosedPullRequest,
     syncCreatedBranch,

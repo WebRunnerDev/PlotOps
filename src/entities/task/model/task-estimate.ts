@@ -1,7 +1,7 @@
-/** Fibonacci story-point scale (null / absent = unestimated). */
-export const TASK_ESTIMATE_VALUES = [1, 2, 3, 5, 8, 13, 21] as const;
+import { TASK_ESTIMATE_VALUES, type TaskEstimate } from "@domain/task-values";
 
-export type TaskEstimate = (typeof TASK_ESTIMATE_VALUES)[number];
+/** Fibonacci story-point scale (null / absent = unestimated). */
+export { TASK_ESTIMATE_VALUES, type TaskEstimate } from "@domain/task-values";
 
 export function isTaskEstimate(value: unknown): value is TaskEstimate {
     return (

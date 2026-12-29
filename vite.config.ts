@@ -34,6 +34,10 @@ export default defineConfig({
     resolve: {
         alias: {
             "@": path.resolve(__dirname, "./src"),
+            "@domain": path.resolve(
+                __dirname,
+                "./supabase/functions/_shared/domain"
+            ),
         },
     },
     // Bind IPv4 so OAuth redirects to http://127.0.0.1:5173 work on Windows

@@ -1,4 +1,4 @@
-import { textReferencesTaskKey } from "../_shared/task-key.ts";
+import { textReferencesTaskKey } from "../_shared/domain/task-key.ts";
 import {
     type BoardColumnRow,
     type GitReferenceEvent,

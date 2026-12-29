@@ -1,6 +1,6 @@
+import { extractTaskKeysFromText } from "@domain/task-key.ts";
 import { describe, expect, it } from "vitest";
 
-import { extractTaskKeysFromText } from "../../../supabase/functions/_shared/task-key.ts";
 import { taskGitNaming } from "./git-naming.ts";
 
 describe("taskGitNaming", () => {

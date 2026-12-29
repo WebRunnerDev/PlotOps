@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import { createSlidingWindowRateLimiter } from "./sliding-window-rate-limit.ts";
+import { createSlidingWindowRateLimiter } from "./domain/sliding-window-rate-limit.ts";
 
 export type RateLimiter = {
     check(key: string, rule: RateLimitRule): Promise<RateLimitDecision>;

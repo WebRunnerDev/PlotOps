@@ -1,3 +1,4 @@
+import path from "node:path";
 import { defineConfig } from "vitest/config";
 
 /**
@@ -6,6 +7,14 @@ import { defineConfig } from "vitest/config";
  * for the env they need. One file at a time: they share one database.
  */
 export default defineConfig({
+    resolve: {
+        alias: {
+            "@domain": path.resolve(
+                import.meta.dirname,
+                "./supabase/functions/_shared/domain"
+            ),
+        },
+    },
     test: {
         environment: "node",
         fileParallelism: false,

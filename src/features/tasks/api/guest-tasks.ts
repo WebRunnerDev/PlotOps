@@ -1,6 +1,7 @@
 import type {
     Task,
     TaskDetails,
+    TaskLinkKind,
     TaskLinkPeer,
     TaskType,
 } from "@/entities/task";
@@ -39,7 +40,6 @@ import {
     PARENT_LINK_ERROR,
     type ParentGateTask,
     type TaskLinkEdge,
-    type TaskLinkKind,
 } from "@/features/tasks/lib/task-structure";
 import {
     DEFAULT_TASK_PRIORITY,
