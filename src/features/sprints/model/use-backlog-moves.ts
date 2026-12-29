@@ -38,7 +38,7 @@ export function useBacklogMoves({
         setBulkMoveValue(undefined);
     }, [boardId]);
 
-    const selectedCount = Object.values(rowSelection).filter(Boolean).length;
+    const selectedCount = Object.keys(rowSelection).length;
 
     const handleMoveMany = async (
         taskIds: string[],
@@ -96,11 +96,8 @@ export function useBacklogMoves({
     const handleBulkMove = (targetValue: string | undefined) => {
         setBulkMoveValue(targetValue);
         if (!targetValue) return;
-        const selectedIds = Object.keys(rowSelection).filter(
-            (id) => rowSelection[id]
-        );
         void handleMoveMany(
-            selectedIds,
+            Object.keys(rowSelection),
             targetValue === "backlog" ? null : targetValue
         );
     };

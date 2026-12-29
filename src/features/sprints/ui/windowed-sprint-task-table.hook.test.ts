@@ -89,7 +89,7 @@ afterEach(() => {
 });
 
 describe("a Backlog section's select-all checkbox", () => {
-    it.each([
+    it.each<{ name: string; selected: Selection; state: string }>([
         { name: "no row is", selected: {}, state: "false" },
         { name: "one row is", selected: { t2: true }, state: "mixed" },
         {

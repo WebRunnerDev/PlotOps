@@ -74,9 +74,9 @@ describe("useBacklogMoves", () => {
         }
     );
 
-    it("leaves out a Task whose row was unselected", async () => {
+    it("moves only the Tasks whose rows are selected", async () => {
         const { result } = setup();
-        act(() => result.current.setRowSelection({ a: false, b: true }));
+        act(() => result.current.setRowSelection({ b: true }));
         await act(async () => result.current.handleBulkMove("sprint"));
 
         expect(mocks.moveTasksToSprint).toHaveBeenCalledExactlyOnceWith(

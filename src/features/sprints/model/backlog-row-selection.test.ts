@@ -1,3 +1,5 @@
+import type { RowSelectionState } from "@tanstack/react-table";
+
 import { describe, expect, it } from "vitest";
 
 import {
@@ -72,7 +74,7 @@ describe("backlog row selection (BUG-307)", () => {
     });
 
     it("leaves the selection alone when the target is not listed", () => {
-        const selection = { a: true };
+        const selection: RowSelectionState = { a: true };
         expect(
             selectRowRange({
                 anchorId: "a",

@@ -5,11 +5,10 @@ import {
 } from "@dnd-kit/core";
 import {
     type ColumnDef,
-    getCoreRowModel,
     type OnChangeFn,
     type Row,
     type RowSelectionState,
-    useReactTable,
+    useTable,
 } from "@tanstack/react-table";
 import { User } from "lucide-react";
 import { useCallback, useMemo, useRef } from "react";
@@ -22,6 +21,14 @@ import { columnDisplayName } from "@/entities/board-column";
 import { getUserInitials } from "@/features/auth";
 import { TaskLabelChips } from "@/features/labels/ui";
 import { backlogCardDragId } from "@/features/sprints/lib/backlog-drop-target";
+import {
+    type BacklogTableFeatures,
+    backlogTableFeatures,
+} from "@/features/sprints/lib/backlog-table-features";
+import {
+    preventModifierTextSelection,
+    selectClickMode,
+} from "@/features/sprints/lib/modifier-click";
 import { renderTemplate } from "@/features/sprints/lib/render-template";
 import {
     selectRowRange,
@@ -202,7 +209,7 @@ export function SprintTaskTable({
 
     const locale = appLocale();
     // Rendered through renderTemplate: a cell renderer calls no hooks.
-    const columns = useMemo<ColumnDef<Task>[]>(
+    const columns = useMemo<ColumnDef<BacklogTableFeatures, Task>[]>(
         () => [
             {
                 cell: ({ row }) =>
@@ -239,7 +246,11 @@ export function SprintTaskTable({
                         <Checkbox
                             aria-label={t("sprints.selectAllInSection")}
                             checked={table.getIsAllPageRowsSelected()}
-                            indeterminate={table.getIsSomePageRowsSelected()}
+                            indeterminate={
+                                // "Some" is true for all rows too.
+                                table.getIsSomePageRowsSelected() &&
+                                !table.getIsAllPageRowsSelected()
+                            }
                             onCheckedChange={(checked) => {
                                 table.toggleAllPageRowsSelected(
                                     checked === true
@@ -439,11 +450,11 @@ export function SprintTaskTable({
         ]
     );
 
-    const table = useReactTable({
+    const table = useTable({
         columns,
         data: tasks,
         enableRowSelection: canManage,
-        getCoreRowModel: getCoreRowModel(),
+        features: backlogTableFeatures,
         getRowId: (row) => row.id,
         onRowSelectionChange,
         state: { rowSelection },
@@ -569,7 +580,7 @@ function DraggableTaskCard({
     isDragging: boolean;
     onOpenTask?: (taskId: string) => void;
     onSelectClick: SelectClick;
-    row: Row<Task>;
+    row: Row<BacklogTableFeatures, Task>;
     rowSelection: RowSelectionState;
 }) {
     const { canDrag, isSelected, listeners, setNodeRef } = useBacklogTaskDrag({
@@ -580,7 +591,7 @@ function DraggableTaskCard({
         rowSelection,
     });
 
-    const cells = row.getVisibleCells();
+    const cells = row.getAllCells();
     const selectCell = cells.find((cell) => cell.column.id === "select");
     const keyCell = cells.find((cell) => cell.column.id === "key");
     const titleCell = cells.find((cell) => cell.column.id === "title");
@@ -697,7 +708,7 @@ function DraggableTaskRow({
     isDragging: boolean;
     onOpenTask?: (taskId: string) => void;
     onSelectClick: SelectClick;
-    row: Row<Task>;
+    row: Row<BacklogTableFeatures, Task>;
     rowSelection: RowSelectionState;
 }) {
     const { canDrag, isSelected, listeners, setNodeRef } = useBacklogTaskDrag({
@@ -741,7 +752,7 @@ function DraggableTaskRow({
             onPointerEnter={onOpenTask ? preloadRichTextEditor : undefined}
             ref={setNodeRef}
         >
-            {row.getVisibleCells().map((cell) => {
+            {row.getAllCells().map((cell) => {
                 const isSelectColumn = cell.column.id === "select";
                 return (
                     <TableCell
@@ -780,23 +791,4 @@ function DraggableTaskRow({
 /** Mouse click that ended a drag's press; keyboard clicks (detail 0) never are. */
 function isDragReleaseClick(event: React.MouseEvent) {
     return dragReleaseClickPending && event.detail !== 0;
-}
-
-/**
- * Shift-press would select the page's text between the two rows; Firefox
- * selects the table cell on a Ctrl-press (BUG-307).
- */
-function preventModifierTextSelection(event: React.MouseEvent) {
-    if (event.shiftKey || event.ctrlKey || event.metaKey) {
-        event.preventDefault();
-    }
-}
-
-/** Modifier click on a row selects instead of opening the Task. */
-function selectClickMode(
-    event: React.MouseEvent
-): "range" | "toggle" | undefined {
-    if (event.shiftKey) return "range";
-    if (event.ctrlKey || event.metaKey) return "toggle";
-    return undefined;
 }
