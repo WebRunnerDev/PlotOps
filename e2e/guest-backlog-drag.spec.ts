@@ -246,13 +246,12 @@ test.describe("Backlog drag of a selection", () => {
         const title = await openBacklog(page);
         const from = sprintSection(page, /^Sprint 14/);
         const to = sprintSection(page, /^Sprint 15/);
+        const rowIn = (section: Locator, key: string) =>
+            section.locator("tr", {
+                has: page.getByText(key, { exact: true }),
+            });
         for (const key of ["FEAT-1", "FEAT-2"]) {
-            await from
-                .locator("tr", {
-                    has: page.getByText(key, { exact: true }),
-                })
-                .getByRole("checkbox")
-                .check();
+            await rowIn(from, key).getByRole("checkbox").check();
         }
 
         await title.hover();
@@ -264,14 +263,8 @@ test.describe("Backlog drag of a selection", () => {
         await page.mouse.up();
 
         for (const key of ["FEAT-1", "FEAT-2"]) {
-            await expect(
-                to.locator("tr", { has: page.getByText(key, { exact: true }) })
-            ).toBeVisible();
-            await expect(
-                from.locator("tr", {
-                    has: page.getByText(key, { exact: true }),
-                })
-            ).toHaveCount(0);
+            await expect(rowIn(to, key)).toBeVisible();
+            await expect(rowIn(from, key)).toHaveCount(0);
         }
     });
 });

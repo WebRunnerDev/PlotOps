@@ -240,24 +240,24 @@ export function SprintTaskTable({
                             />
                         </div>
                     ) : null,
-                enableSorting: false,
-                header: ({ table }) =>
-                    canManage ? (
+                header: ({ table }) => {
+                    if (!canManage) return null;
+                    const allSelected = table.getIsAllPageRowsSelected();
+                    return (
                         <Checkbox
                             aria-label={t("sprints.selectAllInSection")}
-                            checked={table.getIsAllPageRowsSelected()}
+                            checked={allSelected}
+                            // "Some" is true for all rows too.
                             indeterminate={
-                                // "Some" is true for all rows too.
-                                table.getIsSomePageRowsSelected() &&
-                                !table.getIsAllPageRowsSelected()
+                                !allSelected &&
+                                table.getIsSomePageRowsSelected()
                             }
-                            onCheckedChange={(checked) => {
-                                table.toggleAllPageRowsSelected(
-                                    checked === true
-                                );
-                            }}
+                            onCheckedChange={(checked) =>
+                                table.toggleAllPageRowsSelected(checked)
+                            }
                         />
-                    ) : null,
+                    );
+                },
                 id: "select",
                 size: 40,
             },
