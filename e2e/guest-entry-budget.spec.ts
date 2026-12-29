@@ -17,7 +17,7 @@ const ENTRY_BUDGET_BYTES = 1_600_000;
  */
 const KEPT_OUT = [
     ["dnd-kit", "DndDescribedBy"],
-    ["motion", "framerAppearId"],
+    ["motion", "data-framer-appear-id"],
     ["react-day-picker", "rdp-"],
     ["@tanstack/react-table", "getCoreRowModel"],
     // d3-shape draws through d3-path; minifying drops d3-shape's own names.
@@ -56,7 +56,8 @@ test.describe("Entry bundle budget", () => {
                 0
             );
 
-            expect(scripts.length).toBeGreaterThan(1);
+            // The bundler may put the entry in one file; none is a page misread.
+            expect(scripts.length).toBeGreaterThan(0);
             expect(bytes).toBeLessThan(ENTRY_BUDGET_BYTES);
         });
 
