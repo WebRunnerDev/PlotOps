@@ -183,9 +183,7 @@ export function ProjectCustomFieldsSettings({
     const handleReorder = async (fieldId: string, direction: -1 | 1) => {
         const index = projectFields.findIndex((field) => field.id === fieldId);
         const swapIndex = index + direction;
-        if (index < 0 || swapIndex < 0 || swapIndex >= projectFields.length) {
-            return;
-        }
+        if (index === -1 || !projectFields[swapIndex]) return;
         const next = [...projectFields];
         const [moved] = next.splice(index, 1);
         next.splice(swapIndex, 0, moved!);

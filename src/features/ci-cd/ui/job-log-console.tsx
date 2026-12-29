@@ -193,7 +193,7 @@ export function JobLogConsole({
     useEffect(() => {
         if (focusLine === undefined) return;
         scrollerReference.current
-            ?.querySelector(`[data-line="${focusLine}"]`)
+            ?.querySelector(`[data-line="${CSS.escape(String(focusLine))}"]`)
             ?.scrollIntoView({ behavior: "smooth", block: "center" });
     }, [focusLine, folds]);
 

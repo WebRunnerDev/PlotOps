@@ -1420,7 +1420,7 @@ function getSlashQuery(editor: Editor) {
         0,
         $from.parentOffset,
         undefined,
-        "\uFFFC"
+        "\u{FFFC}"
     );
     const match = /(?:^|\s)\/([a-z0-9-]*)$/i.exec(textBefore);
     if (!match) return;

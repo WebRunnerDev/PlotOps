@@ -16,14 +16,14 @@ function effects(source: string): { body: string; deps?: string[] }[] {
                 if (source[index] === "{") depth++;
                 if (source[index] === "}") depth--;
             }
-            const deps = source
-                .slice(index)
-                .match(/^\s*,\s*\[([^\]]*)\]\s*\)/)?.[1];
+            const deps = /^\s*,\s*\[([^\]]*)\]\s*\)/.exec(
+                source.slice(index)
+            )?.[1];
             return {
                 body: source.slice(bodyStart, index - 1),
                 deps: deps
                     ?.split(",")
-                    .map((dep) => dep.trim())
+                    .map((dependency) => dependency.trim())
                     .filter(Boolean),
             };
         }

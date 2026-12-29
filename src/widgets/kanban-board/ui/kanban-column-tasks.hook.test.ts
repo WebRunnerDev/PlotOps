@@ -126,8 +126,10 @@ function DragBoard({
 
 function mountColumn() {
     const scrollElement = document.createElement("div");
-    Object.defineProperty(scrollElement, "clientHeight", { value: 2000 });
-    Object.defineProperty(scrollElement, "clientWidth", { value: 300 });
+    Object.defineProperties(scrollElement, {
+        clientHeight: { value: 2000 },
+        clientWidth: { value: 300 },
+    });
     document.body.append(scrollElement);
     const overs: (string | undefined)[] = [];
     const onOver = (id: string | undefined) => overs.push(id);
@@ -152,7 +154,9 @@ function mountColumn() {
         view.rerender(board(NO_LABELS, tasks));
     };
     const card = (id: string) => {
-        const content = view.container.querySelector(`[data-card="${id}"]`);
+        const content = view.container.querySelector(
+            `[data-card="${CSS.escape(id)}"]`
+        );
         if (!content?.parentElement) throw new Error(`no card ${id}`);
         return content.parentElement;
     };

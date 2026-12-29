@@ -24,7 +24,7 @@ async function textContrast(element: Locator): Promise<number> {
                 ...canvas.getImageData(0, 0, 1, 1).data,
             ].map((value) => {
                 const channel = value / 255;
-                return channel <= 0.040_45
+                return channel <= 0.04045
                     ? channel / 12.92
                     : ((channel + 0.055) / 1.055) ** 2.4;
             });

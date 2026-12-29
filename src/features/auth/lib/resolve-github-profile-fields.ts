@@ -105,9 +105,7 @@ export function shouldSyncUsernameFromGitHub(input: {
     if (!username) return true;
 
     const previous = input.previousGitHubLogin?.trim().toLowerCase() ?? "";
-    if (previous && username.toLowerCase() === previous) return true;
-
-    return false;
+    return Boolean(previous && username.toLowerCase() === previous);
 }
 
 function parseGitHubId(value: null | string | undefined): null | number {

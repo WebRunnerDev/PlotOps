@@ -25,16 +25,16 @@ function task({
         archived_at: null,
         board_id: "board-1",
         git_links:
-            branch_name != undefined || pr_number != undefined
-                ? [
+            branch_name == undefined && pr_number == undefined
+                ? []
+                : [
                       {
                           branch_name,
                           id: `${partial.id}-link`,
                           pr_number,
                           pr_state,
                       },
-                  ]
-                : [],
+                  ],
         status: "todo",
         task_key: "TASK-1",
         ...partial,

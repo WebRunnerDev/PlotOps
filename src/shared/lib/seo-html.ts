@@ -13,12 +13,12 @@ export function patchPrerenderedHtml(
 
     let html = template.replace(
         '<div id="root"></div>',
-        `<div id="root">${appHtml}</div>`
+        () => `<div id="root">${appHtml}</div>`
     );
 
     html = html.replace(
         /<title>[^<]*<\/title>/i,
-        `<title>${escapeHtml(seo.title)}</title>`
+        () => `<title>${escapeHtml(seo.title)}</title>`
     );
 
     html = upsertMetaHtml(html, "name", "description", seo.description);
@@ -66,10 +66,10 @@ function upsertLinkHtml(
         : `<link rel="canonical" href="${href}" />`;
 
     if (pattern.test(html)) {
-        return html.replace(pattern, tag);
+        return html.replace(pattern, () => tag);
     }
 
-    return html.replace("</head>", `        ${tag}\n    </head>`);
+    return html.replace("</head>", () => `        ${tag}\n    </head>`);
 }
 
 function upsertMetaHtml(
@@ -87,8 +87,8 @@ function upsertMetaHtml(
     const tag = `<meta ${attribute_}="${key}" content="${escapeHtml(content)}" />`;
 
     if (pattern.test(html)) {
-        return html.replace(pattern, tag);
+        return html.replace(pattern, () => tag);
     }
 
-    return html.replace("</head>", `        ${tag}\n    </head>`);
+    return html.replace("</head>", () => `        ${tag}\n    </head>`);
 }

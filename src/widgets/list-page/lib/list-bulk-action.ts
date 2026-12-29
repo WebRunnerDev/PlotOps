@@ -291,9 +291,9 @@ function planOne(
                 action.sprintId === null
                     ? undefined
                     : context.sprintBoardIds.get(action.sprintId);
-            return sprintBoardId !== undefined && sprintBoardId !== task.boardId
-                ? skipOf(task, "sprintOtherBoard")
-                : changeOf(task, action);
+            return sprintBoardId === undefined || sprintBoardId === task.boardId
+                ? changeOf(task, action)
+                : skipOf(task, "sprintOtherBoard");
         }
     }
 }

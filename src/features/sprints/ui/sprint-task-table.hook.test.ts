@@ -115,7 +115,7 @@ describe("a Backlog row during a drag", () => {
     it("keeps the title button it had before the drag started", () => {
         const view = render(createElement(DragBacklog));
         const row = view.container.querySelector("tbody tr");
-        if (!(row instanceof HTMLElement)) throw new Error("no row");
+        if (!(row instanceof HTMLElement)) throw new TypeError("no row");
         const title = within(row).getByRole("button", { name: TASK.title });
         const keyCell = row.querySelectorAll("td")[1];
         if (!keyCell) throw new Error("no key cell");

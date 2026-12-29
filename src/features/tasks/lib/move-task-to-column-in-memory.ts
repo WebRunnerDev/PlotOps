@@ -31,7 +31,7 @@ export function moveTasksToColumnInMemory(
     const movingIdSet = new Set(
         activeIds.filter((id) => {
             const task = tasks.find((entry) => entry.id === id);
-            return Boolean(task && task.status !== targetStatus);
+            return task && task.status !== targetStatus;
         })
     );
     if (movingIdSet.size === 0) return undefined;

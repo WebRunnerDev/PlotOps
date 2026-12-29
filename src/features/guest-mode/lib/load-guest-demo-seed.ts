@@ -1,6 +1,7 @@
 import type { GuestGitHubRepo, GuestSandbox } from "../model/types";
 
 // ~20 KB that only a Guest needs, so it stays out of the entry.
+// eslint-disable-next-line no-restricted-syntax -- the one loader
 const importSeed = () => import("./guest-demo-seed");
 
 /** The Guest's fake GitHub repositories, for the repo pickers. */

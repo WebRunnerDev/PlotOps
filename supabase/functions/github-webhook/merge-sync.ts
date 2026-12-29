@@ -100,9 +100,9 @@ export function planMergeCompletion(input: {
     return {
         kind: "complete",
         moveTo:
-            targetColumnId !== null && input.status !== targetColumnId
-                ? targetColumnId
-                : null,
+            targetColumnId === null || input.status === targetColumnId
+                ? null
+                : targetColumnId,
     };
 }
 

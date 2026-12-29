@@ -43,8 +43,8 @@ export function renderHeadersTemplate(
 ): string {
     const { origin, wsOrigin } = supabaseOrigins(supabaseUrl);
     return template
-        .replaceAll("__SUPABASE_WS_ORIGIN__", wsOrigin)
-        .replaceAll("__SUPABASE_ORIGIN__", origin);
+        .replaceAll("__SUPABASE_WS_ORIGIN__", () => wsOrigin)
+        .replaceAll("__SUPABASE_ORIGIN__", () => origin);
 }
 
 /**

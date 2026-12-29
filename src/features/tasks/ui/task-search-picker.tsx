@@ -237,7 +237,7 @@ function isFilterMenuInteraction(details: {
 
     return nodes.some((node) => {
         if (!(node instanceof Element)) return false;
-        return Boolean(
+        return (
             node.closest("[data-slot=dropdown-menu-content]") ||
             node.closest("[data-slot=dropdown-menu-trigger]")
         );

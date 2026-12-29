@@ -352,7 +352,7 @@ export function KanbanBoard({
 
         globalThis.requestAnimationFrame(() => {
             const node = document.querySelector(
-                `[data-column-id="${firstColumnId}"]`
+                `[data-column-id="${CSS.escape(firstColumnId)}"]`
             );
             node?.scrollIntoView({
                 behavior: "smooth",
@@ -511,7 +511,7 @@ export function KanbanBoard({
 
                 globalThis.requestAnimationFrame(() => {
                     const node = document.querySelector(
-                        `[data-column-id="${id}"]`
+                        `[data-column-id="${CSS.escape(id)}"]`
                     );
                     node?.scrollIntoView({
                         behavior: "smooth",

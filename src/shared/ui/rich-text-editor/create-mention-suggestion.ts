@@ -93,11 +93,7 @@ export function createMentionSuggestion<
                         return true;
                     }
 
-                    if (event.key === "Escape") {
-                        return true;
-                    }
-
-                    return false;
+                    return event.key === "Escape";
                 },
                 onStart: (properties) => {
                     currentProperties = properties;

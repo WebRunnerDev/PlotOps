@@ -4,7 +4,7 @@ import { flatConfigs as importXFlatConfigs } from "eslint-plugin-import-x";
 import { configs as perfectionistConfigs } from "eslint-plugin-perfectionist";
 import unicorn from "eslint-plugin-unicorn";
 import globals from "globals";
-import { readdirSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { config, configs as tseslintConfigs } from "typescript-eslint";
 
 import {
@@ -12,6 +12,13 @@ import {
     maxCodeLines,
 } from "./config/eslint-max-code-lines.ts";
 import fileSizeCeilings from "./config/file-size-ceilings.json" with { type: "json" };
+import sourceReadingTests from "./config/source-reading-tests.json" with { type: "json" };
+
+/**
+ * A ban covers every way to write the same thing, each tried on a sample file
+ * before the commit: for an import, the alias, a relative path, a re-export and
+ * `import()` (the import rules see only static ones: add a syntax selector).
+ */
 
 /**
  * ADR 0009: features form a DAG. A feature imports only features on a LOWER
@@ -45,6 +52,34 @@ if (UNLAYERED.length > 0) {
 }
 
 const TEST_FILES = ["src/**/*.test.{ts,tsx}", "src/**/*.spec.{ts,tsx}"];
+
+/**
+ * TASK-272: a test that reads a source file and matches it with a regex passes
+ * with broken logic and fails on a harmless refactor. New tests run the code;
+ * config/source-reading-tests.json lists the old ones and only shrinks: an
+ * entry goes once its file stops reading files.
+ */
+const FS_IMPORT = /["'](?:node:)?fs(?:\/promises)?["']/;
+const convertedTests = sourceReadingTests.filter((file) => {
+    try {
+        return !FS_IMPORT.test(
+            readFileSync(new URL(file, import.meta.url), "utf8")
+        );
+    } catch {
+        return true;
+    }
+});
+if (convertedTests.length > 0) {
+    throw new Error(
+        `eslint.config.js: remove ${convertedTests.join(", ")} from config/source-reading-tests.json: no longer reads files`
+    );
+}
+const SOURCE_READING_BAN_FILES = [
+    ...TEST_FILES,
+    "src/**/*.test-helper.{ts,tsx}",
+];
+const sourceReadingMessage =
+    "Test what the code does, not its text: import the module and call it, or render it (*.hook.test.ts). A rule about imports or syntax goes in eslint.config.js. Don't add to config/source-reading-tests.json; a test of a file that is not code (_redirects, a migration) disables this line and says why.";
 
 const featureLayerZones = FEATURE_LAYERS.flatMap((layer, rank) =>
     layer.map((feature) => ({
@@ -107,6 +142,13 @@ const ALERT_DIALOG_OUTSIDE_SHARED = {
     ],
 };
 
+/** Loaded on demand (`import()`), so a visitor who never opens the demo skips it. */
+const DEMO_SEED_ON_DEMAND = {
+    group: ["**/guest-demo-seed"],
+    message:
+        "The demo seed is its own chunk: load it with loadGuestDemoSeed, never import it directly.",
+};
+
 /**
  * Other slices only via their public API; a slice's own files stay free.
  * A feature has two entry points: `index.ts` (model, api, lib — no React UI) and
@@ -141,6 +183,7 @@ function publicApiOnly(
                 paths: [...paths, ...sharedOnly.paths],
                 patterns: [
                     { group, message: publicApiMessage },
+                    DEMO_SEED_ON_DEMAND,
                     ...extraPatterns,
                     ...sharedOnly.patterns,
                 ],
@@ -197,13 +240,40 @@ const focusRingRules = [
  * touch screen, so it also shows under `pointer-coarse:`.
  */
 const hoverRevealRules = [
-    String.raw`Literal[value=/^(?!.*pointer-coarse:opacity-100)(?=.*(^| )opacity-0( |$))(?=.*group-hover[^ ]*:opacity-100)/]`,
-    String.raw`TemplateElement[value.raw=/^(?!.*pointer-coarse:opacity-100)(?=.*(^| )opacity-0( |$))(?=.*group-hover[^ ]*:opacity-100)/]`,
+    "Literal[value=/^(?!.*pointer-coarse:opacity-100)(?=.*(^| )opacity-0( |$))(?=.*group-hover[^ ]*:opacity-100)/]",
+    "TemplateElement[value.raw=/^(?!.*pointer-coarse:opacity-100)(?=.*(^| )opacity-0( |$))(?=.*group-hover[^ ]*:opacity-100)/]",
 ].map((selector) => ({
     message:
         "A control shown only on `group-hover:` is invisible on touch screens: add `pointer-coarse:opacity-100` (and `pointer-coarse:pointer-events-auto` if it is click-through until hover).",
     selector,
 }));
+
+const guestAdapterMessage =
+    "A guest adapter works on the browser's own data: it never reaches Supabase.";
+
+/** What `no-restricted-syntax` bans in all of `src` and the MCP worker. */
+const sourceSyntaxRules = [
+    // Both type the client with src/shared/api/database.ts
+    ...noRpcCasts("add it to NullableRpcFields (src/shared/api/database.ts)")[
+        "no-restricted-syntax"
+    ].slice(1),
+    ...focusRingRules,
+    ...hoverRevealRules,
+    {
+        message: DEMO_SEED_ON_DEMAND.message,
+        // Not `load-guest-demo-seed`, its loader.
+        selector:
+            "ImportExpression > Literal.source[value=/[^-]guest-demo-seed$/]",
+    },
+];
+
+/** The ways to read a source file that the import rule does not see. */
+const sourceReadingSyntaxRules = [
+    "ImportExpression > Literal.source[value=/^(node:)?fs(.promises)?$/]",
+    "CallExpression[callee.property.name='getBuiltinModule']",
+    // `import()` and the `query` of `import.meta.glob`
+    String.raw`Literal[value=/^[^ ]*\?raw/]`,
+].map((selector) => ({ message: sourceReadingMessage, selector }));
 
 const sliceDirectories = (layer) =>
     readdirSync(new URL(`src/${layer}`, import.meta.url), {
@@ -211,6 +281,94 @@ const sliceDirectories = (layer) =>
     })
         .filter((entry) => entry.isDirectory())
         .map((entry) => `${layer}/${entry.name}`);
+
+/**
+ * unicorn's recommended set, minus what this repo decided against (TASK-278).
+ * A new major adds rules: turn on the ones that catch a mistake, list the rest
+ * here under the reason.
+ */
+const off = (...rules) =>
+    Object.fromEntries(rules.map((rule) => [`unicorn/${rule}`, "off"]));
+const unicornChoices = {
+    // Layout, naming and wording: a style this repo does not use, or leaves to
+    // the author. Prettier owns the rest. `prefer-ternary` since 81 also folds
+    // a guard clause and the return after it.
+    ...off(
+        "consistent-boolean-name",
+        "consistent-class-member-order",
+        "consistent-compound-words",
+        "consistent-conditional-object-spread",
+        "max-nested-calls",
+        "no-asterisk-prefix-in-documentation-comments",
+        "no-break-in-nested-loop",
+        "no-declarations-before-early-exit",
+        "no-duplicate-loops",
+        "no-magic-escape-sequences",
+        "no-negated-array-predicate",
+        "no-return-array-push",
+        "no-unnecessary-array-flat-map",
+        "no-unnecessary-global-this",
+        "no-unnecessary-parameters",
+        "no-unreadable-for-of-expression",
+        "prefer-add-event-listener-options",
+        "prefer-combined-guards",
+        "prefer-continue",
+        "prefer-early-return",
+        "prefer-else-if",
+        "prefer-global-number-constants",
+        "prefer-hoisting-branch-code",
+        "prefer-includes-over-repeated-comparisons",
+        "prefer-logical-operator-over-ternary",
+        "prefer-minimal-ternary",
+        "prefer-options-parameter",
+        "prefer-scoped-selector",
+        "prefer-simple-condition-first",
+        "prefer-smaller-scope",
+        "prefer-split-limit",
+        "prefer-string-repeat",
+        "prefer-ternary",
+        "single-line-block-comment-style"
+    ),
+    // The rewrite changes behaviour: a default parameter does not catch null,
+    // `.then(a).catch(b)` also catches what `a` throws, `Number("12px")` is NaN.
+    ...off(
+        "prefer-default-parameters",
+        "prefer-number-coercion",
+        "prefer-then-catch"
+    ),
+    // React effects, module stores and library callbacks that bind `this`
+    // (i18next, Tiptap) are written this way on purpose.
+    ...off(
+        "no-this-outside-of-class",
+        "no-top-level-assignment-in-function",
+        "prefer-await",
+        "prefer-observer-apis"
+    ),
+    // False alarms here: lookups by id in our own records, stubbed globals in
+    // tests and the head script, `process.env` in e2e, a test's http origin.
+    ...off(
+        "no-computed-property-existence-check",
+        "no-global-object-property-assignment",
+        "no-optional-chaining-on-undeclared-variable",
+        "prefer-https"
+    ),
+    // perfectionist sorts union members, and the two undo each other's fix.
+    ...off("prefer-type-literal-last"),
+    // Sorting strings by code unit is what the callers want.
+    ...off("require-array-sort-compare"),
+    // Newer than the ES2023 target, and Vite adds no polyfills.
+    ...off(
+        "prefer-iterator-helpers",
+        "prefer-iterator-to-array",
+        "prefer-promise-with-resolvers",
+        "prefer-set-methods"
+    ),
+    // GitHub's own word, and the usual name for injected dependencies.
+    "unicorn/name-replacements": [
+        "error",
+        { replacements: { deps: false, repo: false } },
+    ],
+};
 
 export default config(
     {
@@ -246,7 +404,7 @@ export default config(
     perfectionistConfigs["recommended-natural"],
     importXFlatConfigs.recommended,
     importXFlatConfigs.typescript,
-    unicorn.configs["flat/recommended"],
+    unicorn.configs.recommended,
     {
         rules: {
             // TypeScript already checks member access on a default import
@@ -256,6 +414,7 @@ export default config(
             // Supabase rows, React state and the DB read null for "no value";
             // undefined would drop a field from a write instead of clearing it.
             "unicorn/no-null": "off",
+            ...unicornChoices,
         },
         settings: {
             "import-x/resolver": {
@@ -308,8 +467,52 @@ export default config(
                 message:
                     "A feature's index.ts carries no React UI: export components from its ui/index.ts.",
             },
+            {
+                group: ["@/features/*"],
+                message:
+                    "A feature's index.ts exports its own code: import another feature from its own index.ts.",
+            },
         ]),
     })),
+    ...sliceDirectories("features").map((slice) => ({
+        files: [`src/${slice}/api/guest-*.ts`],
+        ignores: TEST_FILES,
+        rules: publicApiOnly(slice, [
+            {
+                group: [
+                    "**/shared/api/supabase",
+                    "@supabase/*",
+                    "**/supabase-*",
+                ],
+                message: guestAdapterMessage,
+            },
+        ]),
+    })),
+    {
+        files: SOURCE_READING_BAN_FILES,
+        ignores: sourceReadingTests,
+        rules: {
+            // typescript-eslint's twin of the rule, so it does not replace
+            // `publicApiOnly` on the helpers.
+            "@typescript-eslint/no-restricted-imports": [
+                "error",
+                {
+                    paths: [
+                        "node:fs",
+                        "node:fs/promises",
+                        "fs",
+                        "fs/promises",
+                    ].map((name) => ({ message: sourceReadingMessage, name })),
+                    patterns: [
+                        {
+                            message: sourceReadingMessage,
+                            regex: String.raw`\?raw$`,
+                        },
+                    ],
+                },
+            ],
+        },
+    },
     {
         files: ["src/routes/**/$*.tsx"],
         rules: {
@@ -321,7 +524,7 @@ export default config(
         files: ["src/shared/lib/utils.ts"],
         rules: {
             // shadcn CLI resolves `cn` from this path (components.json aliases.utils)
-            "unicorn/prevent-abbreviations": "off",
+            "unicorn/name-replacements": "off",
         },
     },
     {
@@ -340,7 +543,7 @@ export default config(
         files: ["workers/**/*.ts"],
         rules: {
             // Cloudflare Workers call the bindings bag `env`
-            "unicorn/prevent-abbreviations": "off",
+            "unicorn/name-replacements": "off",
         },
     },
     {
@@ -376,19 +579,35 @@ export default config(
             ],
         },
     },
-    // The only `no-restricted-syntax` configs, on disjoint files: a later one
-    // for the same files would replace these selectors, so add selectors to
-    // `noRpcCasts` instead.
+    // Every `no-restricted-syntax` config: a later one for the same files
+    // replaces the selectors, so each in `src` starts from `sourceSyntaxRules`.
     {
-        // Both type the client with src/shared/api/database.ts
         files: ["src/**/*.{ts,tsx}", "workers/**/*.ts"],
+        rules: { "no-restricted-syntax": ["error", ...sourceSyntaxRules] },
+    },
+    {
+        files: ["src/features/*/api/guest-*.ts"],
+        ignores: TEST_FILES,
         rules: {
             "no-restricted-syntax": [
-                ...noRpcCasts(
-                    "add it to NullableRpcFields (src/shared/api/database.ts)"
-                )["no-restricted-syntax"],
-                ...focusRingRules,
-                ...hoverRevealRules,
+                "error",
+                ...sourceSyntaxRules,
+                {
+                    message: guestAdapterMessage,
+                    selector:
+                        "ImportExpression > Literal.source[value=/supabase/]",
+                },
+            ],
+        },
+    },
+    {
+        files: SOURCE_READING_BAN_FILES,
+        ignores: sourceReadingTests,
+        rules: {
+            "no-restricted-syntax": [
+                "error",
+                ...sourceSyntaxRules,
+                ...sourceReadingSyntaxRules,
             ],
         },
     },

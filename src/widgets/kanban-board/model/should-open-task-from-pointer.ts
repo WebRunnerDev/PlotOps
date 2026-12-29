@@ -5,8 +5,5 @@ export function shouldOpenTaskFromPointer(
     isDragging: boolean,
     suppressOpenAfterDrag: boolean
 ): boolean {
-    if (isDragging || suppressOpenAfterDrag) {
-        return false;
-    }
-    return true;
+    return !(isDragging || suppressOpenAfterDrag);
 }

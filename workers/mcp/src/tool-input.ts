@@ -167,7 +167,9 @@ function plainNode(node: SchemaNode): SchemaNode {
         };
     }
     if (
-        result.enum?.every((value) => value === null || Number.isInteger(value))
+        result.enum?.every(
+            (value) => value === null || Number.isSafeInteger(value)
+        )
     ) {
         result.type = [result.type ?? []]
             .flat()

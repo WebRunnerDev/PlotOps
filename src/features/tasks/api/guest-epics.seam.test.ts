@@ -122,7 +122,7 @@ describe("guest Epics (ADR 0031)", () => {
 
     it("migrates sessions saved with the legacy `feature` type", async () => {
         const { guestMode } = await startGuest();
-        const [key, raw] = [...store.entries()][0]!;
+        const [key, raw] = [...store][0]!;
         const legacy = raw.replaceAll('"type":"story"', '"type":"feature"');
         store.set(key, legacy);
 

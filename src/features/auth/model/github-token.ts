@@ -176,12 +176,8 @@ export async function validateGitHubAccessToken(
             signal,
         });
 
-        if (response.status === 401) {
-            return false;
-        }
-
         // Keep cached token on transient/non-auth failures (5xx, network-ish ok:false).
-        return true;
+        return response.status !== 401;
     } catch (error) {
         if (error instanceof DOMException && error.name === "AbortError") {
             return true;

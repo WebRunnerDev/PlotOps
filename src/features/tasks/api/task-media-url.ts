@@ -117,7 +117,7 @@ export function taskMediaReferenceUrl(path: string): string {
         .getPublicUrl(path);
     return data.publicUrl.replace(
         `/storage/v1/object/public/${TASK_MEDIA_BUCKET}/`,
-        `/storage/v1/object/authenticated/${TASK_MEDIA_BUCKET}/`
+        () => `/storage/v1/object/authenticated/${TASK_MEDIA_BUCKET}/`
     );
 }
 
