@@ -209,7 +209,7 @@ export function BoardSwitcher({
                                         className="mt-0.5"
                                         id="board-is-dev"
                                         onCheckedChange={(checked) => {
-                                            setIsDevelopment(checked === true);
+                                            setIsDevelopment(checked);
                                         }}
                                     />
                                     <div className="flex min-w-0 flex-col gap-1">

@@ -233,7 +233,7 @@ export function SprintTaskTable({
                                 checked={row.getIsSelected()}
                                 onCheckedChange={(checked) => {
                                     rangeAnchor.current = row.id;
-                                    row.toggleSelected(checked === true);
+                                    row.toggleSelected(checked);
                                 }}
                             />
                         </div>

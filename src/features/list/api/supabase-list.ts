@@ -48,7 +48,7 @@ export const supabaseListProvider: ListProvider = {
         return {
             commentTaskIds: rows[0]?.comment_task_ids ?? undefined,
             tasks: rows.map((row) => mapListRow(row)),
-            total: Number(rows[0]?.total_count ?? 0),
+            total: rows[0]?.total_count ?? 0,
         };
     },
 };

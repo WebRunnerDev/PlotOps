@@ -465,7 +465,8 @@ export default config(
         },
         rules: {
             // `any` comes from libraries (a Supabase function's error, Tiptap
-            // attributes, history.state): the other no-unsafe rules catch its use.
+            // attributes, history.state). The other no-unsafe rules catch its use,
+            // except once it is assigned to a typed variable.
             "@typescript-eslint/no-unsafe-assignment": "off",
             // dnd-kit's KeyboardCode is a string enum compared with event.code.
             "@typescript-eslint/no-unsafe-enum-comparison": "off",
@@ -490,13 +491,8 @@ export default config(
                 "error",
                 { considerDefaultExhaustiveForUnions: true },
             ],
-            // unicorn rules that wake up with types. They trust a type where
-            // saved or fetched data may not match it; the last is about names.
-            ...off(
-                "no-unnecessary-boolean-comparison",
-                "no-useless-coercion",
-                "no-non-function-verb-prefix"
-            ),
+            // Reports only with types, and is about names.
+            ...off("no-non-function-verb-prefix"),
         },
     },
     {

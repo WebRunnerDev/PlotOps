@@ -82,7 +82,7 @@ export function TaskDrawerSettings() {
                         className="mt-0.5"
                         id="settings-open-drawer-after-create"
                         onCheckedChange={(checked) => {
-                            setOpenAfterCreate(checked === true);
+                            setOpenAfterCreate(checked);
                         }}
                     />
                     <div className="flex min-w-0 flex-col gap-1">
@@ -104,7 +104,7 @@ export function TaskDrawerSettings() {
                         className="mt-0.5"
                         id="settings-collapse-long-description"
                         onCheckedChange={(checked) => {
-                            setCollapseLongDescription(checked === true);
+                            setCollapseLongDescription(checked);
                         }}
                     />
                     <div className="flex min-w-0 flex-col gap-1">
@@ -235,7 +235,7 @@ function CopyFieldCheckbox({
                 className="mt-0.5"
                 id={id}
                 onCheckedChange={(next) => {
-                    onCheckedChange(next === true);
+                    onCheckedChange(next);
                 }}
             />
             <div className="flex min-w-0 flex-col gap-1">

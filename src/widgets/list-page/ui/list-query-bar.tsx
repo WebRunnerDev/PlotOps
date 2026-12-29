@@ -278,7 +278,7 @@ export function ListQueryBar({
                 checked={query.comments}
                 id={commentsId}
                 onCheckedChange={(checked) => {
-                    onCommentsChange(checked === true);
+                    onCommentsChange(checked);
                 }}
             />
             <Label className="cursor-pointer" htmlFor={commentsId}>

@@ -46,7 +46,7 @@ export function RepoOption({
                     disabled={isDisabled}
                     id={inputId}
                     onCheckedChange={(next) => {
-                        onToggle(next === true);
+                        onToggle(next);
                     }}
                 />
                 <div className="min-w-0 flex-1">

@@ -456,7 +456,7 @@ export function CloseSprintDialog({
                                                 onCheckedChange={(next) => {
                                                     toggleCompleted(
                                                         task.id,
-                                                        next === true
+                                                        next
                                                     );
                                                 }}
                                             />

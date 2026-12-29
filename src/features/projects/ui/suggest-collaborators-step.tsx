@@ -343,10 +343,7 @@ export function SuggestCollaboratorsStep({
                                         disabled={noEmail || busy}
                                         onCheckedChange={(value) => {
                                             if (noEmail) return;
-                                            toggleId(
-                                                suggestion.id,
-                                                value === true
-                                            );
+                                            toggleId(suggestion.id, value);
                                         }}
                                     />
                                     <Avatar className="size-8 shrink-0">

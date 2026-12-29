@@ -255,9 +255,7 @@ export function ProjectBoardsSettings({
                                         className="mt-0.5"
                                         id="settings-board-is-dev"
                                         onCheckedChange={(checked) => {
-                                            setNewIsDevelopment(
-                                                checked === true
-                                            );
+                                            setNewIsDevelopment(checked);
                                         }}
                                     />
                                     <div className="flex min-w-0 flex-col gap-1">
@@ -582,8 +580,7 @@ function BoardSettingsCard({
                                         checked={isDevelopment}
                                         className="mt-0.5"
                                         id={`board-is-dev-${boardId}`}
-                                        onCheckedChange={(checked) => {
-                                            const next = checked === true;
+                                        onCheckedChange={(next) => {
                                             setIsDevelopment(next);
                                             if (next) {
                                                 setBaseBranches((current) =>
@@ -650,9 +647,7 @@ function BoardSettingsCard({
                                         className="mt-0.5"
                                         id={`board-auto-assign-${boardId}`}
                                         onCheckedChange={(checked) => {
-                                            setAutoAssignToCreator(
-                                                checked === true
-                                            );
+                                            setAutoAssignToCreator(checked);
                                         }}
                                     />
                                     <div className="flex min-w-0 flex-col gap-1">
