@@ -1,6 +1,6 @@
 import { PLOTOPS_VERSION } from "@/shared/config/app-version";
 
-import { latestPublishedVersion } from "./published-entries";
+import { latestPublishedVersion } from "../lib/published-entries";
 import { WHATS_NEW_ENTRIES } from "./releases";
 import { useSeenReleaseStore } from "./seen-release-store";
 

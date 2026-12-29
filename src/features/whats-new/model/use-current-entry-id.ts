@@ -1,10 +1,10 @@
 import { useEffect, useState } from "react";
 
 /**
- * Px from the viewport's top. An entry is current once its top passes this
- * line, so it sits below every entry's `scroll-mt`: a jump lands above it.
+ * Px below the place where a jump puts an entry's top (its `scroll-mt`, which
+ * grows with the browser's font size). An entry is current from there up.
  */
-const READING_LINE = 120;
+const READING_SLACK = 40;
 
 /** The entry being read as the page scrolls; the first one until then. */
 export function useCurrentEntryId(entryIds: readonly string[]) {
@@ -15,10 +15,15 @@ export function useCurrentEntryId(entryIds: readonly string[]) {
         const ids = idsKey.split("\0");
         const update = () => {
             const passed = ids.findLast((id) => {
-                const top = document
-                    .querySelector(`#${CSS.escape(id)}`)
-                    ?.getBoundingClientRect().top;
-                return top !== undefined && top <= READING_LINE;
+                const entry = document.querySelector(`#${CSS.escape(id)}`);
+                if (!entry) return false;
+
+                const landing = Number.parseFloat(
+                    getComputedStyle(entry).scrollMarginTop
+                );
+                return (
+                    entry.getBoundingClientRect().top <= landing + READING_SLACK
+                );
             });
             setCurrentId(passed ?? ids[0]);
         };

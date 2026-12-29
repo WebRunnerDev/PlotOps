@@ -1,4 +1,4 @@
-import type { WhatsNewEntry } from "./releases";
+import type { WhatsNewEntry } from "../model/releases";
 
 /** Numeric SemVer compare on `MAJOR.MINOR.PATCH` (pre-release tags unused). */
 export function compareVersions(a: string, b: string): number {

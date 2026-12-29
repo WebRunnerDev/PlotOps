@@ -23,5 +23,10 @@ export function formatEntryDate(entry: WhatsNewEntry, locale: WhatsNewLocale) {
 export function shortEntryLabel(entry: WhatsNewEntry, locale: WhatsNewLocale) {
     return entry.version === null
         ? (entry.title?.[locale] ?? formatEntryDate(entry, locale))
-        : `v${entry.version}`;
+        : versionLabel(entry.version);
+}
+
+/** A release as the page writes it: `v1.2.0`. */
+export function versionLabel(version: string) {
+    return `v${version}`;
 }

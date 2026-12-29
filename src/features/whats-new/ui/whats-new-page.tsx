@@ -19,13 +19,17 @@ import { cn } from "@/shared/lib/utils";
 import { Badge } from "@/shared/shadcn/ui/badge";
 import { Button } from "@/shared/shadcn/ui/button";
 
-import { formatEntryDate, shortEntryLabel } from "../lib/entry-labels";
+import {
+    formatEntryDate,
+    shortEntryLabel,
+    versionLabel,
+} from "../lib/entry-labels";
 import { groupChanges } from "../lib/group-changes";
 import {
     latestPublishedVersion,
     selectPublishedEntries,
     selectUnseenReleases,
-} from "../model/published-entries";
+} from "../lib/published-entries";
 import {
     WHATS_NEW_ENTRIES,
     type WhatsNewChangeKind,
@@ -53,7 +57,8 @@ export function WhatsNewPage() {
     );
     const unseen = selectUnseenReleases(entries, lastSeenVersion);
     const currentId = useCurrentEntryId(entries.map((entry) => entry.id));
-    const navItems = entries.map((entry) => ({
+    const items = entries.map((entry) => ({
+        entry,
         id: entry.id,
         isUnseen: unseen.includes(entry),
         label: shortEntryLabel(entry, locale),
@@ -114,7 +119,7 @@ export function WhatsNewPage() {
                 <div className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-2">
                     <span className="font-mono text-meta text-foreground tabular-nums">
                         {t("currentVersion", {
-                            version: `v${PLOTOPS_VERSION}`,
+                            version: versionLabel(PLOTOPS_VERSION),
                         })}
                     </span>
                     <a
@@ -130,17 +135,17 @@ export function WhatsNewPage() {
             </header>
 
             <div className="flex min-w-0 flex-col gap-8 lg:grid lg:grid-cols-[11rem_minmax(0,1fr)] lg:gap-14">
-                <VersionBar currentId={currentId} items={navItems} />
-                <VersionRail currentId={currentId} items={navItems} />
+                <VersionBar currentId={currentId} items={items} />
+                <VersionRail currentId={currentId} items={items} />
                 <ol
                     aria-label={t("timelineLabel")}
                     className="relative flex min-w-0 flex-col border-l border-border"
                 >
-                    {entries.map((entry) => (
+                    {items.map(({ entry, id, isUnseen }) => (
                         <WhatsNewEntryItem
                             entry={entry}
-                            isUnseen={unseen.includes(entry)}
-                            key={entry.id}
+                            isUnseen={isUnseen}
+                            key={id}
                             locale={locale}
                         />
                     ))}
@@ -160,7 +165,6 @@ function WhatsNewEntryItem({
     locale: WhatsNewLocale;
 }) {
     const { t } = useTranslation("whatsNew");
-    const isRelease = entry.version !== null;
     const title = entry.title?.[locale];
 
     return (
@@ -174,9 +178,9 @@ function WhatsNewEntryItem({
                 aria-hidden
                 className={cn(
                     "absolute top-2.5 -left-[5px] size-2.5 rotate-45 border",
-                    isRelease
-                        ? "border-primary bg-primary"
-                        : "border-border bg-background"
+                    entry.version === null
+                        ? "border-border bg-background"
+                        : "border-primary bg-primary"
                 )}
             />
             <div className="flex min-w-0 flex-col gap-2">
@@ -194,10 +198,11 @@ function WhatsNewEntryItem({
                         </a>
                     </h2>
                     {isUnseen ? (
-                        <Badge
-                            className="h-5 border-primary bg-primary/10"
-                            variant="outline"
-                        >
+                        <Badge className="h-5" variant="outline">
+                            <span
+                                aria-hidden
+                                className="size-1.5 shrink-0 rounded-full bg-primary"
+                            />
                             {t("newBadge")}
                         </Badge>
                     ) : null}
@@ -206,7 +211,9 @@ function WhatsNewEntryItem({
                     {/* An untitled release already has its version above. */}
                     {title ? (
                         <span className="text-foreground">
-                            {isRelease ? `v${entry.version}` : t("period")}
+                            {entry.version === null
+                                ? t("period")
+                                : versionLabel(entry.version)}
                         </span>
                     ) : null}
                     <time dateTime={entry.date}>
