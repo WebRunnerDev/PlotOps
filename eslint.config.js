@@ -197,8 +197,8 @@ const focusRingRules = [
  * touch screen, so it also shows under `pointer-coarse:`.
  */
 const hoverRevealRules = [
-    String.raw`Literal[value=/^(?!.*pointer-coarse:opacity-100)(?=.*(^| )opacity-0( |$))(?=.*group-hover[^ ]*:opacity-100)/]`,
-    String.raw`TemplateElement[value.raw=/^(?!.*pointer-coarse:opacity-100)(?=.*(^| )opacity-0( |$))(?=.*group-hover[^ ]*:opacity-100)/]`,
+    "Literal[value=/^(?!.*pointer-coarse:opacity-100)(?=.*(^| )opacity-0( |$))(?=.*group-hover[^ ]*:opacity-100)/]",
+    "TemplateElement[value.raw=/^(?!.*pointer-coarse:opacity-100)(?=.*(^| )opacity-0( |$))(?=.*group-hover[^ ]*:opacity-100)/]",
 ].map((selector) => ({
     message:
         "A control shown only on `group-hover:` is invisible on touch screens: add `pointer-coarse:opacity-100` (and `pointer-coarse:pointer-events-auto` if it is click-through until hover).",
@@ -211,6 +211,94 @@ const sliceDirectories = (layer) =>
     })
         .filter((entry) => entry.isDirectory())
         .map((entry) => `${layer}/${entry.name}`);
+
+/**
+ * unicorn's recommended set, minus what this repo decided against (TASK-278).
+ * A new major adds rules: turn on the ones that catch a mistake, list the rest
+ * here under the reason.
+ */
+const off = (...rules) =>
+    Object.fromEntries(rules.map((rule) => [`unicorn/${rule}`, "off"]));
+const unicornChoices = {
+    // Layout, naming and wording: a style this repo does not use, or leaves to
+    // the author. Prettier owns the rest. `prefer-ternary` since 81 also folds
+    // a guard clause and the return after it.
+    ...off(
+        "consistent-boolean-name",
+        "consistent-class-member-order",
+        "consistent-compound-words",
+        "consistent-conditional-object-spread",
+        "max-nested-calls",
+        "no-asterisk-prefix-in-documentation-comments",
+        "no-break-in-nested-loop",
+        "no-declarations-before-early-exit",
+        "no-duplicate-loops",
+        "no-magic-escape-sequences",
+        "no-negated-array-predicate",
+        "no-return-array-push",
+        "no-unnecessary-array-flat-map",
+        "no-unnecessary-global-this",
+        "no-unnecessary-parameters",
+        "no-unreadable-for-of-expression",
+        "prefer-add-event-listener-options",
+        "prefer-combined-guards",
+        "prefer-continue",
+        "prefer-early-return",
+        "prefer-else-if",
+        "prefer-global-number-constants",
+        "prefer-hoisting-branch-code",
+        "prefer-includes-over-repeated-comparisons",
+        "prefer-logical-operator-over-ternary",
+        "prefer-minimal-ternary",
+        "prefer-options-parameter",
+        "prefer-scoped-selector",
+        "prefer-simple-condition-first",
+        "prefer-smaller-scope",
+        "prefer-split-limit",
+        "prefer-string-repeat",
+        "prefer-ternary",
+        "single-line-block-comment-style"
+    ),
+    // The rewrite changes behaviour: a default parameter does not catch null,
+    // `.then(a).catch(b)` also catches what `a` throws, `Number("12px")` is NaN.
+    ...off(
+        "prefer-default-parameters",
+        "prefer-number-coercion",
+        "prefer-then-catch"
+    ),
+    // React effects, module stores and library callbacks that bind `this`
+    // (i18next, Tiptap) are written this way on purpose.
+    ...off(
+        "no-this-outside-of-class",
+        "no-top-level-assignment-in-function",
+        "prefer-await",
+        "prefer-observer-apis"
+    ),
+    // False alarms here: lookups by id in our own records, stubbed globals in
+    // tests and the head script, `process.env` in e2e, a test's http origin.
+    ...off(
+        "no-computed-property-existence-check",
+        "no-global-object-property-assignment",
+        "no-optional-chaining-on-undeclared-variable",
+        "prefer-https"
+    ),
+    // perfectionist sorts union members, and the two undo each other's fix.
+    ...off("prefer-type-literal-last"),
+    // Sorting strings by code unit is what the callers want.
+    ...off("require-array-sort-compare"),
+    // Newer than the ES2023 target, and Vite adds no polyfills.
+    ...off(
+        "prefer-iterator-helpers",
+        "prefer-iterator-to-array",
+        "prefer-promise-with-resolvers",
+        "prefer-set-methods"
+    ),
+    // GitHub's own word, and the usual name for injected dependencies.
+    "unicorn/name-replacements": [
+        "error",
+        { replacements: { deps: false, repo: false } },
+    ],
+};
 
 export default config(
     {
@@ -246,7 +334,7 @@ export default config(
     perfectionistConfigs["recommended-natural"],
     importXFlatConfigs.recommended,
     importXFlatConfigs.typescript,
-    unicorn.configs["flat/recommended"],
+    unicorn.configs.recommended,
     {
         rules: {
             // TypeScript already checks member access on a default import
@@ -256,6 +344,7 @@ export default config(
             // Supabase rows, React state and the DB read null for "no value";
             // undefined would drop a field from a write instead of clearing it.
             "unicorn/no-null": "off",
+            ...unicornChoices,
         },
         settings: {
             "import-x/resolver": {
@@ -321,7 +410,7 @@ export default config(
         files: ["src/shared/lib/utils.ts"],
         rules: {
             // shadcn CLI resolves `cn` from this path (components.json aliases.utils)
-            "unicorn/prevent-abbreviations": "off",
+            "unicorn/name-replacements": "off",
         },
     },
     {
@@ -340,7 +429,7 @@ export default config(
         files: ["workers/**/*.ts"],
         rules: {
             // Cloudflare Workers call the bindings bag `env`
-            "unicorn/prevent-abbreviations": "off",
+            "unicorn/name-replacements": "off",
         },
     },
     {
