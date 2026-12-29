@@ -4,7 +4,7 @@ import { flatConfigs as importXFlatConfigs } from "eslint-plugin-import-x";
 import { configs as perfectionistConfigs } from "eslint-plugin-perfectionist";
 import unicorn from "eslint-plugin-unicorn";
 import globals from "globals";
-import { readdirSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { config, configs as tseslintConfigs } from "typescript-eslint";
 
 import {
@@ -12,6 +12,7 @@ import {
     maxCodeLines,
 } from "./config/eslint-max-code-lines.ts";
 import fileSizeCeilings from "./config/file-size-ceilings.json" with { type: "json" };
+import sourceReadingTests from "./config/source-reading-tests.json" with { type: "json" };
 
 /**
  * ADR 0009: features form a DAG. A feature imports only features on a LOWER
@@ -45,6 +46,30 @@ if (UNLAYERED.length > 0) {
 }
 
 const TEST_FILES = ["src/**/*.test.{ts,tsx}", "src/**/*.spec.{ts,tsx}"];
+
+/**
+ * TASK-272: a test that reads a source file and matches it with a regex passes
+ * with broken logic and fails on a harmless refactor. New tests run the code;
+ * config/source-reading-tests.json lists the old ones and only shrinks: an
+ * entry goes once its file stops reading files.
+ */
+const FS_IMPORT = /from "(?:node:)?fs(?:\/promises)?"/;
+const convertedTests = sourceReadingTests.filter((file) => {
+    try {
+        return !FS_IMPORT.test(
+            readFileSync(new URL(file, import.meta.url), "utf8")
+        );
+    } catch {
+        return true;
+    }
+});
+if (convertedTests.length > 0) {
+    throw new Error(
+        `eslint.config.js: remove ${convertedTests.join(", ")} from config/source-reading-tests.json: no longer reads files`
+    );
+}
+const sourceReadingMessage =
+    "Test what the code does, not its text: import the module and call it, or render it (*.hook.test.ts). A rule about imports or syntax goes in eslint.config.js. Don't add to config/source-reading-tests.json; a test of a file that is not code (_redirects, a migration) disables this line and says why.";
 
 const featureLayerZones = FEATURE_LAYERS.flatMap((layer, rank) =>
     layer.map((feature) => ({
@@ -107,6 +132,13 @@ const ALERT_DIALOG_OUTSIDE_SHARED = {
     ],
 };
 
+/** Loaded on demand (`import()`), so a visitor who never opens the demo skips it. */
+const DEMO_SEED_ON_DEMAND = {
+    group: ["**/guest-demo-seed"],
+    message:
+        "The demo seed is its own chunk: load it with loadGuestDemoSeed, never a static import.",
+};
+
 /**
  * Other slices only via their public API; a slice's own files stay free.
  * A feature has two entry points: `index.ts` (model, api, lib — no React UI) and
@@ -141,6 +173,7 @@ function publicApiOnly(
                 paths: [...paths, ...sharedOnly.paths],
                 patterns: [
                     { group, message: publicApiMessage },
+                    DEMO_SEED_ON_DEMAND,
                     ...extraPatterns,
                     ...sharedOnly.patterns,
                 ],
@@ -397,8 +430,53 @@ export default config(
                 message:
                     "A feature's index.ts carries no React UI: export components from its ui/index.ts.",
             },
+            {
+                group: ["@/features/*"],
+                message:
+                    "A feature's index.ts exports its own code: import another feature from its own index.ts.",
+            },
         ]),
     })),
+    ...sliceDirectories("features").map((slice) => ({
+        files: [`src/${slice}/api/guest-*.ts`],
+        ignores: TEST_FILES,
+        rules: publicApiOnly(slice, [
+            {
+                group: [
+                    "@/shared/api/supabase",
+                    "@supabase/*",
+                    "**/supabase-*",
+                ],
+                message:
+                    "A guest adapter works on the browser's own data: it never reaches Supabase.",
+            },
+        ]),
+    })),
+    {
+        files: [...TEST_FILES, "src/**/*.test-helper.{ts,tsx}"],
+        ignores: sourceReadingTests,
+        rules: {
+            // typescript-eslint's twin of the rule, so it does not replace
+            // `publicApiOnly` on the helpers.
+            "@typescript-eslint/no-restricted-imports": [
+                "error",
+                {
+                    paths: [
+                        "node:fs",
+                        "node:fs/promises",
+                        "fs",
+                        "fs/promises",
+                    ].map((name) => ({ message: sourceReadingMessage, name })),
+                    patterns: [
+                        {
+                            message: sourceReadingMessage,
+                            regex: String.raw`\?raw$`,
+                        },
+                    ],
+                },
+            ],
+        },
+    },
     {
         files: ["src/routes/**/$*.tsx"],
         rules: {
