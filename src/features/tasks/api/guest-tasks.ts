@@ -3,10 +3,8 @@ import type {
     TaskDetails,
     TaskLinkKind,
     TaskLinkPeer,
-    TaskType,
 } from "@/entities/task";
 import type {
-    GuestGitLink,
     GuestPerson,
     GuestSandbox,
     GuestTask,
@@ -25,11 +23,14 @@ import {
 } from "@/features/guest-mode";
 import { applyGuestStakeWatchEnrollment } from "@/features/notifications";
 import { sortTasksByPosition } from "@/features/tasks/api/board-mappers";
+import { applyGuestGitLinkPatch } from "@/features/tasks/lib/apply-guest-git-link-patch";
 import {
     applyEpicRules,
+    EPIC_RULE_ERROR,
     type EpicRuleTask,
     summarizeProjectEpics,
 } from "@/features/tasks/lib/epic-rules";
+import { nextGuestTaskKey } from "@/features/tasks/lib/next-guest-task-key";
 import {
     assertParentArchiveLegal,
     assertParentDeleteLegal,
@@ -53,14 +54,14 @@ const ACTOR: GuestPerson = {
     name: "Demo Guest",
 };
 
-function appendParentActivity(
+function appendRelationActivity(
     sandbox: { activity: GuestSandbox["activity"] },
     input: {
-        field: "parent" | "subtask";
-        from: null | { key: string };
+        field: "parent" | "subtask" | "task_link";
+        from: null | { key: string; kind?: TaskLinkKind };
         projectId: string;
         taskId: string;
-        to: null | { key: string };
+        to: null | { key: string; kind?: TaskLinkKind };
     }
 ) {
     sandbox.activity.push({
@@ -80,140 +81,6 @@ function appendParentActivity(
         taskId: input.taskId,
         user: ACTOR,
     });
-}
-
-function appendTaskLinkActivity(
-    sandbox: { activity: GuestSandbox["activity"] },
-    input: {
-        from: null | { key: string; kind: TaskLinkKind };
-        projectId: string;
-        taskId: string;
-        to: null | { key: string; kind: TaskLinkKind };
-    }
-) {
-    sandbox.activity.push({
-        action: "updated",
-        createdAt: new Date().toISOString(),
-        id: crypto.randomUUID(),
-        metadata: {
-            changes: [
-                {
-                    field: "task_link",
-                    from: input.from,
-                    to: input.to,
-                },
-            ],
-        },
-        projectId: input.projectId,
-        taskId: input.taskId,
-        user: ACTOR,
-    });
-}
-
-/**
- * Mirror `update_task_details` (ADR 0036): Git fields write the Git link
- * `git_link_id` — an id the Task does not hold adds one with that id. Without
- * an id, the single Git link in `repository_id` (optional while the Project
- * has exactly one Repository). A link left with neither branch nor PR is
- * removed.
- */
-function applyGitLinkPatch(
-    sandbox: GuestSandbox,
-    task: GuestTask,
-    patch: TaskRecordPatch
-): void {
-    const touchesBranch = patch.branch_name !== undefined;
-    const touchesPr =
-        patch.pr_number !== undefined ||
-        patch.pr_state !== undefined ||
-        patch.pr_url !== undefined;
-    if (!touchesBranch && !touchesPr) return;
-
-    const links = task.gitLinks ?? [];
-    let current = patch.git_link_id
-        ? links.find((link) => link.id === patch.git_link_id)
-        : undefined;
-    if (
-        current &&
-        patch.repository_id &&
-        patch.repository_id !== current.repositoryId
-    ) {
-        throw new Error("Git link belongs to another Repository");
-    }
-
-    const repositories =
-        sandbox.projects.find((project) => project.id === task.projectId)
-            ?.repositories ?? [];
-    let repositoryId = current?.repositoryId ?? patch.repository_id;
-    if (!repositoryId) {
-        if (repositories.length !== 1) {
-            throw new Error(
-                `repository_id is required when the Project has ${repositories.length} Repositories`
-            );
-        }
-        repositoryId = repositories[0]!.id;
-    } else if (!repositories.some((repo) => repo.id === repositoryId)) {
-        throw new Error("Repository not found in this Project");
-    }
-
-    if (!patch.git_link_id) {
-        const inRepository = links.filter(
-            (link) => link.repositoryId === repositoryId
-        );
-        if (inRepository.length > 1) {
-            throw new Error(
-                `git_link_id is required when the Task has ${inRepository.length} Git links in this Repository`
-            );
-        }
-        current = inRepository[0];
-    }
-
-    const branchName = touchesBranch
-        ? patch.branch_name?.trim() || undefined
-        : current?.branchName;
-    let pr = current?.pr;
-    if (touchesPr) {
-        pr =
-            patch.pr_number != undefined &&
-            patch.pr_url != undefined &&
-            (patch.pr_state === "open" ||
-                patch.pr_state === "closed" ||
-                patch.pr_state === "merged")
-                ? {
-                      number: patch.pr_number,
-                      state: patch.pr_state,
-                      url: patch.pr_url,
-                  }
-                : undefined;
-    }
-
-    const others = links.filter((link) => link !== current);
-    if (!branchName && !pr) {
-        if (others.length > 0) task.gitLinks = others;
-        else delete task.gitLinks;
-        return;
-    }
-    // Same uniqueness as `task_git_links`: one row per PR, one branch-only
-    // row per branch, per Task × Repository.
-    const duplicate = others.some(
-        (link) =>
-            link.repositoryId === repositoryId &&
-            (pr
-                ? link.pr?.number === pr.number
-                : !link.pr && link.branchName === branchName)
-    );
-    if (duplicate) {
-        throw new Error("This branch or PR is already linked to the Task");
-    }
-    const next: GuestGitLink = {
-        id: current?.id ?? patch.git_link_id ?? crypto.randomUUID(),
-        repositoryId,
-    };
-    if (branchName) next.branchName = branchName;
-    if (pr) next.pr = pr;
-    task.gitLinks = current
-        ? links.map((link) => (link === current ? next : link))
-        : [...links, next];
 }
 
 function applyPatch(
@@ -242,7 +109,7 @@ function applyPatch(
     if (patch.deadline !== undefined) {
         task.deadline = patch.deadline ?? undefined;
     }
-    applyGitLinkPatch(sandbox, task, patch);
+    applyGuestGitLinkPatch(sandbox, task, patch);
     if (patch.linked_commit_sha !== undefined) {
         task.linkedCommitSha = patch.linked_commit_sha ?? undefined;
     }
@@ -282,26 +149,22 @@ function applyPatch(
     }
 }
 
-function applyPatchWithWatchEnrollment(
-    sandbox: GuestSandbox,
-    task: GuestTask,
-    patch: TaskRecordPatch
-): void {
-    const previous = stakeIdsFromTask(task);
-    applyPatch(sandbox, task, patch);
-    const next = stakeIdsFromTask(task);
-    if (
-        previous.authorId === next.authorId &&
-        previous.assigneeId === next.assigneeId
-    ) {
-        return;
-    }
-    applyGuestStakeWatchEnrollment({
-        next,
-        previous,
-        sandbox,
-        taskId: task.id,
-    });
+/**
+ * What an archived Task keeps as it is: the columns of `tasks_archive_guard`
+ * and its Git links (`task_git_links_before_write`).
+ */
+function archivedContentOf(task: GuestTask): string {
+    return JSON.stringify([
+        task.title,
+        task.description,
+        task.priority,
+        task.deadline,
+        task.assignee?.id,
+        task.author?.id,
+        task.type,
+        task.boardId,
+        task.gitLinks,
+    ]);
 }
 
 function assertDoneMoveLegal(
@@ -346,10 +209,14 @@ function enforceEpicRules(
     if (next.estimate === undefined) delete task.estimate;
 }
 
-function enrollWatchersOnCreate(sandbox: GuestSandbox, task: GuestTask): void {
+function enrollWatchers(
+    sandbox: GuestSandbox,
+    task: GuestTask,
+    previous?: StakePersonIds
+): void {
     applyGuestStakeWatchEnrollment({
         next: stakeIdsFromTask(task),
-        previous: { assigneeId: null, authorId: null },
+        previous: previous ?? { assigneeId: null, authorId: null },
         sandbox,
         taskId: task.id,
     });
@@ -469,57 +336,6 @@ function maxSprintPositionAmong(tasks: GuestTask[]): number {
     return max;
 }
 
-/**
- * Mirrors set_task_parent: same column id and name, else same name, else same
- * id, else the first column.
- */
-function subtaskLinkStatus(
-    status: string,
-    sourceBoard: undefined | { columns: Array<{ id: string; name: string }> },
-    targetBoard: {
-        columns: Array<{ id: string; name: string; position: number }>;
-    }
-) {
-    const sourceName = sourceBoard?.columns
-        .find((column) => column.id === status)
-        ?.name.trim()
-        .toLowerCase();
-    const ordered = targetBoard.columns.toSorted(
-        (left, right) => left.position - right.position
-    );
-    const hasSourceName = (column: { name: string }) =>
-        sourceName !== undefined &&
-        column.name.trim().toLowerCase() === sourceName;
-    const match =
-        ordered.find(
-            (column) => column.id === status && hasSourceName(column)
-        ) ??
-        ordered.find((column) => hasSourceName(column)) ??
-        ordered.find((column) => column.id === status);
-    return match?.id ?? firstColumnId(targetBoard);
-}
-
-const TASK_KEY_PREFIX: Record<TaskType, string> = {
-    bug: "BUG",
-    epic: "EPIC",
-    story: "STORY",
-    task: "TASK",
-};
-
-function nextTaskKey(tasks: GuestTask[], taskType: TaskType): string {
-    const prefix = TASK_KEY_PREFIX[taskType];
-    let max = 0;
-    for (const task of tasks) {
-        const match = new RegExp(String.raw`^${prefix}-(\d+)$`, "i").exec(
-            task.key
-        );
-        if (match?.[1]) {
-            max = Math.max(max, Number(match[1]));
-        }
-    }
-    return `${prefix}-${max + 1}`;
-}
-
 function normalizeTaskTitle(title: string): string {
     const trimmed = title.trim();
     if (!trimmed) {
@@ -551,6 +367,40 @@ function parentGateTasks(sandbox: GuestSandbox): ParentGateTask[] {
         isDone: doneByBoard.get(task.boardId)?.has(task.status) === true,
         parentId: task.parentId,
     }));
+}
+
+/** One Task write, with the checks the database triggers make of it. */
+function patchTask(
+    sandbox: GuestSandbox,
+    taskId: string,
+    patch: TaskRecordPatch,
+    labelIds?: null | string[]
+): void {
+    const task = findTaskOrThrow(sandbox.tasks, taskId);
+    const labelCount = (task.labelIds?.length ?? 0) + (labelIds?.length ?? 0);
+    if (task.archivedAt && labelIds !== undefined && labelCount > 0) {
+        throw new Error(EPIC_RULE_ERROR.archived_task);
+    }
+    if (patch.status !== undefined && patch.status !== task.status) {
+        assertDoneMoveLegal(
+            sandbox,
+            taskId,
+            patch.status,
+            patch.board_id ?? task.boardId
+        );
+    }
+    const before = toEpicRuleTask(task);
+    const contentBefore = archivedContentOf(task);
+    const previous = stakeIdsFromTask(task);
+    applyPatch(sandbox, task, patch);
+    if (task.archivedAt && archivedContentOf(task) !== contentBefore) {
+        throw new Error(EPIC_RULE_ERROR.archived_task);
+    }
+    enrollWatchers(sandbox, task, previous);
+    enforceEpicRules(sandbox, task, before);
+    if (labelIds !== undefined) {
+        task.labelIds = labelIds?.length ? [...labelIds] : undefined;
+    }
 }
 
 function relatedPeersOf(
@@ -587,6 +437,36 @@ function stakeIdsFromTask(task: GuestTask): StakePersonIds {
         assigneeId: task.assignee?.id ?? null,
         authorId: task.author?.id ?? null,
     };
+}
+
+/**
+ * Mirrors set_task_parent: same column id and name, else same name, else same
+ * id, else the first column.
+ */
+function subtaskLinkStatus(
+    status: string,
+    sourceBoard: undefined | { columns: Array<{ id: string; name: string }> },
+    targetBoard: {
+        columns: Array<{ id: string; name: string; position: number }>;
+    }
+) {
+    const sourceName = sourceBoard?.columns
+        .find((column) => column.id === status)
+        ?.name.trim()
+        .toLowerCase();
+    const ordered = targetBoard.columns.toSorted(
+        (left, right) => left.position - right.position
+    );
+    const hasSourceName = (column: { name: string }) =>
+        sourceName !== undefined &&
+        column.name.trim().toLowerCase() === sourceName;
+    const match =
+        ordered.find(
+            (column) => column.id === status && hasSourceName(column)
+        ) ??
+        ordered.find((column) => hasSourceName(column)) ??
+        ordered.find((column) => column.id === status);
+    return match?.id ?? firstColumnId(targetBoard);
 }
 
 function taskLinkEdges(
@@ -635,6 +515,8 @@ export const guestTasksProvider: TasksProvider = {
                 const task = sandbox.tasks.find((item) => item.id === taskId);
                 if (!task || task.archivedAt) continue;
                 task.archivedAt = now;
+                delete task.sprintId;
+                delete task.sprintPosition;
                 archivedCount += 1;
             }
         });
@@ -660,7 +542,7 @@ export const guestTasksProvider: TasksProvider = {
             delete task.parentId;
 
             if (parent && parentKey) {
-                appendParentActivity(sandbox, {
+                appendRelationActivity(sandbox, {
                     field: "subtask",
                     from: { key: childKey },
                     projectId: parent.projectId,
@@ -668,7 +550,7 @@ export const guestTasksProvider: TasksProvider = {
                     to: null,
                 });
             }
-            appendParentActivity(sandbox, {
+            appendRelationActivity(sandbox, {
                 field: "parent",
                 from: parentKey ? { key: parentKey } : null,
                 projectId: task.projectId,
@@ -754,7 +636,7 @@ export const guestTasksProvider: TasksProvider = {
                 boardId: parent.boardId,
                 createdAt: new Date().toISOString(),
                 id: crypto.randomUUID(),
-                key: nextTaskKey(sandbox.tasks, resolvedType),
+                key: nextGuestTaskKey(sandbox, parent.projectId, resolvedType),
                 parentId: parent.id,
                 position: maxPosition + 1,
                 priority: DEFAULT_TASK_PRIORITY,
@@ -769,16 +651,16 @@ export const guestTasksProvider: TasksProvider = {
             enforceEpicRules(sandbox, created);
             sandbox.tasks.push(created);
 
-            enrollWatchersOnCreate(sandbox, created);
+            enrollWatchers(sandbox, created);
 
-            appendParentActivity(sandbox, {
+            appendRelationActivity(sandbox, {
                 field: "subtask",
                 from: null,
                 projectId: parent.projectId,
                 taskId: parent.id,
                 to: { key: created.key },
             });
-            appendParentActivity(sandbox, {
+            appendRelationActivity(sandbox, {
                 field: "parent",
                 from: null,
                 projectId: parent.projectId,
@@ -822,13 +704,15 @@ export const guestTasksProvider: TasksProvider = {
                 targetTaskId,
             });
 
-            appendTaskLinkActivity(sandbox, {
+            appendRelationActivity(sandbox, {
+                field: "task_link",
                 from: null,
                 projectId: source.projectId,
                 taskId: source.id,
                 to: { key: target.key, kind },
             });
-            appendTaskLinkActivity(sandbox, {
+            appendRelationActivity(sandbox, {
+                field: "task_link",
                 from: null,
                 projectId: target.projectId,
                 taskId: target.id,
@@ -897,7 +781,7 @@ export const guestTasksProvider: TasksProvider = {
                 boardId,
                 createdAt: new Date().toISOString(),
                 id: crypto.randomUUID(),
-                key: nextTaskKey(sandbox.tasks, resolvedType),
+                key: nextGuestTaskKey(sandbox, projectId, resolvedType),
                 position: maxPosition + 1,
                 ...(priority ? { priority } : {}),
                 projectId,
@@ -915,7 +799,7 @@ export const guestTasksProvider: TasksProvider = {
             };
             enforceEpicRules(sandbox, created);
             sandbox.tasks.push(created);
-            enrollWatchersOnCreate(sandbox, created);
+            enrollWatchers(sandbox, created);
         });
 
         if (!created) {
@@ -940,13 +824,15 @@ export const guestTasksProvider: TasksProvider = {
                 (item) => item.id !== linkId
             );
             if (source && target) {
-                appendTaskLinkActivity(sandbox, {
+                appendRelationActivity(sandbox, {
+                    field: "task_link",
                     from: { key: target.key, kind: link.kind },
                     projectId: source.projectId,
                     taskId: source.id,
                     to: null,
                 });
-                appendTaskLinkActivity(sandbox, {
+                appendRelationActivity(sandbox, {
+                    field: "task_link",
                     from: { key: source.key, kind: link.kind },
                     projectId: target.projectId,
                     taskId: target.id,
@@ -958,8 +844,11 @@ export const guestTasksProvider: TasksProvider = {
 
     async deleteTaskRecord(taskId) {
         updateGuestSandbox((sandbox) => {
-            findTaskOrThrow(sandbox.tasks, taskId);
+            const deleted = findTaskOrThrow(sandbox.tasks, taskId);
             assertParentDeleteLegal(taskId, parentGateTasks(sandbox));
+            if (!deleted.archivedAt) {
+                throw new Error("Archive the task before deleting");
+            }
             sandbox.tasks = sandbox.tasks.filter((task) => task.id !== taskId);
             // Mirrors tasks_epic_id_fkey `on delete set null`.
             for (const task of sandbox.tasks) {
@@ -1227,12 +1116,15 @@ export const guestTasksProvider: TasksProvider = {
                     );
                 }
                 const task = findTaskOrThrow(sandbox.tasks, move.taskId);
-                assertDoneMoveLegal(
-                    sandbox,
-                    move.taskId,
-                    move.status,
-                    targetBoardId
-                );
+                // As the trigger: no gate while the column id stays the same.
+                if (task.status !== move.status) {
+                    assertDoneMoveLegal(
+                        sandbox,
+                        move.taskId,
+                        move.status,
+                        targetBoardId
+                    );
+                }
                 const columnTasks = sandbox.tasks.filter(
                     (item) =>
                         item.boardId === targetBoardId &&
@@ -1318,6 +1210,9 @@ export const guestTasksProvider: TasksProvider = {
             task.status = status;
             task.position = maxPositionAmong(columnTasks) + 1;
             delete task.archivedAt;
+            // A session saved before archiving cleared the Sprint still has it.
+            delete task.sprintId;
+            delete task.sprintPosition;
 
             const parent = task.parentId
                 ? sandbox.tasks.find((item) => item.id === task.parentId)
@@ -1451,14 +1346,14 @@ export const guestTasksProvider: TasksProvider = {
                 delete child.sprintPosition;
             }
 
-            appendParentActivity(sandbox, {
+            appendRelationActivity(sandbox, {
                 field: "subtask",
                 from: null,
                 projectId: parent.projectId,
                 taskId: parent.id,
                 to: { key: child.key },
             });
-            appendParentActivity(sandbox, {
+            appendRelationActivity(sandbox, {
                 field: "parent",
                 from: null,
                 projectId: child.projectId,
@@ -1477,33 +1372,13 @@ export const guestTasksProvider: TasksProvider = {
 
     async updateTaskDetails(taskId, patch, labelIds) {
         updateGuestSandbox((sandbox) => {
-            const task = findTaskOrThrow(sandbox.tasks, taskId);
-            const before = toEpicRuleTask(task);
-            applyPatchWithWatchEnrollment(sandbox, task, patch);
-            enforceEpicRules(sandbox, task, before);
-            if (labelIds !== undefined) {
-                task.labelIds =
-                    labelIds === null || labelIds.length === 0
-                        ? undefined
-                        : [...labelIds];
-            }
+            patchTask(sandbox, taskId, patch, labelIds);
         });
     },
 
     async updateTaskRecord(taskId, patch) {
         updateGuestSandbox((sandbox) => {
-            const task = findTaskOrThrow(sandbox.tasks, taskId);
-            if (patch.status !== undefined && patch.status !== task.status) {
-                assertDoneMoveLegal(
-                    sandbox,
-                    taskId,
-                    patch.status,
-                    task.boardId
-                );
-            }
-            const before = toEpicRuleTask(task);
-            applyPatchWithWatchEnrollment(sandbox, task, patch);
-            enforceEpicRules(sandbox, task, before);
+            patchTask(sandbox, taskId, patch);
         });
     },
 };

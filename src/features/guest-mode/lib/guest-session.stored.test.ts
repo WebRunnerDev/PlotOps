@@ -94,6 +94,20 @@ describe("a stored Guest Session", () => {
         expect(getGuestSandbox()?.tasks[0]?.type).toBe("story");
     });
 
+    it("from before Task numbers counts on from the highest key of each Project", async () => {
+        await storeEdited(({ sandbox }) => {
+            const [first, second] = sandbox.tasks;
+            sandbox.tasks = [
+                { ...first!, key: "BUG-41", projectId: "one" },
+                { ...second!, key: "TASK-7", projectId: "one" },
+                { ...second!, key: "EPIC-3", projectId: "two" },
+            ];
+            delete sandbox.lastTaskNumbers;
+        });
+
+        expect(getGuestSandbox()?.lastTaskNumbers).toEqual({ one: 41, two: 3 });
+    });
+
     it("is not changed by edits to a sandbox that was read", async () => {
         await startGuestSession();
 

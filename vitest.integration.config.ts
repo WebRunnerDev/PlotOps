@@ -9,6 +9,7 @@ import { defineConfig } from "vitest/config";
 export default defineConfig({
     resolve: {
         alias: {
+            "@": path.resolve(import.meta.dirname, "./src"),
             "@domain": path.resolve(
                 import.meta.dirname,
                 "./supabase/functions/_shared/domain"
@@ -16,10 +17,19 @@ export default defineConfig({
         },
     },
     test: {
+        // The app's client (`src/shared/api/supabase.ts`) goes to the same
+        // stack, never to the project `.env` names; without the env it throws.
+        env: {
+            VITE_SUPABASE_PUBLISHABLE_KEY: process.env.SUPABASE_ANON_KEY ?? "",
+            VITE_SUPABASE_URL: process.env.SUPABASE_URL ?? "",
+        },
         environment: "node",
         fileParallelism: false,
         hookTimeout: 120_000,
-        include: ["supabase/functions/**/*.integration.test.ts"],
+        include: [
+            "src/**/*.integration.test.ts",
+            "supabase/functions/**/*.integration.test.ts",
+        ],
         testTimeout: 60_000,
     },
 });

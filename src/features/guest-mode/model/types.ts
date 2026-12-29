@@ -155,6 +155,12 @@ export type GuestSandbox = {
     customFieldDefinitions: GuestCustomFieldDefinition[];
     customFieldValues: GuestCustomFieldValue[];
     labels: GuestLabel[];
+    /**
+     * Number of the last Task key given in each Project
+     * (`project_task_sequences`); absent only in the seed and older stored
+     * sessions, filled in on read.
+     */
+    lastTaskNumbers?: Record<string, number>;
     notifications: GuestNotification[];
     projects: GuestProject[];
     /** Saved filters of the List (`saved_filters`); optional on older stored sessions. */

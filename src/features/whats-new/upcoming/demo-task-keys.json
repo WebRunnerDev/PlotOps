@@ -1,0 +1,9 @@
+{
+    "changes": [
+        {
+            "kind": "fixed",
+            "en": "In the demo, new Tasks are numbered in one sequence per Project, as in a real account.",
+            "ru": "В демо новые задачи нумеруются подряд в пределах проекта, как в настоящем аккаунте."
+        }
+    ]
+}
