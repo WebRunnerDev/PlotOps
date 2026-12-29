@@ -295,7 +295,7 @@ async function githubJson<Schema extends z.ZodType>(
         }
     }
 
-    const response = await fetch(url.toString(), {
+    const response = await fetch(url.href, {
         headers: GITHUB_HEADERS(token),
     });
 

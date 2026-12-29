@@ -55,7 +55,7 @@ describe("agentSceneStepMs", () => {
     ])(
         "holds the reply until the %s reply is typed and read",
         (_lang, reply) => {
-            const shown = reply.replace("{{key}}", SCENE_TASK_KEY);
+            const shown = reply.replace("{{key}}", () => SCENE_TASK_KEY);
 
             expect(agentSceneStepMs("reply")).toBeGreaterThanOrEqual(
                 shown.length * TYPING_MS_PER_CHAR + READ_MS

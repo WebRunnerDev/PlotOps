@@ -343,7 +343,7 @@ function LabelRow({
 
     const usageCount = usageKnown ? taggedTasks.length : 0;
     const archivedUsageCount = usageKnown
-        ? taggedTasks.filter((task) => Boolean(task.archivedAt)).length
+        ? taggedTasks.filter((task) => task.archivedAt).length
         : 0;
     const hasArchivedUsage = archivedUsageCount > 0;
     const destructiveBlocked = !usageKnown || hasArchivedUsage;

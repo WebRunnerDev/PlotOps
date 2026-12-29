@@ -562,6 +562,7 @@ function insertOnBoard(
     for (const [index, item] of tasks.entries()) {
         if (item.status !== task.status) continue;
         if (byManualOrder(orderColumns(item, positions), columns) > 0) {
+            // eslint-disable-next-line unicorn/no-loop-iterable-mutation -- returns at once
             tasks.splice(index, 0, task);
             return;
         }

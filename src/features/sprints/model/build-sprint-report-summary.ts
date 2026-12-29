@@ -105,8 +105,8 @@ export function buildSprintReportSummary(input: {
     const remaining = measure(remainingIds, tasksById);
 
     const metric: SprintReportMetric =
-        scope.count - scope.unestimated > 0 ||
-        committed.count - committed.unestimated > 0
+        scope.count > scope.unestimated ||
+        committed.count > committed.unestimated
             ? "points"
             : "count";
     const scopeTotal = metric === "points" ? scope.points : scope.count;

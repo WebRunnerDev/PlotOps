@@ -19,11 +19,9 @@ export function resolveTaskSwapAnimation(input: {
     }
 
     const direction: TaskSwapDirection =
-        currentParentId === previousId
-            ? "forward"
-            : previousParentId === currentId
-              ? "back"
-              : "forward";
+        previousParentId === currentId && currentParentId !== previousId
+            ? "back"
+            : "forward";
 
     return { direction, shouldAnimate: true };
 }

@@ -639,7 +639,7 @@ export async function githubFetch<Schema extends z.ZodType>(
         body = JSON.stringify(options.body);
     }
 
-    const response = await fetch(url.toString(), {
+    const response = await fetch(url.href, {
         body,
         headers,
         method,
