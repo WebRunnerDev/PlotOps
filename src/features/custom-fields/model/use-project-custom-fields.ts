@@ -17,7 +17,7 @@ import { isGuest } from "@/features/guest-mode";
 import { catchUpAfterReconnect } from "@/shared/api/realtime-catch-up";
 import { createRealtimeChannelRegistry } from "@/shared/api/realtime-channel-registry";
 import { supabase } from "@/shared/api/supabase";
-import { isUniqueViolation } from "@/shared/lib/postgres-errors";
+import { isAlreadyTaken } from "@/shared/lib/already-taken-error";
 import { toQueryLoad } from "@/shared/lib/query-load-view";
 
 const joinDefinitionsChannel = createRealtimeChannelRegistry();
@@ -123,7 +123,7 @@ export function useProjectCustomFields(projectId: string) {
                 const field = await addMutation.mutateAsync(input);
                 return field.id;
             } catch (error) {
-                if (isUniqueViolation(error)) return null;
+                if (isAlreadyTaken(error)) return null;
                 if (isCustomFieldCapExceeded(error)) return "cap";
                 throw error;
             }
@@ -142,7 +142,7 @@ export function useProjectCustomFields(projectId: string) {
                 });
                 return created.id;
             } catch (error) {
-                if (isUniqueViolation(error)) return null;
+                if (isAlreadyTaken(error)) return null;
                 if (isCustomFieldCapExceeded(error)) return "cap";
                 throw error;
             }
@@ -178,7 +178,7 @@ export function useProjectCustomFields(projectId: string) {
                 });
                 return true;
             } catch (error) {
-                if (isUniqueViolation(error)) return false;
+                if (isAlreadyTaken(error)) return false;
                 throw error;
             }
         },

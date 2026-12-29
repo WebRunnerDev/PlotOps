@@ -8,6 +8,7 @@ import type {
 
 import { getGuestSandbox, updateGuestSandbox } from "@/features/guest-mode";
 import { LABEL_COLORS } from "@/features/labels/model/constants";
+import { AlreadyTakenError } from "@/shared/lib/already-taken-error";
 
 const KNOWN_LABEL_COLORS = new Set<string>(LABEL_COLORS);
 
@@ -25,11 +26,7 @@ function assertUniqueName(
             label.name.toLowerCase() === normalized
     );
     if (duplicate) {
-        const error = new Error(
-            "duplicate key value violates unique constraint"
-        );
-        (error as Error & { code?: string }).code = "23505";
-        throw error;
+        throw new AlreadyTakenError(`Label name ${name} is taken`);
     }
 }
 

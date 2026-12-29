@@ -25,6 +25,15 @@ describe("AddProjectDialog name-only seam", () => {
     });
 });
 
+describe("AddProjectDialog taken name or Repository", () => {
+    it("asks isAlreadyTaken, which knows the Guest error too, in both modes", () => {
+        const dialog = readUi("add-project-dialog.tsx");
+
+        expect(dialog).toMatch(/isAlreadyTaken\(connectError\)/);
+        expect(dialog).toMatch(/isAlreadyTaken\(createError\)/);
+    });
+});
+
 describe("AddProjectDialog multi-repo seam (ADR 0035)", () => {
     it("selects several repos up to the Repository cap in one create call", () => {
         const dialog = readUi("add-project-dialog.tsx");

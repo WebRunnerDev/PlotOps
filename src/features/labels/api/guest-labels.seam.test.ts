@@ -83,4 +83,17 @@ describe("guest labels provider happy path", () => {
             false
         );
     });
+
+    it("refuses a second Label of the same name as already taken", async () => {
+        const { getGuestSandbox, startGuestSession } =
+            await import("@/features/guest-mode");
+        await startGuestSession();
+        const projectId = getGuestSandbox()!.projects[0]!.id;
+        const provider = resolveLabelsProvider(true);
+        await provider.createProjectLabel(projectId, "Twice", "blue");
+
+        await expect(
+            provider.createProjectLabel(projectId, "twice", "red")
+        ).rejects.toMatchObject({ name: "AlreadyTakenError" });
+    });
 });

@@ -146,4 +146,23 @@ describe("guest custom fields provider", () => {
             provider.copyProjectCustomField(description!.id, otherProjectId!)
         ).rejects.toThrow(/cannot be copied/i);
     });
+
+    it("refuses a second field of the same name as already taken", async () => {
+        const { getGuestSandbox, startGuestSession } =
+            await import("@/features/guest-mode");
+        await startGuestSession();
+        const projectId = getGuestSandbox()!.projects[0]!.id;
+        const provider = resolveCustomFieldsProvider(true);
+        await provider.createProjectCustomField(projectId, {
+            appliesTo: ["bug"],
+            name: "Twice",
+        });
+
+        await expect(
+            provider.createProjectCustomField(projectId, {
+                appliesTo: ["bug"],
+                name: "twice",
+            })
+        ).rejects.toMatchObject({ name: "AlreadyTakenError" });
+    });
 });

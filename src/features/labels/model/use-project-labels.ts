@@ -14,7 +14,7 @@ import { labelKeys } from "@/features/labels/model/query-keys";
 import { catchUpAfterReconnect } from "@/shared/api/realtime-catch-up";
 import { createRealtimeChannelRegistry } from "@/shared/api/realtime-channel-registry";
 import { supabase } from "@/shared/api/supabase";
-import { isUniqueViolation } from "@/shared/lib/postgres-errors";
+import { isAlreadyTaken } from "@/shared/lib/already-taken-error";
 import { toQueryLoad } from "@/shared/lib/query-load-view";
 
 const joinLabelsChannel = createRealtimeChannelRegistry();
@@ -179,7 +179,7 @@ export function useProjectLabels(projectId: string) {
                 });
                 return label.id;
             } catch (error) {
-                if (isUniqueViolation(error)) return null;
+                if (isAlreadyTaken(error)) return null;
                 throw error;
             }
         },
@@ -196,7 +196,7 @@ export function useProjectLabels(projectId: string) {
                 });
                 return created.id;
             } catch (error) {
-                if (isUniqueViolation(error)) return null;
+                if (isAlreadyTaken(error)) return null;
                 throw error;
             }
         },
@@ -220,7 +220,7 @@ export function useProjectLabels(projectId: string) {
                 await moveLabelMutation.mutateAsync({ label, targetProjectId });
                 return "moved";
             } catch (error) {
-                if (isUniqueViolation(error)) return "duplicate";
+                if (isAlreadyTaken(error)) return "duplicate";
                 throw error;
             }
         },
@@ -241,7 +241,7 @@ export function useProjectLabels(projectId: string) {
                 });
                 return true;
             } catch (error) {
-                if (isUniqueViolation(error)) return false;
+                if (isAlreadyTaken(error)) return false;
                 throw error;
             }
         },

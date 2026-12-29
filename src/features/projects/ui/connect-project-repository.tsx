@@ -18,8 +18,8 @@ import {
     useProjectsByTeam,
     useRenameProject,
 } from "@/features/projects/model/use-projects";
+import { isAlreadyTaken } from "@/shared/lib/already-taken-error";
 import { isCapExceeded } from "@/shared/lib/is-cap-exceeded";
-import { isUniqueViolation } from "@/shared/lib/postgres-errors";
 import { Alert, AlertDescription } from "@/shared/shadcn/ui/alert";
 import { Button } from "@/shared/shadcn/ui/button";
 import {
@@ -126,7 +126,7 @@ export function ConnectProjectRepository({
                     ? t("settings.repository.connectNoAccess")
                     : accessReason === "unavailable"
                       ? t("settings.repository.connectVerifyUnavailable")
-                      : isUniqueViolation(connectError)
+                      : isAlreadyTaken(connectError)
                         ? t("settings.repository.connectDuplicate")
                         : isCapExceeded(
                                 connectError,

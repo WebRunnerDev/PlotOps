@@ -9,57 +9,21 @@ import { useMemo } from "react";
 import { taskKeys } from "@/entities/task";
 import { isGuest } from "@/features/guest-mode";
 import { notificationsKeys } from "@/features/notifications";
-import {
-    createGuestTaskComment,
-    deleteGuestTaskComment,
-    fetchGuestTaskComments,
-    updateGuestTaskComment,
-} from "@/features/tasks/api/guest-task-comments";
-import {
-    createTaskComment,
-    deleteTaskComment,
-    fetchTaskCommentsPage,
-    updateTaskComment,
-} from "@/features/tasks/api/task-comments-api";
+import { resolveTaskCommentsProvider } from "@/features/tasks/api/resolve-task-comments-provider";
 import {
     type CommentPageCursor,
     flattenCommentPages,
-    pageCommentThreads,
     type TaskCommentsPage,
 } from "@/features/tasks/lib/page-comment-threads";
 
 export function useCreateTaskComment(taskId: string, projectId: string) {
     const queryClient = useQueryClient();
-    const guest = isGuest();
+    const provider = resolveTaskCommentsProvider(isGuest());
     const watchersKey = notificationsKeys.taskWatchers({ projectId, taskId });
 
     return useMutation({
-        mutationFn: async (input: {
-            body: string;
-            parentId?: null | string;
-        }) => {
-            const { body, parentId } = input;
-            if (guest) {
-                return createGuestTaskComment({
-                    body,
-                    parentId,
-                    projectId,
-                    taskId,
-                });
-            }
-
-            const { data, error } = await createTaskComment({
-                body,
-                parentId,
-                projectId,
-                taskId,
-            });
-            if (error) throw error;
-            if (!data) throw new Error("Comment create returned empty");
-
-            // `comment` + `mention` fan-out: database trigger (ADR 0039).
-            return data;
-        },
+        mutationFn: (input: { body: string; parentId?: null | string }) =>
+            provider.createComment({ ...input, projectId, taskId }),
         onSuccess: () => {
             void queryClient.invalidateQueries({
                 queryKey: taskKeys.comments(taskId),
@@ -72,17 +36,10 @@ export function useCreateTaskComment(taskId: string, projectId: string) {
 
 export function useDeleteTaskComment(taskId: string) {
     const queryClient = useQueryClient();
-    const guest = isGuest();
+    const provider = resolveTaskCommentsProvider(isGuest());
 
     return useMutation({
-        mutationFn: async (commentId: string) => {
-            if (guest) {
-                deleteGuestTaskComment(commentId);
-                return;
-            }
-            const { error } = await deleteTaskComment(commentId);
-            if (error) throw error;
-        },
+        mutationFn: (commentId: string) => provider.deleteComment(commentId),
         onSuccess: () => {
             void queryClient.invalidateQueries({
                 queryKey: taskKeys.comments(taskId),
@@ -97,19 +54,13 @@ export function useDeleteTaskComment(taskId: string) {
  * Writes invalidate the key, which refetches every loaded page.
  */
 export function useTaskComments(taskId: string | undefined) {
-    const guest = isGuest();
+    const provider = resolveTaskCommentsProvider(isGuest());
 
     const query = useInfiniteQuery({
         getNextPageParam: (page: TaskCommentsPage) => page.next,
         initialPageParam: undefined as CommentPageCursor | undefined,
         queryFn: taskId
-            ? ({ pageParam }) =>
-                  guest
-                      ? pageCommentThreads(
-                            fetchGuestTaskComments(taskId),
-                            pageParam
-                        )
-                      : fetchTaskCommentsPage(taskId, pageParam)
+            ? ({ pageParam }) => provider.fetchCommentsPage(taskId, pageParam)
             : skipToken,
         queryKey: taskKeys.comments(taskId ?? ""),
     });
@@ -154,24 +105,11 @@ export function useTaskComments(taskId: string | undefined) {
 
 export function useUpdateTaskComment(taskId: string) {
     const queryClient = useQueryClient();
-    const guest = isGuest();
+    const provider = resolveTaskCommentsProvider(isGuest());
 
     return useMutation({
-        mutationFn: async (input: { body: string; commentId: string }) => {
-            if (guest) {
-                return updateGuestTaskComment(input.commentId, input.body);
-            }
-
-            const { data, error } = await updateTaskComment(
-                input.commentId,
-                input.body
-            );
-            if (error) throw error;
-            if (!data) throw new Error("Comment update returned empty");
-
-            // New Mentionees are notified by a database trigger (ADR 0039).
-            return data;
-        },
+        mutationFn: (input: { body: string; commentId: string }) =>
+            provider.updateComment(input.commentId, input.body),
         onSuccess: () => {
             void queryClient.invalidateQueries({
                 queryKey: taskKeys.comments(taskId),

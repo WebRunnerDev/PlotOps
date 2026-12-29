@@ -3,22 +3,8 @@ import { useEffect } from "react";
 
 import { useAuth } from "@/features/auth";
 import { isGuest } from "@/features/guest-mode";
-import {
-    countGuestUnreadNotifications,
-    listGuestNotifications,
-    markAllGuestNotificationsRead,
-    markGuestNotificationsRead,
-    markGuestNotificationsUnread,
-} from "@/features/notifications/api/guest-notifications";
 import { loadNotificationSearchCopy } from "@/features/notifications/api/notification-search-copy";
-import {
-    cleanupNotificationsForUser,
-    fetchNotificationsList,
-    fetchUnreadNotificationsCount,
-    markAllNotificationsRead,
-    markNotificationsRead,
-    markNotificationsUnread,
-} from "@/features/notifications/api/notifications-api";
+import { resolveNotificationsProvider } from "@/features/notifications/api/resolve-notifications-provider";
 import { notificationsKeys } from "@/features/notifications/model/query-keys";
 import { catchUpAfterReconnect } from "@/shared/api/realtime-catch-up";
 import { createRealtimeChannelRegistry } from "@/shared/api/realtime-channel-registry";
@@ -29,15 +15,10 @@ const joinNotificationsChannel = createRealtimeChannelRegistry();
 
 export function useMarkAllNotificationsRead() {
     const queryClient = useQueryClient();
-    const guest = isGuest();
+    const provider = resolveNotificationsProvider(isGuest());
     return useMutation({
-        mutationFn: async (input: { projectId?: string }) => {
-            if (guest) {
-                markAllGuestNotificationsRead(input.projectId);
-                return;
-            }
-            await markAllNotificationsRead(input);
-        },
+        mutationFn: (input: { projectId?: string }) =>
+            provider.markAllRead(input),
         onSuccess: () => {
             void queryClient.invalidateQueries({
                 queryKey: notificationsKeys.all,
@@ -48,15 +29,10 @@ export function useMarkAllNotificationsRead() {
 
 export function useMarkNotificationRead() {
     const queryClient = useQueryClient();
-    const guest = isGuest();
+    const provider = resolveNotificationsProvider(isGuest());
     return useMutation({
-        mutationFn: async (notificationIds: string[]) => {
-            if (guest) {
-                markGuestNotificationsRead(notificationIds);
-                return;
-            }
-            await markNotificationsRead(notificationIds);
-        },
+        mutationFn: (notificationIds: string[]) =>
+            provider.markRead(notificationIds),
         onSuccess: () => {
             void queryClient.invalidateQueries({
                 queryKey: notificationsKeys.all,
@@ -67,15 +43,10 @@ export function useMarkNotificationRead() {
 
 export function useMarkNotificationUnread() {
     const queryClient = useQueryClient();
-    const guest = isGuest();
+    const provider = resolveNotificationsProvider(isGuest());
     return useMutation({
-        mutationFn: async (notificationIds: string[]) => {
-            if (guest) {
-                markGuestNotificationsUnread(notificationIds);
-                return;
-            }
-            await markNotificationsUnread(notificationIds);
-        },
+        mutationFn: (notificationIds: string[]) =>
+            provider.markUnread(notificationIds),
         onSuccess: () => {
             void queryClient.invalidateQueries({
                 queryKey: notificationsKeys.all,
@@ -95,7 +66,7 @@ export function useNotificationsList(input: {
     const limit = input.limit ?? 20;
     const offset = input.offset ?? 0;
     const cleanupFirst = input.cleanupFirst ?? false;
-    const guest = isGuest();
+    const provider = resolveNotificationsProvider(isGuest());
 
     return useQuery({
         enabled: input.enabled ?? true,
@@ -103,28 +74,13 @@ export function useNotificationsList(input: {
         queryFn: async () => {
             // Search matches the copy of every UI language.
             if (input.q?.trim()) await loadNotificationSearchCopy();
-            if (guest) {
-                return listGuestNotifications({
-                    limit,
-                    offset,
-                    projectId: input.projectId,
-                    q: input.q,
-                });
-            }
-            if (cleanupFirst) {
-                try {
-                    await cleanupNotificationsForUser();
-                } catch {
-                    // Best-effort retention cleanup before read.
-                }
-            }
-            const { items } = await fetchNotificationsList({
+            return provider.fetchNotifications({
+                cleanupFirst,
                 limit,
                 offset,
                 projectId: input.projectId,
                 q: input.q,
             });
-            return items;
         },
         queryKey: notificationsKeys.list({
             limit,
@@ -158,18 +114,11 @@ export function useNotificationsRealtime() {
 }
 
 export function useUnreadNotificationsCount(input?: { projectId?: string }) {
-    const guest = isGuest();
+    const provider = resolveNotificationsProvider(isGuest());
 
     return useQuery({
         gcTime: 5 * 60 * 1000,
-        queryFn: async () => {
-            if (guest) {
-                return countGuestUnreadNotifications(input?.projectId);
-            }
-            return fetchUnreadNotificationsCount({
-                projectId: input?.projectId,
-            });
-        },
+        queryFn: () => provider.countUnread({ projectId: input?.projectId }),
         queryKey: notificationsKeys.unreadCount(input?.projectId),
         staleTime: INBOX_STALE_TIME_MS,
     });

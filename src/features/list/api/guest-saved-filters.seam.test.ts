@@ -96,7 +96,7 @@ describe("guest Saved filters", () => {
                 ...BLOCKERS,
                 name: "release BLOCKERS",
             })
-        ).rejects.toMatchObject({ code: "23505" });
+        ).rejects.toMatchObject({ name: "AlreadyTakenError" });
     });
 
     it("lets a personal filter share its name with a team filter", async () => {

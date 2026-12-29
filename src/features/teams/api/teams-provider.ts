@@ -1,8 +1,13 @@
-import type { TeamRow } from "@/features/teams/api/team-members-api";
+import type {
+    ProfileSnippet,
+    TeamMemberRow,
+    TeamRow,
+} from "@/features/teams/api/team-members-api";
 
 /**
  * Narrow Teams data seam for Guest vs Supabase resolution.
- * Happy-path reads (+ create Team) — invites/membership stay on their own APIs.
+ * Teams and the people in them; invites and membership writes, which a Guest
+ * cannot make, stay on their own APIs.
  */
 export type TeamsProvider = {
     createTeam(name: string): Promise<{
@@ -15,6 +20,15 @@ export type TeamsProvider = {
     }>;
     fetchTeam(teamId: string): Promise<{
         data: null | TeamRow;
+        error: Error | null;
+    }>;
+    /** Members other than the Owner. */
+    fetchTeamMembers(teamId: string): Promise<{
+        data: null | TeamMemberRow[];
+        error: Error | null;
+    }>;
+    fetchTeamOwnerProfile(ownerId: string): Promise<{
+        data: null | ProfileSnippet;
         error: Error | null;
     }>;
     fetchTeams(): Promise<{

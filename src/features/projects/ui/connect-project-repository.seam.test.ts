@@ -33,7 +33,7 @@ describe("ConnectProjectRepository seam", () => {
 
         expect(ui).toMatch(/useAddProjectRepository/);
         expect(ui).toMatch(/useGitHubRepos/);
-        expect(ui).toMatch(/isUniqueViolation/);
+        expect(ui).toMatch(/isAlreadyTaken/);
         expect(ui).toMatch(/connectDuplicate/);
         expect(ui).toMatch(/mutateAsync/);
         expect(ui).toMatch(/ScrollArea/);

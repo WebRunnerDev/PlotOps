@@ -14,13 +14,12 @@ import type {
 } from "@/features/teams/model/access";
 
 import { useAuth } from "@/features/auth";
-import { getGuestDisplayIdentity, isGuest } from "@/features/guest-mode";
+import { isGuest } from "@/features/guest-mode";
 import { resolveTeamsProvider } from "@/features/teams/api/resolve-teams-provider";
 import {
     confirmTeamInvite,
     createTeamInvite,
     fetchTeamInvites,
-    fetchTeamMembers,
     removeTeamMember,
     revokeTeamInvite,
     sendTeamInviteEmail,
@@ -29,7 +28,6 @@ import {
     updateTeamMemberRole,
 } from "@/features/teams/api/team-members-api";
 import { teamKeys } from "@/features/teams/model/query-keys";
-import { supabase } from "@/shared/api/supabase";
 
 /**
  * Team membership changes also stale the Team's Projects (their `owner_id`
@@ -211,15 +209,12 @@ export function useTeamInvites(teamId: string) {
 }
 
 export function useTeamMembers(teamId: string) {
-    const guest = isGuest();
+    const provider = resolveTeamsProvider(isGuest());
 
     return useQuery({
         enabled: Boolean(teamId),
         queryFn: async () => {
-            if (guest) {
-                return [];
-            }
-            const { data, error } = await fetchTeamMembers(teamId);
+            const { data, error } = await provider.fetchTeamMembers(teamId);
             if (error) throw error;
             return data ?? [];
         },
@@ -229,29 +224,13 @@ export function useTeamMembers(teamId: string) {
 
 export function useTeamOwnerProfile(ownerId: string | undefined) {
     const guest = isGuest();
+    const provider = resolveTeamsProvider(guest);
 
     return useQuery({
         queryFn: ownerId
             ? async () => {
-                  if (guest) {
-                      const identity = getGuestDisplayIdentity();
-                      if (!identity) {
-                          throw new Error("No Guest Session");
-                      }
-                      return {
-                          avatar_url: null as null | string,
-                          first_name: identity.firstName,
-                          id: ownerId,
-                          last_name: identity.lastName,
-                          username: identity.username,
-                      };
-                  }
-
-                  const { data, error } = await supabase
-                      .from("profiles")
-                      .select("id, username, avatar_url, first_name, last_name")
-                      .eq("id", ownerId)
-                      .single();
+                  const { data, error } =
+                      await provider.fetchTeamOwnerProfile(ownerId);
                   if (error) throw error;
                   return data;
               }

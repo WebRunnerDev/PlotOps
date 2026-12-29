@@ -1,6 +1,10 @@
 import type { TeamsProvider } from "@/features/teams/api/teams-provider";
 
-import { fetchTeam } from "@/features/teams/api/team-members-api";
+import {
+    fetchTeam,
+    fetchTeamMembers,
+    fetchTeamOwnerProfile,
+} from "@/features/teams/api/team-members-api";
 import {
     createTeam,
     deleteTeam,
@@ -33,6 +37,9 @@ export const supabaseTeamsProvider: TeamsProvider = {
             error: result.error ? new Error(result.error.message) : null,
         };
     },
+
+    fetchTeamMembers,
+    fetchTeamOwnerProfile,
 
     async fetchTeams() {
         const result = await fetchTeams();
