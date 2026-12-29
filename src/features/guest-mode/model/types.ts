@@ -1,4 +1,11 @@
-import type { TaskPriority, TaskType, WorkItemTaskType } from "@/entities/task";
+import type {
+    EpicColor,
+    TaskEstimate,
+    TaskLinkKind,
+    TaskPriority,
+    TaskType,
+    WorkItemTaskType,
+} from "@/entities/task";
 
 /**
  * Local Guest Mode sandbox snapshot (sessionStorage).
@@ -226,20 +233,11 @@ export type GuestTask = {
     deadline?: string;
     description?: string;
     /** Badge colour; Epics only. */
-    epicColor?:
-        | "blue"
-        | "gray"
-        | "green"
-        | "orange"
-        | "pink"
-        | "purple"
-        | "red"
-        | "teal"
-        | "yellow";
+    epicColor?: EpicColor;
     /** Epic this root Task belongs to (never on Epics or Subtasks). */
     epicId?: string;
     /** Fibonacci story points; absent = unestimated. */
-    estimate?: 1 | 2 | 3 | 5 | 8 | 13 | 21;
+    estimate?: TaskEstimate;
     /** At most one per Repository, oldest first. */
     gitLinks?: GuestGitLink[];
     id: string;
@@ -290,7 +288,7 @@ type GuestCustomFieldValue = {
 
 type GuestTaskLink = {
     id: string;
-    kind: "blocks" | "relates_to";
+    kind: TaskLinkKind;
     sourceTaskId: string;
     targetTaskId: string;
 };

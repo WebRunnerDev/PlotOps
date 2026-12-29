@@ -1,14 +1,19 @@
 import type { z } from "zod";
 
+import { isTaskKey } from "@domain/task-key.ts";
+
 import type { McpUser } from "./auth.ts";
 import type { UserSupabase } from "./supabase.ts";
 import type { ToolInput } from "./tool-input.ts";
 
 /**
  * What every MCP tool module shares: the tool contract, argument parsing and
- * result text. It imports no tool module. Imports between tool modules go one
- * way: tools.ts registers task-content.ts's tools and uses its Task content
- * view, and task-content.ts imports nothing from tools.ts.
+ * result text.
+ *
+ * Each tool is one file in tools/, named after it: its input, description and
+ * handler. tools/registry.ts lists them. A tool file imports no other tool
+ * file: what several tools use lives in a module next to this one, and those
+ * modules import nothing from tools/.
  *
  * A tool is made with defineTool, and its handler reads its arguments as
  * the parsed type of its input, `z.infer<typeof input>`, never as
@@ -53,9 +58,6 @@ type ToolImage = {
 
 const UUID_PATTERN =
     /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
-
-/** A Task key: type prefix and project sequence, e.g. BUG-12 (DB writes it upper case). */
-const TASK_KEY_PATTERN = /^[a-z]+-\d+$/i;
 
 export class ToolInputError extends Error {
     constructor(message: string) {
@@ -127,5 +129,5 @@ export function taskKeyOf(
 ): string | undefined {
     if (value == undefined) return undefined;
     const trimmed = value.trim();
-    return TASK_KEY_PATTERN.test(trimmed) ? trimmed : undefined;
+    return isTaskKey(trimmed) ? trimmed : undefined;
 }

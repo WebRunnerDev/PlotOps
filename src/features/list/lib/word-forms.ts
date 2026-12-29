@@ -11,7 +11,8 @@
  * found (`allFound`) or any found word counts (`words`).
  */
 
-const KEY_SHAPED = /^[a-z]+-\d+$/i;
+import { isTaskKey } from "@domain/task-key";
+
 const WORD = /[\p{L}\p{N}]+/gu;
 const NOT_WORD = /[^\p{L}\p{N}]+/u;
 
@@ -23,18 +24,13 @@ export type WordFormHits = {
     words: Array<{ from: number; to: number }>;
 };
 
-/** A text like TASK-12: matched as written, never by word forms. */
-export function isKeyShaped(text: string): boolean {
-    return KEY_SHAPED.test(text);
-}
-
 /**
  * The words of `text` that a word form of `query` starts, case ignored. A
  * key-shaped query has no word forms: nothing is found.
  */
 export function wordFormHits(text: string, query: string): WordFormHits {
     const lowerQuery = query.toLowerCase();
-    const stems = isKeyShaped(lowerQuery)
+    const stems = isTaskKey(lowerQuery)
         ? []
         : lowerQuery
               .split(NOT_WORD)

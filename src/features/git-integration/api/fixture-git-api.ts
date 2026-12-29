@@ -1,3 +1,5 @@
+import { textReferencesTaskKey } from "@domain/task-key";
+
 import type {
     GitCommit,
     GitPrFile,
@@ -7,7 +9,6 @@ import type {
     PullRequestFilesResult,
 } from "@/features/git-integration/api/github-git-api";
 
-import { textReferencesTaskKey } from "@/features/git-integration/lib/extract-task-key";
 import { mapCheckRollup } from "@/features/git-integration/lib/map-check-rollup";
 import { getGuestSandbox } from "@/features/guest-mode";
 

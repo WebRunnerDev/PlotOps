@@ -31,3 +31,13 @@ export function createUserClient(
         }
     );
 }
+
+/** Unwraps an RPC response: throws its error, otherwise returns its data. */
+export async function rpcResult<T>(
+    promise: PromiseLike<{ data: null | T; error: null | { message: string } }>
+): Promise<T> {
+    const { data, error } = await promise;
+    if (error) throw new Error(error.message);
+    // supabase-js returns `data: null` only alongside an error.
+    return data as T;
+}

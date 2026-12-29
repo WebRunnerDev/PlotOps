@@ -1,3 +1,4 @@
+import { normalizeGitReference } from "@domain/task-key";
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
@@ -14,10 +15,7 @@ import { useAuth } from "@/features/auth";
 import { matchesAllowedHeadPatterns } from "@/features/boards";
 import { fetchPullRequest, isGitHubApiError } from "@/features/git-integration";
 import { findCommitInRepositories } from "@/features/tasks/lib/find-commit-in-repositories";
-import {
-    isSharedBranch,
-    normalizeBranchName,
-} from "@/features/tasks/lib/format-branch";
+import { isSharedBranch } from "@/features/tasks/lib/format-branch";
 import { parseCommitSha } from "@/features/tasks/lib/parse-commit-sha";
 import { parsePrNumber } from "@/features/tasks/lib/parse-pr";
 import {
@@ -153,7 +151,7 @@ export function useGitAttach({
 
     const handleLinkBranchConfirm = () => {
         if (!canEdit || !attachRepository) return;
-        const next = normalizeBranchName(draft);
+        const next = normalizeGitReference(draft);
         if (!next) {
             toast.error(t("github.branchRequired"));
             return;

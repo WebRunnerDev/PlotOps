@@ -2,18 +2,8 @@ import type { CSSProperties } from "react";
 
 import type { LabelColor, ProjectLabel } from "./types";
 
-/** Picker order. By hand: `labels.color` is text, limited to these by `labels_color_known`. */
-export const LABEL_COLORS: LabelColor[] = [
-    "red",
-    "orange",
-    "amber",
-    "green",
-    "cyan",
-    "blue",
-    "purple",
-    "pink",
-    "gray",
-];
+/** Picker order. */
+export { LABEL_COLORS } from "@domain/task-values";
 
 /** Text keeps 4.5:1 on its tint in both themes (`status-contrast.test.ts`). */
 const LABEL_COLOR_CLASS: Record<LabelColor, string> = {

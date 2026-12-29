@@ -1,3 +1,5 @@
+import { isEpicColor } from "@domain/task-values";
+
 import type {
     EpicColor,
     ProjectEpic,
@@ -151,21 +153,8 @@ type DatabaseTaskLinkPeer = Pick<
     "archived_at" | "board_id" | "id" | "status" | "task_key" | "title"
 >;
 
-const EPIC_COLORS = new Set<string>([
-    "blue",
-    "gray",
-    "green",
-    "orange",
-    "pink",
-    "purple",
-    "red",
-    "teal",
-    "yellow",
-]);
-
 function toEpicColor(value: null | string | undefined): EpicColor | undefined {
-    if (!value || !EPIC_COLORS.has(value)) return undefined;
-    return value as EpicColor;
+    return value && isEpicColor(value) ? value : undefined;
 }
 
 function toTaskType(value: null | string): TaskType {

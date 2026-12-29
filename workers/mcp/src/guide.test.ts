@@ -4,7 +4,7 @@ import { DESTINATIONS } from "../../../src/shared/lib/destinations.ts";
 import { GUIDE_TOPICS, guideText } from "./guide.ts";
 import { SERVER_INSTRUCTIONS } from "./mcp.ts";
 import { ToolInputError } from "./tool-io.ts";
-import { callTool, toolListPayload } from "./tools.ts";
+import { callTool, toolListPayload } from "./tools/registry.ts";
 
 const TOPIC_IDS = Object.keys(GUIDE_TOPICS);
 

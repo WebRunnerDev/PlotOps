@@ -1,11 +1,11 @@
 import type { QueryClient } from "@tanstack/react-query";
 
+import { isTaskKey } from "@domain/task-key";
+
 import type { BoardTasksCache, Task } from "@/entities/task";
 
 import { taskKeys } from "@/entities/task";
 import { isUuid } from "@/shared/lib/is-uuid";
-
-const TASK_KEY_PARAM_PATTERN = /^[A-Za-z]+-\d+$/;
 
 export function findTaskByUrlReference(
     queryClient: QueryClient,
@@ -22,7 +22,7 @@ export function findTaskByUrlReference(
 
 /** Whether a `?task=` value is a human-readable key (`TASK-12`) rather than a UUID. */
 export function isTaskKeyParameter(value: string): boolean {
-    return TASK_KEY_PARAM_PATTERN.test(value.trim());
+    return isTaskKey(value.trim());
 }
 
 export function resolveTaskIdFromUrlReference(

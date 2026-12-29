@@ -16,7 +16,11 @@ type RateLimitBlocked = {
 
 type RateLimitResult = RateLimitAllowed | RateLimitBlocked;
 
-/** In-memory sliding window — per Edge Function isolate; not global across instances. */
+/**
+ * In-memory sliding window, shared by the Edge Functions and the MCP Worker as
+ * the fallback of their real limiters: it counts per isolate, not across
+ * instances.
+ */
 export function createSlidingWindowRateLimiter(options: {
     limit: number;
     windowMs: number;

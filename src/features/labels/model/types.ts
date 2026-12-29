@@ -1,13 +1,6 @@
-export type LabelColor =
-    | "amber"
-    | "blue"
-    | "cyan"
-    | "gray"
-    | "green"
-    | "orange"
-    | "pink"
-    | "purple"
-    | "red";
+import type { LabelColor } from "@domain/task-values";
+
+export type { LabelColor } from "@domain/task-values";
 
 /** Minimal Task ref for Label usage in settings (avoids depending on `features/tasks`). */
 export type LabelTaggedTask = {

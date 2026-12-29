@@ -5,17 +5,8 @@ import type {
     TaskType,
 } from "@/entities/task";
 
-export const EPIC_COLORS: EpicColor[] = [
-    "purple",
-    "blue",
-    "teal",
-    "green",
-    "yellow",
-    "orange",
-    "red",
-    "pink",
-    "gray",
-];
+/** Picker order. */
+export { EPIC_COLORS } from "@domain/task-values";
 
 /** Default colour for a new Epic when none is picked. */
 export const DEFAULT_EPIC_COLOR: EpicColor = "purple";
@@ -112,14 +103,11 @@ export function columnAccentClass(seed: string): string {
     return COLUMN_ACCENT_CLASS[hash % COLUMN_ACCENT_CLASS.length]!;
 }
 
-/** Max task title length (Jira / GitHub issue title cap). */
-export const TASK_TITLE_MAX_LENGTH = 255;
-
-/** Max stored HTML length for task descriptions (~128 KiB). */
-export const TASK_DESCRIPTION_MAX_LENGTH = 131_072;
-
-/** Max stored HTML length for a single task comment (~32 KiB). */
-export const TASK_COMMENT_MAX_LENGTH = 32_768;
+export {
+    TASK_COMMENT_MAX_LENGTH,
+    TASK_DESCRIPTION_MAX_LENGTH,
+    TASK_TITLE_MAX_LENGTH,
+} from "@domain/text-limits";
 
 /** Soft UI cap for activity feed rows (SPEC: last 50–100). */
 export const TASK_ACTIVITY_FEED_LIMIT = 100;

@@ -1,6 +1,6 @@
-import type { GitCommit } from "@/features/git-integration/api/github-git-api";
+import { textReferencesTaskKey } from "@domain/task-key";
 
-import { textReferencesTaskKey } from "@/features/git-integration/lib/extract-task-key";
+import type { GitCommit } from "@/features/git-integration/api/github-git-api";
 
 /**
  * A commit search's results by Repository, every name given with a list:

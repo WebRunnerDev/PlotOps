@@ -1,6 +1,6 @@
 import type { DatabaseClient } from "../_shared/database-client.ts";
 
-import { normalizeGitReference } from "../_shared/task-key.ts";
+import { normalizeGitReference } from "../_shared/domain/task-key.ts";
 import {
     type CandidateGitLink,
     type CandidateTask,

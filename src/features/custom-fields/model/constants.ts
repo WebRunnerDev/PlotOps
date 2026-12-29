@@ -7,8 +7,7 @@ import type {
 /** Max non-system definitions per Project — matches DB trigger (ADR 0024). */
 export const CUSTOM_FIELD_DEFINITIONS_CAP = 10;
 
-/** Max plain-text value length — matches DB check (ADR 0024). */
-export const CUSTOM_FIELD_VALUE_MAX_LENGTH = 8192;
+export { CUSTOM_FIELD_VALUE_MAX_LENGTH } from "@domain/text-limits";
 
 const DESCRIPTION_SYSTEM_KEY: CustomFieldSystemKey = "description";
 

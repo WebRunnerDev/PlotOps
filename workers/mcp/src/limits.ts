@@ -4,16 +4,13 @@
  * A list or text a tool returns capped says it was cut (total, has_more or
  * next_offset) and names the tool and offset that read the rest: nothing past
  * a cap is out of reach, PostgREST's max_rows (1000 rows) included.
+ *
+ * How long a Task's texts may be is the app's limit too: @domain/text-limits.ts.
  */
 export const MAX_MCP_BODY_BYTES = 256 * 1024;
 export const MAX_SEARCH_LENGTH = 200;
 export const MAX_LIST_LIMIT = 100;
 const DEFAULT_LIST_LIMIT = 40;
-export const MAX_TITLE_LENGTH = 255;
-export const MAX_DESCRIPTION_LENGTH = 131_072;
-export const MAX_COMMENT_LENGTH = 32_768;
-/** Custom field value cap — matches the DB check (ADR 0024). */
-export const MAX_CUSTOM_FIELD_VALUE_LENGTH = 8192;
 
 /** Furthest a paged list (list_sprints, list_tasks) reads with offset. */
 export const MAX_LIST_OFFSET = 10_000;

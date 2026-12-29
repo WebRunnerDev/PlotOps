@@ -1,8 +1,8 @@
 import { z } from "zod";
 
-import type { ToolContext, ToolResult } from "./tool-io.ts";
+import type { ToolContext, ToolResult } from "../tool-io.ts";
 
-import { defineTool, jsonText } from "./tool-io.ts";
+import { defineTool, jsonText } from "../tool-io.ts";
 
 const WHOAMI_INPUT = z.strictObject({});
 

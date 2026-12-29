@@ -22,6 +22,8 @@
 //   the text joined by AND when the grouping leaves it out. One that does not
 //   name each condition once (`namesEachOnce`) is refused with the RPC's
 //   22023 and message.
+import { isTaskKey } from "@domain/task-key";
+
 import type { ListPage, ListTask } from "@/features/list/model/types";
 
 import {
@@ -35,7 +37,7 @@ import {
     toListRpcArguments,
     trimSpaces,
 } from "@/features/list/lib/list-query";
-import { isKeyShaped, wordFormHits } from "@/features/list/lib/word-forms";
+import { wordFormHits } from "@/features/list/lib/word-forms";
 
 /** A Comment as the List searches it; `text` from {@link commentPlainText}. */
 export type ListSearchableComment = {
@@ -443,7 +445,7 @@ function matchesCondition(
  */
 function matchesText(task: ListSearchableTask, text: string): boolean {
     const query = text.toLowerCase();
-    if (isKeyShaped(query)) {
+    if (isTaskKey(query)) {
         return (
             task.row.key.toLowerCase() === query ||
             task.row.title.toLowerCase().includes(query) ||

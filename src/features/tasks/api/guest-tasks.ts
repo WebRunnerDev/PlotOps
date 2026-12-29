@@ -1,4 +1,9 @@
-import type { Task, TaskDetails, TaskLinkPeer } from "@/entities/task";
+import type {
+    Task,
+    TaskDetails,
+    TaskLinkKind,
+    TaskLinkPeer,
+} from "@/entities/task";
 import type {
     GuestPerson,
     GuestSandbox,
@@ -36,7 +41,6 @@ import {
     PARENT_LINK_ERROR,
     type ParentGateTask,
     type TaskLinkEdge,
-    type TaskLinkKind,
 } from "@/features/tasks/lib/task-structure";
 import {
     DEFAULT_TASK_PRIORITY,
@@ -50,14 +54,14 @@ const ACTOR: GuestPerson = {
     name: "Demo Guest",
 };
 
-function appendParentActivity(
+function appendRelationActivity(
     sandbox: { activity: GuestSandbox["activity"] },
     input: {
-        field: "parent" | "subtask";
-        from: null | { key: string };
+        field: "parent" | "subtask" | "task_link";
+        from: null | { key: string; kind?: TaskLinkKind };
         projectId: string;
         taskId: string;
-        to: null | { key: string };
+        to: null | { key: string; kind?: TaskLinkKind };
     }
 ) {
     sandbox.activity.push({
@@ -68,34 +72,6 @@ function appendParentActivity(
             changes: [
                 {
                     field: input.field,
-                    from: input.from,
-                    to: input.to,
-                },
-            ],
-        },
-        projectId: input.projectId,
-        taskId: input.taskId,
-        user: ACTOR,
-    });
-}
-
-function appendTaskLinkActivity(
-    sandbox: { activity: GuestSandbox["activity"] },
-    input: {
-        from: null | { key: string; kind: TaskLinkKind };
-        projectId: string;
-        taskId: string;
-        to: null | { key: string; kind: TaskLinkKind };
-    }
-) {
-    sandbox.activity.push({
-        action: "updated",
-        createdAt: new Date().toISOString(),
-        id: crypto.randomUUID(),
-        metadata: {
-            changes: [
-                {
-                    field: "task_link",
                     from: input.from,
                     to: input.to,
                 },
@@ -566,7 +542,7 @@ export const guestTasksProvider: TasksProvider = {
             delete task.parentId;
 
             if (parent && parentKey) {
-                appendParentActivity(sandbox, {
+                appendRelationActivity(sandbox, {
                     field: "subtask",
                     from: { key: childKey },
                     projectId: parent.projectId,
@@ -574,7 +550,7 @@ export const guestTasksProvider: TasksProvider = {
                     to: null,
                 });
             }
-            appendParentActivity(sandbox, {
+            appendRelationActivity(sandbox, {
                 field: "parent",
                 from: parentKey ? { key: parentKey } : null,
                 projectId: task.projectId,
@@ -677,14 +653,14 @@ export const guestTasksProvider: TasksProvider = {
 
             enrollWatchers(sandbox, created);
 
-            appendParentActivity(sandbox, {
+            appendRelationActivity(sandbox, {
                 field: "subtask",
                 from: null,
                 projectId: parent.projectId,
                 taskId: parent.id,
                 to: { key: created.key },
             });
-            appendParentActivity(sandbox, {
+            appendRelationActivity(sandbox, {
                 field: "parent",
                 from: null,
                 projectId: parent.projectId,
@@ -728,13 +704,15 @@ export const guestTasksProvider: TasksProvider = {
                 targetTaskId,
             });
 
-            appendTaskLinkActivity(sandbox, {
+            appendRelationActivity(sandbox, {
+                field: "task_link",
                 from: null,
                 projectId: source.projectId,
                 taskId: source.id,
                 to: { key: target.key, kind },
             });
-            appendTaskLinkActivity(sandbox, {
+            appendRelationActivity(sandbox, {
+                field: "task_link",
                 from: null,
                 projectId: target.projectId,
                 taskId: target.id,
@@ -846,13 +824,15 @@ export const guestTasksProvider: TasksProvider = {
                 (item) => item.id !== linkId
             );
             if (source && target) {
-                appendTaskLinkActivity(sandbox, {
+                appendRelationActivity(sandbox, {
+                    field: "task_link",
                     from: { key: target.key, kind: link.kind },
                     projectId: source.projectId,
                     taskId: source.id,
                     to: null,
                 });
-                appendTaskLinkActivity(sandbox, {
+                appendRelationActivity(sandbox, {
+                    field: "task_link",
                     from: { key: source.key, kind: link.kind },
                     projectId: target.projectId,
                     taskId: target.id,
@@ -1366,14 +1346,14 @@ export const guestTasksProvider: TasksProvider = {
                 delete child.sprintPosition;
             }
 
-            appendParentActivity(sandbox, {
+            appendRelationActivity(sandbox, {
                 field: "subtask",
                 from: null,
                 projectId: parent.projectId,
                 taskId: parent.id,
                 to: { key: child.key },
             });
-            appendParentActivity(sandbox, {
+            appendRelationActivity(sandbox, {
                 field: "parent",
                 from: null,
                 projectId: child.projectId,

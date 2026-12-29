@@ -1,3 +1,5 @@
+import { TASK_PRIORITIES, type TaskPriority } from "@domain/task-values";
+
 import { Constants, type Enums } from "@/shared/api/database.types";
 
 /**
@@ -30,10 +32,7 @@ export const TASK_TYPES: readonly TaskType[] =
 export const WORK_ITEM_TASK_TYPES: readonly WorkItemTaskType[] =
     TASK_TYPES.filter((type) => type !== "epic");
 
-/** Most urgent first. By hand: `tasks.priority` is text, limited to these by `tasks_priority_known`. */
-export const TASK_PRIORITIES = ["urgent", "high", "medium", "low"] as const;
-
-export type TaskPriority = (typeof TASK_PRIORITIES)[number];
+export { TASK_PRIORITIES, type TaskPriority } from "@domain/task-values";
 
 export function isTaskPriority(value: unknown): value is TaskPriority {
     return (TASK_PRIORITIES as readonly unknown[]).includes(value);

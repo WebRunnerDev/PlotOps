@@ -1,3 +1,4 @@
+import type { TaskLinkKind } from "@/entities/task";
 import type {
     CustomFieldTaskType,
     ProjectCustomField,
@@ -16,7 +17,7 @@ import {
 
 export type TaskCopyRelatedPeer = {
     direction: "incoming" | "outgoing";
-    kind: "blocks" | "relates_to";
+    kind: TaskLinkKind;
     otherKey: string;
     otherTitle: string;
 };

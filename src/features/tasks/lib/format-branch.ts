@@ -1,3 +1,5 @@
+import { normalizeGitReference } from "@domain/task-key";
+
 import type { TaskType } from "@/entities/task";
 
 /** Shared / base branches — not dedicated task branches. */
@@ -54,15 +56,7 @@ export function generateBranchName(
  * Linking these to a task is allowed but git history must be degraded.
  */
 export function isSharedBranch(branchName: string): boolean {
-    const name = normalizeBranchName(branchName).toLowerCase();
+    const name = normalizeGitReference(branchName).toLowerCase();
     if (SHARED_BRANCH_NAMES.has(name)) return true;
     return name.startsWith("release/");
-}
-
-/** Trim and strip common remotes/refs prefixes. */
-export function normalizeBranchName(raw: string): string {
-    return raw
-        .trim()
-        .replace(/^refs\/heads\//i, "")
-        .replace(/^origin\//i, "");
 }

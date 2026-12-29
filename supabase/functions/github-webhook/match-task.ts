@@ -1,7 +1,7 @@
 import {
     extractTaskKeysFromText,
     normalizeGitReference,
-} from "../_shared/task-key.ts";
+} from "../_shared/domain/task-key.ts";
 
 export type BoardColumnRow = {
     id: string;

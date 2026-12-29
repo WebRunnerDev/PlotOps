@@ -16,8 +16,9 @@ import {
     TASK_COMMENT_PAGE_SIZE,
     utf8ByteLength,
 } from "./limits.ts";
+import { RICH_TEXT_FORMAT_HINT } from "./rich-text.ts";
 import { ToolInputError } from "./tool-io.ts";
-import { callTool, RICH_TEXT_FORMAT_HINT, toolListPayload } from "./tools.ts";
+import { callTool, toolListPayload } from "./tools/registry.ts";
 
 const PROTOCOL_VERSION = "2025-06-18";
 const SUPPORTED_PROTOCOLS = new Set(["2024-11-05", "2025-03-26", "2025-06-18"]);
