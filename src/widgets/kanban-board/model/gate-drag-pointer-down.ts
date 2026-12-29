@@ -30,7 +30,8 @@ export function gateDragListeners(
     const gated: DraggableSyntheticListeners = { ...listeners };
 
     for (const key of ACTIVATOR_KEYS) {
-        const original = listeners[key];
+        const original = listeners[key] as
+            ((event: DragActivatorEvent) => void) | undefined;
         if (typeof original !== "function") continue;
         gated[key] = (event: DragActivatorEvent) => {
             if (isNoDndEventTarget(event.target)) {

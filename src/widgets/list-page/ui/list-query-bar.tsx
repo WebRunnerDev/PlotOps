@@ -118,7 +118,7 @@ export function ListQueryBar({
     // Set by a search the text failed; the error then follows the text.
     const [showError, setShowError] = useState(false);
     const [blocked, setBlocked] = useState<"error" | "or">();
-    const lastPrinted = useRef({ printed, query: runs as ListJqlQuery });
+    const lastPrinted = useRef({ printed, query: runs });
 
     // The query changed (a header's sort, a chip, Back, Reset): the box says so.
     useEffect(() => {
@@ -278,7 +278,7 @@ export function ListQueryBar({
                 checked={query.comments}
                 id={commentsId}
                 onCheckedChange={(checked) => {
-                    onCommentsChange(checked === true);
+                    onCommentsChange(checked);
                 }}
             />
             <Label className="cursor-pointer" htmlFor={commentsId}>

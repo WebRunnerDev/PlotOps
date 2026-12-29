@@ -177,7 +177,7 @@ export function ConnectedAccountsSettings() {
                                             slot.provider === "github" ||
                                             slot.provider === "google"
                                         ) {
-                                            handleConnect(slot.provider);
+                                            void handleConnect(slot.provider);
                                         }
                                     }}
                                     size="sm"

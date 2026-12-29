@@ -2,6 +2,7 @@ import eslint from "@eslint/js";
 import eslintConfigPrettier from "eslint-config-prettier";
 import { flatConfigs as importXFlatConfigs } from "eslint-plugin-import-x";
 import { configs as perfectionistConfigs } from "eslint-plugin-perfectionist";
+import reactHooks from "eslint-plugin-react-hooks";
 import unicorn from "eslint-plugin-unicorn";
 import globals from "globals";
 import { readdirSync, readFileSync } from "node:fs";
@@ -370,6 +371,16 @@ const unicornChoices = {
     ],
 };
 
+/**
+ * TASK-275: rules that need types. App code only: each further tsconfig is one
+ * more program in memory (tests and e2e double the run's ~2.4 GB), and Edge
+ * Functions have no tsconfig.
+ */
+const typeAwareRules = {
+    files: ["src/**/*.{ts,tsx}"],
+    ignores: [...TEST_FILES, "src/**/*.test-helper.{ts,tsx}"],
+};
+
 export default config(
     {
         ignores: [
@@ -428,6 +439,60 @@ export default config(
                     ],
                 },
             },
+        },
+    },
+    {
+        // The plugin's other rules prepare code for the React Compiler, which
+        // this app does not use.
+        files: ["src/**/*.{ts,tsx}"],
+        plugins: { "react-hooks": reactHooks },
+        rules: {
+            "react-hooks/exhaustive-deps": "error",
+            "react-hooks/rules-of-hooks": "error",
+        },
+    },
+    ...tseslintConfigs.recommendedTypeCheckedOnly.map((typeChecked) => ({
+        ...typeChecked,
+        ...typeAwareRules,
+    })),
+    {
+        ...typeAwareRules,
+        languageOptions: {
+            parserOptions: {
+                projectService: true,
+                tsconfigRootDir: import.meta.dirname,
+            },
+        },
+        rules: {
+            // `any` comes from libraries (a Supabase function's error, Tiptap
+            // attributes, history.state). The other no-unsafe rules catch its use,
+            // except once it is assigned to a typed variable.
+            "@typescript-eslint/no-unsafe-assignment": "off",
+            // dnd-kit's KeyboardCode is a string enum compared with event.code.
+            "@typescript-eslint/no-unsafe-enum-comparison": "off",
+            "@typescript-eslint/only-throw-error": [
+                "error",
+                {
+                    // `throw redirect(...)` is TanStack Router's API.
+                    allow: [
+                        {
+                            from: "package",
+                            name: "Redirect",
+                            package: "@tanstack/router-core",
+                        },
+                    ],
+                    // A rethrow keeps what was caught.
+                    allowThrowingUnknown: true,
+                },
+            ],
+            // A guest adapter is async to match its Supabase twin.
+            "@typescript-eslint/require-await": "off",
+            "@typescript-eslint/switch-exhaustiveness-check": [
+                "error",
+                { considerDefaultExhaustiveForUnions: true },
+            ],
+            // Reports only with types, and is about names.
+            ...off("no-non-function-verb-prefix"),
         },
     },
     {

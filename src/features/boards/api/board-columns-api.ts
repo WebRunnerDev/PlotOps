@@ -94,9 +94,9 @@ export async function fetchBoardColumnSummaries(
 
     if (error) throw error;
     return (data ?? []).map((row) => ({
-        id: row.id as string,
+        id: row.id,
         isDone: Boolean(row.is_done),
-        name: row.name as string,
+        name: row.name,
     }));
 }
 
@@ -117,10 +117,10 @@ export async function fetchProjectColumns(
 
     if (error) throw error;
     return (data ?? []).map((row) => ({
-        boardId: row.board_id as string,
-        id: row.id as string,
+        boardId: row.board_id,
+        id: row.id,
         isDone: Boolean(row.is_done),
-        name: row.name as string,
+        name: row.name,
     }));
 }
 

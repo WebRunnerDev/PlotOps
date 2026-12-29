@@ -27,9 +27,8 @@ export function useSyncTaskUrl() {
     const location = useLocation();
     const navigate = useNavigate();
     const { boardId, projectId } = useParams({ strict: false });
-    const search = parseTaskBoardSearch(
-        useSearch({ strict: false }) as Record<string, unknown>
-    );
+    const rawSearch: Record<string, unknown> = useSearch({ strict: false });
+    const search = parseTaskBoardSearch(rawSearch);
     const selectedTaskId = useTasksUiStore((state) => state.selectedTaskId);
     const selectTask = useTasksUiStore((state) => state.selectTask);
     const clearSelectedTask = useTasksUiStore(

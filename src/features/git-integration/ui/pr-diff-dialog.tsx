@@ -23,6 +23,7 @@ import type {
 
 import { langFromFilename } from "@/features/git-integration/lib/file-lang";
 import { resolveMissingPrPatchReason } from "@/features/git-integration/lib/resolve-missing-pr-patch-reason";
+import { sumLineChanges } from "@/features/git-integration/lib/sum-line-changes";
 import { wrapGithubPatch } from "@/features/git-integration/lib/wrap-github-patch";
 import {
     useCommitFiles,
@@ -81,6 +82,9 @@ const STATUS_CLASS: Record<string, string> = {
     renamed: "text-amber-400",
 };
 
+/** One array for every render, so an empty list is not a new value each time. */
+const NO_ITEMS: never[] = [];
+
 const MOBILE_MAX_WIDTH_QUERY = "(max-width: 639px)";
 
 export function PrDiffDialog({
@@ -106,7 +110,7 @@ export function PrDiffDialog({
         isLoading: filesLoading,
         refetch: refetchFiles,
     } = usePullRequestFiles(repoFullName, prNumber, token);
-    const files = filesData?.files ?? [];
+    const files = filesData?.files ?? NO_ITEMS;
     const filesTruncated = filesData?.truncated ?? false;
 
     const {
@@ -120,7 +124,7 @@ export function PrDiffDialog({
         token,
         open && sidebarMode === "commits"
     );
-    const commits = commitsData?.commits ?? [];
+    const commits = commitsData?.commits ?? NO_ITEMS;
     const commitsTruncated = commitsData?.truncated ?? false;
 
     const activeCommitSha =
@@ -138,7 +142,7 @@ export function PrDiffDialog({
         token,
         open && sidebarMode === "commits" && Boolean(activeCommitSha)
     );
-    const commitFiles = commitFilesData?.files ?? [];
+    const commitFiles = commitFilesData?.files ?? NO_ITEMS;
 
     useEffect(() => {
         setSelection(undefined);
@@ -217,15 +221,7 @@ export function PrDiffDialog({
         [activeCommitSha, commits]
     );
 
-    const totals = useMemo(() => {
-        let additions = 0;
-        let deletions = 0;
-        for (const file of files) {
-            additions += file.additions;
-            deletions += file.deletions;
-        }
-        return { additions, deletions };
-    }, [files]);
+    const totals = useMemo(() => sumLineChanges(files), [files]);
 
     const isLoading =
         filesLoading || (sidebarMode === "commits" && commitsLoading);

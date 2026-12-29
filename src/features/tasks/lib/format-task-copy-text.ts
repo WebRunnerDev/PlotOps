@@ -81,10 +81,11 @@ export function buildTaskCopySections(input: {
     const visible = sortCustomFieldsByPosition(
         filterCustomFieldsForTaskType(input.customFields, input.taskType)
     );
-    const descriptionField = input.customFields.find((field) =>
+    const hasDescriptionField = input.customFields.some((field) =>
         isDescriptionCustomField(field)
     );
-    const ordered = visible.length > 0 ? visible : descriptionField ? [] : null;
+    const ordered =
+        visible.length > 0 ? visible : hasDescriptionField ? [] : null;
 
     if (ordered === null) {
         sections.push({

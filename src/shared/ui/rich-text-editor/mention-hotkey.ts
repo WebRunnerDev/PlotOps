@@ -24,12 +24,7 @@ export function insertMentionTrigger(editor: Editor): boolean {
  * Do not match Cyrillic «м» (`KeyV`): that is Ctrl+V (paste).
  */
 export function isMentionHotkey(event: MentionHotkeyEvent): boolean {
-    if (
-        event.ctrlKey !== true ||
-        event.metaKey === true ||
-        event.altKey === true ||
-        event.shiftKey === true
-    ) {
+    if (!event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) {
         return false;
     }
 

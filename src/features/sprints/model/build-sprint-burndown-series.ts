@@ -146,7 +146,7 @@ export function buildSprintBurndownSeries(input: {
 
 function addIsoDays(isoDate: string, days: number): string {
     const [year, month, day] = isoDate.split("-").map(Number);
-    const date = new Date(year!, month! - 1, day!);
+    const date = new Date(year!, month! - 1, day);
     date.setDate(date.getDate() + days);
     return localIsoDate(date);
 }

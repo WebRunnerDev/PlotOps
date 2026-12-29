@@ -240,7 +240,7 @@ export const guestBoardsProvider: BoardsProvider = {
         return sortedColumns(requireBoard(boardId)).map(
             (column): BoardColumn => ({
                 id: column.id,
-                isDone: Boolean(column.isDone),
+                isDone: column.isDone,
                 name: column.name,
             })
         );
@@ -273,7 +273,7 @@ export const guestBoardsProvider: BoardsProvider = {
                 sortedColumns(board).map((column): ProjectBoardColumn => ({
                     boardId: board.id,
                     id: column.id,
-                    isDone: Boolean(column.isDone),
+                    isDone: column.isDone,
                     name: column.name,
                 }))
             );

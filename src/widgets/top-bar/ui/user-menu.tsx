@@ -236,7 +236,7 @@ export function UserMenu() {
                     </DropdownMenuGroup>
                     <DropdownMenuSeparator />
                     <DropdownMenuRadioGroup
-                        onValueChange={(value) =>
+                        onValueChange={(value: string) =>
                             void i18n.changeLanguage(value)
                         }
                         value={currentLocale}

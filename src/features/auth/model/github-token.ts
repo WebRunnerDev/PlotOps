@@ -346,7 +346,7 @@ function parseStoredToken(raw: null | string): null | StoredToken {
             parsed.ownerUserId.length > 0
         ) {
             return {
-                ...parseRefreshFields(parsed as Record<string, unknown>),
+                ...parseRefreshFields(parsed),
                 ownerUserId: parsed.ownerUserId,
                 token: parsed.token,
             };

@@ -70,10 +70,10 @@ describe("task drawer saves the Description only after an edit (#444)", () => {
 
         const opened = draft.lastIndexOf(
             "descriptionEditedReference.current = false",
-            draft.indexOf("}, [task?.id]);")
+            draft.indexOf("}, [taskId]);")
         );
         expect(opened, "a newly opened Task starts unedited").toBeGreaterThan(
-            draft.lastIndexOf("useEffect(", draft.indexOf("}, [task?.id]);"))
+            draft.lastIndexOf("useEffect(", draft.indexOf("}, [taskId]);"))
         );
     });
 });

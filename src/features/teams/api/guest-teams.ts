@@ -84,6 +84,6 @@ export const guestTeamsProvider: TeamsProvider = {
             updatedAt: now,
         };
         writeGuestSandbox(updated);
-        return { data: mapTeam(updated.teams[index]!), error: null };
+        return { data: mapTeam(updated.teams[index]), error: null };
     },
 };

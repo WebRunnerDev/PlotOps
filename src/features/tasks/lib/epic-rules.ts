@@ -208,7 +208,7 @@ export function epicRefusalFromError(error: unknown): EpicRefusal | null {
         typeof error === "string"
             ? error
             : error && typeof error === "object" && "message" in error
-              ? String((error as { message: unknown }).message)
+              ? String(error.message)
               : "";
     if (!message) return null;
     for (const reason of Object.keys(EPIC_RULE_ERROR) as EpicRefusal[]) {

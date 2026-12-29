@@ -393,10 +393,7 @@ export function CloseSprintDialog({
                                         className={selectClassName}
                                         id="carryover-bulk"
                                         onChange={(event) =>
-                                            setBulkCarryover(
-                                                event.target
-                                                    .value as CarryoverTarget
-                                            )
+                                            setBulkCarryover(event.target.value)
                                         }
                                         value={targetsMixed ? "" : bulkTarget}
                                     >
@@ -459,7 +456,7 @@ export function CloseSprintDialog({
                                                 onCheckedChange={(next) => {
                                                     toggleCompleted(
                                                         task.id,
-                                                        next === true
+                                                        next
                                                     );
                                                 }}
                                             />
@@ -523,8 +520,7 @@ export function CloseSprintDialog({
                                                     onChange={(event) =>
                                                         setTaskCarryover(
                                                             task.id,
-                                                            event.target
-                                                                .value as CarryoverTarget
+                                                            event.target.value
                                                         )
                                                     }
                                                     value={

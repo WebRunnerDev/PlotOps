@@ -24,6 +24,8 @@ type BoardSprintControlsProperties = {
     projectId: string;
 };
 
+const NO_SPRINTS: never[] = [];
+
 export function BoardSprintControls({
     boardId,
     projectId,
@@ -33,7 +35,7 @@ export function BoardSprintControls({
     const canManage = isSettled && canManageBoard;
     const { tasks } = useBoardTasks(projectId, boardId);
     const sprintsQuery = useBoardSprints(boardId);
-    const sprints = sprintsQuery.data ?? [];
+    const sprints = sprintsQuery.data ?? NO_SPRINTS;
     const sprintsError = isBlockingQueryFailure(toQueryLoad(sprintsQuery));
     const boardSprintScope = useSprintsUiStore(
         (state) => state.boardSprintScope

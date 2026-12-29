@@ -188,8 +188,7 @@ function priorityLabel(
     t: TFunction<"common">
 ): string | undefined {
     if (!value) return undefined;
-    const key =
-        `notifications.priority.${value}` as `notifications.priority.${string}`;
+    const key = `notifications.priority.${value}`;
     const label = t(key);
     return label === key ? value : label;
 }

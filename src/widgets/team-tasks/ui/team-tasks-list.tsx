@@ -163,6 +163,7 @@ function useWindowScrollMargin(
 
     // Every render: the header and toolbar above the list can change height
     // (wrapping filters, alerts) without resizing the list itself.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
     useLayoutEffect(() => {
         const list = listReference.current;
         if (!list) return;

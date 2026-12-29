@@ -54,7 +54,8 @@ export function useBoardDragSetup(
                       }).length
                     : 1,
             memory,
-            placeOf: (active) => active.data.current?.status,
+            placeOf: (active) =>
+                active.data.current?.status as string | undefined,
             ...boardDragNames({ columns, t, tasks }),
             t,
         }),

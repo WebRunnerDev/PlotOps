@@ -30,6 +30,8 @@ export function useTaskDraft({
     updateTaskDetails: ReturnType<typeof useUpdateTask>["updateTaskDetails"];
 }) {
     const { t } = useTranslation("board");
+    const taskId = task?.id;
+    const savedTitle = task?.title;
     const selectTask = useTasksUiStore((state) => state.selectTask);
     const [title, setTitle] = useState("");
     const [description, setDescription] = useState("");
@@ -49,17 +51,20 @@ export function useTaskDraft({
         setTitleDirty(false);
         setDescriptionDirty(false);
         descriptionEditedReference.current = false;
-    }, [task?.id]);
+        // Only another Task resets the drafts: a save or a change from
+        // elsewhere to this one must not drop an edit in progress.
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [taskId]);
 
     useEffect(() => {
-        if (!task || titleDirty) return;
-        setTitle(task.title);
-    }, [task?.title, task?.id, titleDirty]);
+        if (savedTitle === undefined || titleDirty) return;
+        setTitle(savedTitle);
+    }, [savedTitle, taskId, titleDirty]);
 
     useEffect(() => {
-        if (!task || descriptionDirty) return;
+        if (taskId === undefined || descriptionDirty) return;
         setDescription(savedDescription);
-    }, [savedDescription, task?.id, descriptionDirty]);
+    }, [savedDescription, taskId, descriptionDirty]);
 
     const commitTitle = () => {
         if (!task || !canEdit) return;
@@ -102,9 +107,9 @@ export function useTaskDraft({
      * A #Task mention clicked in the Description: save the text being edited
      * first, since opening the other Task resets the draft (#444 CL-5).
      */
-    const openMentionedTask = async (taskId: string) => {
+    const openMentionedTask = async (mentionedTaskId: string) => {
         await commitDescription();
-        selectTask(taskId);
+        selectTask(mentionedTaskId);
     };
 
     const changeTitle = (value: string) => {

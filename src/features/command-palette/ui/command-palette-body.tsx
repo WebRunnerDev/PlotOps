@@ -469,7 +469,7 @@ export function CommandPaletteBody() {
                             checked={includeArchived}
                             id="command-include-archived"
                             onCheckedChange={(checked) => {
-                                setIncludeArchived(checked === true);
+                                setIncludeArchived(checked);
                             }}
                         />
                         <Label

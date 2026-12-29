@@ -143,7 +143,7 @@ export async function createDraftSprint(
 
 export function defaultSprintEndDate(startIso: string, days = 14): string {
     const [year, month, day] = startIso.split("-").map(Number);
-    const start = new Date(year!, month! - 1, day!);
+    const start = new Date(year!, month! - 1, day);
     start.setDate(start.getDate() + (days - 1));
     return todayIsoDate(start);
 }

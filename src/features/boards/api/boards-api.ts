@@ -152,7 +152,7 @@ function mapDatabaseBoard(row: DatabaseBoard): ProjectBoardRecord {
 
     return {
         allowedHeadPatterns: row.allowed_head_patterns ?? [],
-        autoAssignToCreator: row.auto_assign_to_creator === true,
+        autoAssignToCreator: row.auto_assign_to_creator,
         baseBranch: repositoryBaseBranches[0]?.baseBranch ?? null,
         defaultTaskType: toDefaultTaskType(row.default_task_type),
         id: row.id,

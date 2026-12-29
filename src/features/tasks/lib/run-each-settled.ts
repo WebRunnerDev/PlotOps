@@ -56,7 +56,7 @@ export async function runEachSettledChildrenFirst(
     ids: readonly string[],
     tasks: readonly Pick<ParentGateTask, "id" | "parentId">[],
     step: (id: string) => Promise<unknown>,
-    options?: { refuse?: (id: string) => unknown }
+    options?: { refuse?: (id: string) => Error | undefined }
 ): Promise<BulkOutcomeWithSkipped> {
     const parentIdById = new Map(tasks.map((task) => [task.id, task.parentId]));
     const failed = new Set<string>();
