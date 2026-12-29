@@ -9,7 +9,7 @@ import { describeTasksProviderContract } from "./tasks-provider.contract.test-he
  * Runs with `npm run test:integration` against a local Supabase; the env is
  * described in `supabase/functions/github-webhook/local-supabase.test-helper.ts`
  * (its fixtures are typed for Edge Functions, so this file makes its own). The
- * service role only creates and deletes the user: the rest is written as that
+ * service role only creates and deletes the user and links a Repository: the rest is written as that
  * user through the app's own client, as in prod.
  */
 describeTasksProviderContract("local Supabase", async () => {
@@ -107,6 +107,31 @@ describeTasksProviderContract("local Supabase", async () => {
             .select("id")
             .single();
         if (sprintError) throw sprintError;
+        const { data: label, error: labelError } = await supabase
+            .from("labels")
+            .insert({
+                color: "blue",
+                name: "Contract",
+                project_id: main.projectId,
+            })
+            .select("id")
+            .single();
+        if (labelError) throw labelError;
+        // The app links a Repository only after GitHub confirmed it; the
+        // service role skips that check.
+        const { data: repository, error: repositoryError } = await admin
+            .from("project_repositories")
+            .insert({
+                github_full_name: `acme/contract-${tag}`,
+                github_html_url: `https://github.com/acme/contract-${tag}`,
+                github_repo_id:
+                    900_000_000_000 + Math.floor(Math.random() * 1e9),
+                project_id: main.projectId,
+                team_id: team.id,
+            })
+            .select("id")
+            .single();
+        if (repositoryError) throw repositoryError;
 
         return {
             ...main,
@@ -120,9 +145,11 @@ describeTasksProviderContract("local Supabase", async () => {
                 if (error) throw error;
                 return data.map((row) => row.user_id);
             },
+            labelId: label.id,
             openSprintId: sprint.id,
             otherProject,
             provider: supabaseTasksProvider,
+            repositoryId: repository.id,
             secondBoardId: secondBoard.id,
             unwatch: async (taskId) => {
                 const { error } = await supabase

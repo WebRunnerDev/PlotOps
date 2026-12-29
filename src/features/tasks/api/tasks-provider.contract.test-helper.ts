@@ -1,7 +1,10 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import type { Task, TaskType } from "@/entities/task";
-import type { CreateTaskRecordExtras } from "@/features/tasks/api/tasks-api";
+import type {
+    CreateTaskRecordExtras,
+    TaskRecordPatch,
+} from "@/features/tasks/api/tasks-api";
 import type { TasksProvider } from "@/features/tasks/api/tasks-provider";
 
 import { EPIC_RULE_ERROR } from "@/features/tasks/lib/epic-rules";
@@ -29,12 +32,16 @@ type TasksProviderFixture = {
     cleanup: () => Promise<void>;
     /** Who watches the Task now. */
     fetchWatcherIds: (taskId: string) => Promise<string[]>;
+    /** A Label of `projectId`. */
+    labelId: string;
     /** A Draft Sprint on `boardId`. */
     openSprintId: string;
     /** Another Project the same person owns. */
     otherProject: { boardId: string; projectId: string };
     projectId: string;
     provider: TasksProvider;
+    /** A Repository linked to `projectId`. */
+    repositoryId: string;
     /** A second Board of `projectId`. */
     secondBoardId: string;
     /** The person stops watching the Task by hand. */
@@ -589,19 +596,62 @@ export function describeTasksProviderContract(
                 );
             });
 
-            it("refuses to edit an archived Task", async () => {
+            it.each<[string, () => TaskRecordPatch]>([
+                ["title", () => ({ title: "Contract title" })],
+                ["description", () => ({ description: "<p>Contract</p>" })],
+                ["priority", () => ({ priority: "urgent" })],
+                ["deadline", () => ({ deadline: "2026-12-31" })],
+                ["assignee_id", () => ({ assignee_id: null })],
+                ["author_id", () => ({ author_id: null })],
+                ["task_type", () => ({ task_type: "bug" })],
+                ["board_id", () => ({ board_id: fixture.secondBoardId })],
+                [
+                    "branch_name",
+                    () => ({
+                        branch_name: "contract",
+                        repository_id: fixture.repositoryId,
+                    }),
+                ],
+            ])(
+                "refuses a new %s for an archived Task",
+                async (_name, patch) => {
+                    const task = await create({ assigneeId: fixture.actorId });
+                    await provider.archiveTaskRecord(task.id);
+                    const archived = await read(task.id);
+
+                    await expectRefusal(
+                        provider.updateTaskDetails(task.id, patch()),
+                        EPIC_RULE_ERROR.archived_task
+                    );
+                    expect(await read(task.id)).toEqual(archived);
+                }
+            );
+
+            it("refuses to add a Label to an archived Task", async () => {
                 const task = await create();
                 await provider.archiveTaskRecord(task.id);
 
                 await expectRefusal(
-                    provider.updateTaskDetails(task.id, {
-                        title: "Contract title",
-                    }),
+                    provider.updateTaskDetails(task.id, {}, [fixture.labelId]),
                     EPIC_RULE_ERROR.archived_task
                 );
-                expect(await read(task.id)).toMatchObject({
-                    title: task.title,
-                });
+                expect(await provider.fetchTaskLabelIds(task.id)).toEqual([]);
+            });
+
+            it("refuses to clear the Labels of an archived Task", async () => {
+                const task = await create();
+                await provider.updateTaskDetails(task.id, {}, [
+                    fixture.labelId,
+                ]);
+                await provider.archiveTaskRecord(task.id);
+
+                await expectRefusal(
+                    provider.updateTaskDetails(task.id, {}, []),
+                    EPIC_RULE_ERROR.archived_task
+                );
+                expect(await provider.fetchTaskLabelIds(task.id)).toEqual([
+                    fixture.labelId,
+                ]);
             });
 
             it("takes an archived Task out of its Sprint, and restores it to the Backlog", async () => {

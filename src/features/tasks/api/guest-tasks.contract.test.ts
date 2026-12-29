@@ -19,6 +19,8 @@ describeTasksProviderContract("Guest Mode sandbox", async () => {
     const main = addProject("contract", 2);
     const other = addProject("contract-other", 1);
     const openSprintId = crypto.randomUUID();
+    const labelId = crypto.randomUUID();
+    const repositoryId = crypto.randomUUID();
     updateGuestSandbox((sandbox) => {
         sandbox.sprints.push({
             boardId: main.boardIds[0]!,
@@ -30,6 +32,21 @@ describeTasksProviderContract("Guest Mode sandbox", async () => {
             projectId: main.projectId,
             state: "draft",
         });
+        sandbox.labels.push({
+            color: "blue",
+            id: labelId,
+            name: "Contract",
+            projectId: main.projectId,
+        });
+        sandbox.projects
+            .find((project) => project.id === main.projectId)!
+            .repositories.push({
+                defaultBranch: "main",
+                fullName: "acme/contract",
+                githubRepoId: 1,
+                htmlUrl: "https://github.com/acme/contract",
+                id: repositoryId,
+            });
     });
 
     return {
@@ -42,6 +59,7 @@ describeTasksProviderContract("Guest Mode sandbox", async () => {
             (getGuestSandbox()?.taskWatchers ?? [])
                 .filter((row) => row.taskId === taskId)
                 .map((row) => row.userId),
+        labelId,
         openSprintId,
         otherProject: {
             boardId: other.boardIds[0]!,
@@ -49,6 +67,7 @@ describeTasksProviderContract("Guest Mode sandbox", async () => {
         },
         projectId: main.projectId,
         provider: guestTasksProvider,
+        repositoryId,
         secondBoardId: main.boardIds[1]!,
         unwatch: async (taskId) => {
             updateGuestSandbox((sandbox) => {
