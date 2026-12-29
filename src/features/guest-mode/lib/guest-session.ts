@@ -207,6 +207,20 @@ function ensureGuestGitLinkIds(sandbox: GuestSandbox): void {
     }
 }
 
+/** Projects start counting Task keys from the highest number they hold. */
+function ensureLastTaskNumbers(sandbox: GuestSandbox): void {
+    if (sandbox.lastTaskNumbers) return;
+    const lastNumbers: Record<string, number> = {};
+    for (const task of sandbox.tasks) {
+        const number = Number(/-(\d+)$/.exec(task.key)?.[1] ?? 0);
+        lastNumbers[task.projectId] = Math.max(
+            lastNumbers[task.projectId] ?? 0,
+            number
+        );
+    }
+    sandbox.lastTaskNumbers = lastNumbers;
+}
+
 async function freshGuestSandbox(): Promise<GuestSandbox> {
     return withGuestDemoStatusHistory(await loadGuestDemoSeed());
 }
@@ -404,4 +418,5 @@ function upgradeSandbox(sandbox: GuestSandbox): void {
     migrateGuestTaskTypes(sandbox);
     migrateGuestRepositories(sandbox);
     ensureGuestGitLinkIds(sandbox);
+    ensureLastTaskNumbers(sandbox);
 }

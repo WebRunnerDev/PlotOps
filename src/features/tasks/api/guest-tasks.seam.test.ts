@@ -305,6 +305,75 @@ describe("guest tasks provider happy path", () => {
         );
     });
 
+    it("restores to the Backlog a Task archived with its Sprint by an older session", async () => {
+        const { getGuestSandbox, startGuestSession, updateGuestSandbox } =
+            await import("@/features/guest-mode");
+        await startGuestSession();
+        const task = getGuestSandbox()!.tasks.find(
+            (item) => item.sprintId !== undefined && !item.parentId
+        )!;
+        updateGuestSandbox((sandbox) => {
+            sandbox.tasks.find((item) => item.id === task.id)!.archivedAt =
+                "2026-12-01T00:00:00.000Z";
+        });
+
+        await resolveTasksProvider(true).restoreTaskRecord(
+            task.id,
+            task.boardId
+        );
+
+        const restored = getGuestSandbox()!.tasks.find(
+            (item) => item.id === task.id
+        );
+        expect(restored?.archivedAt).toBeUndefined();
+        expect(restored?.sprintId).toBeUndefined();
+    });
+
+    it("updateTaskDetails gates Done by the columns of the Board the same patch moves the Task to", async () => {
+        const { getGuestSandbox, startGuestSession, updateGuestSandbox } =
+            await import("@/features/guest-mode");
+        await startGuestSession();
+        const board = getGuestSandbox()!.boards[0]!;
+        const targetBoardId = crypto.randomUUID();
+        updateGuestSandbox((sandbox) => {
+            sandbox.boards.push({
+                ...board,
+                columns: [
+                    {
+                        id: "shipped",
+                        isDone: true,
+                        name: "Shipped",
+                        position: 0,
+                    },
+                ],
+                id: targetBoardId,
+            });
+        });
+        const provider = resolveTasksProvider(true);
+        const [blocker, blocked] = [
+            await provider.createTaskRecord(
+                board.projectId,
+                board.id,
+                board.columns[0]!.id,
+                "Blocker"
+            ),
+            await provider.createTaskRecord(
+                board.projectId,
+                board.id,
+                board.columns[0]!.id,
+                "Blocked"
+            ),
+        ];
+        await provider.createTaskLinkRecord(blocker.id, blocked.id, "blocks");
+
+        await expect(
+            provider.updateTaskDetails(blocked.id, {
+                board_id: targetBoardId,
+                status: "shipped",
+            })
+        ).rejects.toThrow("open blocker");
+    });
+
     it("exposes createdAt on Board fetches for Created Board sort", async () => {
         const { getGuestSandbox, startGuestSession } =
             await import("@/features/guest-mode");
