@@ -179,7 +179,7 @@ function ConditionEditor({
         (op) =>
             // Overdue and "only root" have their own menu entries.
             !(condition.field === "deadline" && op === "overdue") &&
-            !(condition.field === "archived")
+            condition.field !== "archived"
     );
     const isFlag = LIST_FLAG_FIELDS.has(condition.field);
     const { headingReference, markRetryPressed, retryReference } =

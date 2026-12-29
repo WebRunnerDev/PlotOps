@@ -206,14 +206,14 @@ export function TeamsPage() {
                         ))}
                     </div>
 
-                    {!isLoading && !isError ? (
+                    {isLoading || isError ? undefined : (
                         <p
                             className="font-mono text-meta text-muted-foreground tabular-nums"
                             role="status"
                         >
                             {countLabel}
                         </p>
-                    ) : undefined}
+                    )}
                 </div>
 
                 {canSearch ? (

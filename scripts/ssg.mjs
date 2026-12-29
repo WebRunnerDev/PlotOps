@@ -45,13 +45,12 @@ async function main() {
         return;
     }
 
-    const ssg = await import(pathToFileURL(ssrEntry).href);
     const {
         getSeoForPublicRoute,
         patchPrerenderedHtml,
         PLOTOPS_PUBLIC_PATHS,
         renderPublicRoute,
-    } = ssg;
+    } = await import(pathToFileURL(ssrEntry).href);
 
     for (const route of PLOTOPS_PUBLIC_PATHS) {
         console.log(`SSG ${route}…`);

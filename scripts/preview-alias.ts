@@ -47,17 +47,17 @@ if (
     path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)
 ) {
     const [branch, workerName] = process.argv.slice(2);
-    if (!branch || !workerName) {
-        console.error(
-            "Usage: node scripts/preview-alias.ts <branch> <worker-name>"
-        );
-        process.exitCode = 1;
-    } else {
+    if (branch && workerName) {
         try {
             console.log(previewAlias(branch, workerName));
         } catch (error) {
             console.error(error instanceof Error ? error.message : error);
             process.exitCode = 1;
         }
+    } else {
+        console.error(
+            "Usage: node scripts/preview-alias.ts <branch> <worker-name>"
+        );
+        process.exitCode = 1;
     }
 }

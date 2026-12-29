@@ -65,7 +65,7 @@ describe("AuthProvider token refresh seam", () => {
             /const nextUser = sessionToApply\?\.user \?\? null;/
         );
         expect(source).toMatch(
-            new RegExp(String.raw`let sessionToApply = ${sessionParameter};`)
+            new RegExp(`let sessionToApply = ${sessionParameter};`)
         );
         // A refresh during the boot (its Profile still loading) must take the
         // full path, which loads the Profile before it ends the boot.

@@ -139,9 +139,7 @@ describe("csp-report", () => {
         const tooBig = await handler(
             post("x".repeat(CSP_REPORT_MAX_BODY_BYTES + 1))
         );
-        const get = await handler(
-            new Request("https://edge.test/csp-report", { method: "GET" })
-        );
+        const get = await handler(new Request("https://edge.test/csp-report"));
 
         expect(tooBig.status).toBe(413);
         expect(get.status).toBe(405);

@@ -185,7 +185,8 @@ async function listPages(
         );
         if (!response.ok) throw new Error(`github_${response.status}`);
         const batch = (await response.json()) as unknown;
-        if (!Array.isArray(batch)) throw new Error("github_unexpected_body");
+        if (!Array.isArray(batch))
+            throw new TypeError("github_unexpected_body");
         rows.push(...batch);
         if (batch.length < PER_PAGE) break;
     }

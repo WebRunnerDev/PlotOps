@@ -26,7 +26,6 @@ if (!rootElement) {
 // The first render waits for the UI language's text (TASK-211); until then
 // the prerendered page, or the shell, stays on screen. Not a top-level
 // await: that turns off Rolldown's chunk optimizations for the whole graph.
-// eslint-disable-next-line unicorn/prefer-top-level-await
 void i18nReady.then(() => {
     createRoot(rootElement).render(
         <StrictMode>

@@ -21,7 +21,7 @@ describe("formatRelativeOrAbsolute", () => {
     ])("%s", (_title, iso, expected) => {
         // Intl puts a narrow no-break space before AM / PM.
         expect(
-            formatRelativeOrAbsolute(iso, "en-US").replaceAll("\u202F", " ")
+            formatRelativeOrAbsolute(iso, "en-US").replaceAll("\u{202F}", " ")
         ).toBe(expected);
     });
 });

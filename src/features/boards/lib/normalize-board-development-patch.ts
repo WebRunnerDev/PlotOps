@@ -21,10 +21,10 @@ export function normalizeBoardDevelopmentPatch(
     patch: DevelopmentPatch
 ): DevelopmentPatch {
     const merge =
-        patch.merge_target_mode !== undefined &&
-        patch.merge_target_mode !== "column"
-            ? { merge_target_column_id: null }
-            : {};
+        patch.merge_target_mode === undefined ||
+        patch.merge_target_mode === "column"
+            ? {}
+            : { merge_target_column_id: null };
 
     if (patch.is_development === false) {
         return {

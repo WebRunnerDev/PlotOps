@@ -26,7 +26,7 @@ export type BacklogTaskDragData = {
  */
 export function focusBacklogTaskHandle(taskId: string): void {
     const handles = document.querySelectorAll<HTMLElement>(
-        `[${BACKLOG_TASK_ID_ATTRIBUTE}="${CSS.escape(taskId)}"] [${KEYBOARD_DRAG_HANDLE_ATTRIBUTE}]`
+        `[${CSS.escape(BACKLOG_TASK_ID_ATTRIBUTE)}="${CSS.escape(taskId)}"] [${CSS.escape(KEYBOARD_DRAG_HANDLE_ATTRIBUTE)}]`
     );
     [...handles].find((handle) => handle.getClientRects().length > 0)?.focus();
 }
