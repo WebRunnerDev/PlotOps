@@ -1,3 +1,5 @@
+import { createSlidingWindowRateLimiter } from "@domain/sliding-window-rate-limit.ts";
+
 import type { McpEnv as McpEnvironment } from "./env.ts";
 
 import { verifyAccessToken } from "./auth.ts";
@@ -12,12 +14,9 @@ import {
     readJwtClientId,
     unauthorizedResponse,
 } from "./oauth.ts";
-import {
-    checkRateLimit,
-    createSlidingWindowRateLimiter,
-} from "./rate-limit.ts";
+import { checkRateLimit } from "./rate-limit.ts";
 import { createUserClient } from "./supabase.ts";
-import { TOOLS } from "./tools.ts";
+import { TOOLS } from "./tools/registry.ts";
 
 /** Must match the `period` of the `[[ratelimits]]` bindings in wrangler.toml. */
 const RATE_LIMIT_PERIOD_SECONDS = 60;

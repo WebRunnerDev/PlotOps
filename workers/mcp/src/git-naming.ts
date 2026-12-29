@@ -56,3 +56,21 @@ function slugify(title: string): string {
         ? cut.slice(0, lastDash)
         : cut.slice(0, MAX_SLUG_LENGTH);
 }
+
+export const GIT_NAMING_DESCRIPTION =
+    "Returns `git`: the branch, commit and PR title naming for this task. Use it when you branch, commit or open a PR for the task — PlotOps auto-links them by the task key.";
+
+/** `git` naming for a task row, or null when the row has no task_key. */
+export function gitNamingOf(task: unknown) {
+    const row = task as null | {
+        task_key?: unknown;
+        task_type?: null | string;
+        title?: null | string;
+    };
+    if (typeof row?.task_key !== "string" || !row.task_key) return null;
+    return taskGitNaming({
+        task_key: row.task_key,
+        task_type: row.task_type,
+        title: row.title,
+    });
+}

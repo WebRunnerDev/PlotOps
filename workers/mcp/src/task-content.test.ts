@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { scriptedSupabase, TASK_ID } from "./scripted-supabase.test-helper.ts";
 import { ToolInputError } from "./tool-io.ts";
-import { callTool } from "./tools.ts";
+import { callTool } from "./tools/registry.ts";
 
 const COMMENT_ID = "cccccccc-cccc-4ccc-8ccc-cccccccccccc";
 const FIELD_ID = "dddddddd-dddd-4ddd-8ddd-dddddddddddd";

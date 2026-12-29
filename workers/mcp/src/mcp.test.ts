@@ -1,10 +1,10 @@
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it, vi } from "vitest";
 
 import { handleMcpPost } from "./mcp.ts";
-import { TOOLS } from "./tools.ts";
+import { TOOLS } from "./tools/registry.ts";
 
 const dirname = path.dirname(fileURLToPath(import.meta.url));
 
@@ -177,20 +177,18 @@ describe("MCP Streamable HTTP handler", () => {
 
 describe("MCP worker security seam", () => {
     it("never mentions the service role key", () => {
-        const source = [
-            "auth.ts",
-            "index.ts",
-            "supabase.ts",
-            "tools.ts",
-            "tool-io.ts",
-            "task-content.ts",
-            "oauth.ts",
-        ]
+        const source = readdirSync(dirname, {
+            encoding: "utf8",
+            recursive: true,
+        })
+            .filter((name) => /(?<!\.(?:test|test-helper))\.ts$/.test(name))
             .map((name) => readFileSync(path.join(dirname, name), "utf8"))
             .join("\n");
 
-        expect(source).not.toMatch(/service[_-]?role/i);
         expect(source).toMatch(/SUPABASE_PUBLISHABLE_KEY/);
+        // A file in tools/ is read too.
+        expect(source).toMatch(/name: "create_task"/);
+        expect(source).not.toMatch(/service[_-]?role/i);
         // Tokens are verified (signature + issuer), never just decoded.
         expect(source).toMatch(/getClaims/);
         expect(source).not.toMatch(/claim_mcp_rate_limit/);

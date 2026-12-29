@@ -1,8 +1,9 @@
 import { describe, expect, it } from "vitest";
 
 import { scriptedSupabase, TASK_ID } from "./scripted-supabase.test-helper.ts";
+import { TASK_DETAIL_SELECT } from "./selects.ts";
 import { ToolInputError } from "./tool-io.ts";
-import { callTool, TASK_DETAIL_SELECT, toolListPayload } from "./tools.ts";
+import { callTool, toolListPayload } from "./tools/registry.ts";
 
 describe("tool input validation", () => {
     const context = {
