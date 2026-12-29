@@ -1,3 +1,4 @@
+import { isEpicColor } from "@domain/task-values.ts";
 import {
     TASK_DESCRIPTION_MAX_LENGTH,
     TASK_TITLE_MAX_LENGTH,
@@ -16,7 +17,6 @@ import {
     deadlineOf,
     EPIC_COLOR_NAMES,
     EPIC_COLOR_REFUSAL,
-    KNOWN_EPIC_COLORS,
     labelIdsOf,
 } from "../task-write.ts";
 import {
@@ -132,7 +132,7 @@ async function createTask(
 
     const epicColor = arguments_.epic_color?.trim();
     if (epicColor) {
-        if (!KNOWN_EPIC_COLORS.has(epicColor)) {
+        if (!isEpicColor(epicColor)) {
             throw new ToolInputError(EPIC_COLOR_REFUSAL);
         }
         options.epic_color = epicColor;

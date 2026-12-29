@@ -1,6 +1,4 @@
-import type { TaskLinkKind } from "@domain/task-values";
-
-import type { TaskType } from "@/entities/task";
+import type { TaskLinkKind, TaskType } from "@/entities/task";
 
 export type CommandPaletteFocusedTask = {
     archivedAt?: null | string;

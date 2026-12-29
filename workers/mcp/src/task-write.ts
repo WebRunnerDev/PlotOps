@@ -7,8 +7,6 @@ import { requireUuid, ToolInputError } from "./tool-io.ts";
 /** Alphabetical, as the tools list them. */
 export const EPIC_COLOR_NAMES = EPIC_COLORS.toSorted();
 
-export const KNOWN_EPIC_COLORS = new Set<string>(EPIC_COLORS);
-
 /** create_task's refusal of a colour outside EPIC_COLORS; update_task adds ", or null". */
 export const EPIC_COLOR_REFUSAL = `epic_color must be one of ${EPIC_COLOR_NAMES.join(", ")}`;
 

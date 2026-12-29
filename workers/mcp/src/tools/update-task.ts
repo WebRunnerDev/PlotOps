@@ -1,3 +1,4 @@
+import { isEpicColor } from "@domain/task-values.ts";
 import {
     TASK_DESCRIPTION_MAX_LENGTH,
     TASK_TITLE_MAX_LENGTH,
@@ -12,12 +13,7 @@ import { TASK_DETAIL_SELECT } from "../selects.ts";
 import { rpcResult } from "../supabase.ts";
 import { TASK_ECHO_DESCRIPTION, taskPreviewOf } from "../task-content.ts";
 import { partialSaveRefusal } from "../task-lookup.ts";
-import {
-    deadlineOf,
-    EPIC_COLOR_REFUSAL,
-    KNOWN_EPIC_COLORS,
-    labelIdsOf,
-} from "../task-write.ts";
+import { deadlineOf, EPIC_COLOR_REFUSAL, labelIdsOf } from "../task-write.ts";
 import {
     ESTIMATE_INPUT,
     PRIORITY_INPUT,
@@ -196,7 +192,7 @@ async function updateTask(
     }
     if (arguments_.epic_color !== undefined) {
         const color = arguments_.epic_color?.trim() ?? null;
-        if (color !== null && !KNOWN_EPIC_COLORS.has(color)) {
+        if (color !== null && !isEpicColor(color)) {
             throw new ToolInputError(`${EPIC_COLOR_REFUSAL}, or null`);
         }
         patch.epic_color = color;

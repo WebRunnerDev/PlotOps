@@ -1,5 +1,4 @@
-import type { TaskLinkKind } from "@domain/task-values";
-
+import type { TaskLinkKind } from "@/entities/task";
 import type {
     CustomFieldTaskType,
     ProjectCustomField,

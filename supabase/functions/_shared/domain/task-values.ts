@@ -33,6 +33,10 @@ export const EPIC_COLORS = [
 
 export type EpicColor = (typeof EPIC_COLORS)[number];
 
+export function isEpicColor(value: string): value is EpicColor {
+    return (EPIC_COLORS as readonly string[]).includes(value);
+}
+
 /** Label preset colours (`labels_color_known`). */
 export const LABEL_COLORS = [
     "red",

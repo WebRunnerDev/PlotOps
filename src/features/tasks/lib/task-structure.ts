@@ -5,7 +5,7 @@
  * client UX call this; Postgres RPCs re-implement the same checks.
  */
 
-import type { TaskLinkKind } from "@domain/task-values";
+import type { TaskLinkKind } from "@/entities/task";
 
 export type ParentArchiveRefusal = "active_subtasks";
 

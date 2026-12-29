@@ -35,12 +35,22 @@ const migrations = readdirSync(migrationsDirectory)
 function checkOf(constraint: string): string {
     const definition = [
         ...migrations.matchAll(
-            new RegExp(String.raw`constraint ${constraint}\s+check\s*\(`, "g")
+            new RegExp(
+                String.raw`constraint\s+"?${constraint}"?\s+check\s*\(`,
+                "gi"
+            )
         ),
     ].at(-1);
     if (!definition) throw new Error(`No migration sets ${constraint}`);
 
     const start = definition.index + definition[0].length;
+    const dropped = new RegExp(
+        String.raw`drop\s+constraint\s+(if\s+exists\s+)?"?${constraint}"?[\s;,]`,
+        "i"
+    );
+    if (dropped.test(migrations.slice(start))) {
+        throw new Error(`The newest migration to name ${constraint} drops it`);
+    }
     let depth = 1;
     let end = start;
     while (depth > 0 && end < migrations.length) {
