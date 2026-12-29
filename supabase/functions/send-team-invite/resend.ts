@@ -36,7 +36,7 @@ export async function sendResendEmail(
         };
     }
 
-    let id = "";
+    let id: string;
     try {
         const json = (await response.json()) as { id?: string };
         id = json.id ?? "";

@@ -1,9 +1,9 @@
 import { optionalUuid, type ToolContext, ToolInputError } from "./tool-io.ts";
 
 /**
- * Refusals of a Task lookup that names no one Project. Each lists the ids to
- * choose from, up to MAX_REFUSAL_CHOICES, and past that says how to find the
- * rest.
+ * Refusals the Task tools answer with. A lookup that names no one Project gets
+ * the ids to choose from, up to MAX_REFUSAL_CHOICES, and past that how to find
+ * the rest; an update saved only in part gets the fields that were saved.
  */
 
 /** Most Tasks or Projects a refusal names for the retry to choose from. */
@@ -41,6 +41,15 @@ export async function ambiguousKeyRefusal(
     );
     return new ToolInputError(
         `${taskKey} exists in several Projects; pass one project_id with task_key: ${choicesOf(matches, "and more; ask the user which Project")}`
+    );
+}
+
+/** `update_task` saved some fields before the Sprint change was refused: says which. */
+export function partialSaveRefusal(saved: string[], cause: unknown): Error {
+    const reason = cause instanceof Error ? cause.message : String(cause);
+    return new Error(
+        `Saved ${saved.join(", ")}; only the Sprint change was refused: ${reason}`,
+        { cause }
     );
 }
 
