@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 
+import { AlreadyTakenError } from "@/shared/lib/already-taken-error";
+
 import { DEFAULT_LIST_QUERY, type ListQuery } from "./list-query";
 import {
     resolveListView,
@@ -171,6 +173,11 @@ describe("savedFilterPermissions", () => {
 describe("savedFilterErrorKind", () => {
     it.each<[string, object, ReturnType<typeof savedFilterErrorKind>]>([
         ["a taken name", { code: "23505" }, "nameTaken"],
+        [
+            "a name taken in Guest Mode",
+            new AlreadyTakenError("taken"),
+            "nameTaken",
+        ],
         ["the cap", { code: "P0001", hint: "saved_filters_cap" }, "cap"],
         ["a refused write", { code: "42501" }, "forbidden"],
         ["another P0001", { code: "P0001", hint: "other" }, "other"],

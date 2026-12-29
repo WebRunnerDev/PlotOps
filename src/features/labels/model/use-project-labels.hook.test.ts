@@ -3,20 +3,21 @@ import { renderHook, waitFor } from "@testing-library/react";
 import { createElement, type ReactNode } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import { AlreadyTakenError } from "@/shared/lib/already-taken-error";
+
 import type { ProjectLabel } from "./types";
 
 import { useProjectLabels } from "./use-project-labels";
 
 const mocks = vi.hoisted(() => ({
+    createProjectLabel: vi.fn(),
     fetchProjectLabels: vi.fn(),
     moveProjectLabel: vi.fn(),
+    updateProjectLabel: vi.fn(),
 }));
 
 vi.mock("@/features/labels/api/resolve-labels-provider", () => ({
-    resolveLabelsProvider: () => ({
-        fetchProjectLabels: mocks.fetchProjectLabels,
-        moveProjectLabel: mocks.moveProjectLabel,
-    }),
+    resolveLabelsProvider: () => mocks,
 }));
 // A Guest session opens no Realtime channel.
 vi.mock("@/features/guest-mode", async (importOriginal) => ({
@@ -69,14 +70,20 @@ describe("useProjectLabels moveLabelToProject", () => {
         );
     });
 
-    it("reports a name the target Project already has as duplicate", async () => {
-        mocks.moveProjectLabel.mockRejectedValue({ code: "23505" });
-        const result = await renderLabels();
+    it.each([
+        ["Postgres", { code: "23505" }],
+        ["Guest Mode", new AlreadyTakenError("taken")],
+    ])(
+        "reports a name %s finds taken in the target Project as duplicate",
+        async (_source, error) => {
+            mocks.moveProjectLabel.mockRejectedValue(error);
+            const result = await renderLabels();
 
-        await expect(
-            result.current.moveLabelToProject("label-1", "project-2")
-        ).resolves.toBe("duplicate");
-    });
+            await expect(
+                result.current.moveLabelToProject("label-1", "project-2")
+            ).resolves.toBe("duplicate");
+        }
+    );
 
     it.each([
         ["a Label the Project no longer has", "label-gone", "project-2"],
@@ -92,4 +99,33 @@ describe("useProjectLabels moveLabelToProject", () => {
             expect(mocks.moveProjectLabel).not.toHaveBeenCalled();
         }
     );
+});
+
+describe("useProjectLabels, a name Guest Mode finds taken", () => {
+    const taken = new AlreadyTakenError("taken");
+
+    it("gives no id for an added Label", async () => {
+        mocks.createProjectLabel.mockRejectedValue(taken);
+        const result = await renderLabels();
+
+        await expect(result.current.addLabel("new")).resolves.toBeNull();
+    });
+
+    it("gives no id for a copied Label", async () => {
+        mocks.createProjectLabel.mockRejectedValue(taken);
+        const result = await renderLabels();
+
+        await expect(
+            result.current.copyLabelToProject("label-1", "project-2")
+        ).resolves.toBeNull();
+    });
+
+    it("reports a rename as not done", async () => {
+        mocks.updateProjectLabel.mockRejectedValue(taken);
+        const result = await renderLabels();
+
+        await expect(
+            result.current.renameLabel("label-1", "new")
+        ).resolves.toBe(false);
+    });
 });
