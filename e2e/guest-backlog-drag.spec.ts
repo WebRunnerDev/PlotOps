@@ -1,6 +1,11 @@
 import { expect, type Locator, type Page, test } from "@playwright/test";
 
-import { openBacklog, SEEDED_TASK_TITLE, sprintSection } from "./helpers/drag";
+import {
+    dragLiveRegion,
+    openBacklog,
+    SEEDED_TASK_TITLE,
+    sprintSection,
+} from "./helpers/drag";
 import { afterNextPaint } from "./helpers/settle";
 
 /** dnd-kit auto-scrolls while the pointer is this close to an edge. */
@@ -231,5 +236,42 @@ test.describe("Backlog row content during a drag (BUG-208)", () => {
         // A wrongly opened drawer puts ?task= in the URL by then.
         await afterNextPaint(page);
         await expect(page).not.toHaveURL(/[?&]task=/);
+    });
+});
+
+test.describe("Backlog drag of a selection", () => {
+    test("dragging one of two selected rows to the next Sprint moves both", async ({
+        page,
+    }) => {
+        const title = await openBacklog(page);
+        const from = sprintSection(page, /^Sprint 14/);
+        const to = sprintSection(page, /^Sprint 15/);
+        for (const key of ["FEAT-1", "FEAT-2"]) {
+            await from
+                .locator("tr", {
+                    has: page.getByText(key, { exact: true }),
+                })
+                .getByRole("checkbox")
+                .check();
+        }
+
+        await title.hover();
+        await page.mouse.down();
+        await to.locator("tbody tr").first().hover();
+        await expect(dragLiveRegion(page)).toContainText(
+            "Moving FEAT-1 and 1 more over Sprint “Sprint 15"
+        );
+        await page.mouse.up();
+
+        for (const key of ["FEAT-1", "FEAT-2"]) {
+            await expect(
+                to.locator("tr", { has: page.getByText(key, { exact: true }) })
+            ).toBeVisible();
+            await expect(
+                from.locator("tr", {
+                    has: page.getByText(key, { exact: true }),
+                })
+            ).toHaveCount(0);
+        }
     });
 });
