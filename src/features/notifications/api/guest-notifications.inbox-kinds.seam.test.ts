@@ -33,13 +33,14 @@ afterEach(() => {
 
 describe("Guest inbox Jira-like Watcher kinds", () => {
     it("seeds representative Notification rows for each new Watcher kind", async () => {
-        const { GUEST_DEMO_SEED } =
-            await import("@/features/guest-mode/lib/guest-demo-seed");
+        const { loadGuestDemoSeed } =
+            await import("@/features/guest-mode/lib/load-guest-demo-seed");
+        const seed = await loadGuestDemoSeed();
 
         for (const kind of JIRA_LIKE_WATCHER_KINDS) {
-            expect(
-                GUEST_DEMO_SEED.notifications.some((row) => row.kind === kind)
-            ).toBe(true);
+            expect(seed.notifications.some((row) => row.kind === kind)).toBe(
+                true
+            );
         }
     });
 

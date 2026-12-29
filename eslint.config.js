@@ -15,6 +15,12 @@ import fileSizeCeilings from "./config/file-size-ceilings.json" with { type: "js
 import sourceReadingTests from "./config/source-reading-tests.json" with { type: "json" };
 
 /**
+ * A ban covers every way to write the same thing, each tried on a sample file
+ * before the commit: for an import, the alias, a relative path, a re-export and
+ * `import()` (the import rules see only static ones: add a syntax selector).
+ */
+
+/**
  * ADR 0009: features form a DAG. A feature imports only features on a LOWER
  * layer — never one on its own layer or above. To add a dependency, move the
  * feature up (or the dependency down); to add a feature, give it a layer.
@@ -53,7 +59,7 @@ const TEST_FILES = ["src/**/*.test.{ts,tsx}", "src/**/*.spec.{ts,tsx}"];
  * config/source-reading-tests.json lists the old ones and only shrinks: an
  * entry goes once its file stops reading files.
  */
-const FS_IMPORT = /from "(?:node:)?fs(?:\/promises)?"/;
+const FS_IMPORT = /["'](?:node:)?fs(?:\/promises)?["']/;
 const convertedTests = sourceReadingTests.filter((file) => {
     try {
         return !FS_IMPORT.test(
@@ -68,6 +74,10 @@ if (convertedTests.length > 0) {
         `eslint.config.js: remove ${convertedTests.join(", ")} from config/source-reading-tests.json: no longer reads files`
     );
 }
+const SOURCE_READING_BAN_FILES = [
+    ...TEST_FILES,
+    "src/**/*.test-helper.{ts,tsx}",
+];
 const sourceReadingMessage =
     "Test what the code does, not its text: import the module and call it, or render it (*.hook.test.ts). A rule about imports or syntax goes in eslint.config.js. Don't add to config/source-reading-tests.json; a test of a file that is not code (_redirects, a migration) disables this line and says why.";
 
@@ -136,7 +146,7 @@ const ALERT_DIALOG_OUTSIDE_SHARED = {
 const DEMO_SEED_ON_DEMAND = {
     group: ["**/guest-demo-seed"],
     message:
-        "The demo seed is its own chunk: load it with loadGuestDemoSeed, never a static import.",
+        "The demo seed is its own chunk: load it with loadGuestDemoSeed, never import it directly.",
 };
 
 /**
@@ -237,6 +247,33 @@ const hoverRevealRules = [
         "A control shown only on `group-hover:` is invisible on touch screens: add `pointer-coarse:opacity-100` (and `pointer-coarse:pointer-events-auto` if it is click-through until hover).",
     selector,
 }));
+
+const guestAdapterMessage =
+    "A guest adapter works on the browser's own data: it never reaches Supabase.";
+
+/** What `no-restricted-syntax` bans in all of `src` and the MCP worker. */
+const sourceSyntaxRules = [
+    // Both type the client with src/shared/api/database.ts
+    ...noRpcCasts("add it to NullableRpcFields (src/shared/api/database.ts)")[
+        "no-restricted-syntax"
+    ].slice(1),
+    ...focusRingRules,
+    ...hoverRevealRules,
+    {
+        message: DEMO_SEED_ON_DEMAND.message,
+        // Not `load-guest-demo-seed`, its loader.
+        selector:
+            "ImportExpression > Literal.source[value=/[^-]guest-demo-seed$/]",
+    },
+];
+
+/** The ways to read a source file that the import rule does not see. */
+const sourceReadingSyntaxRules = [
+    "ImportExpression > Literal.source[value=/^(node:)?fs(.promises)?$/]",
+    "CallExpression[callee.property.name='getBuiltinModule']",
+    // `import()` and the `query` of `import.meta.glob`
+    String.raw`Literal[value=/^[^ ]*\?raw/]`,
+].map((selector) => ({ message: sourceReadingMessage, selector }));
 
 const sliceDirectories = (layer) =>
     readdirSync(new URL(`src/${layer}`, import.meta.url), {
@@ -443,17 +480,16 @@ export default config(
         rules: publicApiOnly(slice, [
             {
                 group: [
-                    "@/shared/api/supabase",
+                    "**/shared/api/supabase",
                     "@supabase/*",
                     "**/supabase-*",
                 ],
-                message:
-                    "A guest adapter works on the browser's own data: it never reaches Supabase.",
+                message: guestAdapterMessage,
             },
         ]),
     })),
     {
-        files: [...TEST_FILES, "src/**/*.test-helper.{ts,tsx}"],
+        files: SOURCE_READING_BAN_FILES,
         ignores: sourceReadingTests,
         rules: {
             // typescript-eslint's twin of the rule, so it does not replace
@@ -543,19 +579,35 @@ export default config(
             ],
         },
     },
-    // The only `no-restricted-syntax` configs, on disjoint files: a later one
-    // for the same files would replace these selectors, so add selectors to
-    // `noRpcCasts` instead.
+    // Every `no-restricted-syntax` config: a later one for the same files
+    // replaces the selectors, so each in `src` starts from `sourceSyntaxRules`.
     {
-        // Both type the client with src/shared/api/database.ts
         files: ["src/**/*.{ts,tsx}", "workers/**/*.ts"],
+        rules: { "no-restricted-syntax": ["error", ...sourceSyntaxRules] },
+    },
+    {
+        files: ["src/features/*/api/guest-*.ts"],
+        ignores: TEST_FILES,
         rules: {
             "no-restricted-syntax": [
-                ...noRpcCasts(
-                    "add it to NullableRpcFields (src/shared/api/database.ts)"
-                )["no-restricted-syntax"],
-                ...focusRingRules,
-                ...hoverRevealRules,
+                "error",
+                ...sourceSyntaxRules,
+                {
+                    message: guestAdapterMessage,
+                    selector:
+                        "ImportExpression > Literal.source[value=/supabase/]",
+                },
+            ],
+        },
+    },
+    {
+        files: SOURCE_READING_BAN_FILES,
+        ignores: sourceReadingTests,
+        rules: {
+            "no-restricted-syntax": [
+                "error",
+                ...sourceSyntaxRules,
+                ...sourceReadingSyntaxRules,
             ],
         },
     },
