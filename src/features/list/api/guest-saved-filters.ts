@@ -1,9 +1,9 @@
 // Rule: this is the Guest Mode twin of `saved_filters`
 // (supabase/migrations/20261213120000_saved_filters.sql): names trimmed,
 // 1–80 characters, unique per Project among team filters and per author among
-// personal ones (case-insensitive, 23505); a query with only the List's string
-// keys, at most 8 KiB as the table stores it (23514); the cap (P0001, hint
-// `saved_filters_cap`). A rule changed on one side changes on the other in the
+// personal ones (case-insensitive, `AlreadyTakenError`); a query with only the
+// List's string keys, at most 8 KiB as the table stores it (23514); the cap
+// (P0001, hint `saved_filters_cap`). A rule changed on one side changes on the other in the
 // same commit, with its case added to both `saved_filters_test.sql` and
 // `guest-saved-filters.seam.test.ts`.
 // The visitor is the demo Team's Owner, so no Role check applies here.
@@ -26,6 +26,7 @@ import {
     type SavedFilter,
     sortSavedFilters,
 } from "@/features/list/lib/saved-filter";
+import { AlreadyTakenError } from "@/shared/lib/already-taken-error";
 
 const QUERY_KEYS = new Set<string>(LIST_SEARCH_KEYS);
 /** The table's `octet_length(query::text) <= 8192`. */
@@ -133,10 +134,7 @@ function assertUniqueName(
             filter.name.toLowerCase() === name
     );
     if (taken) {
-        throw withCode(
-            "duplicate key value violates unique constraint",
-            "23505"
-        );
+        throw new AlreadyTakenError(`Saved filter name ${added.name} is taken`);
     }
 }
 

@@ -148,19 +148,13 @@ export function useListOptions(projectId: string): ListOptions {
         ),
     });
     const sprints = sprintResults.sprints;
-    const guest = isGuest();
     const { data: project } = useProject(projectId);
     const membersQuery = useProjectMembers(projectId);
-    const ownerQuery = useTeamOwnerProfile(
-        guest ? undefined : project?.owner_id
-    );
-    // Guest people come from the sandbox at once; real ones from two queries.
-    const peopleLoads: Record<string, QueryLoad> = guest
-        ? {}
-        : {
-              members: toQueryLoad(membersQuery),
-              owner: toQueryLoad(ownerQuery),
-          };
+    const ownerQuery = useTeamOwnerProfile(project?.owner_id);
+    const peopleLoads: Record<string, QueryLoad> = {
+        members: toQueryLoad(membersQuery),
+        owner: toQueryLoad(ownerQuery),
+    };
     const referencesLoad = resolveQueryLoadView({
         boards: toQueryLoad(boardsQuery),
         epics: toQueryLoad(epicsQuery),

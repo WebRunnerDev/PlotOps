@@ -15,6 +15,7 @@ import {
     sortCustomFieldsByPosition,
 } from "@/features/custom-fields/model/constants";
 import { getGuestSandbox, updateGuestSandbox } from "@/features/guest-mode";
+import { AlreadyTakenError } from "@/shared/lib/already-taken-error";
 
 function assertCap(
     definitions: GuestCustomFieldDefinition[],
@@ -48,11 +49,7 @@ function assertUniqueName(
             field.name.toLowerCase() === normalized
     );
     if (duplicate) {
-        const error = new Error(
-            "duplicate key value violates unique constraint"
-        );
-        (error as Error & { code?: string }).code = "23505";
-        throw error;
+        throw new AlreadyTakenError(`Custom field name ${name} is taken`);
     }
 }
 

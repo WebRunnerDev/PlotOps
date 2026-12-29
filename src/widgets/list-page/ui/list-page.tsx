@@ -8,8 +8,7 @@ import { toast } from "sonner";
 import type { ListBulkRevert } from "@/widgets/list-page/lib/list-bulk-undo";
 
 import { useTaskPeekStore, useTasksUiStore } from "@/entities/task";
-import { useAuth } from "@/features/auth";
-import { GUEST_SEED_ACTOR_ID, isGuest } from "@/features/guest-mode";
+import { useActorId } from "@/features/auth";
 import { useProjectLabels } from "@/features/labels";
 import {
     DEFAULT_LIST_QUERY,
@@ -128,7 +127,6 @@ const DESCENDING_FIRST = new Set<ListColumn>([
 export function ListPage({ projectId, search }: ListPageProperties) {
     const { t } = useTranslation("board");
     const navigate = useNavigate();
-    const { user } = useAuth();
     const { data: project } = useProject(projectId);
     const access = useProjectAccess(projectId);
     const canRead = access.isSettled && !access.isError && access.canView;
@@ -239,7 +237,7 @@ export function ListPage({ projectId, search }: ListPageProperties) {
             return kept.length === current.size ? current : new Set(kept);
         });
     }, [tasks]);
-    const meId = isGuest() ? GUEST_SEED_ACTOR_ID : user?.id;
+    const meId = useActorId();
     const permissions = savedFilterPermissions(filter, {
         role: access.role,
         userId: meId,

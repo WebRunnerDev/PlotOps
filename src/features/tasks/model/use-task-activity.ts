@@ -2,8 +2,7 @@ import { type QueryClient, skipToken, useQuery } from "@tanstack/react-query";
 
 import { taskKeys } from "@/entities/task";
 import { isGuest } from "@/features/guest-mode";
-import { fetchGuestTaskActivity } from "@/features/tasks/api/guest-task-activity";
-import { fetchTaskActivity } from "@/features/tasks/api/task-activity-api";
+import { resolveTaskActivityProvider } from "@/features/tasks/api/resolve-task-activity-provider";
 
 /** The drawer's Activity feeds: the database wrote their rows with the write. */
 export function invalidateAllTaskActivity(queryClient: QueryClient) {
@@ -13,20 +12,11 @@ export function invalidateAllTaskActivity(queryClient: QueryClient) {
 }
 
 export function useTaskActivity(taskId: string | undefined, enabled: boolean) {
-    const guest = isGuest();
+    const provider = resolveTaskActivityProvider(isGuest());
 
     return useQuery({
         enabled,
-        queryFn: taskId
-            ? async () => {
-                  if (guest) {
-                      return fetchGuestTaskActivity(taskId);
-                  }
-                  const { data, error } = await fetchTaskActivity(taskId);
-                  if (error) throw error;
-                  return data ?? [];
-              }
-            : skipToken,
+        queryFn: taskId ? () => provider.fetchTaskActivity(taskId) : skipToken,
         queryKey: taskKeys.activity(taskId ?? ""),
     });
 }

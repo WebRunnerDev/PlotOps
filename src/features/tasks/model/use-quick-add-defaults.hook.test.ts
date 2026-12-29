@@ -4,22 +4,18 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { useQuickAddDefaults } from "./use-quick-add-defaults";
 
 const state = vi.hoisted(() => ({
+    actorId: "user-1",
     boards: [] as object[],
-    guest: false,
     members: [] as object[],
 }));
 
 vi.mock("@/features/auth", async (importOriginal) => ({
     ...(await importOriginal<object>()),
-    useAuth: () => ({ user: { id: "user-1" } }),
+    useActorId: () => state.actorId,
 }));
 vi.mock("@/features/boards", async (importOriginal) => ({
     ...(await importOriginal<object>()),
     useProjectBoards: () => ({ data: state.boards }),
-}));
-vi.mock("@/features/guest-mode", async (importOriginal) => ({
-    ...(await importOriginal<object>()),
-    isGuest: () => state.guest,
 }));
 vi.mock("@/features/projects", () => ({
     useProject: () => ({ data: { owner_id: "user-1" } }),
@@ -35,7 +31,7 @@ function defaultsOf(boardId: string) {
 }
 
 beforeEach(() => {
-    state.guest = false;
+    state.actorId = "user-1";
     state.members = [];
     state.boards = [
         { autoAssignToCreator: true, defaultTaskType: "bug", id: "board-1" },
@@ -61,11 +57,10 @@ describe("useQuickAddDefaults", () => {
         expect(defaultsOf("board-1").assigneeId).toBeNull();
     });
 
-    it("assigns the Guest actor in Guest Mode", async () => {
-        const { GUEST_SEED_ACTOR_ID } = await import("@/features/guest-mode");
-        state.guest = true;
+    it("assigns the Task to whoever acts, the demo actor too", () => {
+        state.actorId = "guest-actor";
 
-        expect(defaultsOf("board-1").assigneeId).toBe(GUEST_SEED_ACTOR_ID);
+        expect(defaultsOf("board-1").assigneeId).toBe("guest-actor");
     });
 
     it("falls back to an unassigned Task before the Boards load", () => {

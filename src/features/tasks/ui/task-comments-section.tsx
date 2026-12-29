@@ -5,13 +5,7 @@ import { toast } from "sonner";
 import type { TaskComment } from "@/entities/task";
 
 import { useTasksUiStore } from "@/entities/task";
-import {
-    formatProfileDisplayName,
-    getUserAvatarUrl,
-    getUserDisplayName,
-    useAuth,
-} from "@/features/auth";
-import { GUEST_SEED_ACTOR_ID, isGuest } from "@/features/guest-mode";
+import { useActorId } from "@/features/auth";
 import { useProjectAccess, useProjectPeople } from "@/features/projects";
 import { uploadTaskMedia } from "@/features/tasks/api/upload-task-media";
 import {
@@ -24,6 +18,7 @@ import {
     resolveCommentFocus,
 } from "@/features/tasks/lib/resolve-comment-focus";
 import { TASK_COMMENT_MAX_LENGTH } from "@/features/tasks/model/constants";
+import { useCommentAuthor } from "@/features/tasks/model/use-comment-author";
 import { useProjectTasks } from "@/features/tasks/model/use-project-tasks";
 import { useShowOlderFocus } from "@/features/tasks/model/use-show-older-focus";
 import {
@@ -100,9 +95,7 @@ export function TaskCommentsSection({
     taskId,
 }: TaskCommentsSectionProperties) {
     const { t } = useTranslation("board");
-    const { profile, user } = useAuth();
-    const guest = isGuest();
-    const currentUserId = guest ? GUEST_SEED_ACTOR_ID : user?.id;
+    const currentUserId = useActorId();
     const access = useProjectAccess(projectId);
     const people = useProjectPeople(projectId);
     const mentionCandidates = useMemo<MentionCandidate[]>(
@@ -157,22 +150,7 @@ export function TaskCommentsSection({
 
     const threads = useMemo(() => buildCommentThreads(comments), [comments]);
 
-    const composerAuthor = useMemo(() => {
-        if (guest) {
-            return {
-                avatarUrl: undefined as string | undefined,
-                name: "Demo Guest",
-            };
-        }
-        const name =
-            (profile ? formatProfileDisplayName(profile) : "") ||
-            (user ? getUserDisplayName(user) : "") ||
-            t("members.unknownUser");
-        return {
-            avatarUrl: user ? (getUserAvatarUrl(user) ?? undefined) : undefined,
-            name,
-        };
-    }, [guest, profile, t, user]);
+    const composerAuthor = useCommentAuthor();
 
     // Takes the focus the store asks for, once the Comments are here; a
     // Comment the cached list lacks is looked for in a fresh fetch first

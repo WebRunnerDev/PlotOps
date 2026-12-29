@@ -1,7 +1,11 @@
 import type { TeamRow } from "@/features/teams/api/team-members-api";
 import type { TeamsProvider } from "@/features/teams/api/teams-provider";
 
-import { getGuestSandbox, writeGuestSandbox } from "@/features/guest-mode";
+import {
+    getGuestDisplayIdentity,
+    getGuestSandbox,
+    writeGuestSandbox,
+} from "@/features/guest-mode";
 
 function mapTeam(team: {
     createdAt: string;
@@ -45,6 +49,28 @@ export const guestTeamsProvider: TeamsProvider = {
             return { data: null, error: new Error("Team not found") };
         }
         return { data: mapTeam(team), error: null };
+    },
+
+    /** The demo Team has only its Owner. */
+    async fetchTeamMembers() {
+        return { data: [], error: null };
+    },
+
+    async fetchTeamOwnerProfile(ownerId) {
+        const identity = getGuestDisplayIdentity();
+        if (!identity) {
+            return { data: null, error: new Error("No Guest Session") };
+        }
+        return {
+            data: {
+                avatar_url: null,
+                first_name: identity.firstName,
+                id: ownerId,
+                last_name: identity.lastName,
+                username: identity.username,
+            },
+            error: null,
+        };
     },
 
     async fetchTeams() {

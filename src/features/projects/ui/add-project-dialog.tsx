@@ -26,8 +26,8 @@ import { useGitHubRepos } from "@/features/projects/model/use-github-repos";
 import { useCreateProject } from "@/features/projects/model/use-projects";
 import { RepoOption } from "@/features/projects/ui/repo-option";
 import { SuggestCollaboratorsStep } from "@/features/projects/ui/suggest-collaborators-step";
+import { isAlreadyTaken } from "@/shared/lib/already-taken-error";
 import { isCapExceeded } from "@/shared/lib/is-cap-exceeded";
-import { isUniqueViolation } from "@/shared/lib/postgres-errors";
 import { Alert, AlertDescription } from "@/shared/shadcn/ui/alert";
 import { Button } from "@/shared/shadcn/ui/button";
 import {
@@ -199,7 +199,7 @@ export function AddProjectDialog({
                           ? t("createProjectRepoCapReached", {
                                 cap: PROJECT_REPOSITORIES_CAP,
                             })
-                          : isUniqueViolation(connectError)
+                          : isAlreadyTaken(connectError)
                             ? t("createProjectDuplicate")
                             : t("createProjectFailed")
             );
@@ -222,7 +222,7 @@ export function AddProjectDialog({
             toast.error(
                 isCapExceeded(createError, "team_projects_cap")
                     ? t("addProjectCapReached", { cap: TEAM_PROJECTS_CAP })
-                    : isUniqueViolation(createError)
+                    : isAlreadyTaken(createError)
                       ? t("createProjectSlugDuplicate")
                       : t("createNameOnlyProjectFailed")
             );

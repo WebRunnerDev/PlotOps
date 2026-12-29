@@ -21,6 +21,11 @@ export type InvitePreview = {
     team_name: string;
 };
 
+export type ProfileSnippet = Pick<
+    Tables<"profiles">,
+    "avatar_url" | "first_name" | "id" | "last_name" | "username"
+>;
+
 export type TeamInviteKind = "email" | "open";
 
 export type TeamInviteRow = {
@@ -41,6 +46,15 @@ export type TeamInviteRow = {
     updated_at: string;
 };
 
+export type TeamMemberRow = {
+    created_at: string;
+    profile: null | ProfileSnippet;
+    role: ProjectMemberRole;
+    team_id: string;
+    updated_at: string;
+    user_id: string;
+};
+
 export type TeamRow = Pick<
     Tables<"teams">,
     "created_at" | "id" | "name" | "owner_id" | "updated_at"
@@ -49,21 +63,7 @@ export type TeamRow = Pick<
 type DatabaseTeamInvite = Omit<TeamInviteRow, "kind"> &
     Pick<Tables<"team_invites">, "kind">;
 
-type ProfileSnippet = Pick<
-    Tables<"profiles">,
-    "avatar_url" | "first_name" | "id" | "last_name" | "username"
->;
-
 type TeamInviteStatus = "accepted" | "expired" | "pending" | "revoked";
-
-type TeamMemberRow = {
-    created_at: string;
-    profile: null | ProfileSnippet;
-    role: ProjectMemberRole;
-    team_id: string;
-    updated_at: string;
-    user_id: string;
-};
 
 const MEMBER_SELECT = `
   team_id,
@@ -221,6 +221,15 @@ export async function fetchTeamMembers(teamId: string) {
         ...result,
         data: result.data satisfies null | TeamMemberRow[],
     };
+}
+
+/** The Owner's profile: an Owner has no `team_members` row to read it from. */
+export async function fetchTeamOwnerProfile(ownerId: string) {
+    return supabase
+        .from("profiles")
+        .select("id, username, avatar_url, first_name, last_name")
+        .eq("id", ownerId)
+        .single();
 }
 
 export async function getInviteByToken(token: string) {

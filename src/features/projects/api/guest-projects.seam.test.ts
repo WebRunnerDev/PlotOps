@@ -106,7 +106,7 @@ describe("guest Projects with several Repositories (ADR 0035)", () => {
         ).toEqual(["main", "develop", "main", "main", "main", "main"]);
     });
 
-    it("rejects a repository already linked in the Team as a unique violation", async () => {
+    it("rejects a repository already linked in the Team as already taken", async () => {
         const { provider, teamId } = await startGuest();
 
         const { error } = await provider.createProject({
@@ -118,7 +118,7 @@ describe("guest Projects with several Repositories (ADR 0035)", () => {
             team_id: teamId,
         });
 
-        expect(error).toMatchObject({ code: "23505" });
+        expect(error).toMatchObject({ name: "AlreadyTakenError" });
     });
 
     it("links a Repository and seeds its Base branch on every Development Board", async () => {

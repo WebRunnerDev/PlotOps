@@ -4,8 +4,7 @@ import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { type TeamTask } from "@/entities/task";
-import { useAuth } from "@/features/auth";
-import { GUEST_SEED_ACTOR_ID, isGuest } from "@/features/guest-mode";
+import { useActorId } from "@/features/auth";
 import { useProjectsByTeam } from "@/features/projects";
 import { useTeamTasks } from "@/features/tasks";
 import { useTeam, useTeamAccess } from "@/features/teams";
@@ -54,8 +53,7 @@ const ASSIGNEE_SENTINELS = new Set<string>([
 /** Team Tasks — every Task across the Team's Projects in one read-first list. */
 export function TeamTasksPage({ teamId }: TeamTasksPageProperties) {
     const { t } = useTranslation("board");
-    const { user } = useAuth();
-    const currentUserId = isGuest() ? GUEST_SEED_ACTOR_ID : user?.id;
+    const currentUserId = useActorId();
     const {
         data: team,
         error: teamError,

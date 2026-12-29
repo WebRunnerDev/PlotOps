@@ -17,11 +17,7 @@ import {
     GUEST_SEED_ACTOR_ID,
     updateGuestSandbox,
 } from "@/features/guest-mode";
-
-/** Postgres-shaped unique violation, so the UI shows its duplicate message. */
-class GuestUniqueViolationError extends Error {
-    readonly code = "23505";
-}
+import { AlreadyTakenError } from "@/shared/lib/already-taken-error";
 
 function assertRepositoriesFree(
     sandbox: GuestSandbox,
@@ -38,7 +34,7 @@ function assertRepositoriesFree(
     for (const repository of repositories) {
         // `unique (team_id, github_repo_id)`: one Project per Team per repo.
         if (taken.has(repository.github_repo_id)) {
-            throw new GuestUniqueViolationError(
+            throw new AlreadyTakenError(
                 `${repository.github_full_name} is already linked in this Team`
             );
         }
@@ -186,7 +182,7 @@ export const guestProjectsProvider: ProjectsProvider = {
                             project.slug === input.slug
                     )
                 ) {
-                    throw new GuestUniqueViolationError(
+                    throw new AlreadyTakenError(
                         `Project slug ${input.slug} is taken`
                     );
                 }

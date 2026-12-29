@@ -34,6 +34,7 @@ export {
     subscribeGitHubAccessToken,
 } from "./model/github-token";
 export type { AuthContextValue } from "./model/types";
+export { useActorId } from "./model/use-actor-id";
 export { useAuth } from "./model/use-auth";
 export { useGitHubReconnect } from "./model/use-github-reconnect";
 export { getVerifiedAuthUser } from "./model/verified-auth-user";

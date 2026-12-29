@@ -9,8 +9,8 @@ import {
     useTaskPeekStore,
     useTasksUiStore,
 } from "@/entities/task";
-import { getGuestSandbox, isGuest } from "@/features/guest-mode";
-import { fetchTaskNavigation } from "@/features/notifications/api/notifications-api";
+import { isGuest } from "@/features/guest-mode";
+import { resolveNotificationsProvider } from "@/features/notifications/api/resolve-notifications-provider";
 import { focusCommentIdFromNotification } from "@/features/notifications/lib/focus-comment-from-notification";
 import { useMarkNotificationRead } from "@/features/notifications/model/use-notifications";
 import { waitForActiveViewTransition } from "@/shared/lib/page-transitions";
@@ -43,11 +43,9 @@ export function useOpenNotification() {
             // stacked under the page view-transition + task drawer open.
             await options?.onNavigate?.();
 
-            const nav = isGuest()
-                ? resolveGuestTaskNavigation(notification.taskId)
-                : await fetchTaskNavigation({
-                      taskId: notification.taskId,
-                  });
+            const nav = await resolveNotificationsProvider(
+                isGuest()
+            ).fetchTaskNavigation({ taskId: notification.taskId });
 
             const alreadyOnBoard =
                 parameters.projectId === nav.projectId &&
@@ -89,16 +87,4 @@ export function useOpenNotification() {
             }
         }
     };
-}
-
-function resolveGuestTaskNavigation(taskId: string): {
-    boardId: string;
-    projectId: string;
-} {
-    const sandbox = getGuestSandbox();
-    const task = sandbox?.tasks.find((entry) => entry.id === taskId);
-    if (!task) {
-        throw new Error("Guest task not found");
-    }
-    return { boardId: task.boardId, projectId: task.projectId };
 }
