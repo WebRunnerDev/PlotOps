@@ -150,7 +150,7 @@ export function TeamInviteForm({ actor, teamId }: TeamInviteFormProperties) {
                     <Label htmlFor="invite-role">{t("members.role")}</Label>
                     <Select
                         onValueChange={(value) => {
-                            if (value) setRole(value as ProjectMemberRole);
+                            if (value) setRole(value);
                         }}
                         value={role}
                     >
@@ -176,7 +176,7 @@ export function TeamInviteForm({ actor, teamId }: TeamInviteFormProperties) {
                     <Label htmlFor="invite-ttl">{t("members.ttl")}</Label>
                     <Select
                         onValueChange={(value) => {
-                            if (value) setTtl(value as InviteTtlValue);
+                            if (value) setTtl(value);
                         }}
                         value={ttl}
                     >

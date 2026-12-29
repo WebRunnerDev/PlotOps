@@ -1,4 +1,3 @@
-import type { EpicColor } from "@/entities/task";
 import type { ListProvider } from "@/features/list/api/list-provider";
 
 import { getGuestSandbox, type GuestSandbox } from "@/features/guest-mode";
@@ -98,7 +97,8 @@ function toGuestListTasks(
 
     const customValues = new Map<string, Map<string, string>>();
     for (const value of sandbox.customFieldValues) {
-        const values = customValues.get(value.taskId) ?? new Map();
+        const values =
+            customValues.get(value.taskId) ?? new Map<string, string>();
         values.set(value.fieldId, value.value);
         customValues.set(value.taskId, values);
     }
@@ -149,7 +149,7 @@ function toGuestListTasks(
                     deadline: task.deadline,
                     epic: epic
                         ? {
-                              color: epic.epicColor as EpicColor | undefined,
+                              color: epic.epicColor,
                               id: epic.id,
                               key: epic.key,
                               title: epic.title,

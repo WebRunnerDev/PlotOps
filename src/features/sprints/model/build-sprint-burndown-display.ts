@@ -94,7 +94,7 @@ function endOfLocalDay(value: Date): Date {
 
 function parseIsoDateLocal(isoDate: string): Date {
     const [year, month, day] = isoDate.split("-").map(Number);
-    return new Date(year!, month! - 1, day!);
+    return new Date(year!, month! - 1, day);
 }
 
 function startOfLocalDay(value: Date): Date {

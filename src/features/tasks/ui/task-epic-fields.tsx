@@ -235,7 +235,7 @@ export function TaskTypeField({
                 onValueChange={(value) => {
                     if (typeof value !== "string" || value === task.type)
                         return;
-                    onChange(value as TaskType);
+                    onChange(value);
                 }}
                 value={task.type}
             >

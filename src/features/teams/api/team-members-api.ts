@@ -155,7 +155,7 @@ export async function fetchMyTeamMembership(
     userId: string
 ): Promise<{
     data: null | { role: ProjectMemberRole };
-    error: null | { message: string };
+    error: Error | null;
 }> {
     const result = await supabase
         .from("team_members")
@@ -175,9 +175,9 @@ export async function fetchMyTeamMembership(
     if (!isMemberRole(result.data.role)) {
         return {
             data: null,
-            error: {
-                message: `Unknown team member role: ${String(result.data.role)}`,
-            },
+            error: new Error(
+                `Unknown team member role: ${String(result.data.role)}`
+            ),
         };
     }
 

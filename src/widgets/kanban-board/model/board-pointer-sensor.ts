@@ -24,13 +24,13 @@ export class BoardMouseSensor extends MouseSensor {
             eventName: "onMouseDown" as const,
             handler: (
                 { nativeEvent: event }: ReactMouseEvent,
-                { onActivation }: MouseSensorOptions
+                options: MouseSensorOptions
             ) => {
                 if (event.button === 2 || isNoDndEventTarget(event.target)) {
                     return false;
                 }
 
-                onActivation?.({ event });
+                options.onActivation?.({ event });
                 return true;
             },
         },
@@ -43,7 +43,7 @@ export class BoardTouchSensor extends TouchSensor {
             eventName: "onTouchStart" as const,
             handler: (
                 { nativeEvent: event }: ReactTouchEvent,
-                { onActivation }: TouchSensorOptions
+                options: TouchSensorOptions
             ) => {
                 if (
                     event.touches.length > 1 ||
@@ -52,7 +52,7 @@ export class BoardTouchSensor extends TouchSensor {
                     return false;
                 }
 
-                onActivation?.({ event });
+                options.onActivation?.({ event });
                 return true;
             },
         },

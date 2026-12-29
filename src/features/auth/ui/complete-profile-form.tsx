@@ -141,7 +141,7 @@ export function CompleteProfileForm({
             <form
                 className="flex flex-col gap-4"
                 noValidate
-                onSubmit={handleSubmit}
+                onSubmit={(event) => void handleSubmit(event)}
             >
                 <div className="flex flex-col gap-2">
                     <Label htmlFor="complete-first-name">

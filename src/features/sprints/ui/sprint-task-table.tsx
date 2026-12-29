@@ -46,7 +46,6 @@ import {
     resolveCardEpic,
 } from "@/features/tasks";
 import { EpicBadge, TaskDeadline, TaskTypeIcon } from "@/features/tasks/ui";
-import { appLocale } from "@/shared/lib/app-locale";
 import {
     KEYBOARD_DRAG_HANDLE_ATTRIBUTE,
     shouldCancelOpenKeyUpClick,
@@ -207,7 +206,6 @@ export function SprintTaskTable({
         [onRowSelectionChange, tasks]
     );
 
-    const locale = appLocale();
     // Rendered through renderTemplate: a cell renderer calls no hooks.
     const columns = useMemo<ColumnDef<BacklogTableFeatures, Task>[]>(
         () => [
@@ -443,7 +441,6 @@ export function SprintTaskTable({
             epicsById,
             handleSelectClick,
             labelsById,
-            locale,
             onEstimateChange,
             statusNameById,
             t,

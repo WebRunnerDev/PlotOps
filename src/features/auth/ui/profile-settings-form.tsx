@@ -81,7 +81,10 @@ export function ProfileSettingsForm() {
                     </Alert>
                 ) : null}
 
-                <form className="flex flex-col gap-4" onSubmit={handleSubmit}>
+                <form
+                    className="flex flex-col gap-4"
+                    onSubmit={(event) => void handleSubmit(event)}
+                >
                     {profile?.username ? (
                         <div className="flex flex-col gap-2">
                             <Label htmlFor="settings-username">

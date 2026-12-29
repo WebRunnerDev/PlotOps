@@ -94,7 +94,7 @@ export function parseNotificationMetadata(
     raw: unknown
 ): NotificationMetadata {
     if (!raw || typeof raw !== "object" || Array.isArray(raw)) return {};
-    if (!isMetadataKind(kind)) return raw as Record<string, unknown>;
+    if (!isMetadataKind(kind)) return raw;
 
     const parsed = metadataSchemas[kind].safeParse(raw);
     if (parsed.success) return parsed.data;

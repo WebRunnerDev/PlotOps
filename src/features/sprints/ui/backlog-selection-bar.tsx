@@ -38,7 +38,7 @@ export function BacklogSelectionBar({
         () => [
             { id: null as null | string, label: t("sprints.backlog") },
             ...planningSprints.map((sprint) => ({
-                id: sprint.id as null | string,
+                id: sprint.id,
                 label: sprint.name,
             })),
         ],

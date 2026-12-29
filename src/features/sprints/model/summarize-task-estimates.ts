@@ -1,4 +1,4 @@
-import { isTaskEstimate, type TaskEstimate } from "@/entities/task";
+import { isTaskEstimate } from "@/entities/task";
 
 export type TaskEstimateSummary = {
     estimatedCount: number;
@@ -12,7 +12,7 @@ export type TaskEstimateSummary = {
  * task count stays available as secondary.
  */
 export function summarizeTaskEstimates(
-    tasks: ReadonlyArray<{ estimate?: null | number | TaskEstimate }>
+    tasks: ReadonlyArray<{ estimate?: null | number }>
 ): TaskEstimateSummary {
     let pointsSum = 0;
     let estimatedCount = 0;

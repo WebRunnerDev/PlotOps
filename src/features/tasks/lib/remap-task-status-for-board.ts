@@ -22,5 +22,5 @@ export function remapTaskStatusForBoard(
           )
         : undefined;
 
-    return (sameName?.id ?? targetColumns[0]!.id) as TaskStatus;
+    return sameName?.id ?? targetColumns[0]!.id;
 }

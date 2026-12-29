@@ -45,6 +45,7 @@ import {
 } from "@/shared/shadcn/ui/tooltip";
 
 const MAX_VISIBLE_WATCHERS = 8;
+const NO_WATCHERS: TaskWatcher[] = [];
 
 export function TaskWatchersList(properties: {
     projectId: string;
@@ -74,7 +75,7 @@ export function TaskWatchersList(properties: {
         taskId: properties.taskId,
     });
 
-    const watchers = data?.watchers ?? [];
+    const watchers = data?.watchers ?? NO_WATCHERS;
     const isWatching = data?.isWatching ?? false;
     const people = useProjectPeople(properties.projectId);
     const [manageOpen, setManageOpen] = useState(false);

@@ -486,18 +486,17 @@ function BoardSettingsCard({
         name.trim() !== initialName ||
         (showGitBranchSettings && isDevelopment !== initialIsDevelopment) ||
         (showDevelopmentFields &&
-            repositories.some(
-                (repository) =>
-                    (baseBranches[repository.id] ?? "").trim() !==
-                    (initialBase[repository.id] ?? "")
-            )) ||
+            (mergeTarget !== initialMergeTarget ||
+                parseAllowedHeadPatterns(allowedRaw).join("\n") !==
+                    parseAllowedHeadPatterns(initialAllowed).join("\n") ||
+                repositories.some(
+                    (repository) =>
+                        (baseBranches[repository.id] ?? "").trim() !==
+                        (initialBase[repository.id] ?? "")
+                ))) ||
         defaultTaskType !== initialDefaultTaskType ||
         (showAutoAssignToCreator &&
-            autoAssignToCreator !== initialAutoAssignToCreator) ||
-        (showDevelopmentFields &&
-            parseAllowedHeadPatterns(allowedRaw).join("\n") !==
-                parseAllowedHeadPatterns(initialAllowed).join("\n")) ||
-        (showDevelopmentFields && mergeTarget !== initialMergeTarget);
+            autoAssignToCreator !== initialAutoAssignToCreator);
 
     const branchSummary = summarizeBaseBranches(repositories, baseBranches);
     const branchTone =

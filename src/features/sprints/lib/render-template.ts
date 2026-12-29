@@ -15,5 +15,7 @@ export function renderTemplate<TContext extends object>(
     template: ColumnDefTemplate<TContext> | undefined,
     context: TContext
 ): ReactNode {
-    return typeof template === "function" ? template(context) : template;
+    return typeof template === "function"
+        ? (template(context) as ReactNode)
+        : template;
 }

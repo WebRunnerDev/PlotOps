@@ -2,7 +2,6 @@ import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 
-import type { ProjectMemberRole } from "@/features/teams/model/access";
 import type { MemberActionActor } from "@/features/teams/model/member-actions";
 
 import { formatProfileDisplayName, useAuth } from "@/features/auth";
@@ -284,7 +283,7 @@ export function TeamMembersList({
                                                 if (!value) return;
                                                 void updateRole
                                                     .mutateAsync({
-                                                        role: value as ProjectMemberRole,
+                                                        role: value,
                                                         userId: member.user_id,
                                                     })
                                                     .then(() =>

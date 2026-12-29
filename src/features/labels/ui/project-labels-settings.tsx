@@ -487,7 +487,7 @@ function LabelRow({
                     "h-8 flex-1 border-transparent bg-transparent! px-1.5 font-mono text-sm font-medium shadow-none ring-0! focus-visible:border-ring focus-visible:bg-background",
                     chip.className
                 )}
-                onBlur={commitRename}
+                onBlur={() => void commitRename()}
                 onChange={(event) => setDraft(event.target.value)}
                 onKeyDown={(event) => {
                     if (event.key === "Enter") {
@@ -723,7 +723,7 @@ function LabelRow({
                         </DialogClose>
                         <Button
                             disabled={!targetProjectId}
-                            onClick={handleCopy}
+                            onClick={() => void handleCopy()}
                             type="button"
                             variant="secondary"
                         >
@@ -731,7 +731,7 @@ function LabelRow({
                         </Button>
                         <Button
                             disabled={!targetProjectId || destructiveBlocked}
-                            onClick={handleMove}
+                            onClick={() => void handleMove()}
                             type="button"
                         >
                             {t("labelSettings.move")}

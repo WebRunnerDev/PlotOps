@@ -1,11 +1,7 @@
 import { ChevronRight } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
-import type {
-    TaskActivityChange,
-    TaskActivityEvent,
-    TaskActivityField,
-} from "@/entities/task";
+import type { TaskActivityChange, TaskActivityEvent } from "@/entities/task";
 
 import { statusReferenceLabel } from "@/entities/board-column";
 import { useTaskActivity } from "@/features/tasks/model/use-task-activity";
@@ -208,9 +204,7 @@ function displayScalar(value: unknown, emptyLabel: string): string {
 }
 
 function formatChangeSummary(change: TaskActivityChange, t: Translate): string {
-    const fieldLabel = t(
-        `activity.fields.${change.field as TaskActivityField}`
-    );
+    const fieldLabel = t(`activity.fields.${change.field}`);
     const none = t("activity.none");
 
     switch (change.field) {

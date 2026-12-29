@@ -73,7 +73,9 @@ type BlockerScope = { projectId: string } | { taskId: string };
  */
 type ListQuery<T> = {
     gt(column: "id", value: string): ListQuery<T>;
-    limit(count: number): PromiseLike<{ data: null | T[]; error: unknown }>;
+    limit(
+        count: number
+    ): PromiseLike<{ data: null | T[]; error: Error | null }>;
     order(column: "id", options: { ascending: true }): ListQuery<T>;
 };
 
@@ -823,10 +825,7 @@ export async function restoreTaskRecord(taskId: string, boardId: string) {
     if (taskError) throw taskError;
 
     const columnIds = await fetchBoardColumnIds(boardId);
-    const status = resolveRestoreTaskStatus(
-        task.status as TaskStatus,
-        columnIds
-    );
+    const status = resolveRestoreTaskStatus(task.status, columnIds);
 
     const { data: existing, error: existingError } = await supabase
         .from("tasks")

@@ -16,7 +16,7 @@ export function useCreateTeam() {
             return data;
         },
         onSuccess: (team) => {
-            queryClient.invalidateQueries({ queryKey: teamKeys.list() });
+            void queryClient.invalidateQueries({ queryKey: teamKeys.list() });
             queryClient.setQueryData(teamKeys.detail(team.id), team);
         },
     });
@@ -33,7 +33,7 @@ export function useDeleteTeam() {
         },
         onSuccess: (_data, teamId) => {
             queryClient.removeQueries({ queryKey: teamKeys.detail(teamId) });
-            queryClient.invalidateQueries({ queryKey: teamKeys.list() });
+            void queryClient.invalidateQueries({ queryKey: teamKeys.list() });
         },
     });
 }
@@ -69,7 +69,7 @@ export function useUpdateTeam() {
             return data;
         },
         onSuccess: (team) => {
-            queryClient.invalidateQueries({ queryKey: teamKeys.list() });
+            void queryClient.invalidateQueries({ queryKey: teamKeys.list() });
             queryClient.setQueryData(teamKeys.detail(team.id), team);
         },
     });

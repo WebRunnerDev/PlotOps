@@ -135,7 +135,7 @@ export function useMoveTaskToBoard(projectId: string, boardId: string) {
 
             const assertMayEnterDone = (id: string, status: TaskStatus) => {
                 if (
-                    !targetColumns!.some(
+                    !targetColumns.some(
                         (column) => column.id === status && column.isDone
                     )
                 ) {
@@ -160,7 +160,7 @@ export function useMoveTaskToBoard(projectId: string, boardId: string) {
                               const remapped = remapTaskStatusForBoard(
                                   subtask.status,
                                   sourceColumns,
-                                  targetColumns!
+                                  targetColumns
                               );
                               assertMayEnterDone(subtask.id, remapped);
                               return {

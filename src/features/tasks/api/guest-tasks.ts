@@ -2,7 +2,6 @@ import type {
     Task,
     TaskDetails,
     TaskLinkPeer,
-    TaskPriority,
     TaskType,
 } from "@/entities/task";
 import type {
@@ -229,7 +228,7 @@ function applyPatch(
         task.description = patch.description ?? undefined;
     }
     if (patch.priority !== undefined) {
-        task.priority = (patch.priority as null | TaskPriority) ?? undefined;
+        task.priority = patch.priority ?? undefined;
     }
     if (patch.estimate !== undefined) {
         if (patch.estimate === null) {

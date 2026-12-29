@@ -9,7 +9,7 @@ export async function findCommitInRepositories(
     token: string,
     signal: AbortSignal
 ) {
-    let lastError: unknown;
+    let lastError: Error | undefined;
     for (const repository of repositories) {
         try {
             return await fetchCommitBySha(

@@ -111,7 +111,7 @@ export function useTaskBoardMove({
                     "",
                 columnId: remappedStatus,
                 columns: targetColumns.map((column) => ({
-                    id: column.id as TaskStatus,
+                    id: column.id,
                     isDone: column.isDone,
                     name: column.name,
                 })),

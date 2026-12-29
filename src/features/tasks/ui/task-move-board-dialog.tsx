@@ -1,6 +1,6 @@
 import { useTranslation } from "react-i18next";
 
-import type { Task, TaskStatus } from "@/entities/task";
+import type { Task } from "@/entities/task";
 import type { useTaskBoardMove } from "@/features/tasks/model/use-task-board-move";
 
 import { columnDisplayName } from "@/entities/board-column";
@@ -86,7 +86,7 @@ export function TaskMoveBoardDialog({
                     <Select
                         onValueChange={(value) => {
                             if (typeof value !== "string") return;
-                            chooseMoveColumn(value as TaskStatus);
+                            chooseMoveColumn(value);
                         }}
                         value={moveTarget.columnId}
                     >

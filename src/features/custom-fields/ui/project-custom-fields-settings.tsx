@@ -70,7 +70,7 @@ type FieldRowProperties = {
     canMoveUp: boolean;
     field: ProjectCustomField;
     fieldsApi: CustomFieldActions;
-    onMove: (fieldId: string, direction: -1 | 1) => void;
+    onMove: (fieldId: string, direction: -1 | 1) => Promise<void>;
     onOpenTask?: (taskId: string) => void;
     otherProjects: Project[];
     usageKnown: boolean;
@@ -475,7 +475,7 @@ function FieldRow({
                     <Button
                         aria-label={t("customFieldSettings.moveUp")}
                         disabled={!canMoveUp}
-                        onClick={() => onMove(field.id, -1)}
+                        onClick={() => void onMove(field.id, -1)}
                         size="icon-sm"
                         type="button"
                         variant="ghost"
@@ -485,7 +485,7 @@ function FieldRow({
                     <Button
                         aria-label={t("customFieldSettings.moveDown")}
                         disabled={!canMoveDown}
-                        onClick={() => onMove(field.id, 1)}
+                        onClick={() => void onMove(field.id, 1)}
                         size="icon-sm"
                         type="button"
                         variant="ghost"

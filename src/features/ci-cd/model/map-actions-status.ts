@@ -6,7 +6,7 @@ import type { BuildStatus } from "@/features/ci-cd/model/types";
  */
 export function mapActionsStatus(
     status: null | string | undefined,
-    conclusion?: null | string | undefined
+    conclusion?: null | string
 ): BuildStatus {
     const normalizedStatus = (status ?? "").toLowerCase();
     const normalizedConclusion = (conclusion ?? "").toLowerCase();

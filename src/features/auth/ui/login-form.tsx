@@ -252,7 +252,10 @@ export function LoginForm({ redirectTo }: LoginFormProperties = {}) {
                 <Separator className="flex-1" />
             </div>
 
-            <form className="flex flex-col gap-4" onSubmit={handleEmailLogin}>
+            <form
+                className="flex flex-col gap-4"
+                onSubmit={(event) => void handleEmailLogin(event)}
+            >
                 <div className="flex flex-col gap-2">
                     <Label htmlFor="email">{t("email")}</Label>
                     <Input

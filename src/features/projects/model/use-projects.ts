@@ -110,7 +110,7 @@ export function useCreateProject() {
             return data;
         },
         onSuccess: () => {
-            queryClient.invalidateQueries({ queryKey: projectKeys.all });
+            void queryClient.invalidateQueries({ queryKey: projectKeys.all });
         },
     });
 }
@@ -130,7 +130,9 @@ export function useDeleteProject() {
             queryClient.removeQueries({
                 queryKey: projectKeys.detail(projectId),
             });
-            queryClient.invalidateQueries({ queryKey: projectKeys.list() });
+            void queryClient.invalidateQueries({
+                queryKey: projectKeys.list(),
+            });
         },
     });
 }

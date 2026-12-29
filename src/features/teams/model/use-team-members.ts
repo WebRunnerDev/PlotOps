@@ -57,13 +57,13 @@ export function useConfirmTeamInvite(
             return data;
         },
         onSuccess: (_data, input) => {
-            queryClient.invalidateQueries({
+            void queryClient.invalidateQueries({
                 queryKey: teamKeys.invites(teamId),
             });
-            queryClient.invalidateQueries({
+            void queryClient.invalidateQueries({
                 queryKey: teamKeys.members(teamId),
             });
-            queryClient.invalidateQueries({
+            void queryClient.invalidateQueries({
                 queryKey: teamKeys.myMembership(teamId, input.userId),
             });
             options?.onMembershipChanged?.();
@@ -129,7 +129,7 @@ export function useCreateTeamInvite(
             return data;
         },
         onSuccess: () => {
-            queryClient.invalidateQueries({
+            void queryClient.invalidateQueries({
                 queryKey: teamKeys.invites(teamId),
             });
         },
@@ -149,15 +149,15 @@ export function useRemoveTeamMember(
             if (error) throw error;
         },
         onSuccess: (_data, removedUserId) => {
-            queryClient.invalidateQueries({
+            void queryClient.invalidateQueries({
                 queryKey: teamKeys.members(teamId),
             });
             options?.onMembershipChanged?.();
-            queryClient.invalidateQueries({
+            void queryClient.invalidateQueries({
                 queryKey: teamKeys.myMembership(teamId, removedUserId),
             });
             if (user?.id) {
-                queryClient.invalidateQueries({
+                void queryClient.invalidateQueries({
                     queryKey: teamKeys.myMembership(teamId, user.id),
                 });
             }
@@ -175,7 +175,7 @@ export function useRevokeTeamInvite(teamId: string) {
             return data;
         },
         onSuccess: () => {
-            queryClient.invalidateQueries({
+            void queryClient.invalidateQueries({
                 queryKey: teamKeys.invites(teamId),
             });
         },
@@ -277,15 +277,15 @@ export function useTransferTeamOwnership(
             return data;
         },
         onSuccess: () => {
-            queryClient.invalidateQueries({
+            void queryClient.invalidateQueries({
                 queryKey: teamKeys.detail(teamId),
             });
-            queryClient.invalidateQueries({
+            void queryClient.invalidateQueries({
                 queryKey: teamKeys.members(teamId),
             });
             options?.onMembershipChanged?.();
             if (user?.id) {
-                queryClient.invalidateQueries({
+                void queryClient.invalidateQueries({
                     queryKey: teamKeys.myMembership(teamId, user.id),
                 });
             }
@@ -311,14 +311,14 @@ export function useUpdateTeamMemberRole(teamId: string) {
             return data;
         },
         onSuccess: (_data, input) => {
-            queryClient.invalidateQueries({
+            void queryClient.invalidateQueries({
                 queryKey: teamKeys.members(teamId),
             });
-            queryClient.invalidateQueries({
+            void queryClient.invalidateQueries({
                 queryKey: teamKeys.myMembership(teamId, input.userId),
             });
             if (user?.id) {
-                queryClient.invalidateQueries({
+                void queryClient.invalidateQueries({
                     queryKey: teamKeys.myMembership(teamId, user.id),
                 });
             }
