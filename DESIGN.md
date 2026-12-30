@@ -62,14 +62,11 @@ x-zsd:
             - lucide-react
     unresolved:
         - Computed styles were measured at http://127.0.0.1:5173/ on 2026-10-13. Viewport was 1569 by 914. Dark and light classes were both measured.
-        - Light primary text in source is #F8FAFC at 3.91:1. That text is rejected. Light on-primary is #0A0F1D, a decision, at 4.67:1.
-        - Light muted text in source is #64748B at 3.86:1 on the muted fill and 4.34:1 on the page. That text is rejected. Light on-surface-muted is #475569, a decision.
         - Light success #238636 on the light page is 4.23:1. It is not in the light mode.
         - Light warning #9A6700 on the light page is 4.44:1. It is not in the light mode.
         - Light error text #DA3633 on the light page surface is 4.21:1. The same text on a white card is 4.61:1.
         - Light border and light sidebar border measure #C5DCEF. Dark sidebar border measures #191A1F and is not a separate token.
         - Light sidebar surface is #F8FAFC. It is not a separate token.
-        - Dark menu highlight uses accent #2BB8E8 with text #F0F2F5 at 2.05:1. No on-accent token is recorded.
         - Dark error fill #F85149 with text #F0F2F5 is 2.99:1. No on-error token is recorded.
         - Dark success fill text is #08090E. Components use success as text, not as a solid fill.
         - Display type uses clamp. No headline-display token is recorded.
@@ -125,6 +122,8 @@ x-zsd:
                 on-primary: "#0A0F1D"
                 surface-muted: "#E2E8F0"
                 on-surface-muted: "#475569"
+                accent: "#0EA5E9"
+                on-accent: "#0A0F1D"
                 outline: "#C5DCEF"
                 error: "#DA3633"
 colors:
@@ -138,6 +137,8 @@ colors:
     on-surface-muted: "#8B929E"
     surface-secondary: "#181C24"
     on-surface-secondary: "#F0F2F5"
+    accent: "#0369A1"
+    on-accent: "#F0F2F5"
     outline: "#1E2535"
     error: "#F85149"
     success: "#3FB950"
@@ -242,6 +243,12 @@ components:
         rounded: "{rounded.none}"
         padding: "{spacing.control-pad}"
         height: "{spacing.control-height}"
+    menu-item-highlighted:
+        backgroundColor: "{colors.accent}"
+        textColor: "{colors.on-accent}"
+        typography: "{typography.body-sm}"
+        rounded: "{rounded.none}"
+        padding: "{spacing.xs}"
     input:
         backgroundColor: "{colors.surface}"
         textColor: "{colors.on-surface}"
@@ -309,12 +316,13 @@ Reuse the listed components. Keep feature behavior when you change the skin.
 - `surface-raised` and `on-surface-raised`: Use for cards, dialogs, and toasts.
 - `surface-muted` and `on-surface-muted`: Use for a quiet action and for placeholder text.
 - `surface-secondary` and `on-surface-secondary`: Use for a secondary action.
+- `accent` and `on-accent`: Use for the highlighted item of a menu or a select. Do not put `on-surface-muted` on that fill.
 - `outline`: Use for control borders and dividers in the dark theme.
 - `error`: Use for error text and for an invalid control border.
 - `success`: Use for success status text on the page.
 - `warning` and `on-warning`: Use `warning` for status text. Use `on-warning` only on a solid warning fill. Leave that fill open.
 
-The light mode replaces `primary`, `surface-muted`, and `outline`.
+The light mode replaces `primary`, `surface-muted`, `accent`, and `outline`.
 It does not replace `success` or `warning`.
 Do not put dark `success` or dark `warning` on a light page.
 
