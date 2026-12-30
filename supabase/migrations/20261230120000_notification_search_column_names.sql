@@ -68,6 +68,7 @@ returns text
 language sql
 immutable
 parallel safe
+security invoker
 set search_path = ''
 as $$
   select concat_ws(
