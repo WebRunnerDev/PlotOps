@@ -9,18 +9,32 @@
  * Each function is checked with its own `deno.json` (the import map Supabase
  * deploys it with) against the shared `supabase/functions/deno.lock`, frozen:
  * a version that is not in the lockfile fails instead of being resolved anew.
- * After changing a `deno.json`, refresh the lockfile with
  *
- *   node scripts/check-edge-functions.ts --update-lock
+ * The npm versions in every `deno.json` equal the ones in `package-lock.json`
+ * (`check-edge-functions.test.ts`). After a dependency update, rewrite those
+ * pins and the lockfile, then check, with one command:
+ *
+ *   npm run edge:sync
+ *
+ * It runs this script with `--update-lock`, and Deno through npx, so Deno
+ * need not be installed.
  */
 import { spawnSync } from "node:child_process";
-import { existsSync, readdirSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import process from "node:process";
 import { fileURLToPath } from "node:url";
 
 const FUNCTIONS_DIR = "supabase/functions";
 const LOCK_FILE = path.join(FUNCTIONS_DIR, "deno.lock");
+
+export interface DenoConfig {
+    imports: Record<string, string>;
+}
+
+export interface PackageLock {
+    packages: Record<string, { version?: string }>;
+}
 
 /** Function folders: every folder with an `index.ts`; `_shared` is not one. */
 export function listFunctions(functionsDirectory: string): string[] {
@@ -37,9 +51,25 @@ export function listFunctions(functionsDirectory: string): string[] {
         .toSorted();
 }
 
+/** The import map with every package pinned to its `package-lock.json` version. */
+export function pinnedImports(
+    imports: DenoConfig["imports"],
+    lock: PackageLock
+): DenoConfig["imports"] {
+    return Object.fromEntries(
+        Object.keys(imports).map((name) => {
+            const version = lock.packages[`node_modules/${name}`]?.version;
+            if (!version)
+                throw new Error(`${name} is not in package-lock.json`);
+            return [name, `npm:${name}@${version}`];
+        })
+    );
+}
+
 function main() {
     const updateLock = process.argv.includes("--update-lock");
     const names = listFunctions(FUNCTIONS_DIR);
+    if (updateLock) syncPins(names);
     const failed: string[] = [];
 
     for (const name of names) {
@@ -77,6 +107,25 @@ function main() {
         return;
     }
     console.log(`\n${names.length} Edge Functions type-check.`);
+}
+
+function readJson(file: string): unknown {
+    return JSON.parse(readFileSync(file, "utf8"));
+}
+
+/** Rewrites the pins of every function before Deno reads any of them. */
+function syncPins(names: string[]) {
+    const lock = readJson("package-lock.json") as PackageLock;
+    for (const name of names) {
+        const file = path.join(FUNCTIONS_DIR, name, "deno.json");
+        if (!existsSync(file)) continue;
+        const config = readJson(file) as DenoConfig;
+        const imports = pinnedImports(config.imports, lock);
+        writeFileSync(
+            file,
+            `${JSON.stringify({ ...config, imports }, undefined, 4)}\n`
+        );
+    }
 }
 
 if (

@@ -3,20 +3,15 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 
-import { listFunctions } from "./check-edge-functions.ts";
+import {
+    type DenoConfig,
+    listFunctions,
+    type PackageLock,
+    pinnedImports,
+} from "./check-edge-functions.ts";
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
 const functionsDirectory = path.join(root, "supabase/functions");
-
-/** Version npm installed, which is what vitest runs the functions against. */
-function installedVersion(name: string): string {
-    const lock = readJson("package-lock.json") as {
-        packages: Record<string, { version: string }>;
-    };
-    const entry = lock.packages[`node_modules/${name}`];
-    if (!entry) throw new Error(`${name} is not in package-lock.json`);
-    return entry.version;
-}
 
 function readJson(file: string): unknown {
     return JSON.parse(readFileSync(path.join(root, file), "utf8"));
@@ -34,14 +29,13 @@ describe("Edge Functions", () => {
     // runs them with the deno.json versions. Pinning the same versions keeps
     // what is tested and what is deployed one and the same.
     it.each(names)("%s pins the npm versions the tests run against", (name) => {
-        const config = readJson(`supabase/functions/${name}/deno.json`) as {
-            imports: Record<string, string>;
-        };
-        for (const [specifier, target] of Object.entries(config.imports)) {
-            expect(target).toBe(
-                `npm:${specifier}@${installedVersion(specifier)}`
-            );
-        }
+        const { imports } = readJson(
+            `supabase/functions/${name}/deno.json`
+        ) as DenoConfig;
+        const lock = readJson("package-lock.json") as PackageLock;
+        expect(imports, "run `npm run edge:sync`").toEqual(
+            pinnedImports(imports, lock)
+        );
     });
 
     // Deploys bundle only `supabase/functions`, so the generated schema types
@@ -56,5 +50,38 @@ describe("Edge Functions", () => {
             "utf8"
         );
         expect(functions === app, "run `npm run db:types`").toBe(true);
+    });
+});
+
+describe("pinnedImports", () => {
+    const lock = {
+        packages: {
+            "node_modules/@supabase/supabase-js": { version: "2.120.0" },
+            "node_modules/unused": { version: "1.0.0" },
+            "node_modules/unused/node_modules/zod": { version: "3.0.0" },
+            "node_modules/zod": { version: "4.6.7" },
+        },
+    };
+
+    it("moves an outdated pin to the package-lock version", () => {
+        expect(
+            pinnedImports(
+                {
+                    "@supabase/supabase-js":
+                        "npm:@supabase/supabase-js@2.119.2",
+                    zod: "npm:zod@4.6.7",
+                },
+                lock
+            )
+        ).toEqual({
+            "@supabase/supabase-js": "npm:@supabase/supabase-js@2.120.0",
+            zod: "npm:zod@4.6.7",
+        });
+    });
+
+    it("refuses a package that package-lock does not hold", () => {
+        expect(() => pinnedImports({ hono: "npm:hono@4.0.0" }, lock)).toThrow(
+            "hono is not in package-lock.json"
+        );
     });
 });
