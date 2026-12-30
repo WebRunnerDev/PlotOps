@@ -9,6 +9,8 @@ const en = localeTranslator("en", "board");
 
 describe("columnDisplayName", () => {
     it("shows the four default columns in Russian while they keep their default English name", () => {
+        // Red after a new translation? The Notification search has these names
+        // in SQL as well: change `notification_column_search_text()` too.
         expect(columnDisplayName({ id: "todo", name: "To Do" }, ru)).toBe(
             "К выполнению"
         );
