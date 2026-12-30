@@ -1,0 +1,14 @@
+{
+    "changes": [
+        {
+            "kind": "improved",
+            "en": "Main buttons and secondary text in the light theme, and the highlighted menu item in the dark theme, are easier to read.",
+            "ru": "Главные кнопки и второстепенный текст в светлой теме, а также выделенный пункт меню в тёмной теме легче читать."
+        },
+        {
+            "kind": "improved",
+            "en": "In Russian, the Viewer Role is now named «Читатель», so it no longer looks like a Task's Watchers.",
+            "ru": "Роль Viewer теперь называется «Читатель», и её больше не спутать с наблюдателями задачи."
+        }
+    ]
+}
