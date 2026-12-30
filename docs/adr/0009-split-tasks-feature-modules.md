@@ -29,4 +29,5 @@ The graph drifted into one cycle of 8 features (`sprints/model/invalidate-sprint
 - **`entities/project`**: `Project`, `ProjectRepository`, `projectKeys`, the Project and Repository caps.
 - **`entities/team`**: `TeamRow`, Roles and their capabilities (`access.ts`, before in `features/teams`), `teamKeys`, the Team caps.
 - **`entities/user`**: a person's display name, initials, avatar and GitHub login.
+- **Entity to entity.** An entity may import another through its index (`board` reads `task` and `board-column`); `import-x/no-cycle` keeps that acyclic.
 - **No shims.** The features no longer re-export these: import them from the entity. Form inputs and patches (`CreateBoardInput`, `UpdateBoardPatch`, `CreateProjectInput`), API rows only one feature reads, and invite lifetimes stay in their feature.

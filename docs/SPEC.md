@@ -269,7 +269,8 @@ src/
 
 Imports point down: `app`/`routes` → `widgets` → `features` → `entities` →
 `shared`. ESLint (`eslint.config.js`) enforces it: `shared` imports no slice,
-`entities` import only `shared`, `features` import neither `widgets` nor
+`entities` import only `shared` and, through its index and without cycles, another
+entity, `features` import neither `widgets` nor
 `routes`, and features import only features on a lower `FEATURE_LAYERS` rank.
 Another slice is imported only through its public API (`@/features/x`,
 `@/features/x/ui`, `@/entities/x`). The reasoning is in

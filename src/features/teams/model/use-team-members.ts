@@ -9,7 +9,7 @@ import { toast } from "sonner";
 
 import type { ProjectMemberRole } from "@/entities/team";
 import type { TurnstileTokenGetter } from "@/features/auth/ui";
-import type { InviteTtlValue } from "@/features/teams/model/invite-ttl";
+import type { InviteTtlValue } from "@/features/teams/lib/invite-ttl";
 
 import { teamKeys } from "@/entities/team";
 import { useAuth } from "@/features/auth";

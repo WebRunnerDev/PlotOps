@@ -1,9 +1,9 @@
 import type { ProjectMemberRole } from "@/entities/team";
-import type { InviteTtlValue } from "@/features/teams/model/invite-ttl";
+import type { InviteTtlValue } from "@/features/teams/lib/invite-ttl";
 import type { Tables } from "@/shared/api/database";
 
 import { MEMBER_ROLES } from "@/entities/team";
-import { expiresAtFromTtl } from "@/features/teams/model/invite-ttl";
+import { expiresAtFromTtl } from "@/features/teams/lib/invite-ttl";
 import { supabase } from "@/shared/api/supabase";
 
 /** An invite as `get_team_invite_by_token` shows it on the invite page. */
