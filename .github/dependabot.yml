@@ -4,6 +4,8 @@
 #     done by hand. `@types/node` keeps the major of the Node in `.nvmrc`.
 #   - security fixes: one grouped PR (GitHub always opens these against the
 #     default branch, `dev`, regardless of target-branch).
+#   - a bump of a package the Edge Functions import (their `deno.json`) leaves
+#     the pin test red: run `npm run edge:sync` on the PR's branch and commit.
 #   - GitHub Actions: one grouped PR per month, majors included.
 version: 2
 updates:

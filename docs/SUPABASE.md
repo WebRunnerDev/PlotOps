@@ -373,7 +373,7 @@ Both functions go through the same helpers:
 - **Errors:** unexpected throws become `500 { error: "internal_error" }` — no stack or internal message leaves the function (the message is logged).
 - **Webhook signature:** `X-Hub-Signature-256` is required and checked (HMAC SHA-256, constant-time) before the body is parsed; missing or wrong → `401 invalid_signature`.
 
-zod resolves through each function's `deno.json` import map (`npm:zod`), and from `node_modules` under Vitest.
+zod resolves through each function's `deno.json` import map (`npm:zod`), and from `node_modules` under Vitest. Both must be the same version: after a dependency update, `npm run edge:sync` rewrites every `deno.json` and `deno.lock` from `package-lock.json` (Deno itself need not be installed).
 
 ## Migrations
 
