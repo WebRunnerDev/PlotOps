@@ -51,6 +51,7 @@ describe("Team members show Role names, not Role keys", () => {
         // Not «Исполнитель»: that is the Assignee field, and CONTEXT.md
         // lists "Executor" under _Avoid_ for Contributor
         expect(ru("members.roles.contributor")).toBe("Контрибьютор");
-        expect(ru("members.roles.viewer")).toBe("Наблюдатель");
+        // Not «Наблюдатель»: that is a Watcher of a Task
+        expect(ru("members.roles.viewer")).toBe("Читатель");
     });
 });
