@@ -1,5 +1,5 @@
+import type { BoardColumn } from "@/entities/board";
 import type { Task, TaskStatus } from "@/entities/task";
-import type { BoardColumn } from "@/features/boards";
 import type { TaskMoveUpdate } from "@/features/tasks/lib/reorder-tasks-in-memory";
 
 import { applyVisibleColumnOrder } from "@/features/tasks/lib/apply-visible-column-order";

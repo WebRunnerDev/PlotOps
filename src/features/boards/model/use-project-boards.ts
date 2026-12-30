@@ -7,12 +7,12 @@ import type {
     UpdateBoardPatch,
 } from "@/features/boards/model/types";
 
+import { boardKeys } from "@/entities/board";
 import { resolveBoardsProvider } from "@/features/boards/api/resolve-boards-provider";
 import {
     invalidateBoardSetChange,
     invalidateProjectBoards,
 } from "@/features/boards/model/invalidate-boards";
-import { boardKeys } from "@/features/boards/model/query-keys";
 import { isGuest } from "@/features/guest-mode";
 
 export function useBoardMutations(projectId: string) {

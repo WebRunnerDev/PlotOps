@@ -1,4 +1,4 @@
-import type { Project } from "@/features/projects/model/types";
+import type { Project } from "@/entities/project";
 
 /** True when every word of the search is in at least one of the texts. */
 export function matchesSearch(

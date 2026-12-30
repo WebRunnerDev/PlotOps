@@ -4,7 +4,7 @@ import {
     getUserUsername,
     githubLoginFromUser,
     profileNamesFromUserMetadata,
-} from "@/features/auth/lib/user-display";
+} from "./user-display";
 
 describe("profileNamesFromUserMetadata", () => {
     it("uses email-signup first_name and last_name", () => {

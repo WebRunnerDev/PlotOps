@@ -10,8 +10,8 @@ import {
 } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
+import type { BoardColumn } from "@/entities/board";
 import type { TaskLinkPeer } from "@/entities/task";
-import type { BoardColumn } from "@/features/boards";
 import type { QueryLoadView } from "@/shared/lib/query-load-view";
 
 import {

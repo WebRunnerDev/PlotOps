@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 
+import { countJoinedTeams, TEAM_MEMBERSHIPS_CAP } from "@/entities/team";
 import { useAuth } from "@/features/auth";
 import {
     acceptInviteByToken,
@@ -8,7 +9,6 @@ import {
     type InvitePreview,
 } from "@/features/teams/api/team-members-api";
 
-import { countJoinedTeams, TEAM_MEMBERSHIPS_CAP } from "./limits";
 import { useTeams } from "./use-teams";
 
 /**

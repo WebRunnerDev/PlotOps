@@ -1,4 +1,4 @@
-import type { TeamRow } from "@/features/teams/api/team-members-api";
+import type { TeamRow } from "@/entities/team";
 import type { TeamsProvider } from "@/features/teams/api/teams-provider";
 
 import {

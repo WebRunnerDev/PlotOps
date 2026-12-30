@@ -4,6 +4,7 @@ import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import Skeleton from "react-loading-skeleton";
 
+import { countOwnedTeams, TEAMS_OWNED_CAP } from "@/entities/team";
 import { useAuth } from "@/features/auth";
 import { useIsGuest } from "@/features/guest-mode";
 import { GuestMcpCard } from "@/features/mcp-showcase/ui";
@@ -18,7 +19,7 @@ import {
     HomeSearchNoMatches,
 } from "@/features/projects/ui/home-search";
 import { ProjectCard } from "@/features/projects/ui/project-card";
-import { countOwnedTeams, TEAMS_OWNED_CAP, useTeams } from "@/features/teams";
+import { useTeams } from "@/features/teams";
 import {
     CreateTeamDialog,
     HomeEmptyPreview,

@@ -4,8 +4,8 @@ import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 
+import type { BoardColumn, ProjectBoardRecord } from "@/entities/board";
 import type { Task, TaskStatus } from "@/entities/task";
-import type { BoardColumn, ProjectBoardRecord } from "@/features/boards";
 
 import { useTasksUiStore } from "@/entities/task";
 import { resolveBoardsProvider } from "@/features/boards";

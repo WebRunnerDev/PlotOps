@@ -1,5 +1,5 @@
+import type { BoardRepositoryBaseBranch } from "@/entities/board";
 import type {
-    BoardRepositoryBaseBranch,
     BoardSettingsRepository,
     CreateBoardInput,
 } from "@/features/boards/model/types";

@@ -1,13 +1,12 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
+import { projectKeys } from "@/entities/project";
 import { taskKeys } from "@/entities/task";
 import {
     fetchProjectMoveTargets,
     moveProjectToTeam,
 } from "@/features/projects/api/move-project-api";
 import { ALWAYS_STALE_MS } from "@/shared/api/stale-times";
-
-import { projectKeys } from "./query-keys";
 
 /**
  * Move the Project into another Team (Owner of its Team, Admin+ of the

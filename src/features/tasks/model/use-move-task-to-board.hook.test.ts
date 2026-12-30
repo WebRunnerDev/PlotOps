@@ -1,10 +1,10 @@
 import { act } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import type { BoardColumn } from "@/features/boards";
+import type { BoardColumn } from "@/entities/board";
 
+import { boardKeys } from "@/entities/board";
 import { taskKeys } from "@/entities/task";
-import { boardKeys } from "@/features/boards";
 import { TASK_DONE_ERROR } from "@/features/tasks/lib/task-structure";
 
 import {

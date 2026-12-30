@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 
+import type { BoardColumn } from "@/entities/board";
 import type { Task } from "@/entities/task";
-import type { BoardColumn } from "@/features/boards";
 import type { BoardTaskFilters } from "@/features/tasks";
 
 import { isTaskEstimate } from "@/entities/task";

@@ -1,8 +1,9 @@
 import { QueryClient } from "@tanstack/react-query";
 import { describe, expect, it } from "vitest";
 
+import { projectKeys } from "@/entities/project";
+
 import { invalidateTeamProjects } from "./invalidate-team-projects";
-import { projectKeys } from "./query-keys";
 
 function seeded() {
     const queryClient = new QueryClient();

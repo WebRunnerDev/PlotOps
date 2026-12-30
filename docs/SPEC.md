@@ -262,7 +262,7 @@ src/
   routes/     # TanStack Router file-based routes; compose widgets and features
   widgets/    # page blocks composed from features (kanban-board, main-layout, top-bar, …)
   features/   # user-facing features (auth, tasks, sprints, git-integration, ci-cd, …)
-  entities/   # domain types and caches shared below every feature (task)
+  entities/   # domain types and caches shared below every feature (task, board, board-column, project, team, user)
   shared/     # api, ui kit (shadcn), config, lib utilities
   components/ # vendored chart primitives (stock formatting, outside the layers)
 ```

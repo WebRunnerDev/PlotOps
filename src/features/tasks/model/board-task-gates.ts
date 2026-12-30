@@ -1,15 +1,15 @@
 /** What the Done, archive and delete rules read from the query caches. */
 import type { QueryClient } from "@tanstack/react-query";
 
+import type { BoardColumn } from "@/entities/board";
 import type { Task } from "@/entities/task";
-import type { BoardColumn } from "@/features/boards";
 import type {
     ParentGateTask,
     TaskLinkEdge,
 } from "@/features/tasks/lib/task-structure";
 
+import { boardKeys } from "@/entities/board";
 import { taskKeys } from "@/entities/task";
-import { boardKeys } from "@/features/boards";
 import { getBoardSnapshot } from "@/features/tasks/model/board-query-cache";
 
 /** Every Task the caches hold that a Board's rules may ask about, by id. */

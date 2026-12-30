@@ -10,12 +10,12 @@ import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 
+import type { Project } from "@/entities/project";
 import type {
     LabelColor,
     LabelTaggedTask,
     ProjectLabel,
 } from "@/features/labels/model/types";
-import type { Project } from "@/features/projects";
 
 import { normalizeHex } from "@/features/labels/lib/normalize-hex";
 import {

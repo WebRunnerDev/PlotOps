@@ -20,3 +20,13 @@ The graph drifted into one cycle of 8 features (`sprints/model/invalidate-sprint
 - **`useBoardTasks` only reads:** the Board's Tasks and the Project's Realtime channel (`useTasksRealtime`, one channel per Project however many mounts). Columns and Labels still come from their own features.
 - **Each write is its own hook:** `useCreateTask`, `useUpdateTask`, `useMoveTasks`, `useMoveTaskToBoard`, `useArchiveTasks`, `useDeleteTasks`, `useSubtaskMutations`, `useTaskLinkMutations`. None of them loads a Board or subscribes; they edit the caches and ask `tasks-realtime-channel` for the refresh, which merges it with the Realtime echo when a channel is live.
 - **A page that needs live Tasks mounts `useBoardTasks` itself.** The command palette does so without reading it: on a Project page without a Board it is the only mount.
+
+## Amendment (TASK-202): Board, Project, Team and User entities
+
+`entities/{board,project,team,user}` join `entities/task` and `entities/board-column`. What describes the thing itself, with no request, hook, storage or UI, lives in the entity; what a user does with it stays in the feature.
+
+- **`entities/board`**: `BoardColumn`, `ProjectBoardRecord` and their parts, `boardKeys`, the default columns.
+- **`entities/project`**: `Project`, `ProjectRepository`, `projectKeys`, the Project and Repository caps.
+- **`entities/team`**: `TeamRow`, Roles and their capabilities (`access.ts`, before in `features/teams`), `teamKeys`, the Team caps.
+- **`entities/user`**: a person's display name, initials, avatar and GitHub login.
+- **No shims.** The features no longer re-export these: import them from the entity. Form inputs and patches (`CreateBoardInput`, `UpdateBoardPatch`, `CreateProjectInput`), API rows only one feature reads, and invite lifetimes stay in their feature.

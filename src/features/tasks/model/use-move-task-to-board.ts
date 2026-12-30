@@ -3,11 +3,8 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import type { TaskStatus } from "@/entities/task";
 import type { TaskTreeMove } from "@/features/tasks/api/tasks-provider";
 
-import {
-    boardColumnsQuery,
-    boardKeys,
-    resolveBoardsProvider,
-} from "@/features/boards";
+import { boardKeys } from "@/entities/board";
+import { boardColumnsQuery, resolveBoardsProvider } from "@/features/boards";
 import { isGuest } from "@/features/guest-mode";
 import { resolveTasksProvider } from "@/features/tasks/api/resolve-tasks-provider";
 import { remapTaskStatusForBoard } from "@/features/tasks/lib/remap-task-status-for-board";

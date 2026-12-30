@@ -1,8 +1,8 @@
 import type { QueryClient } from "@tanstack/react-query";
 
-import type { Project } from "./types";
+import type { Project } from "@/entities/project";
 
-import { projectKeys } from "./query-keys";
+import { projectKeys } from "@/entities/project";
 
 /**
  * Refresh what a Team membership change (invite confirmed, member removed,

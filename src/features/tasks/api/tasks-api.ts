@@ -1,3 +1,4 @@
+import type { BoardColumn } from "@/entities/board";
 import type {
     BoardTasksCache,
     EpicColor,
@@ -12,7 +13,6 @@ import type {
     TaskType,
     TeamTask,
 } from "@/entities/task";
-import type { BoardColumn } from "@/features/boards";
 import type { ProjectLabel } from "@/features/labels";
 import type { TaskTreeMove } from "@/features/tasks/api/tasks-provider";
 import type { Json, Tables } from "@/shared/api/database";

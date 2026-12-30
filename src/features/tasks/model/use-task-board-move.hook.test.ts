@@ -1,8 +1,8 @@
 import { act, cleanup, renderHook } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import type { BoardColumn, ProjectBoardRecord } from "@/entities/board";
 import type { Task } from "@/entities/task";
-import type { BoardColumn, ProjectBoardRecord } from "@/features/boards";
 
 import { useTasksUiStore } from "@/entities/task";
 import {

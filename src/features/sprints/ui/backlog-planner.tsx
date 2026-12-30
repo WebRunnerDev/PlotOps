@@ -20,8 +20,8 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 
+import type { BoardColumn } from "@/entities/board";
 import type { EpicColor, Task, TaskEstimate } from "@/entities/task";
-import type { BoardColumn } from "@/features/boards";
 import type { Sprint } from "@/features/sprints/model/types";
 
 import { useTasksUiStore } from "@/entities/task";

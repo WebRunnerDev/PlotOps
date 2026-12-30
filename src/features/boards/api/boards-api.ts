@@ -2,8 +2,10 @@ import type {
     BoardDefaultTaskType,
     BoardMergeTargetMode,
     BoardRepositoryBaseBranch,
-    CreateBoardInput,
     ProjectBoardRecord,
+} from "@/entities/board";
+import type {
+    CreateBoardInput,
     UpdateBoardPatch,
 } from "@/features/boards/model/types";
 import type { Tables } from "@/shared/api/database";

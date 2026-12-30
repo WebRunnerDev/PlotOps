@@ -1,9 +1,8 @@
 import { useQuery } from "@tanstack/react-query";
 
+import { projectKeys } from "@/entities/project";
 import { fetchGithubAppStatus } from "@/features/projects/api/github-app-status-api";
 import { GITHUB_STALE_TIME_MS } from "@/shared/api/stale-times";
-
-import { projectKeys } from "./query-keys";
 
 /**
  * GitHub App installation per Repository. Off in Guest Mode and for Projects

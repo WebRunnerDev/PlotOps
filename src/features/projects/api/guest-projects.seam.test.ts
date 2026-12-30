@@ -1,13 +1,13 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import type { ProjectRepositoryInput } from "@/features/projects/model/types";
+import type { ProjectRepositoryInput } from "@/entities/project";
 
+import { PROJECT_REPOSITORIES_CAP } from "@/entities/project";
 import {
     GUEST_DEMO_API_REPOSITORY_ID,
     GUEST_DEMO_WEB_REPOSITORY_ID,
 } from "@/features/guest-mode/lib/guest-demo-ids";
 import { resolveProjectsProvider } from "@/features/projects/api/resolve-projects-provider";
-import { PROJECT_REPOSITORIES_CAP } from "@/features/projects/model/limits";
 
 function repo(
     id: number,

@@ -1,11 +1,9 @@
 import {
-    defaultDropAnimationSideEffects,
     DndContext,
     type DragEndEvent,
     type DragOverEvent,
     DragOverlay,
     type DragStartEvent,
-    type DropAnimation,
 } from "@dnd-kit/core";
 import {
     horizontalListSortingStrategy,
@@ -15,11 +13,12 @@ import { Plus } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
-import type { ProjectRepository } from "@/features/projects";
+import type { ProjectRepository } from "@/entities/project";
 
+import { type BoardColumn } from "@/entities/board";
 import { columnDisplayName } from "@/entities/board-column";
 import { type Task } from "@/entities/task";
-import { type BoardColumn, useBoardColumns } from "@/features/boards";
+import { useBoardColumns } from "@/features/boards";
 import { type ProjectLabel, useProjectLabels } from "@/features/labels";
 import { useProjectAccess, useProjectPeople } from "@/features/projects";
 import {
@@ -64,6 +63,7 @@ import {
     resolveCrossColumnDragTaskIds,
 } from "@/widgets/kanban-board/lib/selection-drag";
 import { boardCollisionDetection } from "@/widgets/kanban-board/model/board-collision-detection";
+import { dropAnimation } from "@/widgets/kanban-board/model/drop-animation";
 import { isBoardTaskViewRestricted } from "@/widgets/kanban-board/model/is-board-task-view-restricted";
 import { useBoardCardMaps } from "@/widgets/kanban-board/model/use-board-card-maps";
 import { useBoardDragSetup } from "@/widgets/kanban-board/model/use-board-drag-setup";
@@ -74,16 +74,6 @@ import { DraggedTaskPreview } from "./dragged-task-preview";
 import { KanbanColumn } from "./kanban-column";
 
 type DragType = "column" | "task";
-
-const dropAnimation: DropAnimation = {
-    duration: 220,
-    easing: "cubic-bezier(0.2, 0, 0, 1)",
-    sideEffects: defaultDropAnimationSideEffects({
-        styles: {
-            active: { opacity: "0.4" },
-        },
-    }),
-};
 
 type KanbanBoardProperties = {
     boardId: string;

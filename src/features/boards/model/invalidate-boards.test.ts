@@ -4,12 +4,13 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 
+import { boardKeys } from "@/entities/board";
+
 import {
     invalidateBoardColumns,
     invalidateBoardSetChange,
     invalidateProjectBoards,
 } from "./invalidate-boards";
-import { boardKeys } from "./query-keys";
 
 const projectId = "proj_1";
 const boardId = "board_1";

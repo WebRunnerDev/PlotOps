@@ -3,8 +3,8 @@ import { useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 
+import type { BoardColumn } from "@/entities/board";
 import type { Task, TaskType } from "@/entities/task";
-import type { BoardColumn } from "@/features/boards";
 
 import { columnDisplayName } from "@/entities/board-column";
 import { useTasksUiStore, WORK_ITEM_TASK_TYPES } from "@/entities/task";

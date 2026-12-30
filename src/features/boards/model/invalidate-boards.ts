@@ -1,6 +1,6 @@
 import type { QueryClient } from "@tanstack/react-query";
 
-import { boardKeys } from "./query-keys";
+import { boardKeys } from "@/entities/board";
 
 /** Refresh Board columns for a Project — not Board list, Labels, or Tasks. */
 export function invalidateBoardColumns(

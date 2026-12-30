@@ -3,6 +3,12 @@ import type { User } from "@supabase/supabase-js";
 import type { Database } from "@/shared/api/database.types";
 
 import {
+    getUserAvatarUrl,
+    getUserUsername,
+    githubLoginFromUser,
+    profileNamesFromUserMetadata,
+} from "@/entities/user";
+import {
     parseProfileNameRow,
     parseUserProfile,
     parseUserProfileOrNull,
@@ -13,12 +19,6 @@ import {
     resolveGitHubProfileFields,
     shouldSyncUsernameFromGitHub,
 } from "@/features/auth/lib/resolve-github-profile-fields";
-import {
-    getUserAvatarUrl,
-    getUserUsername,
-    githubLoginFromUser,
-    profileNamesFromUserMetadata,
-} from "@/features/auth/lib/user-display";
 import { supabase } from "@/shared/api/supabase";
 import { isUniqueViolation } from "@/shared/lib/postgres-errors";
 

@@ -3,14 +3,11 @@ import { Check, ChevronsUpDown, FolderKanban, Plus } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 
+import { canAddProjectToTeam, TEAM_PROJECTS_CAP } from "@/entities/project";
 import { useAuth } from "@/features/auth";
 import { switchProjectIntent } from "@/features/command-palette";
 import { useIsGuest } from "@/features/guest-mode";
-import {
-    canAddProjectToTeam,
-    TEAM_PROJECTS_CAP,
-    useProjects,
-} from "@/features/projects";
+import { useProjects } from "@/features/projects";
 import { AddProjectDialog } from "@/features/projects/ui";
 import { useTeamAccess } from "@/features/teams";
 import { cn } from "@/shared/lib/utils";

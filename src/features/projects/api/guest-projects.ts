@@ -1,3 +1,4 @@
+import type { Project, ProjectRepositoryInput } from "@/entities/project";
 import type {
     GuestActivityEvent,
     GuestProject,
@@ -5,13 +6,9 @@ import type {
     GuestSandbox,
 } from "@/features/guest-mode";
 import type { ProjectsProvider } from "@/features/projects/api/projects-provider";
-import type {
-    Project,
-    ProjectRepositoryInput,
-} from "@/features/projects/model/types";
 
 // Leaf constants module (types only) — the boards index would form a cycle.
-import { DEFAULT_KANBAN_COLUMNS } from "@/features/boards";
+import { DEFAULT_KANBAN_COLUMNS } from "@/entities/board";
 import {
     getGuestSandbox,
     GUEST_SEED_ACTOR_ID,

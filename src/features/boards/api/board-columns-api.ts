@@ -1,7 +1,4 @@
-import type {
-    BoardColumn,
-    ProjectBoardColumn,
-} from "@/features/boards/model/types";
+import type { BoardColumn, ProjectBoardColumn } from "@/entities/board";
 
 import { supabase } from "@/shared/api/supabase";
 

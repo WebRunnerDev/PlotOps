@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import type { Project } from "@/features/projects/model/types";
+import type { Project } from "@/entities/project";
 
 import { buildHomeAllProjects } from "@/features/projects/model/build-home-all-projects";
 

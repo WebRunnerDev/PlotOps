@@ -8,7 +8,7 @@ import {
 } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
-import type { Project } from "@/features/projects/model/types";
+import type { Project } from "@/entities/project";
 
 import { useAuth } from "@/features/auth";
 import { projectCardDescription } from "@/features/projects/lib/project-description";

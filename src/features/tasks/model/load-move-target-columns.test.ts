@@ -5,7 +5,7 @@ import {
 } from "@tanstack/react-query";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { type BoardColumn, boardKeys } from "@/features/boards";
+import { type BoardColumn, boardKeys } from "@/entities/board";
 
 import { loadMoveTargetColumns } from "./load-move-target-columns";
 

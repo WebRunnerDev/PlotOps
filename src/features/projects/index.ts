@@ -1,13 +1,10 @@
 export { resolveProjectByReference } from "./lib/resolve-project-reference";
 export { buildGithubTreeUrl } from "./model/github-project-links";
-export { canAddProjectToTeam, TEAM_PROJECTS_CAP } from "./model/limits";
 export {
     githubPanelNeedsRepo,
     projectHasGithubRepo,
     resolveProjectConnectHash,
 } from "./model/project-github-gate";
-export type { Project } from "./model/types";
-export type { ProjectRepository } from "./model/types";
 export { useProjectAccess } from "./model/use-project-access";
 export { useProjectMembers } from "./model/use-project-members";
 export { useProjectPeople } from "./model/use-project-people";

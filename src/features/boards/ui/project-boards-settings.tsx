@@ -5,11 +5,13 @@ import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 
-import type { BaseBranchDraft } from "@/features/boards/lib/base-branch-draft";
 import type {
     BoardDefaultTaskType,
     BoardMergeTargetMode,
     BoardRepositoryBaseBranch,
+} from "@/entities/board";
+import type { BaseBranchDraft } from "@/features/boards/lib/base-branch-draft";
+import type {
     BoardSettingsRepository,
     UpdateBoardPatch,
 } from "@/features/boards/model/types";
@@ -31,6 +33,10 @@ import {
     toBaseBranchDraft,
 } from "@/features/boards/lib/base-branch-draft";
 import { boardDeleteErrorMessage } from "@/features/boards/lib/board-delete-error";
+import {
+    fromMergeTargetValue,
+    toMergeTargetValue,
+} from "@/features/boards/lib/merge-target-value";
 import { boardColumnsQuery } from "@/features/boards/model/board-columns-query";
 import {
     useBoardMutations,
@@ -809,32 +815,4 @@ function BoardSettingsCard({
             </Collapsible>
         </li>
     );
-}
-
-const MERGE_TARGET_COLUMN_PREFIX = "column:";
-
-function fromMergeTargetValue(
-    value: string
-): Pick<UpdateBoardPatch, "merge_target_column_id" | "merge_target_mode"> {
-    if (value.startsWith(MERGE_TARGET_COLUMN_PREFIX)) {
-        return {
-            merge_target_column_id: value.slice(
-                MERGE_TARGET_COLUMN_PREFIX.length
-            ),
-            merge_target_mode: "column",
-        };
-    }
-    return {
-        merge_target_column_id: null,
-        merge_target_mode: value === "none" ? "none" : "last_column",
-    };
-}
-
-/** Select value: `last_column` | `none` | `column:<id>`. */
-function toMergeTargetValue(
-    mode: BoardMergeTargetMode,
-    columnId: null | string
-): string {
-    if (mode !== "column") return mode;
-    return columnId ? `${MERGE_TARGET_COLUMN_PREFIX}${columnId}` : "none";
 }

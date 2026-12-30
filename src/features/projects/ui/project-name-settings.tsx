@@ -2,7 +2,7 @@ import { type FormEvent, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 
-import type { Project } from "@/features/projects/model/types";
+import type { Project } from "@/entities/project";
 
 import { useRenameProject } from "@/features/projects/model/use-projects";
 import { Button } from "@/shared/shadcn/ui/button";

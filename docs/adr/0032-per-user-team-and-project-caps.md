@@ -19,7 +19,7 @@ Three caps, enforced in Postgres and mirrored in the app:
 - **Ownership transfer re-checks the owned cap.** `transfer_team_ownership` updates `teams.owner_id`; without an `UPDATE OF owner_id` trigger the owned cap is one transfer away from meaningless.
 - **The Owner demoted by a transfer is exempt from the membership cap.** `transfer_team_ownership` inserts their `team_members` row while `teams.owner_id` still points at them, so the trigger recognises that case and allows it. The user's total Team count is unchanged by the transfer; failing it would strand an Owner who is at both caps and cannot leave their own Team.
 - **Errors are raised as `P0001` with a `hint`** naming the cap, and the client matches the hint rather than parsing the error text. `53400` (`configuration_limit_exceeded`) is the better fit semantically, but PostgREST maps class 53 to HTTP 503, which reads to the client as an outage and invites a retry.
-- **The app mirrors the numbers** in `src/features/teams/model/limits.ts` and `src/features/projects/model/limits.ts` so the affordance is disabled with an explanation instead of failing on submit. The DB stays authoritative; the client check is a courtesy, and the trigger remains the backstop for races.
+- **The app mirrors the numbers** in `src/entities/team/model/limits.ts` and `src/entities/project/model/limits.ts` so the affordance is disabled with an explanation instead of failing on submit. The DB stays authoritative; the client check is a courtesy, and the trigger remains the backstop for races.
 - **Guest Mode is not capped.** The sandbox is local, per-session, and costs nothing.
 
 ## Rejected

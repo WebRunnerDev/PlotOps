@@ -7,12 +7,11 @@ import {
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 
+import type { ProjectMemberRole } from "@/entities/team";
 import type { TurnstileTokenGetter } from "@/features/auth/ui";
-import type {
-    InviteTtlValue,
-    ProjectMemberRole,
-} from "@/features/teams/model/access";
+import type { InviteTtlValue } from "@/features/teams/model/invite-ttl";
 
+import { teamKeys } from "@/entities/team";
 import { useAuth } from "@/features/auth";
 import { isGuest } from "@/features/guest-mode";
 import { resolveTeamsProvider } from "@/features/teams/api/resolve-teams-provider";
@@ -27,7 +26,6 @@ import {
     transferTeamOwnership,
     updateTeamMemberRole,
 } from "@/features/teams/api/team-members-api";
-import { teamKeys } from "@/features/teams/model/query-keys";
 
 /**
  * Team membership changes also stale the Team's Projects (their `owner_id`

@@ -3,8 +3,8 @@ import type { CSSProperties } from "react";
 
 import { useTranslation } from "react-i18next";
 
+import type { BoardColumn } from "@/entities/board";
 import type { Task, TaskEstimate } from "@/entities/task";
-import type { BoardColumn } from "@/features/boards";
 
 import { BACKLOG_DROP_ID } from "@/features/sprints/lib/backlog-drop-target";
 import { formatSprintSizeLabel } from "@/features/sprints/lib/format-sprint-size-label";

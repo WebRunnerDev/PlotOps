@@ -2,9 +2,9 @@ import { useNavigate, useRouter } from "@tanstack/react-router";
 import { type FormEvent, useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 
+import { profileNamesFromUserMetadata } from "@/entities/user";
 import { updateProfileNames } from "@/features/auth/api/profile-api";
 import { mergeCompleteProfilePrefill } from "@/features/auth/lib/complete-profile-prefill";
-import { profileNamesFromUserMetadata } from "@/features/auth/lib/user-display";
 import { useAuth } from "@/features/auth/model/use-auth";
 import { AuthPanel } from "@/features/auth/ui/auth-panel";
 import { safeGetItem, safeRemoveItem } from "@/shared/lib/safe-storage";

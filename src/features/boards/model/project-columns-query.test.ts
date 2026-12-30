@@ -1,11 +1,11 @@
 import { QueryClient, QueryObserver } from "@tanstack/react-query";
 import { describe, expect, it, vi } from "vitest";
 
-import type { ProjectBoardColumn } from "@/features/boards/model/types";
+import type { ProjectBoardColumn } from "@/entities/board";
 
+import { boardKeys } from "@/entities/board";
 import { invalidateBoardColumns } from "@/features/boards/model/invalidate-boards";
 import { projectColumnsQuery } from "@/features/boards/model/project-columns-query";
-import { boardKeys } from "@/features/boards/model/query-keys";
 
 const DEV_TODO: ProjectBoardColumn = {
     boardId: "dev",

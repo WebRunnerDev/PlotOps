@@ -1,7 +1,7 @@
+import type { TeamRow } from "@/entities/team";
 import type {
     ProfileSnippet,
     TeamMemberRow,
-    TeamRow,
 } from "@/features/teams/api/team-members-api";
 
 /**

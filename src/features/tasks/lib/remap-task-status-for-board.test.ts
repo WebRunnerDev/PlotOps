@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import type { BoardColumn } from "@/features/boards";
+import type { BoardColumn } from "@/entities/board";
 
 import { remapTaskStatusForBoard } from "./remap-task-status-for-board";
 

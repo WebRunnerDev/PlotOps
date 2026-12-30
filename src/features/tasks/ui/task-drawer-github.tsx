@@ -1,8 +1,8 @@
 import { useMemo } from "react";
 
+import type { ProjectBoardRecord } from "@/entities/board";
+import type { ProjectRepository } from "@/entities/project";
 import type { Task } from "@/entities/task";
-import type { ProjectBoardRecord } from "@/features/boards";
-import type { ProjectRepository } from "@/features/projects";
 import type { GitLinkRepository } from "@/features/tasks/lib/task-git-links";
 import type { useUpdateTask } from "@/features/tasks/model/use-update-task";
 

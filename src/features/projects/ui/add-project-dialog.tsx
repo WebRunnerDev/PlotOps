@@ -2,8 +2,14 @@ import { type FormEvent, useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 
-import type { GitHubRepo, Project } from "@/features/projects/model/types";
+import type { Project } from "@/entities/project";
+import type { GitHubRepo } from "@/features/projects/model/types";
 
+import {
+    canAddRepositoryToProject,
+    PROJECT_REPOSITORIES_CAP,
+    TEAM_PROJECTS_CAP,
+} from "@/entities/project";
 import { GitHubReconnectButton } from "@/features/auth/ui";
 import { useIsGuest } from "@/features/guest-mode";
 import { GitHubMissingRepoScopeError } from "@/features/projects/api/github-api";
@@ -17,11 +23,6 @@ import {
     isValidProjectSlug,
     suggestProjectSlug,
 } from "@/features/projects/model/build-create-project-input";
-import {
-    canAddRepositoryToProject,
-    PROJECT_REPOSITORIES_CAP,
-    TEAM_PROJECTS_CAP,
-} from "@/features/projects/model/limits";
 import { useGitHubRepos } from "@/features/projects/model/use-github-repos";
 import { useCreateProject } from "@/features/projects/model/use-projects";
 import { RepoOption } from "@/features/projects/ui/repo-option";

@@ -2,7 +2,7 @@ import { type FormEvent, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 
-import { TEAMS_OWNED_CAP } from "@/features/teams/model/limits";
+import { TEAMS_OWNED_CAP } from "@/entities/team";
 import { useCreateTeam } from "@/features/teams/model/use-teams";
 import { isCapExceeded } from "@/shared/lib/is-cap-exceeded";
 import { Button } from "@/shared/shadcn/ui/button";

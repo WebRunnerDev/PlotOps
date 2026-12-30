@@ -1,18 +1,18 @@
 import { QueryClient, QueryObserver } from "@tanstack/react-query";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import type { BoardColumn } from "@/entities/board";
 import type {
     BoardTasksCache,
     ProjectEpic,
     Task,
     TaskDetails,
 } from "@/entities/task";
-import type { BoardColumn } from "@/features/boards";
 import type { DatabaseBoardTaskColumns } from "@/features/tasks/api/board-mappers";
 import type { ChangedTask } from "@/features/tasks/api/tasks-api";
 
+import { boardKeys } from "@/entities/board";
 import { taskKeys } from "@/entities/task";
-import { boardKeys } from "@/features/boards";
 
 import { editTasksOptimistically } from "./optimistic-tasks-edit";
 import {

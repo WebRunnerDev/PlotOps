@@ -1,7 +1,7 @@
 import type { User } from "@supabase/supabase-js";
 
+import { githubLoginFromUser } from "@/entities/user";
 import { fetchGitHubAuthenticatedUser } from "@/features/auth/lib/fetch-github-authenticated-user";
-import { githubLoginFromUser } from "@/features/auth/lib/user-display";
 
 export type GitHubProfileFields = {
     github_id: null | number;

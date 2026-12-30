@@ -1,4 +1,4 @@
-import type { Project } from "@/features/projects/model/types";
+import type { Project } from "@/entities/project";
 
 export type HomeAllProjectRow = {
     project: Project;

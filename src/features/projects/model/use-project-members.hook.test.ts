@@ -3,7 +3,7 @@ import { renderHook, waitFor } from "@testing-library/react";
 import { createElement, type ReactNode } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { teamKeys } from "@/features/teams";
+import { teamKeys } from "@/entities/team";
 
 import { useProjectMembers } from "./use-project-members";
 

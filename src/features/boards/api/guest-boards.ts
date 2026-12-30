@@ -1,14 +1,14 @@
-import type { BoardsProvider } from "@/features/boards/api/boards-provider";
 import type {
     BoardColumn,
     BoardRepositoryBaseBranch,
     ProjectBoardColumn,
     ProjectBoardRecord,
-} from "@/features/boards/model/types";
+} from "@/entities/board";
+import type { BoardsProvider } from "@/features/boards/api/boards-provider";
 import type { GuestBoard, GuestSandbox } from "@/features/guest-mode";
 
+import { DEFAULT_KANBAN_COLUMNS } from "@/entities/board";
 import { normalizeBoardDevelopmentPatch } from "@/features/boards/lib/normalize-board-development-patch";
-import { DEFAULT_KANBAN_COLUMNS } from "@/features/boards/model/constants";
 import { getGuestSandbox, updateGuestSandbox } from "@/features/guest-mode";
 
 function mapBoard(board: GuestBoard): ProjectBoardRecord {

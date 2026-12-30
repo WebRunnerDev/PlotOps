@@ -1,7 +1,4 @@
-import {
-    MEMBER_ROLES,
-    type ProjectMemberRole,
-} from "@/features/teams/model/access";
+import { MEMBER_ROLES, type ProjectMemberRole } from "@/entities/team";
 import {
     canInviteWithRole,
     type MemberActionActor,

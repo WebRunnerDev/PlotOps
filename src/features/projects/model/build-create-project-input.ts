@@ -1,13 +1,13 @@
+import type { ProjectRepositoryInput } from "@/entities/project";
 import type {
     ConnectProjectGithubPatch,
     CreateProjectInput,
     GitHubRepo,
-    ProjectRepositoryInput,
 } from "@/features/projects/model/types";
 
+import { PROJECT_REPOSITORIES_CAP } from "@/entities/project";
 import { slugifyRepoName } from "@/features/projects/api/projects-api";
 import { firstRepoDescription } from "@/features/projects/lib/project-description";
-import { PROJECT_REPOSITORIES_CAP } from "@/features/projects/model/limits";
 
 const SLUG_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 

@@ -3,14 +3,15 @@ import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 
-import type { GitHubRepo, Project } from "@/features/projects/model/types";
+import type { Project } from "@/entities/project";
+import type { GitHubRepo } from "@/features/projects/model/types";
 
+import { PROJECT_REPOSITORIES_CAP } from "@/entities/project";
 import { useAuth } from "@/features/auth";
 import { GitHubReconnectButton } from "@/features/auth/ui";
 import { useIsGuest } from "@/features/guest-mode";
 import { GitHubMissingRepoScopeError } from "@/features/projects/api/github-api";
 import { githubRepositoryAccessReason } from "@/features/projects/api/verify-github-repositories-api";
-import { PROJECT_REPOSITORIES_CAP } from "@/features/projects/model/limits";
 import { resolveRepoAddNamePrompt } from "@/features/projects/model/resolve-repo-add-name-prompt";
 import { useGitHubRepos } from "@/features/projects/model/use-github-repos";
 import {

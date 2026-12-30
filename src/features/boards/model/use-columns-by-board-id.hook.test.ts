@@ -3,7 +3,7 @@ import { renderHook, waitFor } from "@testing-library/react";
 import { createElement, type ReactNode } from "react";
 import { describe, expect, it, vi } from "vitest";
 
-import type { ProjectBoardColumn } from "@/features/boards/model/types";
+import type { ProjectBoardColumn } from "@/entities/board";
 
 import { useColumnsByBoardId } from "./use-columns-by-board-id";
 

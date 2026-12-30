@@ -1,8 +1,8 @@
 import { QueryClient } from "@tanstack/react-query";
 import { describe, expect, it, vi } from "vitest";
 
+import type { BoardColumn } from "@/entities/board";
 import type { BoardTasksCache, Task } from "@/entities/task";
-import type { BoardColumn } from "@/features/boards";
 import type { TaskMoveUpdate } from "@/features/tasks/lib/reorder-tasks-in-memory";
 
 import { taskKeys } from "@/entities/task";

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import type { Task } from "@/entities/task";
-import type { ProjectAccessRole } from "@/features/teams/model/access";
+import type { ProjectAccessRole } from "@/entities/team";
 
 import { canReviewGithubPr } from "@/features/git-integration/lib/can-review-github-pr";
 
