@@ -8,7 +8,7 @@
  * Who may do what mirrors `20261213120000_saved_filters.sql`; the database
  * decides, this only shapes the UI.
  */
-import { capabilitiesForRole, type ProjectAccessRole } from "@/features/teams";
+import { capabilitiesForRole, type ProjectAccessRole } from "@/entities/team";
 import { isAlreadyTaken } from "@/shared/lib/already-taken-error";
 
 import {

@@ -19,13 +19,6 @@ export {
     signInRouteBeforeLoad,
     type SignInSearch,
 } from "./lib/sign-in-route-gate";
-export {
-    formatProfileDisplayName,
-    getUserAvatarUrl,
-    getUserDisplayName,
-    getUserInitials,
-    githubLoginFromUser,
-} from "./lib/user-display";
 export { AuthContext } from "./model/auth-context";
 export { AuthProvider } from "./model/auth-provider";
 export {

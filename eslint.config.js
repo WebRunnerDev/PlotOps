@@ -106,7 +106,8 @@ const sliceLayerZones = [
     },
     {
         from: ["./src/features", "./src/widgets", "./src/app", "./src/routes"],
-        message: "entities import only shared.",
+        message:
+            "entities import only shared and, through its index, another entity.",
         target: "./src/entities",
     },
     {

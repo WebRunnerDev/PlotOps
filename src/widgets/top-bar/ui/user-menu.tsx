@@ -20,9 +20,8 @@ import {
     getUserAvatarUrl,
     getUserDisplayName,
     getUserInitials,
-    useAuth,
-    useGitHubReconnect,
-} from "@/features/auth";
+} from "@/entities/user";
+import { useAuth, useGitHubReconnect } from "@/features/auth";
 import {
     resetCommandPaletteLocalState,
     resolveCommandPaletteRecentOwner,

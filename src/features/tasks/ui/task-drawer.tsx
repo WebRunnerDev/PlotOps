@@ -2,7 +2,7 @@ import { useNavigate } from "@tanstack/react-router";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
-import type { ProjectRepository } from "@/features/projects";
+import type { ProjectRepository } from "@/entities/project";
 import type {
     MentionCandidate,
     TaskMentionCandidate,

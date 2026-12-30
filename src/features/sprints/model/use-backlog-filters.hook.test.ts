@@ -1,8 +1,8 @@
 import { act, renderHook } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 
+import type { BoardColumn } from "@/entities/board";
 import type { Task } from "@/entities/task";
-import type { BoardColumn } from "@/features/boards";
 
 import { useBacklogFilters } from "@/features/sprints/model/use-backlog-filters";
 import {

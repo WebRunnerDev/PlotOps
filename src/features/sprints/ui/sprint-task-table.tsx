@@ -18,7 +18,7 @@ import type { ProjectEpic, Task, TaskEstimate } from "@/entities/task";
 import type { ProjectLabel } from "@/features/labels";
 
 import { columnDisplayName } from "@/entities/board-column";
-import { getUserInitials } from "@/features/auth";
+import { getUserInitials } from "@/entities/user";
 import { TaskLabelChips } from "@/features/labels/ui";
 import { backlogCardDragId } from "@/features/sprints/lib/backlog-drop-target";
 import {

@@ -1,4 +1,4 @@
-import type { BoardColumn } from "@/features/boards";
+import type { BoardColumn } from "@/entities/board";
 import type { QueryLoadView } from "@/shared/lib/query-load-view";
 
 /** A blocker's state as the drawer shows it (`has_open_blocker`, BUG-299). */

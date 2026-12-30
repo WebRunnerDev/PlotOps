@@ -3,11 +3,9 @@ import { Check, ChevronsUpDown, LayoutGrid, Plus } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 
+import type { ProjectBoardRecord } from "@/entities/board";
 import type { BaseBranchDraft } from "@/features/boards/lib/base-branch-draft";
-import type {
-    BoardSettingsRepository,
-    ProjectBoardRecord,
-} from "@/features/boards/model/types";
+import type { BoardSettingsRepository } from "@/features/boards/model/types";
 
 import {
     buildCreateBoardInput,

@@ -1,10 +1,9 @@
-import type {
-    InviteTtlValue,
-    ProjectMemberRole,
-} from "@/features/teams/model/access";
+import type { ProjectMemberRole } from "@/entities/team";
+import type { InviteTtlValue } from "@/features/teams/lib/invite-ttl";
 import type { Tables } from "@/shared/api/database";
 
-import { expiresAtFromTtl, MEMBER_ROLES } from "@/features/teams/model/access";
+import { MEMBER_ROLES } from "@/entities/team";
+import { expiresAtFromTtl } from "@/features/teams/lib/invite-ttl";
 import { supabase } from "@/shared/api/supabase";
 
 /** An invite as `get_team_invite_by_token` shows it on the invite page. */
@@ -54,11 +53,6 @@ export type TeamMemberRow = {
     updated_at: string;
     user_id: string;
 };
-
-export type TeamRow = Pick<
-    Tables<"teams">,
-    "created_at" | "id" | "name" | "owner_id" | "updated_at"
->;
 
 type DatabaseTeamInvite = Omit<TeamInviteRow, "kind"> &
     Pick<Tables<"team_invites">, "kind">;

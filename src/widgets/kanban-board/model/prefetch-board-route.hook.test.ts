@@ -3,8 +3,8 @@ import { renderHook, waitFor } from "@testing-library/react";
 import { createElement, type ReactNode } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+import { boardKeys } from "@/entities/board";
 import { taskKeys } from "@/entities/task";
-import { boardKeys } from "@/features/boards";
 import { supabaseBoardsProvider } from "@/features/boards/api/supabase-boards";
 import { sprintKeys, useBoardSprints } from "@/features/sprints";
 import { supabaseSprintsProvider } from "@/features/sprints/api/supabase-sprints-provider";

@@ -5,7 +5,7 @@ import type {
 } from "@/features/notifications/model/types";
 import type { Database } from "@/shared/api/database";
 
-import { formatProfileDisplayName } from "@/features/auth";
+import { formatProfileDisplayName } from "@/entities/user";
 import { notificationSearchCopy } from "@/features/notifications/api/notification-search-copy";
 import { expandNotificationSearchQuery } from "@/features/notifications/lib/expand-notification-search-query";
 import { parseNotificationMetadata } from "@/features/notifications/lib/parse-notification-metadata";

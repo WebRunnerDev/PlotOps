@@ -4,7 +4,8 @@ import { toast } from "sonner";
 
 import type { MemberActionActor } from "@/features/teams/model/member-actions";
 
-import { formatProfileDisplayName, useAuth } from "@/features/auth";
+import { formatProfileDisplayName } from "@/entities/user";
+import { useAuth } from "@/features/auth";
 import { isGuest } from "@/features/guest-mode";
 import { invitableRoles } from "@/features/teams/lib/invitable-roles";
 import { avatarTone, initials } from "@/features/teams/lib/member-avatar";

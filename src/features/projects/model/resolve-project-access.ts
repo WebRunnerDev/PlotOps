@@ -1,6 +1,7 @@
-import type { ProjectCapabilities, TeamAccessState } from "@/features/teams";
+import type { ProjectCapabilities } from "@/entities/team";
+import type { TeamAccessState } from "@/features/teams";
 
-import { capabilitiesForRole } from "@/features/teams";
+import { capabilitiesForRole } from "@/entities/team";
 
 const EMPTY: ProjectCapabilities = capabilitiesForRole(null);
 

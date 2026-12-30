@@ -2,8 +2,8 @@ import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 
+import type { BoardColumn } from "@/entities/board";
 import type { Task, TaskLinkPeer } from "@/entities/task";
-import type { BoardColumn } from "@/features/boards";
 import type { ProjectLabel } from "@/features/labels";
 
 import { columnDisplayName } from "@/entities/board-column";

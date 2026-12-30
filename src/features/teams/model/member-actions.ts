@@ -1,4 +1,4 @@
-import type { ProjectMemberRole } from "@/features/teams/model/access";
+import type { ProjectMemberRole } from "@/entities/team";
 
 export type MemberActionActor =
     { kind: "member"; role: ProjectMemberRole } | { kind: "owner" };

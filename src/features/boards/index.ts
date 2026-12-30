@@ -10,11 +10,8 @@ export {
     shouldAutoAssignToCreator,
 } from "./lib/should-auto-assign-to-creator";
 export { boardColumnsQuery } from "./model/board-columns-query";
-export { DEFAULT_KANBAN_COLUMNS } from "./model/constants";
 export { invalidateBoardColumns } from "./model/invalidate-boards";
-export { boardKeys } from "./model/query-keys";
 export { resolvePreferredBoardId } from "./model/resolve-preferred-board-id";
-export type { BoardColumn, ProjectBoardRecord } from "./model/types";
 export { useBoardColumns } from "./model/use-board-columns";
 export { useColumnsByBoardId } from "./model/use-columns-by-board-id";
 export { useProjectBoards } from "./model/use-project-boards";

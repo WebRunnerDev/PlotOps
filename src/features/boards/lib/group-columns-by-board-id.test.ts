@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import type { ProjectBoardColumn } from "@/features/boards/model/types";
+import type { ProjectBoardColumn } from "@/entities/board";
 
 import { groupColumnsByBoardId } from "@/features/boards/lib/group-columns-by-board-id";
 

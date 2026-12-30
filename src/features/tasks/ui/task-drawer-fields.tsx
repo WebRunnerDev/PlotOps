@@ -1,12 +1,12 @@
 import { useTranslation } from "react-i18next";
 
+import type { BoardColumn, ProjectBoardRecord } from "@/entities/board";
 import type {
     ProjectEpic,
     Task,
     TaskPriority,
     TaskType,
 } from "@/entities/task";
-import type { BoardColumn, ProjectBoardRecord } from "@/features/boards";
 import type { TaskDrawerAccess } from "@/features/tasks/lib/resolve-task-drawer-access";
 import type { useTaskBoardMove } from "@/features/tasks/model/use-task-board-move";
 import type { useUpdateTask } from "@/features/tasks/model/use-update-task";

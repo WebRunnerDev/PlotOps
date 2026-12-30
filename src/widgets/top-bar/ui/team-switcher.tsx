@@ -3,8 +3,9 @@ import { Check, ChevronsUpDown, Plus, Users } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 
+import { canCreateTeam, TEAMS_OWNED_CAP } from "@/entities/team";
 import { useAuth } from "@/features/auth";
-import { canCreateTeam, TEAMS_OWNED_CAP, useTeams } from "@/features/teams";
+import { useTeams } from "@/features/teams";
 import { CreateTeamDialog } from "@/features/teams/ui";
 import { cn } from "@/shared/lib/utils";
 import {

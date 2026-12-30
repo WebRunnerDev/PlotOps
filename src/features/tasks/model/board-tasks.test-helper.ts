@@ -21,13 +21,14 @@ import { initReactI18next } from "react-i18next";
 import { toast } from "sonner";
 import { vi } from "vitest";
 
+import type { BoardColumn } from "@/entities/board";
 import type { BoardTasksCache, Task } from "@/entities/task";
-import type { BoardColumn } from "@/features/boards";
 import type { TasksProvider } from "@/features/tasks/api/tasks-provider";
 import type { TaskSprintsPort } from "@/features/tasks/model/task-sprints-port";
 
+import { boardKeys } from "@/entities/board";
 import { taskKeys } from "@/entities/task";
-import { boardKeys, resolveBoardsProvider } from "@/features/boards";
+import { resolveBoardsProvider } from "@/features/boards";
 import { leaveGuestSession, startGuestSession } from "@/features/guest-mode";
 import { labelKeys } from "@/features/labels";
 import { resolveTasksProvider } from "@/features/tasks/api/resolve-tasks-provider";

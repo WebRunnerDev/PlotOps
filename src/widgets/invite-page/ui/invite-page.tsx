@@ -2,8 +2,9 @@ import { Link, useNavigate } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 
+import { TEAM_MEMBERSHIPS_CAP } from "@/entities/team";
 import { AppShellSeo } from "@/features/app-shell/ui";
-import { TEAM_MEMBERSHIPS_CAP, useInviteByToken } from "@/features/teams";
+import { useInviteByToken } from "@/features/teams";
 import { appLocale } from "@/shared/lib/app-locale";
 import { isCapExceeded } from "@/shared/lib/is-cap-exceeded";
 import { safeRemoveItem, safeSetItem } from "@/shared/lib/safe-storage";

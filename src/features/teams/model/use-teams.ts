@@ -1,8 +1,8 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
+import { teamKeys } from "@/entities/team";
 import { isGuest } from "@/features/guest-mode";
 import { resolveTeamsProvider } from "@/features/teams/api/resolve-teams-provider";
-import { teamKeys } from "@/features/teams/model/query-keys";
 
 export function useCreateTeam() {
     const queryClient = useQueryClient();

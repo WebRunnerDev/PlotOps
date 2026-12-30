@@ -1,9 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import {
-    capabilitiesForRole,
-    type ProjectAccessRole,
-} from "@/features/teams/model/access";
+import { capabilitiesForRole, type ProjectAccessRole } from "./access";
 
 const BOARD_AFFORDANCES = [
     "canCreateTasks",

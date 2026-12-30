@@ -1,7 +1,7 @@
+import type { Project } from "@/entities/project";
 import type {
     ConnectProjectGithubPatch,
     CreateProjectInput,
-    Project,
 } from "@/features/projects/model/types";
 
 /**

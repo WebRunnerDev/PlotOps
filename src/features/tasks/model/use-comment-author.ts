@@ -5,8 +5,8 @@ import {
     formatProfileDisplayName,
     getUserAvatarUrl,
     getUserDisplayName,
-    useAuth,
-} from "@/features/auth";
+} from "@/entities/user";
+import { useAuth } from "@/features/auth";
 import { isGuest } from "@/features/guest-mode";
 
 type CommentAuthor = { avatarUrl: string | undefined; name: string };

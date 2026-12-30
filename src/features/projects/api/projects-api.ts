@@ -1,8 +1,7 @@
+import type { Project, ProjectRepository } from "@/entities/project";
 import type {
     ConnectProjectGithubPatch,
     CreateProjectInput,
-    Project,
-    ProjectRepository,
 } from "@/features/projects/model/types";
 import type { Tables } from "@/shared/api/database";
 
@@ -326,5 +325,3 @@ function mapProject(row: ProjectRow): Project {
         updated_at: row.updated_at,
     };
 }
-
-export { type Project } from "@/features/projects/model/types";

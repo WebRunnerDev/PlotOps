@@ -1,5 +1,5 @@
 import type { Task } from "@/entities/task";
-import type { ProjectAccessRole } from "@/features/teams";
+import type { ProjectAccessRole } from "@/entities/team";
 
 export type CanReviewGithubPrInput = {
     isGuest: boolean;

@@ -2,7 +2,7 @@ import { useNavigate } from "@tanstack/react-router";
 import { ArrowUpRight, Settings, Users } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
-import type { TeamRow } from "@/features/teams/api/team-members-api";
+import type { TeamRow } from "@/entities/team";
 
 import { Button } from "@/shared/shadcn/ui/button";
 import { Card } from "@/shared/shadcn/ui/card";

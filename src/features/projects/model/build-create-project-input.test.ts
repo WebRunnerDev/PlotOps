@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import type { GitHubRepo } from "@/features/projects/model/types";
 
-import { PROJECT_REPOSITORIES_CAP } from "@/features/projects/model/limits";
+import { PROJECT_REPOSITORIES_CAP } from "@/entities/project";
 
 import {
     buildConnectProjectGithubPatch,

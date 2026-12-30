@@ -2,7 +2,7 @@ import type {
     BoardColumn,
     ProjectBoardColumn,
     ProjectBoardRecord,
-} from "@/features/boards/model/types";
+} from "@/entities/board";
 
 /**
  * Each Board's columns by Board id, in `boards` order, from the Project-wide

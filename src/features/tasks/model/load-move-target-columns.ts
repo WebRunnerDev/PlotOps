@@ -1,10 +1,7 @@
 import type { QueryClient } from "@tanstack/react-query";
 
-import {
-    type BoardColumn,
-    boardColumnsQuery,
-    type BoardsProvider,
-} from "@/features/boards";
+import { type BoardColumn } from "@/entities/board";
+import { boardColumnsQuery, type BoardsProvider } from "@/features/boards";
 
 /**
  * The columns of the Board the drawer is about to move a Task to. Asks the

@@ -3,8 +3,9 @@ import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 
-import type { Project } from "@/features/projects/model/types";
+import type { Project } from "@/entities/project";
 
+import { TEAM_PROJECTS_CAP } from "@/entities/project";
 import {
     leavingPeopleNames,
     movedProjectSlug,
@@ -14,7 +15,6 @@ import {
     type ProjectMoveRefusal,
     type ProjectMoveTarget,
 } from "@/features/projects/lib/project-move";
-import { TEAM_PROJECTS_CAP } from "@/features/projects/model/limits";
 import {
     useMoveProject,
     useProjectMoveTargets,

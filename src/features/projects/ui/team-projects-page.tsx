@@ -5,8 +5,9 @@ import { useTranslation } from "react-i18next";
 import Skeleton from "react-loading-skeleton";
 import { toast } from "sonner";
 
-import type { Project } from "@/features/projects/model/types";
+import type { Project } from "@/entities/project";
 
+import { canAddProjectToTeam, TEAM_PROJECTS_CAP } from "@/entities/project";
 import { useAuth } from "@/features/auth";
 import { GitHubReconnectButton } from "@/features/auth/ui";
 import { isGuest } from "@/features/guest-mode";
@@ -14,10 +15,6 @@ import {
     matchesSearch,
     projectSearchTexts,
 } from "@/features/projects/lib/home-search";
-import {
-    canAddProjectToTeam,
-    TEAM_PROJECTS_CAP,
-} from "@/features/projects/model/limits";
 import {
     useDeleteProject,
     useProjectsByTeam,

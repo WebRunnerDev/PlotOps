@@ -1,7 +1,5 @@
-import type {
-    BoardRepositoryBaseBranch,
-    UpdateBoardPatch,
-} from "@/features/boards/model/types";
+import type { BoardRepositoryBaseBranch } from "@/entities/board";
+import type { UpdateBoardPatch } from "@/features/boards/model/types";
 
 type DevelopmentPatch = Pick<
     UpdateBoardPatch,

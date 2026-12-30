@@ -1,4 +1,4 @@
-import type { ProjectRepositoryInput } from "@/features/projects/model/types";
+import type { ProjectRepositoryInput } from "@/entities/project";
 
 import { getGitHubAccessToken } from "@/features/auth";
 import { supabase } from "@/shared/api/supabase";

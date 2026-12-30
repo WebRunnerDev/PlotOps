@@ -12,12 +12,12 @@ import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 
+import type { Project } from "@/entities/project";
 import type {
     CustomFieldTaskType,
     CustomFieldValueUsage,
     ProjectCustomField,
 } from "@/features/custom-fields/model/types";
-import type { Project } from "@/features/projects";
 
 import {
     countCapCustomFields,

@@ -15,7 +15,7 @@ import type {
 import type { Database, Tables } from "@/shared/api/database";
 
 import { isTaskEstimate, isTaskPriority, isTaskType } from "@/entities/task";
-import { formatProfileDisplayName } from "@/features/auth";
+import { formatProfileDisplayName } from "@/entities/user";
 
 /**
  * Row of `BOARD_TASK_SELECT` (#426): the `tasks` columns lists read, plus

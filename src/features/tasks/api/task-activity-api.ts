@@ -5,7 +5,7 @@ import type {
 } from "@/entities/task";
 import type { Tables } from "@/shared/api/database";
 
-import { formatProfileDisplayName } from "@/features/auth";
+import { formatProfileDisplayName } from "@/entities/user";
 import { TASK_ACTIVITY_FEED_LIMIT } from "@/features/tasks/model/constants";
 import { supabase } from "@/shared/api/supabase";
 

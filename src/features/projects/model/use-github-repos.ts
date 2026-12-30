@@ -2,11 +2,10 @@ import { skipToken, useQuery } from "@tanstack/react-query";
 
 import type { GitHubRepo } from "@/features/projects/model/types";
 
+import { projectKeys } from "@/entities/project";
 import { loadGuestDemoGitHubRepos, useIsGuest } from "@/features/guest-mode";
 import { fetchUserRepos } from "@/features/projects/api/github-api";
 import { GITHUB_STALE_TIME_MS } from "@/shared/api/stale-times";
-
-import { projectKeys } from "./query-keys";
 
 /**
  * The viewer's GitHub repositories for the repo pickers. Guest Mode has no

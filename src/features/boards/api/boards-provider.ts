@@ -1,8 +1,10 @@
 import type {
     BoardColumn,
-    CreateBoardInput,
     ProjectBoardColumn,
     ProjectBoardRecord,
+} from "@/entities/board";
+import type {
+    CreateBoardInput,
     UpdateBoardPatch,
 } from "@/features/boards/model/types";
 

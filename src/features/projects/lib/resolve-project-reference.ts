@@ -1,4 +1,4 @@
-import type { Project } from "@/features/projects/model/types";
+import type { Project } from "@/entities/project";
 
 import { isUuid } from "@/shared/lib/is-uuid";
 

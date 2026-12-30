@@ -3,7 +3,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { useMemo } from "react";
 
-import type { ProjectBoardRecord } from "@/features/boards/model/types";
+import type { ProjectBoardRecord } from "@/entities/board";
 
 import { resolveBoardsProvider } from "@/features/boards/api/resolve-boards-provider";
 import { groupColumnsByBoardId } from "@/features/boards/lib/group-columns-by-board-id";

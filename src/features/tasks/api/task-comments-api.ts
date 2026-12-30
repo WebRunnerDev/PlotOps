@@ -1,7 +1,7 @@
 import type { TaskComment } from "@/entities/task";
 import type { Tables } from "@/shared/api/database";
 
-import { formatProfileDisplayName } from "@/features/auth";
+import { formatProfileDisplayName } from "@/entities/user";
 import {
     COMMENT_THREADS_PER_PAGE,
     type CommentPageCursor,

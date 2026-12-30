@@ -5,7 +5,7 @@ import { toast } from "sonner";
 
 import type { MemberActionActor } from "@/features/teams/model/member-actions";
 
-import { formatProfileDisplayName } from "@/features/auth";
+import { formatProfileDisplayName } from "@/entities/user";
 import { formatExpiresAt } from "@/features/teams/lib/format-invite-expiry";
 import { roleLabel } from "@/features/teams/lib/role-label";
 import { canConfirmClaimedInvite } from "@/features/teams/model/member-actions";

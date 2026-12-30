@@ -2,7 +2,8 @@ import { cleanup, render, screen } from "@testing-library/react";
 import { createElement } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import type { GitHubRepo, Project } from "@/features/projects/model/types";
+import type { Project } from "@/entities/project";
+import type { GitHubRepo } from "@/features/projects/model/types";
 
 import { ProjectCard } from "./project-card";
 

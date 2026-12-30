@@ -1,16 +1,16 @@
 import { useQuery } from "@tanstack/react-query";
 
-import { guestActionPolicy, useAuth } from "@/features/auth";
-import { isGuest } from "@/features/guest-mode";
-import { resolveTeamsProvider } from "@/features/teams/api/resolve-teams-provider";
-import { fetchMyTeamMembership } from "@/features/teams/api/team-members-api";
 import {
     capabilitiesForRole,
     type ProjectAccessRole,
     type ProjectCapabilities,
     type ProjectMemberRole,
-} from "@/features/teams/model/access";
-import { teamKeys } from "@/features/teams/model/query-keys";
+} from "@/entities/team";
+import { teamKeys } from "@/entities/team";
+import { guestActionPolicy, useAuth } from "@/features/auth";
+import { isGuest } from "@/features/guest-mode";
+import { resolveTeamsProvider } from "@/features/teams/api/resolve-teams-provider";
+import { fetchMyTeamMembership } from "@/features/teams/api/team-members-api";
 
 const EMPTY: ProjectCapabilities = capabilitiesForRole(null);
 

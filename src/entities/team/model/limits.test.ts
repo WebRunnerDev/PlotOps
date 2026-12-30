@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import type { TeamRow } from "@/features/teams/api/team-members-api";
+import type { TeamRow } from "./types";
 
 import {
     canCreateTeam,

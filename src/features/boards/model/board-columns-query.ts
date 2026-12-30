@@ -2,7 +2,7 @@ import { queryOptions } from "@tanstack/react-query";
 
 import type { BoardsProvider } from "@/features/boards/api/boards-provider";
 
-import { boardKeys } from "@/features/boards/model/query-keys";
+import { boardKeys } from "@/entities/board";
 
 /**
  * The one columns request of a Board: its cache key and how it loads. Every

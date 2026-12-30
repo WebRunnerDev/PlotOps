@@ -1,11 +1,11 @@
 import type { QueryClient, QueryKey } from "@tanstack/react-query";
 
+import type { BoardColumn } from "@/entities/board";
 import type { BoardTasksCache, Task, TaskDetails } from "@/entities/task";
-import type { BoardColumn } from "@/features/boards";
 import type { ChangedTask } from "@/features/tasks/api/tasks-api";
 
+import { boardKeys } from "@/entities/board";
 import { taskKeys } from "@/entities/task";
-import { boardKeys } from "@/features/boards";
 import {
     type DatabaseBoardTaskColumns,
     parseTaskColumns,

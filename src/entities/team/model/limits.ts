@@ -1,4 +1,4 @@
-import type { TeamRow } from "@/features/teams/api/team-members-api";
+import type { TeamRow } from "./types";
 
 /** Max Teams one user may own — matches `teams_owned_cap()` (ADR 0032). */
 export const TEAMS_OWNED_CAP = 3;

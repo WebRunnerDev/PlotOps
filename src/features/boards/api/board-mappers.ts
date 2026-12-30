@@ -1,4 +1,4 @@
-import type { BoardColumn } from "@/features/boards/model/types";
+import type { BoardColumn } from "@/entities/board";
 import type { Tables } from "@/shared/api/database";
 
 type DatabaseBoardColumn = Pick<

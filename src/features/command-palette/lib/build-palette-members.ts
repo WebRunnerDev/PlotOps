@@ -1,6 +1,6 @@
 import type { CommandPaletteMember } from "@/features/command-palette/model/rules";
 
-import { formatProfileDisplayName } from "@/features/auth";
+import { formatProfileDisplayName } from "@/entities/user";
 
 /** The Owner first, then Team Members; a person listed twice shows once. */
 export function buildPaletteMembers(

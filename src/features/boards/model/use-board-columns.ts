@@ -3,14 +3,14 @@ import { useEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 
-import type { BoardColumn } from "@/features/boards/model/types";
+import type { BoardColumn } from "@/entities/board";
 
+import { boardKeys } from "@/entities/board";
 import { isColumnNameTaken } from "@/entities/board-column";
 import { orderColumnsByIds } from "@/features/boards/api/board-mappers";
 import { resolveBoardsProvider } from "@/features/boards/api/resolve-boards-provider";
 import { boardColumnsQuery } from "@/features/boards/model/board-columns-query";
 import { invalidateBoardColumns } from "@/features/boards/model/invalidate-boards";
-import { boardKeys } from "@/features/boards/model/query-keys";
 import { isGuest } from "@/features/guest-mode";
 import { catchUpAfterReconnect } from "@/shared/api/realtime-catch-up";
 import { createRealtimeChannelRegistry } from "@/shared/api/realtime-channel-registry";

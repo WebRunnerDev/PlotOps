@@ -1,5 +1,5 @@
-import { formatProfileDisplayName } from "@/features/auth";
-import { TEAM_PROJECTS_CAP } from "@/features/projects/model/limits";
+import { TEAM_PROJECTS_CAP } from "@/entities/project";
+import { formatProfileDisplayName } from "@/entities/user";
 
 /**
  * Why a Project cannot move into a Team — the same two rules

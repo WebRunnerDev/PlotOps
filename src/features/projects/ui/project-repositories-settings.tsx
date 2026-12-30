@@ -3,16 +3,13 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 
+import type { Project, ProjectRepository } from "@/entities/project";
 import type { GithubAppInstallationStatus } from "@/features/projects/api/github-app-status-api";
-import type {
-    Project,
-    ProjectRepository,
-} from "@/features/projects/model/types";
 
 import {
     canAddRepositoryToProject,
     PROJECT_REPOSITORIES_CAP,
-} from "@/features/projects/model/limits";
+} from "@/entities/project";
 import { resolveProjectConnectHash } from "@/features/projects/model/project-github-gate";
 import { useGithubAppStatus } from "@/features/projects/model/use-github-app-status";
 import {

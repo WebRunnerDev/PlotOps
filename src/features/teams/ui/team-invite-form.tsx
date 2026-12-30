@@ -3,17 +3,15 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 
-import type {
-    InviteTtlValue,
-    ProjectMemberRole,
-} from "@/features/teams/model/access";
+import type { ProjectMemberRole } from "@/entities/team";
+import type { InviteTtlValue } from "@/features/teams/lib/invite-ttl";
 import type { MemberActionActor } from "@/features/teams/model/member-actions";
 
 import { useTurnstileToken } from "@/features/auth/ui";
 import { inviteUrl } from "@/features/teams/api/team-members-api";
 import { invitableRoles } from "@/features/teams/lib/invitable-roles";
+import { INVITE_TTL_OPTIONS } from "@/features/teams/lib/invite-ttl";
 import { roleLabel } from "@/features/teams/lib/role-label";
-import { INVITE_TTL_OPTIONS } from "@/features/teams/model/access";
 import { useCopyInviteLink } from "@/features/teams/model/use-copy-invite-link";
 import { useCreateTeamInvite } from "@/features/teams/model/use-team-members";
 import { Button } from "@/shared/shadcn/ui/button";

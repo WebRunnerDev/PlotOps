@@ -1,4 +1,4 @@
-import { getUserInitials } from "@/features/auth";
+import { getUserInitials } from "@/entities/user";
 import { cn } from "@/shared/lib/utils";
 import { Avatar, AvatarFallback, AvatarImage } from "@/shared/shadcn/ui/avatar";
 

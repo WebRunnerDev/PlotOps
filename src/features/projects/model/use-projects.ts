@@ -9,9 +9,10 @@ import { useCallback } from "react";
 
 import type { GitHubRepo } from "@/features/projects/model/types";
 
-import { taskKeys } from "@/entities/task";
 // Leaf key modules (no imports) — the feature indexes would form a cycle.
-import { boardKeys } from "@/features/boards";
+import { boardKeys } from "@/entities/board";
+import { projectKeys } from "@/entities/project";
+import { taskKeys } from "@/entities/task";
 import { backfillGitLinks } from "@/features/git-integration";
 import { isGuest } from "@/features/guest-mode";
 import { resolveProjectsProvider } from "@/features/projects/api/resolve-projects-provider";
@@ -24,7 +25,6 @@ import {
 import { ALWAYS_STALE_MS } from "@/shared/api/stale-times";
 
 import { invalidateTeamProjects } from "./invalidate-team-projects";
-import { projectKeys } from "./query-keys";
 
 export type CreateProjectMutationInput =
     | {

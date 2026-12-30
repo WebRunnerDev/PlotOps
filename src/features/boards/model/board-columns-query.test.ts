@@ -1,10 +1,10 @@
 import { QueryClient } from "@tanstack/react-query";
 import { describe, expect, it, vi } from "vitest";
 
-import type { BoardColumn } from "@/features/boards/model/types";
+import type { BoardColumn } from "@/entities/board";
 
+import { boardKeys } from "@/entities/board";
 import { boardColumnsQuery } from "@/features/boards/model/board-columns-query";
-import { boardKeys } from "@/features/boards/model/query-keys";
 
 const TODO: BoardColumn = {
     id: "column-todo",

@@ -3,15 +3,12 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 
-import {
-    fetchGitHubAuthenticatedUser,
-    githubLoginFromUser,
-    useAuth,
-} from "@/features/auth";
+import { projectKeys } from "@/entities/project";
+import { githubLoginFromUser } from "@/entities/user";
+import { fetchGitHubAuthenticatedUser, useAuth } from "@/features/auth";
 import { useTurnstileToken } from "@/features/auth/ui";
 import { fetchRepoCollaborators } from "@/features/projects/api/github-api";
 import { planCollaboratorSuggestions } from "@/features/projects/lib/plan-collaborator-suggestions";
-import { projectKeys } from "@/features/projects/model/query-keys";
 import {
     inviteUrl,
     useCreateTeamInvite,

@@ -8,7 +8,7 @@ import {
 import { createElement } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import type { Project } from "@/features/projects/model/types";
+import type { Project } from "@/entities/project";
 
 import { TeamProjectsPage } from "./team-projects-page";
 import { TeamsPage } from "./teams-page";

@@ -17,6 +17,7 @@ import type {
     AuthContextValue,
 } from "@/features/auth/model/types";
 
+import { isProfileNamesComplete } from "@/entities/user";
 import { signOut as signOutApi } from "@/features/auth/api/auth-api";
 import { refreshGitHubTokenPair } from "@/features/auth/api/github-token-refresh-api";
 import {
@@ -31,7 +32,6 @@ import {
 import { oauthBootSnapshot } from "@/features/auth/lib/oauth-boot-snapshot";
 import { shouldFinishAuthBoot } from "@/features/auth/lib/oauth-callback-url";
 import { tokenRefreshKeepsUser } from "@/features/auth/lib/token-refresh-keeps-user";
-import { isProfileNamesComplete } from "@/features/auth/lib/user-display";
 import { createAsyncGenerationGate } from "@/features/auth/model/async-generation-gate";
 import { AuthContext } from "@/features/auth/model/auth-context";
 import {
