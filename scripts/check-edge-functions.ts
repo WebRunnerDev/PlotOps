@@ -18,6 +18,9 @@
  *
  * It runs this script with `--update-lock`, and Deno through npx, so Deno
  * need not be installed.
+ *
+ * Rule: check a Deno default against its docs before relying on it, and pass
+ * the flag where a sync needs another value (`--minimum-dependency-age`).
  */
 import { spawnSync } from "node:child_process";
 import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
@@ -88,7 +91,9 @@ function main() {
                 "--quiet",
                 `--config=${config}`,
                 `--lock=${LOCK_FILE}`,
-                ...(updateLock ? [] : ["--frozen"]),
+                // package-lock.json already chose the versions, so a sync takes
+                // one published today too (Deno waits 24 hours by default).
+                ...(updateLock ? ["--minimum-dependency-age=0"] : ["--frozen"]),
                 path.join(directory, "index.ts"),
             ],
             { stdio: "inherit" }
