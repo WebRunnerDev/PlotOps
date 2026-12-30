@@ -123,7 +123,6 @@ function syncPins(names: string[]) {
     const lock = readJson("package-lock.json") as PackageLock;
     for (const name of names) {
         const file = path.join(FUNCTIONS_DIR, name, "deno.json");
-        if (!existsSync(file)) continue;
         const config = readJson(file) as DenoConfig;
         const imports = pinnedImports(config.imports, lock);
         writeFileSync(
