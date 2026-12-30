@@ -1173,6 +1173,9 @@ isOneToOne: false
 "notification_always_on_kinds":
 { Args: Record<PropertyKey, never>; Returns: (string)[]
                            },
+"notification_column_search_text":
+{ Args: { "p_kind": string,"p_metadata": Json }; Returns: string
+                           },
 "notification_kind_search_text":
 { Args: { "p_kind": string }; Returns: string
                            },
