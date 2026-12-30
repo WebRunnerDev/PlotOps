@@ -2,8 +2,8 @@
     "changes": [
         {
             "kind": "fixed",
-            "en": "Notification search finds a status change by the Russian name of a default status, such as \"Готово\" for Done.",
-            "ru": "Поиск уведомлений находит смену статуса по русскому названию стандартного статуса: «К выполнению», «В работе», «На ревью» или «Готово»."
+            "en": "Notification search finds a status change or a Board move by the Russian name of a default status, such as \"Готово\" for Done.",
+            "ru": "Поиск уведомлений находит смену статуса и перенос на другую доску по русскому названию стандартного статуса: «К выполнению», «В работе», «На ревью» или «Готово»."
         }
     ]
 }

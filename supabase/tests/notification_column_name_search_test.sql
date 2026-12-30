@@ -5,7 +5,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 
-select plan(16);
+select plan(20);
 
 select set_config('test.recipient', 'f3031111-1111-1111-1111-111111111111', true);
 select set_config('test.team', 'f3032222-2222-2222-2222-222222222222', true);
@@ -133,6 +133,18 @@ select ok(
 );
 
 select ok(
+  not pg_temp.finds('Готово', 'status_change',
+    '{"from":{"id":"qa","name":"QA"},"to":{"id":"done","name":"done"}}'),
+  '«Готово» does not find a Done column renamed only in letter case'
+);
+
+select ok(
+  not pg_temp.finds('К выполнению', 'status_change',
+    '{"from":{"id":"qa","name":"QA"},"to":{"id":"todo","name":"To Do "}}'),
+  '«К выполнению» does not find a To Do column renamed only by a trailing space'
+);
+
+select ok(
   not pg_temp.finds('Готово', 'board_move',
     '{"fromBoard":{"id":"b1","name":"One"},"toBoard":{"id":"b2","name":"Two"},"fromStatus":{"id":"qa","name":"QA"},"toStatus":{"id":"done","name":"Merged"}}'),
   '«Готово» does not find a Board move to a renamed Done column'
@@ -160,13 +172,23 @@ select ok(
 );
 
 select ok(
-  not pg_temp.finds('Готово', 'status_change', '{"from":null,"to":["done","Done"]}'),
-  'a null and an array for a column are saved and not found by «Готово»'
+  not pg_temp.finds('Готово', 'status_change', '{"from":null}'),
+  'a null for a column is saved and not found by «Готово»'
 );
 
 select ok(
-  not pg_temp.finds('Готово', 'status_change', '{"to":{"id":{"a":1},"name":7}}'),
-  'a column with an id and a name that are not text is saved and not found by «Готово»'
+  not pg_temp.finds('Готово', 'status_change', '{"to":["done","Done"]}'),
+  'an array for a column is saved and not found by «Готово»'
+);
+
+select ok(
+  not pg_temp.finds('Готово', 'status_change', '{"to":{"id":{"a":1},"name":"Done"}}'),
+  'a column with an id that is not text is saved and not found by «Готово»'
+);
+
+select ok(
+  not pg_temp.finds('Готово', 'status_change', '{"to":{"id":"done","name":7}}'),
+  'a column with a name that is not text is saved and not found by «Готово»'
 );
 
 select ok(
