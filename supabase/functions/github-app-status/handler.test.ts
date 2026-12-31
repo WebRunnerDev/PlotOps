@@ -104,6 +104,22 @@ describe("github-app-status handler", () => {
         );
     });
 
+    it("answers with the install link alone when no Project is named", async () => {
+        const { handler, supabase } = setup({
+            env: { GITHUB_APP_SLUG: "plotops-sync" },
+        });
+
+        const response = await handler(request({}));
+
+        await expect(response.json()).resolves.toEqual({
+            configured: false,
+            installUrl:
+                "https://github.com/apps/plotops-sync/installations/new",
+            repositories: [],
+        });
+        expect(supabase.eq).not.toHaveBeenCalled();
+    });
+
     it("falls back to GET /app for the install link when no slug is set", async () => {
         const fetchImpl = vi.fn(async (url: string) =>
             url.endsWith("/app")

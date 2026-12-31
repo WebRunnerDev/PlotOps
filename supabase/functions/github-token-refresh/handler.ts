@@ -5,6 +5,8 @@ import type {
     RateLimiter,
     RateLimitRule,
 } from "../_shared/postgres-rate-limit.ts";
+import type { TokenCipher } from "./token-cipher.ts";
+import type { TokenStore } from "./token-store.ts";
 
 import {
     corsHeadersFor,
@@ -17,67 +19,93 @@ import {
     readBodyText,
     withErrorBoundary,
 } from "../_shared/http.ts";
+import { fetchGithubUser } from "./github-user-api.ts";
+import { currentAccessToken } from "./stored-access-token.ts";
 
-const REFRESH_MAX_BODY_BYTES = 1024;
+const MAX_BODY_BYTES = 2048;
 
-/** A tab refreshes every ~8 h; the headroom covers many tabs and retries. */
-const REFRESH_USER_RULE: RateLimitRule = {
-    limit: 30,
-    windowSec: 3600,
-};
+/** A tab asks at start and every ~8 h; the headroom covers tabs and retries. */
+const GET_USER_RULE: RateLimitRule = { limit: 120, windowSec: 3600 };
+/** Counted apart, so restoring in many tabs never blocks a fresh sign-in. */
+const SAVE_USER_RULE: RateLimitRule = { limit: 30, windowSec: 3600 };
 
-const GITHUB_TOKEN_URL = "https://github.com/login/oauth/access_token";
-const GITHUB_USER_URL = "https://api.github.com/user";
+/** GitHub App user access tokens live 8 h. */
+const ACCESS_TOKEN_MAX_LIFETIME_SEC = 8 * 60 * 60;
 
-const refreshRequestSchema = z.object({
-    /** GitHub App refresh token (`ghr_…`); used for this request only, never stored. */
-    refreshToken: z
-        .string()
-        .min(1)
-        .max(255)
-        .regex(/^[\w-]+$/),
-});
+const tokenSchema = z
+    .string()
+    .min(1)
+    .max(255)
+    .regex(/^[\w-]+$/);
+
+const requestSchema = z.discriminatedUnion("action", [
+    z.object({
+        action: z.literal("get"),
+        /** The token GitHub just answered 401 to, if that is why we are asked. */
+        refusedToken: tokenSchema.optional(),
+    }),
+    z.object({
+        accessToken: tokenSchema,
+        action: z.literal("save"),
+        /** Seconds the access token has left. */
+        expiresIn: z.number().int().min(0).max(ACCESS_TOKEN_MAX_LIFETIME_SEC),
+        refreshToken: tokenSchema,
+    }),
+]);
 
 export type GithubTokenRefreshDeps = {
     /** GitHub App OAuth credentials; `null` until the App sign-in is set up. */
     app: { clientId: null | string; clientSecret: null | string };
+    /** `null` while the encryption key is missing or malformed. */
+    cipher: null | TokenCipher;
     cors: CorsPolicy;
     /** Caller-scoped client (resolves the user); `null` when env is missing. */
     createUserClient: (authHeader: string) => DatabaseClient | null;
     fetchImpl?: typeof fetch;
+    now?: () => number;
     rateLimiter: RateLimiter;
+    sleep?: (ms: number) => Promise<void>;
+    /** `null` when the service role key is missing. */
+    store: null | TokenStore;
 };
 
-type RefreshResponse = {
+type GetResponse = {
     accessToken: string;
     /** Seconds until `accessToken` expires. */
     expiresIn: number;
-    /** The rotated refresh token; the one sent in is now spent. */
-    refreshToken: string;
+    /** Whose token it is, so a tab that switched accounts can drop it. */
+    userId: string;
 };
 
-const githubTokenSchema = z.object({
-    access_token: z.string().min(1),
-    expires_in: z.number().int().positive(),
-    refresh_token: z.string().min(1),
-});
+const FAILURES = {
+    account_mismatch: { error: "github_account_mismatch", status: 403 },
+    none: { error: "no_stored_token", status: 404 },
+    rejected: { error: "refresh_rejected", status: 401 },
+    unavailable: { error: "github_unavailable", status: 502 },
+    unreadable: { error: "stored_token_unreadable", status: 409 },
+} as const;
 
-const githubErrorSchema = z.object({ error: z.string() });
-
-type CallerIdentity = { githubId: null | string; userId: string };
+type AuthIdentity = {
+    id?: string;
+    identity_data?: Record<string, unknown>;
+    /** `auth.identities.id`; `id` is the account's id at the provider. */
+    identity_id?: string;
+    provider: string;
+};
 
 /**
- * `POST { refreshToken }` → a fresh GitHub App user access token (TASK-180).
+ * The server side of the GitHub connection (TASK-379, ADR 0044). The GitHub
+ * App token pair is stored here, encrypted; the browser holds an access token
+ * only.
  *
- * GitHub App user tokens expire after 8 h, and only a request carrying the
- * App's client secret can refresh them, so the browser cannot do it alone.
- * The refresh token itself stays in the browser session (`github-token.ts`);
- * this function adds the secret, rotates the pair and returns it.
+ * - `{ action: "save", accessToken, refreshToken, expiresIn }`, right after a
+ *   GitHub sign-in: stores the pair of the caller's linked GitHub account.
+ * - `{ action: "get" }` → a working access token, refreshed when it is due.
  *
- * The new token must belong to the caller's own linked GitHub account
- * (`GET /user` id = the GitHub identity of the PlotOps user). A refresh token
- * taken from someone else is therefore useless to another PlotOps account:
- * it gets spent, and nothing comes back.
+ * Until the App credentials and the encryption key are set it answers
+ * `503 not_configured`, and the browser works as it did without it.
+ *
+ * Rule: no log line carries a token, a ciphertext or a raw error message.
  */
 export function createGithubTokenRefreshHandler(
     deps: GithubTokenRefreshDeps
@@ -85,6 +113,10 @@ export function createGithubTokenRefreshHandler(
     const headersFor = (request: Request) =>
         corsHeadersFor(request.headers.get("Origin"), deps.cors);
     const fetchImpl = deps.fetchImpl ?? fetch;
+    const now = deps.now ?? Date.now;
+    const sleep =
+        deps.sleep ??
+        ((ms: number) => new Promise<void>((done) => setTimeout(done, ms)));
 
     return withErrorBoundary(async (request) => {
         const corsHeaders = headersFor(request);
@@ -102,37 +134,47 @@ export function createGithubTokenRefreshHandler(
         if (!authHeader?.startsWith("Bearer ")) {
             return json({ error: "unauthorized" }, 401);
         }
+        if (isOAuthClientToken(authHeader)) {
+            return json({ error: "browser_session_required" }, 403);
+        }
 
-        const rawBody = await readBodyText(request, REFRESH_MAX_BODY_BYTES);
+        const rawBody = await readBodyText(request, MAX_BODY_BYTES);
         if (!rawBody.ok) {
             return json({ error: rawBody.error }, rawBody.status);
         }
-        const body = parseJsonBody(rawBody.text, refreshRequestSchema);
+        const body = parseJsonBody(rawBody.text, requestSchema);
         if (!body.ok) {
             return json({ error: body.error }, body.status);
         }
 
         const { clientId, clientSecret } = deps.app;
-        if (!clientId || !clientSecret) {
+        const { cipher, store } = deps;
+        if (!clientId || !clientSecret || !cipher) {
             return json({ error: "not_configured" }, 503);
         }
 
         const userClient = deps.createUserClient(authHeader);
-        if (!userClient) {
+        if (!userClient || !store) {
             console.error(JSON.stringify({ reason: "missing_supabase_env" }));
             return json({ error: "server_misconfigured" }, 500);
         }
-        const caller = await resolveCaller(userClient);
-        if (!caller) {
+        const {
+            data: { user },
+            error: userError,
+        } = await userClient.auth.getUser();
+        if (userError || !user) {
             return json({ error: "unauthorized" }, 401);
         }
-        if (!caller.githubId) {
+        const identity = githubIdentity(user.identities);
+        if (!identity) {
             return json({ error: "github_not_linked" }, 403);
         }
+        const caller = { ...identity, userId: user.id };
 
+        const { action } = body.data;
         const limit = await deps.rateLimiter.check(
-            `github-token-refresh:user:${caller.userId}`,
-            REFRESH_USER_RULE
+            `github-token-${action}:user:${caller.userId}`,
+            action === "save" ? SAVE_USER_RULE : GET_USER_RULE
         );
         if (!limit.allowed) {
             return json(
@@ -141,125 +183,92 @@ export function createGithubTokenRefreshHandler(
             );
         }
 
-        const tokenResponse = await fetchImpl(GITHUB_TOKEN_URL, {
-            body: new URLSearchParams({
-                client_id: clientId,
-                client_secret: clientSecret,
-                grant_type: "refresh_token",
-                refresh_token: body.data.refreshToken,
-            }),
-            headers: { Accept: "application/json" },
-            method: "POST",
-        });
-        if (!tokenResponse.ok) {
-            console.error(
-                JSON.stringify({
-                    reason: "github_token_endpoint_failed",
-                    status: tokenResponse.status,
-                })
-            );
-            return json({ error: "github_unavailable" }, 502);
-        }
-        const payload: unknown = await tokenResponse.json().catch(() => null);
-        const token = githubTokenSchema.safeParse(payload);
-        if (!token.success) {
-            // GitHub answers 200 with `{ error: "bad_refresh_token" }` for an
-            // expired, revoked or already spent refresh token.
-            const githubError = githubErrorSchema.safeParse(payload);
-            console.warn(
-                JSON.stringify({
-                    error: githubError.success
-                        ? githubError.data.error
-                        : "unexpected_payload",
-                    reason: "refresh_rejected",
-                })
-            );
-            return json({ error: "refresh_rejected" }, 401);
+        if (body.data.action === "save") {
+            const { accessToken, expiresIn, refreshToken } = body.data;
+            const lookup = await fetchGithubUser(accessToken, fetchImpl);
+            if (lookup.status === "unavailable") {
+                return json({ error: "github_unavailable" }, 502);
+            }
+            const verified = lookup.status === "ok";
+            if (verified && lookup.githubId !== caller.githubId) {
+                return json({ error: "github_account_mismatch" }, 403);
+            }
+            // A dead access token (a tab from before this function stored
+            // pairs) proves no owner: stored as expired, so the first `get`
+            // refreshes it and checks the owner before handing it out.
+            const saved = await store.save(caller, {
+                accessExpiresAt: now() + (verified ? expiresIn * 1000 : 0),
+                encryptedPair: await cipher.seal(
+                    { accessToken, refreshToken },
+                    caller
+                ),
+                ownerVerified: verified,
+            });
+            return saved
+                ? json({ saved: true })
+                : json({ error: "github_not_linked" }, 403);
         }
 
-        const githubId = await fetchGithubUserId(
-            token.data.access_token,
-            fetchImpl
+        const outcome = await currentAccessToken(
+            {
+                app: { clientId, clientSecret },
+                cipher,
+                fetchImpl,
+                now,
+                sleep,
+                store,
+            },
+            caller,
+            body.data.refusedToken
         );
-        if (githubId === null) {
-            return json({ error: "github_unavailable" }, 502);
+        if (outcome.status !== "ok") {
+            const { error, status } = FAILURES[outcome.status];
+            return json({ error }, status);
         }
-        if (githubId !== caller.githubId) {
-            console.warn(
-                JSON.stringify({
-                    reason: "github_account_mismatch",
-                    userId: caller.userId,
-                })
-            );
-            return json({ error: "github_account_mismatch" }, 403);
-        }
-
         return json({
-            accessToken: token.data.access_token,
-            expiresIn: token.data.expires_in,
-            refreshToken: token.data.refresh_token,
-        } satisfies RefreshResponse);
+            accessToken: outcome.accessToken,
+            expiresIn: Math.floor((outcome.expiresAt - now()) / 1000),
+            userId: caller.userId,
+        } satisfies GetResponse);
     }, headersFor);
 }
 
-/** GitHub user id of the PlotOps user's linked GitHub identity, if any. */
-export function githubIdFromIdentities(
-    identities:
-        | null
-        | undefined
-        | {
-              id?: string;
-              identity_data?: Record<string, unknown>;
-              provider: string;
-          }[]
-): null | string {
+/** The PlotOps user's linked GitHub identity and its GitHub user id, if any. */
+export function githubIdentity(
+    identities: AuthIdentity[] | null | undefined
+): null | { githubId: string; identityId: string } {
     const identity = identities?.find((entry) => entry.provider === "github");
-    if (!identity) return null;
+    if (!identity?.identity_id) return null;
     const data = identity.identity_data ?? {};
     for (const candidate of [data.provider_id, data.sub, identity.id]) {
-        if (typeof candidate === "string" && candidate.length > 0) {
-            return candidate;
+        if (
+            (typeof candidate === "string" && candidate.length > 0) ||
+            typeof candidate === "number"
+        ) {
+            return {
+                githubId: String(candidate),
+                identityId: identity.identity_id,
+            };
         }
-        if (typeof candidate === "number") return String(candidate);
     }
     return null;
 }
 
-async function fetchGithubUserId(
-    accessToken: string,
-    fetchImpl: typeof fetch
-): Promise<null | string> {
-    const response = await fetchImpl(GITHUB_USER_URL, {
-        headers: {
-            Accept: "application/vnd.github+json",
-            Authorization: `Bearer ${accessToken}`,
-            "X-GitHub-Api-Version": "2022-11-28",
-        },
-    });
-    if (!response.ok) {
-        console.error(
-            JSON.stringify({
-                reason: "github_user_lookup_failed",
-                status: response.status,
-            })
+/**
+ * A token issued to an OAuth client (an MCP client the user connected) carries
+ * `client_id`. It may act on Tasks as the user, but must not get their GitHub
+ * token. The gateway has verified the signature (`verify_jwt`).
+ */
+function isOAuthClientToken(authHeader: string): boolean {
+    const payload = authHeader.slice("Bearer ".length).split(".")[1];
+    if (!payload) return false;
+    try {
+        const claims: unknown = JSON.parse(
+            atob(payload.replaceAll("-", "+").replaceAll("_", "/"))
         );
-        return null;
+        return Boolean((claims as null | { client_id?: unknown })?.client_id);
+    } catch {
+        // Not a readable JWT: `getUser` decides.
+        return false;
     }
-    const user: unknown = await response.json().catch(() => null);
-    const parsed = z.object({ id: z.number().int() }).safeParse(user);
-    return parsed.success ? String(parsed.data.id) : null;
-}
-
-async function resolveCaller(
-    userClient: DatabaseClient
-): Promise<CallerIdentity | null> {
-    const {
-        data: { user },
-        error,
-    } = await userClient.auth.getUser();
-    if (error || !user) return null;
-    return {
-        githubId: githubIdFromIdentities(user.identities),
-        userId: user.id,
-    };
 }

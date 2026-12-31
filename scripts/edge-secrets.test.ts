@@ -75,6 +75,23 @@ function functionSources(directory: string): string[] {
 }
 
 describe("EDGE_SECRET_FEATURES", () => {
+    it("lets a release pass with the App credentials set and no encryption key yet", () => {
+        const required = EDGE_SECRET_FEATURES.filter(
+            (feature) => feature.need === "required"
+        ).flatMap((feature) => feature.secrets);
+
+        const report = checkEdgeSecrets([
+            ...required,
+            "GITHUB_APP_CLIENT_ID",
+            "GITHUB_APP_CLIENT_SECRET",
+        ]);
+
+        expect(report.ok).toBe(true);
+        expect(report.lines).toContainEqual(
+            expect.stringMatching(/^off {3}GitHub token storage/)
+        );
+    });
+
     it("covers every secret an Edge Function reads", () => {
         const read = new Set(
             functionSources(functionsDirectory).flatMap((source) =>

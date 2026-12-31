@@ -33,7 +33,10 @@ const APP_STATUS_USER_RULE: RateLimitRule = {
     windowSec: 3600,
 };
 
-const appStatusRequestSchema = z.object({ projectId: z.uuid() });
+const appStatusRequestSchema = z.object({
+    /** Omitted by the repository pickers, which need the install link only. */
+    projectId: z.uuid().optional(),
+});
 
 export type GithubAppStatusDeps = {
     cors: CorsPolicy;
@@ -55,7 +58,8 @@ type GithubAppStatusResponse = {
 /**
  * `POST { projectId }` → GitHub App installation status of each Repository in
  * the Project. Only Team members see the rows (RLS on `project_repositories`);
- * the App JWT never leaves the function.
+ * the App JWT never leaves the function. Without `projectId` there are no
+ * Repositories to report and the answer is about the App alone.
  */
 export function createGithubAppStatusHandler(
     deps: GithubAppStatusDeps
@@ -116,10 +120,13 @@ export function createGithubAppStatusHandler(
             );
         }
 
-        const { data, error } = await supabase
-            .from("project_repositories")
-            .select("id, github_full_name")
-            .eq("project_id", body.data.projectId);
+        const { projectId } = body.data;
+        const { data, error } = projectId
+            ? await supabase
+                  .from("project_repositories")
+                  .select("id, github_full_name")
+                  .eq("project_id", projectId)
+            : { data: [], error: null };
         if (error) {
             console.error(
                 JSON.stringify({

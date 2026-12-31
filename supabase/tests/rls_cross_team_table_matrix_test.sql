@@ -38,7 +38,8 @@ set local role postgres;
 create temp table matrix_exempt (tbl name primary key, reason text not null);
 insert into matrix_exempt values
   ('edge_rate_limit_hits', 'service-role only: no client grants, no Team data'),
-  ('github_repository_verifications', 'service-role only: no client grants, no Team data (BUG-163)');
+  ('github_repository_verifications', 'service-role only: no client grants, no Team data (BUG-163)'),
+  ('github_user_tokens', 'service-role only: no client grants, no Team data (ADR 0044)');
 
 -- Tables left out of the INSERT probe only.
 create temp table matrix_insert_exempt (tbl name primary key, reason text not null);
