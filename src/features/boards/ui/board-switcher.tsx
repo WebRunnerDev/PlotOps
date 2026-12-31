@@ -18,10 +18,13 @@ import {
     useBoardMutations,
     useProjectBoards,
 } from "@/features/boards/model/use-project-boards";
+import {
+    CheckboxField,
+    FieldLabel,
+} from "@/features/boards/ui/board-settings-fields";
 import { RepositoryBaseBranchFields } from "@/features/boards/ui/repository-base-branch-fields";
 import { cn } from "@/shared/lib/utils";
 import { Button } from "@/shared/shadcn/ui/button";
-import { Checkbox } from "@/shared/shadcn/ui/checkbox";
 import {
     Dialog,
     DialogContent,
@@ -38,7 +41,6 @@ import {
     DropdownMenuTrigger,
 } from "@/shared/shadcn/ui/dropdown-menu";
 import { Input } from "@/shared/shadcn/ui/input";
-import { Label } from "@/shared/shadcn/ui/label";
 
 type BoardSwitcherProperties = {
     boardId: string;
@@ -187,9 +189,9 @@ export function BoardSwitcher({
                     </DialogHeader>
                     <div className="flex flex-col gap-3">
                         <div className="flex flex-col gap-1.5">
-                            <Label htmlFor="board-name">
+                            <FieldLabel htmlFor="board-name">
                                 {t("boards.name")}
-                            </Label>
+                            </FieldLabel>
                             <Input
                                 id="board-name"
                                 onChange={(event) =>
@@ -201,27 +203,13 @@ export function BoardSwitcher({
                         </div>
                         {showGitBranchSettings ? (
                             <>
-                                <div className="flex items-start gap-3">
-                                    <Checkbox
-                                        checked={isDevelopment}
-                                        className="mt-0.5"
-                                        id="board-is-dev"
-                                        onCheckedChange={(checked) => {
-                                            setIsDevelopment(checked);
-                                        }}
-                                    />
-                                    <div className="flex min-w-0 flex-col gap-1">
-                                        <Label
-                                            className="cursor-pointer"
-                                            htmlFor="board-is-dev"
-                                        >
-                                            {t("boards.isDevelopment")}
-                                        </Label>
-                                        <p className="text-meta text-muted-foreground">
-                                            {t("boards.isDevelopmentHint")}
-                                        </p>
-                                    </div>
-                                </div>
+                                <CheckboxField
+                                    checked={isDevelopment}
+                                    hint={t("boards.isDevelopmentHint")}
+                                    id="board-is-dev"
+                                    label={t("boards.isDevelopment")}
+                                    onCheckedChange={setIsDevelopment}
+                                />
                                 {isDevelopment ? (
                                     <RepositoryBaseBranchFields
                                         idPrefix="board-base"

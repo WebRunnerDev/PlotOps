@@ -8,12 +8,12 @@ const dirname = path.dirname(fileURLToPath(import.meta.url));
 describe("ProjectBoardsSettings merge target", () => {
     it("offers the merge target only with the Development Board fields", () => {
         const source = readFileSync(
-            path.join(dirname, "project-boards-settings.tsx"),
+            path.join(dirname, "board-settings-card.tsx"),
             "utf8"
         );
 
         expect(source).toMatch(
-            /showDevelopmentFields \? \(\s*<div[^>]*>\s*<Label\s+htmlFor=\{`board-merge-target-/
+            /showDevelopmentFields \? \([\s\S]*board-merge-target-[\s\S]*\) : undefined\}\s*<\/BoardSettingsSection>/
         );
         expect(source).toMatch(
             /\.\.\.fromMergeTargetValue\(\s*mergeTarget\s*\)/

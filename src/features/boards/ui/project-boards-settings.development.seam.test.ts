@@ -8,7 +8,7 @@ const dirname = path.dirname(fileURLToPath(import.meta.url));
 describe("ProjectBoardsSettings Development Board", () => {
     it("toggles is_development and requires Base branch only for Development Boards", () => {
         const source = readFileSync(
-            path.join(dirname, "project-boards-settings.tsx"),
+            path.join(dirname, "board-settings-card.tsx"),
             "utf8"
         );
         const en = readFileSync(

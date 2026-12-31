@@ -1,5 +1,4 @@
 {
-    "src/features/boards/ui/project-boards-settings.tsx": 787,
     "src/features/custom-fields/ui/project-custom-fields-settings.tsx": 699,
     "src/features/git-integration/api/github-git-api.ts": 789,
     "src/features/git-integration/ui/pr-diff-dialog.tsx": 891,
