@@ -14,6 +14,12 @@ type GetBody = {
 };
 
 const FUNCTION_NAME = "github-token-refresh";
+/**
+ * A call that hangs holds the Web Lock and every call queued behind it. Above
+ * the server's worst case, so an answer on its way is not thrown away: 12 s
+ * of waiting for another device and three calls to GitHub of 10 s each.
+ */
+const TIMEOUT_MS = 50_000;
 
 /** Errors that asking again will not change: the user has to reconnect. */
 const FINAL_ERRORS = new Set([
@@ -34,7 +40,10 @@ export const githubTokenServer: GitHubTokenServer = {
     async get(refusedToken): Promise<GitHubTokenAnswer> {
         const { data, error } = await supabase.functions.invoke<GetBody>(
             FUNCTION_NAME,
-            { body: { action: "get", refusedToken } }
+            {
+                body: { action: "get", refusedToken },
+                timeout: TIMEOUT_MS,
+            }
         );
         if (error) {
             return {
@@ -63,6 +72,7 @@ export const githubTokenServer: GitHubTokenServer = {
                 expiresIn: expiresInSec,
                 refreshToken,
             },
+            timeout: TIMEOUT_MS,
         });
         if (!error) return "saved";
         return (await isFinalError(error)) ? "refused" : "unavailable";

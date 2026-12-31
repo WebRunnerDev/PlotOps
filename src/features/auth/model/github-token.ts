@@ -35,6 +35,13 @@ export const REFRESH_AHEAD_MS = 9.75 * 60 * 1000;
 export const REFRESH_RETRY_MS = 60 * 1000;
 /** How long a tab without a token waits for another tab before the server. */
 export const HANDOFF_WAIT_MS = 200;
+/**
+ * How long the page waits for a restore before it offers a reconnect. The
+ * request goes on after that, and its token is still taken.
+ */
+export const RESTORE_PATIENCE_MS = 5000;
+/** The check of a restored token must not hold the Web Lock for long. */
+const CHECK_TIMEOUT_MS = 10_000;
 
 export type GitHubTokenAnswer =
     | {
@@ -85,6 +92,11 @@ let pendingSave: null | PendingSave = null;
 let saveInFlight: null | Promise<void> = null;
 let saveTimer: null | ReturnType<typeof setTimeout> = null;
 let restoring = false;
+let patienceTimer: null | ReturnType<typeof setTimeout> = null;
+/** The replacement of a refused token that is under way. */
+let replacement: null | { promise: Promise<void>; token: string } = null;
+/** The last token GitHub answered 401 to, and when we heard of it. */
+let lastRefusal: null | { at: number; token: string } = null;
 /** When the server was last asked on behalf of a tab without a token. */
 let restoreAskedAt: null | number = null;
 /** PlotOps user this tab is signed in as — the only owner it adopts tokens for. */
@@ -109,7 +121,10 @@ export function getGitHubAccessTokenOwnerId(): null | string {
     return memoryOwnerUserId;
 }
 
-/** True while a tab without a token is asking for one: no reconnect prompt yet. */
+/**
+ * True while a tab without a token is asking for one, for `RESTORE_PATIENCE_MS`
+ * at most: no reconnect prompt yet.
+ */
 export function isGitHubTokenRestoring(): boolean {
     return restoring;
 }
@@ -117,40 +132,26 @@ export function isGitHubTokenRestoring(): boolean {
 /**
  * Get a token for a user this browser has none for: from another tab, else
  * from the pair on the server. The token arrives through
- * `subscribeGitHubAccessToken`. Pass the token GitHub refused to replace it.
+ * `subscribeGitHubAccessToken`. Pass the token GitHub answered 401 to and it
+ * is dropped at once, then replaced; without a replacement (an OAuth App
+ * token has none) the user has to reconnect. Several requests may report the
+ * same token: they share one replacement.
  */
-export async function restoreGitHubAccessToken(
-    refusedToken?: string
-): Promise<void> {
-    const userId = activeUserId;
-    if (!userId || !server) return;
-    if (refusedToken !== undefined) {
-        // A request already running may bring the refused token back.
-        if (requestInFlight?.userId === userId) await requestInFlight.promise;
-        if (activeUserId !== userId) return;
-        if (memoryToken === refusedToken) dropToken();
+export function restoreGitHubAccessToken(refusedToken?: string): Promise<void> {
+    if (refusedToken === undefined) return restoreMissingToken();
+    if (memoryToken !== refusedToken) {
+        return replacement?.token === refusedToken
+            ? replacement.promise
+            : Promise.resolve();
     }
-    if (memoryToken !== null) return;
-    // Supabase repeats SIGNED_IN on every tab focus; do not ask each time.
-    if (
-        refusedToken === undefined &&
-        restoreAskedAt !== null &&
-        Date.now() - restoreAskedAt < REFRESH_RETRY_MS
-    ) {
-        return;
-    }
-    const firstAsk = restoreAskedAt === null;
-    restoreAskedAt = Date.now();
-    if (firstAsk || refusedToken !== undefined) setRestoring(true);
-    try {
-        const handedOver =
-            refusedToken === undefined && (await waitForHandoff(userId));
-        if (!handedOver && activeUserId === userId) {
-            await requestToken(refusedToken);
-        }
-    } finally {
-        if (activeUserId === userId) setRestoring(false);
-    }
+    const current = {
+        promise: replaceRefusedToken(refusedToken).finally(() => {
+            if (replacement === current) replacement = null;
+        }),
+        token: refusedToken,
+    };
+    replacement = current;
+    return current.promise;
 }
 
 /**
@@ -249,9 +250,31 @@ function adoptToken(pair: StoredToken) {
     memoryOwnerUserId = pair.ownerUserId;
     memoryExpiresAt = pair.expiresAt ?? null;
     writeStoredToken(pair);
-    restoring = false;
+    endRestoring();
     scheduleRefresh();
     notifyListeners();
+}
+
+/**
+ * The server's answer, checked once against GitHub: after the user revoked the
+ * App the stored token still looks valid. A refused one is reported back, and
+ * the second answer stands: the server checks a token it has just refreshed.
+ */
+async function askServer(source: GitHubTokenServer, refusedToken?: string) {
+    const answer = await source.get(refusedToken);
+    if (
+        answer.status !== "ok" ||
+        (await validateGitHubAccessToken(
+            answer.accessToken,
+            AbortSignal.timeout(CHECK_TIMEOUT_MS)
+        ))
+    ) {
+        return { answer, refusedToken };
+    }
+    return {
+        answer: await source.get(answer.accessToken),
+        refusedToken: answer.accessToken,
+    };
 }
 
 function broadcastToken(pair: StoredToken) {
@@ -286,6 +309,12 @@ function dropToken() {
     if (hadToken) {
         notifyListeners();
     }
+}
+
+function endRestoring() {
+    restoring = false;
+    if (patienceTimer !== null) clearTimeout(patienceTimer);
+    patienceTimer = null;
 }
 
 /** Send the pending pair; on a transient failure keep it and try again. */
@@ -324,7 +353,11 @@ function handleMessage(data: unknown) {
         return;
     }
 
-    if (message.userId !== activeUserId || message.token === memoryToken) {
+    if (
+        message.userId !== activeUserId ||
+        message.token === memoryToken ||
+        message.token === lastRefusal?.token
+    ) {
         return;
     }
     adoptToken({
@@ -435,6 +468,37 @@ function readStoredToken(): null | StoredToken {
     }
 }
 
+async function replaceRefusedToken(refusedToken: string) {
+    const userId = activeUserId;
+    if (!userId || memoryToken !== refusedToken) return;
+    const inARow =
+        lastRefusal !== null && Date.now() - lastRefusal.at < REFRESH_RETRY_MS;
+    lastRefusal = { at: Date.now(), token: refusedToken };
+    if (!server) {
+        dropToken();
+        return;
+    }
+    // A replacement refused as well: do not spend one token after another.
+    if (inARow) {
+        dropToken();
+        scheduleRequest(REFRESH_RETRY_MS, refusedToken);
+        return;
+    }
+    restoreAskedAt = Date.now();
+    // Before the drop, so no reconnect prompt shows in between.
+    setRestoring(true);
+    dropToken();
+    try {
+        // A request already running does not know this token was refused.
+        if (requestInFlight?.userId === userId) await requestInFlight.promise;
+        if (activeUserId === userId && memoryToken === null) {
+            await requestToken(refusedToken);
+        }
+    } finally {
+        if (activeUserId === userId) setRestoring(false);
+    }
+}
+
 /**
  * Ask the server for the current token, once at a time per user. The answer
  * counts only if the tab still has the same user and no newer token.
@@ -453,6 +517,36 @@ function requestToken(refusedToken?: string): Promise<void> {
     return request.promise;
 }
 
+async function restoreMissingToken() {
+    const userId = activeUserId;
+    if (!userId || !server || memoryToken !== null) return;
+    // Supabase repeats SIGNED_IN on every tab focus; do not ask each time.
+    if (
+        restoreAskedAt !== null &&
+        Date.now() - restoreAskedAt < REFRESH_RETRY_MS
+    ) {
+        return;
+    }
+    if (restoreAskedAt === null) setRestoring(true);
+    restoreAskedAt = Date.now();
+    try {
+        const handedOver = await waitForHandoff(userId);
+        if (activeUserId !== userId) return;
+        if (handedOver === null) {
+            await requestToken();
+        } else if (
+            !(await validateGitHubAccessToken(
+                handedOver,
+                AbortSignal.timeout(CHECK_TIMEOUT_MS)
+            ))
+        ) {
+            await restoreGitHubAccessToken(handedOver);
+        }
+    } finally {
+        if (activeUserId === userId) setRestoring(false);
+    }
+}
+
 async function runRequest(userId: string, refusedToken?: string) {
     const startToken = memoryToken;
     const isStale = () =>
@@ -465,9 +559,9 @@ async function runRequest(userId: string, refusedToken?: string) {
         // Another tab handed its token over while this one waited.
         if (isStale() || !server) return;
 
-        const answer: GitHubTokenAnswer = pendingSave
-            ? { status: "unavailable" }
-            : await server.get(refusedToken);
+        const { answer, refusedToken: refused } = pendingSave
+            ? { answer: { status: "unavailable" } as const, refusedToken }
+            : await askServer(server, refusedToken);
         if (isStale()) return;
 
         if (answer.status === "ok") {
@@ -481,7 +575,7 @@ async function runRequest(userId: string, refusedToken?: string) {
             adoptToken(stored);
             broadcastToken(stored);
         } else if (answer.status === "unavailable") {
-            scheduleRequest(REFRESH_RETRY_MS, refusedToken);
+            scheduleRequest(REFRESH_RETRY_MS, refused);
         } else if (memoryToken !== null) {
             dropToken();
         }
@@ -539,13 +633,23 @@ function setActiveUser(userId: null | string) {
     if (saveTimer !== null) clearTimeout(saveTimer);
     saveTimer = null;
     restoreAskedAt = null;
+    lastRefusal = null;
     cancelScheduledRequest();
     setRestoring(false);
 }
 
 function setRestoring(next: boolean) {
     if (restoring === next) return;
-    restoring = next;
+    endRestoring();
+    if (next) {
+        restoring = true;
+        patienceTimer = setTimeout(
+            () => setRestoring(false),
+            RESTORE_PATIENCE_MS
+        );
+        // Node (Vitest) would otherwise wait for the timer before exiting.
+        (patienceTimer as { unref?: () => void }).unref?.();
+    }
     notifyListeners();
 }
 
@@ -572,14 +676,14 @@ function takeRefreshTokenFromStorage(): null | PendingSave {
     }
 }
 
-/** Ask the other tabs for their token; true once one arrives. */
+/** Ask the other tabs for their token; `null` when none has one. */
 function waitForHandoff(userId: string) {
-    return new Promise<boolean>((resolve) => {
+    return new Promise<null | string>((resolve) => {
         const check = () => {
-            if (memoryToken !== null) finish(true);
+            if (memoryToken !== null) finish(memoryToken);
         };
-        const timer = setTimeout(() => finish(false), HANDOFF_WAIT_MS);
-        function finish(handedOver: boolean) {
+        const timer = setTimeout(() => finish(null), HANDOFF_WAIT_MS);
+        function finish(handedOver: null | string) {
             clearTimeout(timer);
             listeners.delete(check);
             resolve(handedOver);

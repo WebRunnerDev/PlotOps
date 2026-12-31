@@ -127,7 +127,6 @@
             "title": "Интеграция GitHub",
             "tokenStatus": {
                 "checking": "Проверка…",
-                "expired": "Истёк",
                 "missing": "Отсутствует",
                 "valid": "Действителен"
             },

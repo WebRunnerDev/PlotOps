@@ -10,6 +10,7 @@ import {
     isGitHubTokenRestoring,
     REFRESH_AHEAD_MS,
     REFRESH_RETRY_MS,
+    RESTORE_PATIENCE_MS,
     restoreGitHubAccessToken,
     retainGitHubAccessTokenForUser,
     setGitHubAccessToken,
@@ -17,6 +18,8 @@ import {
     subscribeGitHubAccessToken,
     validateGitHubAccessToken,
 } from "@/features/auth/model/github-token";
+
+import { ACCESS_TOKEN_MARGIN_MS } from "../../../../supabase/functions/github-token-refresh/stored-access-token";
 
 const STORAGE_KEY = "plotops_github_provider_token";
 const CHANNEL_NAME = "plotops_github_provider_token";
@@ -39,6 +42,12 @@ function createMemoryStorage(): Storage {
             store.set(key, value);
         },
     };
+}
+
+/** Signed out, let a peer's late answers arrive here, not in the next case. */
+async function drainMessages() {
+    clearGitHubAccessToken();
+    await new Promise((resolve) => setTimeout(resolve, 20));
 }
 
 describe("GitHub access token SoT", () => {
@@ -203,9 +212,9 @@ describe("GitHub access token handoff between tabs", () => {
         });
     });
 
-    afterEach(() => {
+    afterEach(async () => {
         peer.close();
-        clearGitHubAccessToken();
+        await drainMessages();
         vi.unstubAllGlobals();
     });
 
@@ -308,6 +317,19 @@ function stored(): string {
         .join("");
 }
 
+/** GitHub answers 401 to these tokens and accepts any other. */
+function stubGitHub(...refused: string[]) {
+    const probe = vi.fn(async (_url: string, init: RequestInit) => {
+        const { Authorization } = init.headers as Record<string, string>;
+        const isRefused = refused.some(
+            (token) => Authorization === `Bearer ${token}`
+        );
+        return new Response("{}", { status: isRefused ? 401 : 200 });
+    });
+    vi.stubGlobal("fetch", probe);
+    return probe;
+}
+
 describe("GitHub App token pair on the server (ADR 0044)", () => {
     let get: ReturnType<typeof vi.fn<GitHubTokenServer["get"]>>;
     let save: ReturnType<typeof vi.fn<GitHubTokenServer["save"]>>;
@@ -327,6 +349,7 @@ describe("GitHub App token pair on the server (ADR 0044)", () => {
         get = vi.fn<GitHubTokenServer["get"]>(async () => okAnswer("ghu_2"));
         save = vi.fn<GitHubTokenServer["save"]>(async () => "saved");
         setGitHubTokenServer({ get, save });
+        stubGitHub();
     });
 
     afterEach(() => {
@@ -369,7 +392,6 @@ describe("GitHub App token pair on the server (ADR 0044)", () => {
         await vi.advanceTimersByTimeAsync(0);
 
         clearGitHubAccessToken();
-        retainGitHubAccessTokenForUser("user_b");
         await vi.advanceTimersByTimeAsync(REFRESH_RETRY_MS * 2);
 
         expect(save).toHaveBeenCalledTimes(1);
@@ -409,12 +431,20 @@ describe("GitHub App token pair on the server (ADR 0044)", () => {
     });
 
     it("is restoring until the server answers, then asks to reconnect", async () => {
-        get.mockResolvedValueOnce({ status: "none" });
+        let answer: (value: { status: "none" }) => void = vi.fn();
+        get.mockImplementationOnce(
+            () =>
+                new Promise((resolve) => {
+                    answer = resolve;
+                })
+        );
         retainGitHubAccessTokenForUser("user_a");
 
         const pending = restoreGitHubAccessToken();
-        expect(isGitHubTokenRestoring()).toBe(true);
         await vi.advanceTimersByTimeAsync(HANDOFF_WAIT_MS);
+        expect(get).toHaveBeenCalledTimes(1);
+        expect(isGitHubTokenRestoring()).toBe(true);
+        answer({ status: "none" });
         await pending;
 
         expect(isGitHubTokenRestoring()).toBe(false);
@@ -523,6 +553,142 @@ describe("GitHub App token pair on the server (ADR 0044)", () => {
         expect(getGitHubAccessToken()).toBe("ghu_2");
     });
 
+    it("asks once when several requests report the same refused token", async () => {
+        get.mockResolvedValue({ status: "none" });
+        setGitHubAccessToken("ghu_1", "user_a", "ghr_1");
+
+        await Promise.all([
+            restoreGitHubAccessToken("ghu_1"),
+            restoreGitHubAccessToken("ghu_1"),
+            restoreGitHubAccessToken("ghu_1"),
+        ]);
+
+        expect(get).toHaveBeenCalledTimes(1);
+        expect(getGitHubAccessToken()).toBeNull();
+    });
+
+    it("keeps the current token when an older one is refused", async () => {
+        setGitHubAccessToken("ghu_1", "user_a", "ghr_1");
+
+        await restoreGitHubAccessToken("ghu_0");
+
+        expect(get).not.toHaveBeenCalled();
+        expect(getGitHubAccessToken()).toBe("ghu_1");
+    });
+
+    it("asks to reconnect after GitHub refused an OAuth App token", async () => {
+        get.mockResolvedValue({ status: "none" });
+        setGitHubAccessToken("gho_1", "user_a");
+
+        await restoreGitHubAccessToken("gho_1");
+
+        expect(getGitHubAccessToken()).toBeNull();
+        expect(isGitHubTokenRestoring()).toBe(false);
+    });
+
+    it("drops a refused token when there is no server to ask", async () => {
+        setGitHubTokenServer(null);
+        setGitHubAccessToken("gho_1", "user_a");
+
+        await restoreGitHubAccessToken("gho_1");
+
+        expect(getGitHubAccessToken()).toBeNull();
+    });
+
+    it("waits a minute before replacing a second token refused in a row", async () => {
+        setGitHubAccessToken("ghu_1", "user_a", "ghr_1");
+        await restoreGitHubAccessToken("ghu_1");
+        expect(getGitHubAccessToken()).toBe("ghu_2");
+        get.mockResolvedValue(okAnswer("ghu_3"));
+
+        await restoreGitHubAccessToken("ghu_2");
+
+        expect(get).toHaveBeenCalledTimes(1);
+        expect(getGitHubAccessToken()).toBeNull();
+        expect(isGitHubTokenRestoring()).toBe(false);
+        await vi.advanceTimersByTimeAsync(REFRESH_RETRY_MS);
+        expect(get).toHaveBeenLastCalledWith("ghu_2");
+        expect(getGitHubAccessToken()).toBe("ghu_3");
+    });
+
+    it("never shows a restored token that GitHub refuses, and reports it to the server", async () => {
+        stubGitHub("ghu_revoked");
+        get.mockResolvedValueOnce(okAnswer("ghu_revoked"));
+        get.mockResolvedValueOnce({ status: "none" });
+        const seen: unknown[] = [];
+        const unsubscribe = subscribeGitHubAccessToken(() => {
+            seen.push(getGitHubAccessToken());
+        });
+        retainGitHubAccessTokenForUser("user_a");
+
+        await restore();
+        unsubscribe();
+
+        expect(get.mock.calls).toEqual([[undefined], ["ghu_revoked"]]);
+        expect(seen).not.toContain("ghu_revoked");
+        expect(getGitHubAccessToken()).toBeNull();
+        expect(isGitHubTokenRestoring()).toBe(false);
+    });
+
+    it("checks a restored token once, not its replacement too", async () => {
+        const probe = stubGitHub("ghu_revoked", "ghu_2");
+        get.mockResolvedValueOnce(okAnswer("ghu_revoked"));
+        retainGitHubAccessTokenForUser("user_a");
+
+        await restore();
+
+        expect(probe).toHaveBeenCalledTimes(1);
+        expect(get).toHaveBeenCalledTimes(2);
+        expect(getGitHubAccessToken()).toBe("ghu_2");
+    });
+
+    it.each([
+        ["GitHub is down", async () => new Response("{}", { status: 503 })],
+        [
+            "the network fails",
+            async () => {
+                throw new TypeError("Failed to fetch");
+            },
+        ],
+    ])("keeps a restored token when %s during its check", async (_, probe) => {
+        vi.stubGlobal("fetch", vi.fn(probe));
+        retainGitHubAccessTokenForUser("user_a");
+
+        await restore();
+
+        expect(get).toHaveBeenCalledTimes(1);
+        expect(getGitHubAccessToken()).toBe("ghu_2");
+    });
+
+    it("offers a reconnect after a few seconds of silence and still takes a late token", async () => {
+        let answer: (value: ReturnType<typeof okAnswer>) => void = vi.fn();
+        get.mockImplementationOnce(
+            () =>
+                new Promise((resolve) => {
+                    answer = resolve;
+                })
+        );
+        const listener = vi.fn();
+        retainGitHubAccessTokenForUser("user_a");
+        const pending = restoreGitHubAccessToken();
+        await vi.advanceTimersByTimeAsync(RESTORE_PATIENCE_MS - 1);
+        expect(isGitHubTokenRestoring()).toBe(true);
+        const unsubscribe = subscribeGitHubAccessToken(listener);
+
+        await vi.advanceTimersByTimeAsync(1);
+
+        expect(isGitHubTokenRestoring()).toBe(false);
+        expect(listener).toHaveBeenCalledTimes(1);
+        unsubscribe();
+        answer(okAnswer("ghu_late"));
+        await pending;
+        expect(getGitHubAccessToken()).toBe("ghu_late");
+    });
+
+    it("asks later than the server's own margin, or it would get the same token back at once", () => {
+        expect(REFRESH_AHEAD_MS).toBeLessThan(ACCESS_TOKEN_MARGIN_MS);
+    });
+
     it("treats an expired token of a restored tab as missing", () => {
         globalThis.sessionStorage.setItem(
             STORAGE_KEY,
@@ -605,9 +771,9 @@ describe("GitHub App token across tabs", () => {
         });
     });
 
-    afterEach(() => {
+    afterEach(async () => {
         peer.close();
-        clearGitHubAccessToken();
+        await drainMessages();
         setGitHubTokenServer(null);
         vi.unstubAllGlobals();
     });
@@ -631,6 +797,7 @@ describe("GitHub App token across tabs", () => {
     });
 
     it("takes another tab's token without asking the server", async () => {
+        stubGitHub();
         const get = vi.fn<GitHubTokenServer["get"]>();
         setGitHubTokenServer({ get, save: async () => "saved" });
         peer.addEventListener("message", (event) => {
@@ -650,5 +817,59 @@ describe("GitHub App token across tabs", () => {
 
         expect(getGitHubAccessToken()).toBe("ghu_peer");
         expect(get).not.toHaveBeenCalled();
+    });
+
+    it("asks the server when GitHub refuses another tab's token", async () => {
+        stubGitHub("ghu_peer");
+        const get = vi.fn<GitHubTokenServer["get"]>(async () =>
+            okAnswer("ghu_2")
+        );
+        setGitHubTokenServer({ get, save: async () => "saved" });
+        peer.addEventListener("message", (event) => {
+            const data = event.data as { type: string };
+            if (data.type === "request") {
+                peer.postMessage({
+                    token: "ghu_peer",
+                    type: "token",
+                    userId: "user_a",
+                });
+            }
+        });
+
+        retainGitHubAccessTokenForUser("user_a");
+        await restoreGitHubAccessToken();
+
+        expect(get).toHaveBeenCalledExactlyOnceWith("ghu_peer");
+        expect(getGitHubAccessToken()).toBe("ghu_2");
+    });
+
+    it("after a refusal takes a new token from another tab, not the refused one again", async () => {
+        setGitHubTokenServer({
+            get: async () => ({ status: "none" }),
+            save: async () => "saved",
+        });
+        setGitHubAccessToken("ghu_refused", "user_a");
+        await restoreGitHubAccessToken("ghu_refused");
+        const seen: unknown[] = [];
+        const unsubscribe = subscribeGitHubAccessToken(() => {
+            seen.push(getGitHubAccessToken());
+        });
+
+        peer.postMessage({
+            token: "ghu_refused",
+            type: "token",
+            userId: "user_a",
+        });
+        peer.postMessage({
+            token: "ghu_next",
+            type: "token",
+            userId: "user_a",
+        });
+
+        await vi.waitFor(() => {
+            expect(getGitHubAccessToken()).toBe("ghu_next");
+        });
+        expect(seen).not.toContain("ghu_refused");
+        unsubscribe();
     });
 });

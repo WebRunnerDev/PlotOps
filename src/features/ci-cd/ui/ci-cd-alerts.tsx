@@ -1,7 +1,7 @@
 import { Link } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
 
-import { useGitHubReconnect } from "@/features/auth";
+import { useAuth } from "@/features/auth";
 import { GitHubReconnectButton } from "@/features/auth/ui";
 import {
     CiCdMissingTokenError,
@@ -31,8 +31,9 @@ export function CiCdAlerts({
 }: CiCdAlertsProperties) {
     const { t } = useTranslation("board");
     const guest = isGuest();
-    const { restoring } = useGitHubReconnect();
-    const needsGitHubToken = hasRepositories && !canFetchBuilds && !restoring;
+    const { githubTokenRestoring } = useAuth();
+    const needsGitHubToken =
+        hasRepositories && !canFetchBuilds && !githubTokenRestoring;
     const tokenError =
         !guest &&
         (buildsError instanceof CiCdMissingTokenError ||

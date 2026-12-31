@@ -6,7 +6,10 @@ import {
     githubIdentityFromUser,
     hasGitHubIdentity,
 } from "@/features/auth/lib/resolve-github-profile-fields";
-import { validateGitHubAccessToken } from "@/features/auth/model/github-token";
+import {
+    restoreGitHubAccessToken,
+    validateGitHubAccessToken,
+} from "@/features/auth/model/github-token";
 import { useAuth } from "@/features/auth/model/use-auth";
 import { AuthProviderIcon } from "@/features/auth/ui/auth-provider-icon";
 import { GitHubReconnectButton } from "@/features/auth/ui/github-reconnect-button";
@@ -20,7 +23,7 @@ import {
     CardTitle,
 } from "@/shared/shadcn/ui/card";
 
-type GitHubTokenStatus = "checking" | "expired" | "missing" | "valid";
+type GitHubTokenStatus = "checking" | "missing" | "valid";
 
 export function GitHubIntegrationSettings() {
     const { t } = useTranslation("auth");
@@ -73,7 +76,9 @@ export function GitHubIntegrationSettings() {
 
         void validateGitHubAccessToken(githubAccessToken).then((valid) => {
             if (cancelled) return;
-            setTokenStatus(valid ? "valid" : "expired");
+            if (valid) setTokenStatus("valid");
+            // Drops the token, so this effect runs again with the outcome.
+            else void restoreGitHubAccessToken(githubAccessToken);
         });
 
         return () => {
@@ -85,8 +90,7 @@ export function GitHubIntegrationSettings() {
         return null;
     }
 
-    const showReconnect =
-        googleOnly || tokenStatus === "missing" || tokenStatus === "expired";
+    const showReconnect = googleOnly || tokenStatus === "missing";
 
     const tokenStatusBadgeVariant =
         tokenStatus === "valid"

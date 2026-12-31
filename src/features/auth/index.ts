@@ -23,8 +23,8 @@ export {
 export { AuthContext } from "./model/auth-context";
 export { AuthProvider } from "./model/auth-provider";
 export {
-    clearGitHubAccessToken,
     getGitHubAccessToken,
+    restoreGitHubAccessToken,
     subscribeGitHubAccessToken,
 } from "./model/github-token";
 export type { AuthContextValue } from "./model/types";

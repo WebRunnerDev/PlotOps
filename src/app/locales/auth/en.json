@@ -127,7 +127,6 @@
             "title": "GitHub integration",
             "tokenStatus": {
                 "checking": "Checking…",
-                "expired": "Expired",
                 "missing": "Missing",
                 "valid": "Valid"
             },

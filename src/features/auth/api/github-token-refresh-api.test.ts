@@ -14,6 +14,12 @@ const httpError = (error: string, status: number) => ({
     error: new FunctionsHttpError(Response.json({ error }, { status })),
 });
 
+/** Also what a timeout of `invoke` ends in. */
+const UNREACHABLE = {
+    data: null,
+    error: new FunctionsFetchError(new TypeError("Failed to fetch")),
+};
+
 const PAIR = {
     accessToken: "ghu_1",
     expiresInSec: 28_800,
@@ -39,6 +45,7 @@ describe("githubTokenServer", () => {
         });
         expect(invoke).toHaveBeenCalledWith("github-token-refresh", {
             body: { action: "get", refusedToken: "ghu_0" },
+            timeout: 50_000,
         });
     });
 
@@ -69,15 +76,17 @@ describe("githubTokenServer", () => {
         });
     });
 
-    it("answers unavailable when the function cannot be reached", async () => {
-        invoke.mockResolvedValue({
-            data: null,
-            error: new FunctionsFetchError(new TypeError("Failed to fetch")),
-        });
+    it("get answers unavailable when the function cannot be reached", async () => {
+        invoke.mockResolvedValue(UNREACHABLE);
 
         await expect(githubTokenServer.get()).resolves.toEqual({
             status: "unavailable",
         });
+    });
+
+    it("save answers unavailable when the function cannot be reached", async () => {
+        invoke.mockResolvedValue(UNREACHABLE);
+
         await expect(githubTokenServer.save(PAIR)).resolves.toBe("unavailable");
     });
 
@@ -92,6 +101,7 @@ describe("githubTokenServer", () => {
                 expiresIn: 28_800,
                 refreshToken: "ghr_1",
             },
+            timeout: 50_000,
         });
     });
 

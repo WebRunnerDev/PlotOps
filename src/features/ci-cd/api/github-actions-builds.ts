@@ -14,7 +14,10 @@ import type {
     ProjectBuild,
 } from "@/features/ci-cd/model/types";
 
-import { clearGitHubAccessToken, getGitHubAccessToken } from "@/features/auth";
+import {
+    getGitHubAccessToken,
+    restoreGitHubAccessToken,
+} from "@/features/auth";
 import {
     BUILDS_PAGE_SIZE,
     hasMoreBuilds,
@@ -204,23 +207,15 @@ async function fetchJobLogText(
     jobId: string,
     token: string
 ): Promise<string | undefined> {
-    const response = await fetch(
+    const response = await githubFetch(
         `${GITHUB_API}/repos/${repoFullName}/actions/jobs/${jobId}/logs`,
-        {
-            headers: {
-                Accept: "application/vnd.github+json",
-                Authorization: `Bearer ${token}`,
-                "X-GitHub-Api-Version": "2022-11-28",
-            },
-        }
+        token
     );
 
     // 404 — logs expired or not ready yet
     if (response.status === 404) {
         return undefined;
     }
-
-    throwIfUnauthorized(response.status);
 
     if (!response.ok) {
         throw new Error(`GitHub API ${response.status}: job logs ${jobId}`);
@@ -281,6 +276,25 @@ async function fetchRunJobs(
     return raw.jobs.map((job) => mapJob(job));
 }
 
+/**
+ * A request GitHub refuses (401) waits for another token and is sent again:
+ * a refresh on another device kills this one's token while the connection
+ * lives on. With no other token the user has to reconnect.
+ */
+async function githubFetch(url: string, token: string): Promise<Response> {
+    let sent = token;
+    for (;;) {
+        const response = await fetch(url, { headers: GITHUB_HEADERS(sent) });
+        if (response.status !== 401) return response;
+        await restoreGitHubAccessToken(sent);
+        const current = getGitHubAccessToken();
+        if (current === null || current === sent) {
+            throw new CiCdUnauthorizedError();
+        }
+        sent = current;
+    }
+}
+
 async function githubJson<Schema extends z.ZodType>(
     path: string,
     token: string,
@@ -294,11 +308,7 @@ async function githubJson<Schema extends z.ZodType>(
         }
     }
 
-    const response = await fetch(url.href, {
-        headers: GITHUB_HEADERS(token),
-    });
-
-    throwIfUnauthorized(response.status);
+    const response = await githubFetch(url.href, token);
 
     if (!response.ok) {
         throw new Error(`GitHub API ${response.status}: ${path}`);
@@ -331,12 +341,6 @@ function requireToken(): string {
         throw new CiCdMissingTokenError();
     }
     return token;
-}
-
-function throwIfUnauthorized(status: number): void {
-    if (status !== 401) return;
-    clearGitHubAccessToken();
-    throw new CiCdUnauthorizedError();
 }
 
 export const githubActionsBuilds: BuildsForProject = {
