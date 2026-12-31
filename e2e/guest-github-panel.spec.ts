@@ -134,4 +134,25 @@ test.describe("Task drawer GitHub block (#350)", () => {
             await expect(controls.nth(index)).toHaveAccessibleName(/\S/);
         }
     });
+
+    test("the physical F key leaves the full-screen PR diff in the Russian layout (TASK-15)", async ({
+        page,
+    }) => {
+        await enterGuestDemo(page);
+        const panel = await openGithubPanel(page, "FEAT-2");
+        await panel
+            .getByRole("button", { name: "plotops-demo/web actions" })
+            .click();
+        await page.getByRole("menuitem", { exact: true, name: "Diff" }).click();
+        const exit = page.getByRole("button", { name: "Exit fullscreen" });
+        await page.getByRole("button", { name: "Enter fullscreen" }).click();
+        await expect(exit).toBeVisible();
+
+        // Playwright's keyboard knows only the US layout.
+        await exit.dispatchEvent("keydown", { code: "KeyF", key: "а" });
+
+        await expect(
+            page.getByRole("button", { name: "Enter fullscreen" })
+        ).toBeVisible();
+    });
 });

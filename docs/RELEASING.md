@@ -13,7 +13,11 @@ version number, a tag and release notes.
    [`src/features/whats-new/upcoming/`](../src/features/whats-new/upcoming/README.md)
    with the change in English and Russian. It appears on the What's new page
    (`/whats-new`) when the release ships. PRs without user-facing changes
-   (refactors, tests, CI) skip it.
+   (refactors, tests, CI) skip it. The `whats-new-check` job fails a PR into
+   `dev` that has a `feat` or `fix` commit or title and adds no note. If users
+   will not notice the change, put the `no-whats-new` label on the PR: the
+   check runs again and passes. It does not check Dependabot's PRs, `dev` →
+   `main`, the release PR or the `main` → `dev` sync.
 2. Merge `dev` → `main` with **Create a merge commit**, not squash. A squash
    keeps only the PR title, so the `feat:` / `fix:` commits inside are lost
    and no release happens (unless that title is itself `feat: …` or `fix: …`).

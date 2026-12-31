@@ -254,9 +254,12 @@ jobs:
                   retention-days: 7
 
     # One stable check named `e2e` on top of the e2e jobs, like `vitest`: branch
-    # protection can require it whatever browsers the event runs.
+    # protection can require it whatever browsers the event runs. Only a PR's run
+    # takes that name. In a dev -> main or main -> dev PR the head commit also has
+    # the push run's checks: skipped on dev, three browsers on main. Under one
+    # name, either could stand in for the PR's own result.
     e2e:
-        name: e2e
+        name: ${{ github.event_name == 'pull_request' && 'e2e' || 'e2e (push or manual run)' }}
         if: ${{ always() && !(github.event_name == 'push' && github.ref == 'refs/heads/dev') }}
         needs: [browser-compat, auth-e2e]
         runs-on: ubuntu-latest
