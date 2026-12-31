@@ -34,6 +34,12 @@ describe("githubReconnectNeed", () => {
         );
     });
 
+    it("offers nothing while the token is being restored", () => {
+        expect(
+            githubReconnectNeed(user(["github"]), null, true)
+        ).toBeUndefined();
+    });
+
     it("offers nothing while the GitHub token is there", () => {
         expect(
             githubReconnectNeed(user(["github"]), "gho_token")

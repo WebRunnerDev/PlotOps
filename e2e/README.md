@@ -33,6 +33,7 @@ Helpers: `e2e/helpers/auth-harness.ts`. Specs:
 - `auth-team-member-dialogs.spec.ts`: Remove, Make Owner and Leave ask first.
 - `auth-description-slow-load.spec.ts`: a slow load does not wipe a Description.
 - `auth-session-restore.spec.ts`: a saved session shows no sign-in form.
+- `auth-github-restore.spec.ts`: GitHub comes back after a browser restart and a new sign-in.
 - `auth-cross-tab-sign-out.spec.ts`: sign-out reaches the other tab.
 
 New specs that write build their own throwaway Team (`runLocalSql`) and delete it. The Mention, Watcher and slow-load specs write to the seeded Task, so do not count on its Comments, Watchers or Description.

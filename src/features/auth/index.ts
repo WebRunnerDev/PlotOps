@@ -5,6 +5,7 @@ export {
     demoAccountBadgeVisible,
 } from "./lib/demo-account-badge";
 export { fetchGitHubAuthenticatedUser } from "./lib/fetch-github-authenticated-user";
+export { isGitHubAppUserToken } from "./lib/github-provider-token";
 export { guestActionPolicy } from "./lib/guest-action-policy";
 export { isProfileGateRequired } from "./lib/guest-profile-gate";
 export { mainAppRouteGate } from "./lib/main-app-route-gate";

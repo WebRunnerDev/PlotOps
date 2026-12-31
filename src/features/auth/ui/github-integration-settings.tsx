@@ -24,7 +24,8 @@ type GitHubTokenStatus = "checking" | "expired" | "missing" | "valid";
 
 export function GitHubIntegrationSettings() {
     const { t } = useTranslation("auth");
-    const { githubAccessToken, profile, user } = useAuth();
+    const { githubAccessToken, githubTokenRestoring, profile, user } =
+        useAuth();
     const [tokenStatus, setTokenStatus] =
         useState<GitHubTokenStatus>("checking");
     const [githubLogin, setGithubLogin] = useState("");
@@ -63,7 +64,7 @@ export function GitHubIntegrationSettings() {
 
     useEffect(() => {
         if (!githubAccessToken) {
-            setTokenStatus("missing");
+            setTokenStatus(githubTokenRestoring ? "checking" : "missing");
             return;
         }
 
@@ -78,7 +79,7 @@ export function GitHubIntegrationSettings() {
         return () => {
             cancelled = true;
         };
-    }, [githubAccessToken]);
+    }, [githubAccessToken, githubTokenRestoring]);
 
     if (!user) {
         return null;

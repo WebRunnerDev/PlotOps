@@ -19,7 +19,7 @@ import type {
 
 import { isProfileNamesComplete } from "@/entities/user";
 import { signOut as signOutApi } from "@/features/auth/api/auth-api";
-import { refreshGitHubTokenPair } from "@/features/auth/api/github-token-refresh-api";
+import { githubTokenServer } from "@/features/auth/api/github-token-refresh-api";
 import {
     ensureUserProfile,
     fetchOwnProfile,
@@ -31,17 +31,18 @@ import {
 } from "@/features/auth/lib/github-provider-token";
 import { oauthBootSnapshot } from "@/features/auth/lib/oauth-boot-snapshot";
 import { shouldFinishAuthBoot } from "@/features/auth/lib/oauth-callback-url";
+import { hasGitHubIdentity } from "@/features/auth/lib/resolve-github-profile-fields";
 import { tokenRefreshKeepsUser } from "@/features/auth/lib/token-refresh-keeps-user";
 import { createAsyncGenerationGate } from "@/features/auth/model/async-generation-gate";
 import { AuthContext } from "@/features/auth/model/auth-context";
 import {
     clearGitHubAccessToken,
     getGitHubAccessToken,
-    hasGitHubRefreshToken,
-    refreshGitHubAccessToken,
+    isGitHubTokenRestoring,
+    restoreGitHubAccessToken,
     retainGitHubAccessTokenForUser,
     setGitHubAccessToken,
-    setGitHubTokenRefresher,
+    setGitHubTokenServer,
     subscribeGitHubAccessToken,
     validateGitHubAccessToken,
 } from "@/features/auth/model/github-token";
@@ -78,6 +79,11 @@ export function AuthProvider({
         subscribeGitHubAccessToken,
         getGitHubAccessToken,
         () => null
+    );
+    const githubTokenRestoring = useSyncExternalStore(
+        subscribeGitHubAccessToken,
+        isGitHubTokenRestoring,
+        () => false
     );
 
     const profileLoadGate = useMemo(() => createAsyncGenerationGate(), []);
@@ -236,18 +242,18 @@ export function AuthProvider({
             }
 
             const cached = retainGitHubAccessTokenForUser(userId);
-            if (!cached) return;
-
-            const valid = await validateGitHubAccessToken(
-                cached,
-                abortController.signal
-            );
-            if (!mounted || valid) return;
-            // An expired GitHub App token comes back through its refresh token.
-            const refreshed = await refreshGitHubAccessToken();
-            if (!mounted) return;
-            // A refresh that failed only for now keeps the pair; it retries.
-            if (!refreshed && !hasGitHubRefreshToken()) {
+            if (cached) {
+                const valid = await validateGitHubAccessToken(
+                    cached,
+                    abortController.signal
+                );
+                if (!mounted || valid) return;
+            }
+            // Not awaited: the page opens without GitHub, which joins when the
+            // server answers.
+            if (hasGitHubIdentity(nextSession.user)) {
+                void restoreGitHubAccessToken(cached ?? undefined);
+            } else if (cached) {
                 clearGitHubAccessToken();
             }
         }
@@ -413,12 +419,12 @@ export function AuthProvider({
         };
     }, [applySessionUser, authEventGate, bootAttempt, loadProfile]);
 
-    // GitHub App tokens expire; the Edge Function holds the secret to refresh
-    // them. Runs in the same commit as the boot effect, before its awaits.
+    // The GitHub App token pair lives behind an Edge Function (ADR 0044). Runs
+    // in the same commit as the boot effect, before its awaits.
     useEffect(() => {
-        setGitHubTokenRefresher(refreshGitHubTokenPair);
+        setGitHubTokenServer(githubTokenServer);
         return () => {
-            setGitHubTokenRefresher(null);
+            setGitHubTokenServer(null);
         };
     }, []);
 
@@ -443,6 +449,7 @@ export function AuthProvider({
             bootError,
             bootErrorReason,
             githubAccessToken,
+            githubTokenRestoring,
             isLoading,
             profile,
             profileNamesComplete,
@@ -457,6 +464,7 @@ export function AuthProvider({
             bootError,
             bootErrorReason,
             githubAccessToken,
+            githubTokenRestoring,
             session,
             user,
             profile,

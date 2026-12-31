@@ -8,6 +8,7 @@ const SSG_AUTH_CONTEXT: AuthContextValue = {
     bootError: false,
     bootErrorReason: null,
     githubAccessToken: null,
+    githubTokenRestoring: false,
     isLoading: false,
     profile: null,
     profileNamesComplete: false,

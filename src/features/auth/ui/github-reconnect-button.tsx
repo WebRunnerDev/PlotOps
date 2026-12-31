@@ -22,24 +22,28 @@ export function GitHubReconnectButton({
     ...properties
 }: GitHubReconnectButtonProperties) {
     const { t } = useTranslation("auth");
-    const { need, pending, reconnect } = useGitHubReconnect();
+    const { need, pending, reconnect, restoring } = useGitHubReconnect();
 
     return (
         <Button
             {...properties}
-            disabled={disabled || pending}
+            disabled={disabled || pending || restoring}
             onClick={() => {
                 void reconnect();
             }}
             type="button"
             variant={variant}
         >
-            {pending ? <Spinner data-icon="inline-start" /> : undefined}
+            {pending || restoring ? (
+                <Spinner data-icon="inline-start" />
+            ) : undefined}
             {pending
                 ? t("githubReconnect.redirecting")
-                : need === "connect"
-                  ? t("githubReconnect.connect")
-                  : t("githubReconnect.reconnect")}
+                : restoring
+                  ? t("githubReconnect.restoring")
+                  : need === "connect"
+                    ? t("githubReconnect.connect")
+                    : t("githubReconnect.reconnect")}
         </Button>
     );
 }

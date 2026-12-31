@@ -8,6 +8,8 @@ export type AuthContextValue = {
     bootError: boolean;
     bootErrorReason: AuthBootErrorReason;
     githubAccessToken: null | string;
+    /** True while the token is being fetched: too early to ask to reconnect. */
+    githubTokenRestoring: boolean;
     isLoading: boolean;
     profile: null | UserProfile;
     profileNamesComplete: boolean;
