@@ -42,6 +42,5 @@ jobs:
                   GH_TOKEN: ${{ github.token }}
                   PR: ${{ github.event.pull_request.number }}
               run: |
-                  set -o pipefail
-                  gh pr view "$PR" --json author,baseRefName,headRefName,isCrossRepository,labels,title \
-                      | node scripts/whats-new-check.ts HEAD^1 HEAD^2
+                  gh pr view "$PR" --json author,baseRefName,headRefName,isCrossRepository,labels,title > "$RUNNER_TEMP/pr.json"
+                  node scripts/whats-new-check.ts "$RUNNER_TEMP/pr.json" HEAD^1 HEAD^2

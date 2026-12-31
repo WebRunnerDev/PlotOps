@@ -3,11 +3,12 @@
  * new note, or carries the `no-whats-new` label when users will not notice the
  * change.
  *
- *   gh pr view <n> --json author,baseRefName,headRefName,isCrossRepository,labels,title \
- *     | node scripts/whats-new-check.ts <base-ref> <head-ref>
+ *   gh pr view <n> --json author,baseRefName,headRefName,isCrossRepository,labels,title > pr.json
+ *   node scripts/whats-new-check.ts pr.json <base-ref> <head-ref>
  *
- * The PR comes as JSON on stdin and never through the shell: its title and
- * branch names are written by whoever opens it. Commits and files come from
+ * The PR comes as a JSON file and never through the shell: its title and branch
+ * names are written by whoever opens it. A file, not a pipe: a synchronous read
+ * of a pipe fails with EAGAIN while `gh` is still waiting for the API. Commits and files come from
  * git, because the API lists only the first 100 files.
  *
  * Not checked: PRs into another branch (`dev` -> `main`, the release PR),
@@ -88,13 +89,15 @@ function gitLines(...arguments_: string[]): string[] {
 }
 
 function main() {
-    const [base, head] = process.argv.slice(2);
-    if (!base || !head) {
-        throw new Error("Pass the base and head refs, e.g. origin/dev HEAD.");
+    const [prFile, base, head] = process.argv.slice(2);
+    if (!prFile || !base || !head) {
+        throw new Error(
+            "Pass the PR's JSON file, the base and the head ref, e.g. pr.json origin/dev HEAD."
+        );
     }
 
     const { message, ok } = checkWhatsNew(
-        JSON.parse(readFileSync(0, "utf8")) as PullRequest,
+        JSON.parse(readFileSync(prFile, "utf8")) as PullRequest,
         gitLines("log", "--format=%s", `${base}..${head}`),
         gitLines(
             "diff",
