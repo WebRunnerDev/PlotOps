@@ -12,9 +12,7 @@ function read(relativePath: string) {
 
 describe("ProjectBoardsSettings git-branch gate", () => {
     it("hides Base branches and allowed patterns unless the Project has a Repository", () => {
-        const settingsUi = read(
-            "features/boards/ui/project-boards-settings.tsx"
-        );
+        const settingsUi = read("features/boards/ui/board-settings-card.tsx");
         const settingsRoute = read(
             "routes/(main)/projects/$projectId/settings.tsx"
         );

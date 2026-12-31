@@ -145,16 +145,18 @@ describe("Board added or deleted", () => {
 
 describe("boards settings seam", () => {
     it("Board switcher and Board settings work without BoardProvider", () => {
-        const switcher = readFileSync(
-            path.join(dirname, "../ui/board-switcher.tsx"),
-            "utf8"
-        );
-        const settings = readFileSync(
-            path.join(dirname, "../ui/project-boards-settings.tsx"),
-            "utf8"
-        );
-
-        for (const source of [switcher, settings]) {
+        for (const [file, component] of [
+            ["board-switcher.tsx", "BoardSwitcher"],
+            ["project-boards-settings.tsx", "ProjectBoardsSettings"],
+            ["board-settings-card.tsx", "BoardSettingsCard"],
+            ["board-settings-fields.tsx", "BoardSettingsSection"],
+            ["repository-base-branch-fields.tsx", "RepositoryBaseBranchFields"],
+        ] as const) {
+            const source = readFileSync(
+                path.join(dirname, "../ui", file),
+                "utf8"
+            );
+            expect(source).toContain(`export function ${component}(`);
             expect(source).not.toMatch(/\bBoardProvider\b/);
             expect(source).not.toMatch(/\buseBoard\b/);
             expect(source).not.toMatch(/\buseBoardContext\b/);

@@ -8,7 +8,7 @@ const dirname = path.dirname(fileURLToPath(import.meta.url));
 describe("ProjectBoardsSettings default task type seam", () => {
     it("edits and saves boards.default_task_type", () => {
         const source = readFileSync(
-            path.join(dirname, "project-boards-settings.tsx"),
+            path.join(dirname, "board-settings-card.tsx"),
             "utf8"
         );
 

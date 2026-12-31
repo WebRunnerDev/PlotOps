@@ -8,7 +8,7 @@ const dirname = path.dirname(fileURLToPath(import.meta.url));
 describe("ProjectBoardsSettings auto-assign seam", () => {
     it("edits and saves boards.auto_assign_to_creator for a solo Team", () => {
         const source = readFileSync(
-            path.join(dirname, "project-boards-settings.tsx"),
+            path.join(dirname, "board-settings-card.tsx"),
             "utf8"
         );
 
