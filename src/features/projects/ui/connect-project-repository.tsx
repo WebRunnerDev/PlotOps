@@ -56,7 +56,7 @@ export function ConnectProjectRepository({
     const projectId = project.id;
     const teamId = project.team_id;
     const { t } = useTranslation("board");
-    const { githubAccessToken, user } = useAuth();
+    const { githubAccessToken, githubTokenRestoring, user } = useAuth();
     const guest = useIsGuest();
     const [search, setSearch] = useState("");
     const connect = useAddProjectRepository(projectId);
@@ -149,11 +149,13 @@ export function ConnectProjectRepository({
     if (!hasGitHubToken) {
         return (
             <div className="flex flex-col gap-3">
-                <Alert>
-                    <AlertDescription>
-                        {t("settings.repository.githubRequired")}
-                    </AlertDescription>
-                </Alert>
+                {githubTokenRestoring ? undefined : (
+                    <Alert>
+                        <AlertDescription>
+                            {t("settings.repository.githubRequired")}
+                        </AlertDescription>
+                    </Alert>
+                )}
                 <GitHubReconnectButton className="self-start" />
             </div>
         );

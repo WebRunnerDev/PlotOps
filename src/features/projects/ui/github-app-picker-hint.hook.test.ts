@@ -1,8 +1,20 @@
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { cleanup, render, screen } from "@testing-library/react";
+import {
+    focusManager,
+    QueryClient,
+    QueryClientProvider,
+    useQuery,
+} from "@tanstack/react-query";
+import {
+    act,
+    cleanup,
+    fireEvent,
+    render,
+    screen,
+} from "@testing-library/react";
 import { createElement } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+import { projectKeys } from "@/entities/project";
 import { fetchGithubAppInstallUrl } from "@/features/projects/api/github-app-status-api";
 
 import { GithubAppPickerHint } from "./github-app-picker-hint";
@@ -19,6 +31,13 @@ vi.mock("@/features/projects/api/github-app-status-api", () => ({
     fetchGithubAppInstallUrl: vi.fn(),
 }));
 
+async function leaveAndReturn() {
+    await act(async () => {
+        focusManager.setFocused(false);
+        focusManager.setFocused(true);
+    });
+}
+
 function renderHint(accessToken: null | string) {
     const client = new QueryClient({
         defaultOptions: { queries: { retryDelay: 0 } },
@@ -32,8 +51,35 @@ function renderHint(accessToken: null | string) {
     );
 }
 
+/** The hint next to a repository list that counts as fresh for a minute. */
+async function renderHintWithList() {
+    vi.mocked(fetchGithubAppInstallUrl).mockResolvedValue(INSTALL_URL);
+    const fetchRepos = vi.fn(async () => []);
+    function Picker() {
+        useQuery({
+            queryFn: fetchRepos,
+            queryKey: projectKeys.githubRepos("u1"),
+            staleTime: 60_000,
+        });
+        return createElement(GithubAppPickerHint, {
+            accessToken: "ghu_token",
+            userId: "u1",
+        });
+    }
+    render(
+        createElement(
+            QueryClientProvider,
+            { client: new QueryClient() },
+            createElement(Picker)
+        )
+    );
+    const link = await screen.findByRole("link", { name: /appInstall$/ });
+    return { fetchRepos, link };
+}
+
 afterEach(() => {
     cleanup();
+    focusManager.setFocused(undefined);
     vi.mocked(fetchGithubAppInstallUrl).mockReset();
 });
 
@@ -48,6 +94,35 @@ describe("GithubAppPickerHint", () => {
         });
         expect(link.getAttribute("href")).toBe(INSTALL_URL);
         expect(screen.getByText(/appPickerHint/)).toBeTruthy();
+    });
+
+    it("reloads the list on every return to the tab after the link was opened", async () => {
+        const { fetchRepos, link } = await renderHintWithList();
+        fireEvent.click(link);
+        expect(fetchRepos).toHaveBeenCalledTimes(1);
+
+        await leaveAndReturn();
+        expect(fetchRepos).toHaveBeenCalledTimes(2);
+
+        await leaveAndReturn();
+        expect(fetchRepos).toHaveBeenCalledTimes(3);
+    });
+
+    it("reloads the list after the link was opened with the middle button", async () => {
+        const { fetchRepos, link } = await renderHintWithList();
+        fireEvent(link, new MouseEvent("auxclick", { bubbles: true }));
+
+        await leaveAndReturn();
+
+        expect(fetchRepos).toHaveBeenCalledTimes(2);
+    });
+
+    it("leaves a fresh list alone when the link was not opened", async () => {
+        const { fetchRepos } = await renderHintWithList();
+
+        await leaveAndReturn();
+
+        expect(fetchRepos).toHaveBeenCalledTimes(1);
     });
 
     it("still explains the list when the link cannot be loaded", async () => {

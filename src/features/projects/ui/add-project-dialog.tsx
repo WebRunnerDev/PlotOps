@@ -10,6 +10,7 @@ import {
     PROJECT_REPOSITORIES_CAP,
     TEAM_PROJECTS_CAP,
 } from "@/entities/project";
+import { useAuth } from "@/features/auth";
 import { GitHubReconnectButton } from "@/features/auth/ui";
 import { useIsGuest } from "@/features/guest-mode";
 import { GitHubMissingRepoScopeError } from "@/features/projects/api/github-api";
@@ -70,6 +71,7 @@ export function AddProjectDialog({
     userId,
 }: AddProjectDialogProperties) {
     const { t } = useTranslation("home");
+    const { githubTokenRestoring } = useAuth();
     const guest = useIsGuest();
     const [mode, setMode] = useState<CreateProjectMode>("github");
     const [step, setStep] = useState<DialogStep>({ kind: "create" });
@@ -509,11 +511,13 @@ export function AddProjectDialog({
                                     </form>
                                 ) : (
                                     <div className="flex flex-1 flex-col gap-3 p-4">
-                                        <Alert>
-                                            <AlertDescription>
-                                                {t("githubRequired")}
-                                            </AlertDescription>
-                                        </Alert>
+                                        {githubTokenRestoring ? undefined : (
+                                            <Alert>
+                                                <AlertDescription>
+                                                    {t("githubRequired")}
+                                                </AlertDescription>
+                                            </Alert>
+                                        )}
                                         <GitHubReconnectButton className="self-start" />
                                     </div>
                                 )}
