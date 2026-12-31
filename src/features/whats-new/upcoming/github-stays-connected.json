@@ -1,9 +1,0 @@
-{
-    "changes": [
-        {
-            "kind": "improved",
-            "en": "PlotOps is ready to keep GitHub connected after you close the browser or sign out: this starts working once GitHub sign-in moves to the PlotOps GitHub App.",
-            "ru": "PlotOps готов сохранять подключение GitHub после закрытия браузера и выхода: это заработает, когда вход через GitHub перейдёт на GitHub App PlotOps."
-        }
-    ]
-}
