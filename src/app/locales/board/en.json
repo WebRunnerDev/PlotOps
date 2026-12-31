@@ -660,6 +660,7 @@
             "appNotInstalled": "App not installed",
             "appUnknown": "App status unavailable",
             "appInstall": "Install GitHub App",
+            "appPickerHint": "Missing a repository? Only repositories with the GitHub App installed are listed.",
             "appInstallWho": "Only an owner of {{owner}} on GitHub can install it; others can send a request.",
             "unlink": "Unlink",
             "unlinkLabel": "Unlink {{repository}}",

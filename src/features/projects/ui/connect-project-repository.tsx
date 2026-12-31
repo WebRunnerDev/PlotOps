@@ -19,6 +19,7 @@ import {
     useProjectsByTeam,
     useRenameProject,
 } from "@/features/projects/model/use-projects";
+import { GithubAppPickerHint } from "@/features/projects/ui/github-app-picker-hint";
 import { isAlreadyTaken } from "@/shared/lib/already-taken-error";
 import { isCapExceeded } from "@/shared/lib/is-cap-exceeded";
 import { Alert, AlertDescription } from "@/shared/shadcn/ui/alert";
@@ -167,6 +168,12 @@ export function ConnectProjectRepository({
                 type="search"
                 value={search}
             />
+            {error ? undefined : (
+                <GithubAppPickerHint
+                    accessToken={githubAccessToken}
+                    userId={user?.id}
+                />
+            )}
 
             <ScrollArea className="h-72 border border-border bg-background/40">
                 <div className="p-1 pr-3">

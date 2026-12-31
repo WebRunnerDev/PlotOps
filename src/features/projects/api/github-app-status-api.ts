@@ -19,6 +19,17 @@ type GithubAppStatusBody = {
 
 const STATUSES = new Set<string>(["installed", "not_installed", "unknown"]);
 
+/** Where to install the GitHub App; `null` when the server does not know. */
+export async function fetchGithubAppInstallUrl(): Promise<null | string> {
+    const { data, error } =
+        await supabase.functions.invoke<GithubAppStatusBody>(
+            "github-app-status",
+            { body: {} }
+        );
+    if (error) throw error;
+    return parseGithubAppStatus(data).installUrl;
+}
+
 /**
  * GitHub App installation per Repository, via the `github-app-status` Edge
  * Function (the App JWT stays server-side). Throws on failure; callers treat

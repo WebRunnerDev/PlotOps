@@ -4,6 +4,8 @@ export const projectKeys = {
         [...projectKeys.details(), projectId] as const,
     /** Every Project's detail query, with the queries nested under it. */
     details: () => [...projectKeys.all, "detail"] as const,
+    /** Install link of the GitHub App, the same for everybody. */
+    githubAppInstallUrl: () => ["github", "app-install-url"] as const,
     githubAppStatus: (projectId: string) =>
         [...projectKeys.detail(projectId), "github-app-status"] as const,
     /** Collaborators of one GitHub repository (invite suggestions). */

@@ -34,6 +34,14 @@ export function githubProviderTokenFromSession(
     return null;
 }
 
+/**
+ * A user token of the GitHub App. It reaches only repositories where the App
+ * is installed, while an OAuth App token reaches every one of the user's.
+ */
+export function isGitHubAppUserToken(token: null | string): boolean {
+    return token?.startsWith("ghu_") ?? false;
+}
+
 /** GitHub App refresh tokens; an OAuth App issues none. */
 const GITHUB_REFRESH_TOKEN_PREFIX = /^ghr_/;
 

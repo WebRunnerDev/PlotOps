@@ -25,6 +25,7 @@ import {
 } from "@/features/projects/model/build-create-project-input";
 import { useGitHubRepos } from "@/features/projects/model/use-github-repos";
 import { useCreateProject } from "@/features/projects/model/use-projects";
+import { GithubAppPickerHint } from "@/features/projects/ui/github-app-picker-hint";
 import { RepoOption } from "@/features/projects/ui/repo-option";
 import { SuggestCollaboratorsStep } from "@/features/projects/ui/suggest-collaborators-step";
 import { isAlreadyTaken } from "@/shared/lib/already-taken-error";
@@ -357,6 +358,12 @@ export function AddProjectDialog({
                                                             }
                                                         )}
                                             </p>
+                                            {error ? undefined : (
+                                                <GithubAppPickerHint
+                                                    accessToken={accessToken}
+                                                    userId={userId}
+                                                />
+                                            )}
                                         </div>
 
                                         <ScrollArea className="min-h-0 flex-1">
