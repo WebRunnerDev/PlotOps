@@ -12,6 +12,6 @@ The GitHub `provider_token` (OAuth scope `repo read:user`) sat in localStorage w
 
 ## Consequences
 
-- After the browser is closed and reopened, users who signed in with GitHub see the reconnect prompt before Git features work again; the Supabase session itself still persists.
+- _(OAuth App tokens only since ADR 0044)_ After the browser is closed and reopened, users who signed in with GitHub see the reconnect prompt before Git features work again; the Supabase session itself still persists.
 - A CSP regression now breaks the page instead of logging. `e2e/security-headers.spec.ts` fails on any violation in login, Board, rich-text editor and CI/CD; production violations appear in Supabase Dashboard → Edge Functions → `csp-report` → Logs.
 - Preview deploys only report when their origin is in the `CORS_ALLOWED_ORIGINS` secret: the Reporting API sends a CORS preflight.
