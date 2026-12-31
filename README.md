@@ -139,6 +139,7 @@ GitHub **Rulesets** on `dev` (default branch) and `main`:
 | Required check **`audit · types · lint · format`** | `dev`, `main` | Dependency audit, TypeScript, ESLint, knip and Prettier pass     |
 | Required check **`vitest`**                        | `dev`, `main` | All unit test shards pass                                        |
 | Required check **`e2e`**                           | `dev`, `main` | Guest Mode and signed-in Playwright tests pass                   |
+| Required check **`whats-new-check`**               | `dev`, `main` | A `feat` or `fix` PR into `dev` brings a What's new note         |
 | Required check **`supabase-migrate-check`**        | `dev`, `main` | Migrations apply on a clean database and the database tests pass |
 | Pull request, merge commit only                    | `main`        | No direct push and no squash; 0 approvals required               |
 
