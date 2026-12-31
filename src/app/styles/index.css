@@ -30,13 +30,13 @@
 
     /* Brand */
     --primary: #0284c7;
-    --primary-foreground: #f8fafc;
+    --primary-foreground: #0a0f1d;
 
     /* Secondary / grid */
     --secondary: #e2e8f0;
     --secondary-foreground: #0a0f1d;
     --muted: #e2e8f0;
-    --muted-foreground: #64748b;
+    --muted-foreground: #475569;
     --grid: #cbd5e1;
 
     /* Interactive */
@@ -79,7 +79,7 @@
     --sidebar: #f8fafc;
     --sidebar-foreground: #0a0f1d;
     --sidebar-primary: #0284c7;
-    --sidebar-primary-foreground: #f8fafc;
+    --sidebar-primary-foreground: #0a0f1d;
     --sidebar-accent: #e2e8f0;
     --sidebar-accent-foreground: #0a0f1d;
     --sidebar-border: color-mix(in oklab, #0284c7 22%, #f1f5f9);
@@ -126,7 +126,8 @@
     --muted: #161a22;
     --muted-foreground: #8b929e;
     --grid: #141820;
-    --accent: #2bb8e8;
+    /* Deep, so light text and filled children (avatars) stay readable on it */
+    --accent: #0369a1;
     --accent-foreground: #f0f2f5;
     --destructive: #f85149;
     --destructive-foreground: #f0f2f5;

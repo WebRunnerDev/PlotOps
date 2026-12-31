@@ -4,6 +4,11 @@
  * keys under `board:columns` and the column SQL marks as Done. Keep in step
  * with SQL's `('done', …, 'Done', 3, true)` rows. `DEFAULT_KANBAN_COLUMNS` in
  * `features/boards` is built from this list.
+ *
+ * SQL's `notification_column_search_text()` holds the ids, these names and
+ * their Russian translations too, so that the Notification search finds a
+ * column by the name on screen. Changing a name here or a translation under
+ * `board:columns` in `ru.json` needs a migration that changes that function.
  */
 export const DEFAULT_BOARD_COLUMNS = [
     { id: "todo", isDone: false, key: "todo", name: "To Do" },

@@ -127,12 +127,9 @@ function utility(
     return chosen?.slice(chosen.indexOf(`${kind}-`) + kind.length + 1);
 }
 
-/**
- * Without Low Priority: it is `muted-foreground`, a token below AA in the
- * light theme by itself, which has its own ticket.
- */
 const STATUS_TEXT: Array<[string, string]> = [
     ["Priority High", PRIORITY_CLASS.high],
+    ["Priority Low", PRIORITY_CLASS.low],
     ["Priority Medium", PRIORITY_CLASS.medium],
     ["Priority Urgent", PRIORITY_CLASS.urgent],
     ["closed PR", PR_STATE_CLASS.closed],
@@ -150,5 +147,24 @@ describe.each<Theme>(["light", "dark"])("status text, %s theme", (theme) => {
         expect(contrast(className, theme)).toBeGreaterThanOrEqual(
             AA_SMALL_TEXT
         );
+    });
+});
+
+/** Text and the fill it sits on, as theme tokens (TASK-270). */
+const TOKEN_PAIRS: Array<[string, string]> = [
+    ["primary-foreground", "primary"],
+    ["accent-foreground", "accent"],
+    ["muted-foreground", "background"],
+    ["muted-foreground", "card"],
+    ["muted-foreground", "muted"],
+    ["muted-foreground", "popover"],
+    ["muted-foreground", "secondary"],
+];
+
+describe.each<Theme>(["light", "dark"])("theme tokens, %s theme", (theme) => {
+    it.each(TOKEN_PAIRS)("%s has 4.5:1 on %s", (text, fill) => {
+        expect(
+            ratio(color(text, theme).rgb, color(fill, theme).rgb)
+        ).toBeGreaterThanOrEqual(AA_SMALL_TEXT);
     });
 });

@@ -1,59 +1,34 @@
 import { skipToken, useQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
-import { ChevronDown, ExternalLink, Plus, Trash2 } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+import { ExternalLink, Plus, Trash2 } from "lucide-react";
+import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 
-import type {
-    BoardDefaultTaskType,
-    BoardMergeTargetMode,
-    BoardRepositoryBaseBranch,
-} from "@/entities/board";
 import type { BaseBranchDraft } from "@/features/boards/lib/base-branch-draft";
-import type {
-    BoardSettingsRepository,
-    UpdateBoardPatch,
-} from "@/features/boards/model/types";
+import type { BoardSettingsRepository } from "@/features/boards/model/types";
 
-import { columnDisplayName } from "@/entities/board-column";
-import {
-    isWorkItemTaskType,
-    taskKeys,
-    WORK_ITEM_TASK_TYPES,
-} from "@/entities/task";
+import { taskKeys } from "@/entities/task";
 import { resolveBoardsProvider } from "@/features/boards/api/resolve-boards-provider";
-import { parseAllowedHeadPatterns } from "@/features/boards/lib/allowed-head-patterns";
 import {
     buildCreateBoardInput,
-    fillBlankBaseBranches,
-    fromBaseBranchDraft,
     hasBlankBaseBranch,
-    summarizeBaseBranches,
     toBaseBranchDraft,
 } from "@/features/boards/lib/base-branch-draft";
 import { boardDeleteErrorMessage } from "@/features/boards/lib/board-delete-error";
 import {
-    fromMergeTargetValue,
-    toMergeTargetValue,
-} from "@/features/boards/lib/merge-target-value";
-import { boardColumnsQuery } from "@/features/boards/model/board-columns-query";
-import {
     useBoardMutations,
     useProjectBoards,
 } from "@/features/boards/model/use-project-boards";
+import { BoardSettingsCard } from "@/features/boards/ui/board-settings-card";
+import {
+    CheckboxField,
+    FieldLabel,
+} from "@/features/boards/ui/board-settings-fields";
 import { RepositoryBaseBranchFields } from "@/features/boards/ui/repository-base-branch-fields";
 import { isGuest } from "@/features/guest-mode";
-import { cn } from "@/shared/lib/utils";
 import { Alert, AlertDescription } from "@/shared/shadcn/ui/alert";
-import { Badge } from "@/shared/shadcn/ui/badge";
 import { Button } from "@/shared/shadcn/ui/button";
-import { Checkbox } from "@/shared/shadcn/ui/checkbox";
-import {
-    Collapsible,
-    CollapsibleContent,
-    CollapsibleTrigger,
-} from "@/shared/shadcn/ui/collapsible";
 import {
     Dialog,
     DialogContent,
@@ -63,15 +38,7 @@ import {
     DialogTitle,
 } from "@/shared/shadcn/ui/dialog";
 import { Input } from "@/shared/shadcn/ui/input";
-import { Label } from "@/shared/shadcn/ui/label";
-import {
-    Select,
-    SelectContent,
-    SelectItem,
-    SelectTrigger,
-} from "@/shared/shadcn/ui/select";
 import { Spinner } from "@/shared/shadcn/ui/spinner";
-import { Textarea } from "@/shared/shadcn/ui/textarea";
 import { ConfirmDialog } from "@/shared/ui/confirm-dialog";
 
 type ProjectBoardsSettingsProperties = {
@@ -241,9 +208,9 @@ export function ProjectBoardsSettings({
                     </DialogHeader>
                     <div className="flex flex-col gap-3">
                         <div className="flex flex-col gap-1.5">
-                            <Label htmlFor="settings-board-name">
+                            <FieldLabel htmlFor="settings-board-name">
                                 {t("boards.name")}
-                            </Label>
+                            </FieldLabel>
                             <Input
                                 id="settings-board-name"
                                 onChange={(event) =>
@@ -255,27 +222,13 @@ export function ProjectBoardsSettings({
                         </div>
                         {showGitBranchSettings ? (
                             <>
-                                <div className="flex items-start gap-3">
-                                    <Checkbox
-                                        checked={newIsDevelopment}
-                                        className="mt-0.5"
-                                        id="settings-board-is-dev"
-                                        onCheckedChange={(checked) => {
-                                            setNewIsDevelopment(checked);
-                                        }}
-                                    />
-                                    <div className="flex min-w-0 flex-col gap-1">
-                                        <Label
-                                            className="cursor-pointer"
-                                            htmlFor="settings-board-is-dev"
-                                        >
-                                            {t("boards.isDevelopment")}
-                                        </Label>
-                                        <p className="text-meta text-muted-foreground">
-                                            {t("boards.isDevelopmentHint")}
-                                        </p>
-                                    </div>
-                                </div>
+                                <CheckboxField
+                                    checked={newIsDevelopment}
+                                    hint={t("boards.isDevelopmentHint")}
+                                    id="settings-board-is-dev"
+                                    label={t("boards.isDevelopment")}
+                                    onCheckedChange={setNewIsDevelopment}
+                                />
                                 {newIsDevelopment ? (
                                     <RepositoryBaseBranchFields
                                         idPrefix="settings-board-base"
@@ -376,443 +329,5 @@ export function ProjectBoardsSettings({
                 }
             />
         </section>
-    );
-}
-
-function BoardSettingsCard({
-    boardId,
-    canDelete,
-    expanded,
-    initialAllowed,
-    initialAutoAssignToCreator,
-    initialBaseBranches,
-    initialDefaultTaskType,
-    initialIsDevelopment,
-    initialMergeTargetColumnId,
-    initialMergeTargetMode,
-    initialName,
-    isSaving,
-    onDelete,
-    onExpandedChange,
-    onSave,
-    projectId,
-    repositories,
-    showAutoAssignToCreator,
-}: {
-    boardId: string;
-    canDelete: boolean;
-    expanded: boolean;
-    initialAllowed: string;
-    initialAutoAssignToCreator: boolean;
-    initialBaseBranches: readonly BoardRepositoryBaseBranch[];
-    initialDefaultTaskType: BoardDefaultTaskType;
-    initialIsDevelopment: boolean;
-    initialMergeTargetColumnId: null | string;
-    initialMergeTargetMode: BoardMergeTargetMode;
-    initialName: string;
-    isSaving: boolean;
-    onDelete: () => void;
-    onExpandedChange: (open: boolean) => void;
-    onSave: (patch: UpdateBoardPatch) => Promise<void>;
-    projectId: string;
-    repositories: readonly BoardSettingsRepository[];
-    showAutoAssignToCreator: boolean;
-}) {
-    const { t } = useTranslation("board");
-    const showGitBranchSettings = repositories.length > 0;
-    // Keyed by value, not identity: a Board refetch must not reset the draft.
-    const initialBaseKey = JSON.stringify(
-        toBaseBranchDraft(repositories, initialBaseBranches)
-    );
-    const initialBase = useMemo(
-        () => JSON.parse(initialBaseKey) as BaseBranchDraft,
-        [initialBaseKey]
-    );
-    const [name, setName] = useState(initialName);
-    const [isDevelopment, setIsDevelopment] = useState(initialIsDevelopment);
-    const [baseBranches, setBaseBranches] =
-        useState<BaseBranchDraft>(initialBase);
-    const [defaultTaskType, setDefaultTaskType] = useState(
-        initialDefaultTaskType
-    );
-    const [autoAssignToCreator, setAutoAssignToCreator] = useState(
-        initialAutoAssignToCreator
-    );
-    const [allowedRaw, setAllowedRaw] = useState(initialAllowed);
-    const initialMergeTarget = toMergeTargetValue(
-        initialMergeTargetMode,
-        initialMergeTargetColumnId
-    );
-    const [mergeTarget, setMergeTarget] = useState(initialMergeTarget);
-
-    useEffect(() => {
-        setName(initialName);
-        setIsDevelopment(initialIsDevelopment);
-        setBaseBranches(initialBase);
-        setDefaultTaskType(initialDefaultTaskType);
-        setAutoAssignToCreator(initialAutoAssignToCreator);
-        setAllowedRaw(initialAllowed);
-        setMergeTarget(initialMergeTarget);
-    }, [
-        initialAllowed,
-        initialAutoAssignToCreator,
-        initialBase,
-        initialDefaultTaskType,
-        initialIsDevelopment,
-        initialMergeTarget,
-        initialName,
-    ]);
-
-    const showDevelopmentFields = showGitBranchSettings && isDevelopment;
-
-    const columnsQuery = useQuery({
-        ...boardColumnsQuery(
-            resolveBoardsProvider(isGuest()),
-            projectId,
-            boardId
-        ),
-        enabled: expanded && showDevelopmentFields,
-    });
-    const columns = columnsQuery.data ?? [];
-    const mergeTargetColumn = columns.find(
-        (column) => toMergeTargetValue("column", column.id) === mergeTarget
-    );
-    const mergeTargetLabel =
-        mergeTarget === "last_column"
-            ? t("boards.mergeTargetLastColumn")
-            : mergeTarget === "none"
-              ? t("boards.mergeTargetNone")
-              : mergeTargetColumn
-                ? columnDisplayName(mergeTargetColumn, t)
-                : "…";
-
-    const dirty =
-        name.trim() !== initialName ||
-        (showGitBranchSettings && isDevelopment !== initialIsDevelopment) ||
-        (showDevelopmentFields &&
-            (mergeTarget !== initialMergeTarget ||
-                parseAllowedHeadPatterns(allowedRaw).join("\n") !==
-                    parseAllowedHeadPatterns(initialAllowed).join("\n") ||
-                repositories.some(
-                    (repository) =>
-                        (baseBranches[repository.id] ?? "").trim() !==
-                        (initialBase[repository.id] ?? "")
-                ))) ||
-        defaultTaskType !== initialDefaultTaskType ||
-        (showAutoAssignToCreator &&
-            autoAssignToCreator !== initialAutoAssignToCreator);
-
-    const branchSummary = summarizeBaseBranches(repositories, baseBranches);
-    const branchTone =
-        branchSummary === "main" || branchSummary === "master"
-            ? "border-transparent bg-emerald-500/20 text-emerald-400"
-            : "border-transparent bg-sky-500/20 text-sky-400";
-
-    return (
-        <li>
-            <Collapsible onOpenChange={onExpandedChange} open={expanded}>
-                <div className="rounded-md border border-border bg-card">
-                    <CollapsibleTrigger className="flex w-full items-center gap-3 px-3.5 py-2.5 text-left outline-none hover:bg-muted/30 focus-visible:ring-3 focus-visible:ring-ring/50">
-                        <ChevronDown
-                            aria-hidden
-                            className={cn(
-                                "size-4 shrink-0 text-muted-foreground transition-transform",
-                                expanded ? "" : "-rotate-90"
-                            )}
-                        />
-                        <span className="min-w-0 flex-1 truncate text-ui font-medium">
-                            {initialName || name || t("boards.defaultNewName")}
-                        </span>
-                        {dirty ? (
-                            <Badge
-                                className="shrink-0 rounded-sm font-mono text-[0.625rem]"
-                                variant="outline"
-                            >
-                                {t("boards.unsaved")}
-                            </Badge>
-                        ) : undefined}
-                        <Badge
-                            className="shrink-0 rounded-sm px-1.5 font-mono text-[0.625rem]"
-                            variant="outline"
-                        >
-                            {t(`taskType.${defaultTaskType}`)}
-                        </Badge>
-                        {showGitBranchSettings && isDevelopment ? (
-                            <Badge
-                                className={cn(
-                                    "shrink-0 rounded-sm px-1.5 font-mono text-[0.625rem]",
-                                    branchTone
-                                )}
-                                variant="secondary"
-                            >
-                                {branchSummary || "—"}
-                            </Badge>
-                        ) : undefined}
-                    </CollapsibleTrigger>
-
-                    <CollapsibleContent>
-                        <div className="flex flex-col gap-4 border-t border-border px-3.5 py-4">
-                            <div className="grid gap-3">
-                                <div className="flex flex-col gap-1.5 sm:max-w-sm">
-                                    <Label htmlFor={`board-name-${boardId}`}>
-                                        {t("boards.name")}
-                                    </Label>
-                                    <Input
-                                        id={`board-name-${boardId}`}
-                                        onChange={(event) =>
-                                            setName(event.target.value)
-                                        }
-                                        value={name}
-                                    />
-                                </div>
-                                {showDevelopmentFields ? (
-                                    <RepositoryBaseBranchFields
-                                        idPrefix={`board-base-${boardId}`}
-                                        onChange={(repositoryId, value) =>
-                                            setBaseBranches((current) => ({
-                                                ...current,
-                                                [repositoryId]: value,
-                                            }))
-                                        }
-                                        repositories={repositories}
-                                        values={baseBranches}
-                                    />
-                                ) : undefined}
-                            </div>
-
-                            {showGitBranchSettings ? (
-                                <div className="flex items-start gap-3">
-                                    <Checkbox
-                                        checked={isDevelopment}
-                                        className="mt-0.5"
-                                        id={`board-is-dev-${boardId}`}
-                                        onCheckedChange={(next) => {
-                                            setIsDevelopment(next);
-                                            if (next) {
-                                                setBaseBranches((current) =>
-                                                    fillBlankBaseBranches(
-                                                        repositories,
-                                                        current
-                                                    )
-                                                );
-                                            }
-                                        }}
-                                    />
-                                    <div className="flex min-w-0 flex-col gap-1">
-                                        <Label
-                                            className="cursor-pointer"
-                                            htmlFor={`board-is-dev-${boardId}`}
-                                        >
-                                            {t("boards.isDevelopment")}
-                                        </Label>
-                                        <p className="text-meta text-muted-foreground">
-                                            {t("boards.isDevelopmentHint")}
-                                        </p>
-                                    </div>
-                                </div>
-                            ) : undefined}
-
-                            <div className="flex flex-col gap-1.5 sm:max-w-xs">
-                                <Label
-                                    htmlFor={`board-default-type-${boardId}`}
-                                >
-                                    {t("boards.defaultTaskType")}
-                                </Label>
-                                <Select
-                                    onValueChange={(value) => {
-                                        if (isWorkItemTaskType(value)) {
-                                            setDefaultTaskType(value);
-                                        }
-                                    }}
-                                    value={defaultTaskType}
-                                >
-                                    <SelectTrigger
-                                        id={`board-default-type-${boardId}`}
-                                    >
-                                        <span>
-                                            {t(`taskType.${defaultTaskType}`)}
-                                        </span>
-                                    </SelectTrigger>
-                                    <SelectContent alignItemWithTrigger={false}>
-                                        {WORK_ITEM_TASK_TYPES.map((type) => (
-                                            <SelectItem key={type} value={type}>
-                                                {t(`taskType.${type}`)}
-                                            </SelectItem>
-                                        ))}
-                                    </SelectContent>
-                                </Select>
-                                <p className="text-meta text-muted-foreground">
-                                    {t("boards.defaultTaskTypeHint")}
-                                </p>
-                            </div>
-
-                            {showAutoAssignToCreator ? (
-                                <div className="flex items-start gap-3">
-                                    <Checkbox
-                                        checked={autoAssignToCreator}
-                                        className="mt-0.5"
-                                        id={`board-auto-assign-${boardId}`}
-                                        onCheckedChange={(checked) => {
-                                            setAutoAssignToCreator(checked);
-                                        }}
-                                    />
-                                    <div className="flex min-w-0 flex-col gap-1">
-                                        <Label
-                                            className="cursor-pointer"
-                                            htmlFor={`board-auto-assign-${boardId}`}
-                                        >
-                                            {t("boards.autoAssignToMe")}
-                                        </Label>
-                                        <p className="text-meta text-muted-foreground">
-                                            {t("boards.autoAssignToMeHint")}
-                                        </p>
-                                    </div>
-                                </div>
-                            ) : undefined}
-
-                            {showDevelopmentFields ? (
-                                <div className="flex flex-col gap-1.5">
-                                    <Label
-                                        htmlFor={`board-patterns-${boardId}`}
-                                    >
-                                        {t("boards.allowedPatterns")}
-                                    </Label>
-                                    <Textarea
-                                        className="min-h-24 font-mono text-sm"
-                                        id={`board-patterns-${boardId}`}
-                                        onChange={(event) =>
-                                            setAllowedRaw(event.target.value)
-                                        }
-                                        placeholder={"feature/*\nfix/*"}
-                                        value={allowedRaw}
-                                    />
-                                    <p className="text-meta text-muted-foreground">
-                                        {t("boards.allowedPatternsHint")}
-                                    </p>
-                                </div>
-                            ) : undefined}
-
-                            {showDevelopmentFields ? (
-                                <div className="flex flex-col gap-1.5 sm:max-w-xs">
-                                    <Label
-                                        htmlFor={`board-merge-target-${boardId}`}
-                                    >
-                                        {t("boards.mergeTarget")}
-                                    </Label>
-                                    <Select
-                                        disabled={columnsQuery.isPending}
-                                        onValueChange={(value) => {
-                                            if (typeof value === "string") {
-                                                setMergeTarget(value);
-                                            }
-                                        }}
-                                        value={mergeTarget}
-                                    >
-                                        <SelectTrigger
-                                            id={`board-merge-target-${boardId}`}
-                                        >
-                                            <span>{mergeTargetLabel}</span>
-                                        </SelectTrigger>
-                                        <SelectContent
-                                            alignItemWithTrigger={false}
-                                        >
-                                            <SelectItem value="last_column">
-                                                {t(
-                                                    "boards.mergeTargetLastColumn"
-                                                )}
-                                            </SelectItem>
-                                            {columns.map((column) => (
-                                                <SelectItem
-                                                    key={column.id}
-                                                    value={toMergeTargetValue(
-                                                        "column",
-                                                        column.id
-                                                    )}
-                                                >
-                                                    {columnDisplayName(
-                                                        column,
-                                                        t
-                                                    )}
-                                                </SelectItem>
-                                            ))}
-                                            <SelectItem value="none">
-                                                {t("boards.mergeTargetNone")}
-                                            </SelectItem>
-                                        </SelectContent>
-                                    </Select>
-                                    <p className="text-meta text-muted-foreground">
-                                        {columnsQuery.isError
-                                            ? t("boards.mergeTargetLoadFailed")
-                                            : t("boards.mergeTargetHint")}
-                                    </p>
-                                </div>
-                            ) : undefined}
-
-                            <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
-                                <Button
-                                    className="text-muted-foreground hover:text-destructive"
-                                    disabled={!canDelete}
-                                    onClick={onDelete}
-                                    size="sm"
-                                    variant="ghost"
-                                >
-                                    <Trash2 data-icon="inline-start" />
-                                    {t("boards.delete")}
-                                </Button>
-                                <Button
-                                    disabled={
-                                        !dirty ||
-                                        isSaving ||
-                                        !name.trim() ||
-                                        (showDevelopmentFields &&
-                                            hasBlankBaseBranch(
-                                                repositories,
-                                                baseBranches
-                                            ))
-                                    }
-                                    onClick={() =>
-                                        void onSave({
-                                            ...(showGitBranchSettings
-                                                ? isDevelopment
-                                                    ? {
-                                                          allowed_head_patterns:
-                                                              parseAllowedHeadPatterns(
-                                                                  allowedRaw
-                                                              ),
-                                                          is_development: true,
-                                                          repository_base_branches:
-                                                              fromBaseBranchDraft(
-                                                                  repositories,
-                                                                  baseBranches
-                                                              ),
-                                                          ...fromMergeTargetValue(
-                                                              mergeTarget
-                                                          ),
-                                                      }
-                                                    : {
-                                                          is_development: false,
-                                                      }
-                                                : {}),
-                                            ...(showAutoAssignToCreator
-                                                ? {
-                                                      auto_assign_to_creator:
-                                                          autoAssignToCreator,
-                                                  }
-                                                : {}),
-                                            default_task_type: defaultTaskType,
-                                            name: name.trim(),
-                                        })
-                                    }
-                                    size="sm"
-                                    variant={dirty ? "default" : "secondary"}
-                                >
-                                    {t("boards.save")}
-                                </Button>
-                            </div>
-                        </div>
-                    </CollapsibleContent>
-                </div>
-            </Collapsible>
-        </li>
     );
 }

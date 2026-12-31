@@ -190,5 +190,26 @@ for (const theme of ["light", "dark"]) {
 
             expect(await textContrast(repository)).toBeGreaterThanOrEqual(4.5);
         });
+
+        test("the main button has 4.5:1 (TASK-270)", async ({ page }) => {
+            const button = page
+                .locator('[data-slot="button"].bg-primary')
+                .first();
+
+            expect(await textContrast(button)).toBeGreaterThanOrEqual(4.5);
+        });
+
+        test("the highlighted menu item has 4.5:1 (TASK-270)", async ({
+            page,
+        }) => {
+            await page.getByRole("button", { name: "Sort" }).click();
+            await page.keyboard.press("ArrowDown");
+            const item = page.locator(
+                '[role="menuitemradio"][data-highlighted]'
+            );
+            await expect(item).toHaveCount(1);
+
+            expect(await textContrast(item)).toBeGreaterThanOrEqual(4.5);
+        });
     });
 }

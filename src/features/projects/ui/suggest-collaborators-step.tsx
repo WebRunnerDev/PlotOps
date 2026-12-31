@@ -334,7 +334,7 @@ export function SuggestCollaboratorsStep({
 
                         return (
                             <li key={suggestion.id}>
-                                <label className="flex cursor-pointer items-center gap-3 rounded-md px-3 py-2.5 hover:bg-accent/50">
+                                <label className="flex cursor-pointer items-center gap-3 rounded-md px-3 py-2.5 hover:bg-primary/10">
                                     <Checkbox
                                         checked={checked && !noEmail}
                                         disabled={noEmail || busy}
