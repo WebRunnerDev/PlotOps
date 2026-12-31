@@ -21,6 +21,7 @@ import type {
     GitPrFile,
 } from "@/features/git-integration/api/github-git-api";
 
+import { isExitFullscreenKey } from "@/features/git-integration/lib/exit-fullscreen-key";
 import { langFromFilename } from "@/features/git-integration/lib/file-lang";
 import { resolveMissingPrPatchReason } from "@/features/git-integration/lib/resolve-missing-pr-patch-reason";
 import { sumLineChanges } from "@/features/git-integration/lib/sum-line-changes";
@@ -172,12 +173,7 @@ export function PrDiffDialog({
                 event.stopPropagation();
                 setFullscreen(false);
             }
-            if (
-                (event.key === "f" || event.key === "F") &&
-                !event.metaKey &&
-                !event.ctrlKey &&
-                !event.altKey
-            ) {
+            if (isExitFullscreenKey(event)) {
                 const target = event.target as HTMLElement | null;
                 const tag = target?.tagName;
                 if (
