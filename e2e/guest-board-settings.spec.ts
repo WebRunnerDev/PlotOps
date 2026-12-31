@@ -116,7 +116,7 @@ test.describe("Board settings (TASK-348)", () => {
         expect(new Set(widths).size).toBe(1);
     });
 
-    test("every field is saved", async ({ page }) => {
+    test("every field of a Development Board is saved", async ({ page }) => {
         await enterGuestDemo(page);
         let card = await openFirstBoard(page);
 
@@ -124,7 +124,11 @@ test.describe("Board settings (TASK-348)", () => {
         await card
             .getByLabel(/^Base branch in /)
             .first()
-            .fill("develop");
+            .fill("trunk");
+        await card
+            .getByLabel(/^Base branch in /)
+            .last()
+            .fill("release");
         await card.getByLabel(/^Allowed head patterns/).fill("release/*");
         await card.getByLabel(/^After a PR merges/).click();
         await page.getByRole("option", { name: "Don't move" }).click();
@@ -142,7 +146,10 @@ test.describe("Board settings (TASK-348)", () => {
         card = await expandFirstBoard(page);
         await expect(card.getByLabel("Board name")).toHaveValue("Core");
         await expect(card.getByLabel(/^Base branch in /).first()).toHaveValue(
-            "develop"
+            "trunk"
+        );
+        await expect(card.getByLabel(/^Base branch in /).last()).toHaveValue(
+            "release"
         );
         await expect(card.getByLabel(/^Allowed head patterns/)).toHaveValue(
             "release/*"
@@ -156,11 +163,11 @@ test.describe("Board settings (TASK-348)", () => {
         ).toBeChecked({ checked: !assigned });
     });
 
-    test("a Development Board without a Base branch cannot be saved, a regular one can", async ({
+    test("a Development Board without a Base branch cannot be saved; switched to a regular one, it is", async ({
         page,
     }) => {
         await enterGuestDemo(page);
-        const card = await openFirstBoard(page);
+        let card = await openFirstBoard(page);
         const save = card.getByRole("button", { exact: true, name: "Save" });
 
         await card.getByLabel("Board name").fill("Core");
@@ -174,7 +181,15 @@ test.describe("Board settings (TASK-348)", () => {
         await expect(card.getByLabel(/^Base branch in /)).toHaveCount(0);
         await expect(card.getByLabel(/^Allowed head patterns/)).toHaveCount(0);
         await expect(card.getByLabel(/^After a PR merges/)).toHaveCount(0);
-        await expect(save).toBeEnabled();
+        await save.click();
+        await expect(page.getByText("Board saved")).toBeVisible();
+
+        await page.reload();
+        card = await expandFirstBoard(page);
+        await expect(card.getByLabel("Board name")).toHaveValue("Core");
+        await expect(
+            card.getByRole("checkbox", { name: "Development board" })
+        ).not.toBeChecked();
     });
 
     test("a Project without a Repository has no Git section and says why its only Board stays", async ({

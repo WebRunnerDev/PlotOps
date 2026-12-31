@@ -6,15 +6,12 @@ import { describe, expect, it } from "vitest";
 const dirname = path.dirname(fileURLToPath(import.meta.url));
 
 describe("ProjectBoardsSettings merge target", () => {
-    it("offers the merge target only with the Development Board fields", () => {
+    it("saves the merge target and offers the last column and no move", () => {
         const source = readFileSync(
             path.join(dirname, "board-settings-card.tsx"),
             "utf8"
         );
 
-        expect(source).toMatch(
-            /showDevelopmentFields \? \([\s\S]*board-merge-target-[\s\S]*\) : undefined\}\s*<\/BoardSettingsSection>/
-        );
         expect(source).toMatch(
             /\.\.\.fromMergeTargetValue\(\s*mergeTarget\s*\)/
         );

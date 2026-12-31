@@ -439,7 +439,7 @@ export function BoardSettingsCard({
                             ) : undefined}
                         </BoardSettingsSection>
 
-                        <div className="px-3.5 pb-5">
+                        <div className="border-t border-border px-3.5 py-3">
                             <Button
                                 disabled={
                                     !dirty ||
