@@ -193,17 +193,21 @@ export function createGithubTokenRefreshHandler(
             if (verified && lookup.githubId !== caller.githubId) {
                 return json({ error: "github_account_mismatch" }, 403);
             }
-            // A dead access token (a tab from before this function stored
-            // pairs) proves no owner: stored as expired, so the first `get`
-            // refreshes it and checks the owner before handing it out.
-            const saved = await store.save(caller, {
+            const token = {
                 accessExpiresAt: now() + (verified ? expiresIn * 1000 : 0),
                 encryptedPair: await cipher.seal(
                     { accessToken, refreshToken },
                     caller
                 ),
                 ownerVerified: verified,
-            });
+            };
+            // A dead access token proves no owner, and a refresh may have
+            // spent the pair already (a resend that came late): it never
+            // replaces a stored one. Stored as expired, so the first `get`
+            // refreshes it and checks the owner before handing it out.
+            const saved = verified
+                ? await store.save(caller, token)
+                : await store.saveIfAbsent(caller, token);
             return saved
                 ? json({ saved: true })
                 : json({ error: "github_not_linked" }, 403);

@@ -110,36 +110,98 @@ describe("stored GitHub token against local Supabase", () => {
         expect(after).not.toBeNull();
     });
 
-    it("changes nothing for a version that a new sign-in replaced", async () => {
-        const { version } = (await store.read(owner.userId))!;
-        await save("ghu_signin", "ghr_signin");
-        const stale = {
-            accessExpiresAt: Date.now(),
-            encryptedPair: "v1.stale",
-            ownerVerified: false,
-        };
+    it.each<[string, (version: string) => Promise<unknown>, unknown]>([
+        [
+            "claimRefresh",
+            (version) =>
+                store.claimRefresh(
+                    owner.userId,
+                    version,
+                    Date.now(),
+                    Date.now() + 30_000
+                ),
+            null,
+        ],
+        [
+            "markVerified",
+            (version) => store.markVerified(owner.userId, version),
+            false,
+        ],
+        [
+            "releaseRefresh",
+            (version) => store.releaseRefresh(owner.userId, version),
+            false,
+        ],
+        ["remove", (version) => store.remove(owner.userId, version), false],
+        [
+            "replace",
+            (version) =>
+                store.replace(owner.userId, version, {
+                    accessExpiresAt: Date.now(),
+                    encryptedPair: "v1.stale",
+                    ownerVerified: false,
+                }),
+            null,
+        ],
+    ])(
+        "%s changes nothing for a version that a new sign-in replaced",
+        async (_, write, refused) => {
+            const { version } = (await store.read(owner.userId))!;
+            await save("ghu_signin", "ghr_signin");
+            const before = await store.read(owner.userId);
+
+            await expect(write(version)).resolves.toBe(refused);
+
+            await expect(store.read(owner.userId)).resolves.toEqual(before);
+        }
+    );
+
+    it("saveIfAbsent keeps the pair that is there", async () => {
+        const before = await store.read(owner.userId);
 
         await expect(
-            store.replace(owner.userId, version, stale)
-        ).resolves.toBeNull();
-        await expect(store.remove(owner.userId, version)).resolves.toBe(false);
-        const row = await store.read(owner.userId);
-        await expect(cipher.open(row!.encryptedPair, owner)).resolves.toEqual({
-            accessToken: "ghu_signin",
-            refreshToken: "ghr_signin",
+            store.saveIfAbsent(owner, {
+                accessExpiresAt: Date.now(),
+                encryptedPair: "v1.late",
+                ownerVerified: false,
+            })
+        ).resolves.toBe(true);
+
+        await expect(store.read(owner.userId)).resolves.toEqual(before);
+    });
+
+    it("saveIfAbsent stores a pair when there is none", async () => {
+        const { version } = (await store.read(owner.userId))!;
+        await store.remove(owner.userId, version);
+
+        await store.saveIfAbsent(owner, {
+            accessExpiresAt: Date.now(),
+            encryptedPair: "v1.late",
+            ownerVerified: false,
+        });
+
+        await expect(store.read(owner.userId)).resolves.toMatchObject({
+            encryptedPair: "v1.late",
+            ownerVerified: false,
         });
     });
 
-    it("refuses to save for an identity that is gone", async () => {
-        await expect(
-            store.save(
-                { ...owner, identityId: crypto.randomUUID() },
-                {
-                    accessExpiresAt: Date.now(),
-                    encryptedPair: "v1.x",
-                    ownerVerified: true,
-                }
-            )
-        ).resolves.toBe(false);
-    });
+    it.each(["save", "saveIfAbsent"] as const)(
+        "%s refuses an identity that is gone",
+        async (method) => {
+            const { version } = (await store.read(owner.userId))!;
+            await store.remove(owner.userId, version);
+
+            await expect(
+                store[method](
+                    { ...owner, identityId: crypto.randomUUID() },
+                    {
+                        accessExpiresAt: Date.now(),
+                        encryptedPair: "v1.x",
+                        ownerVerified: true,
+                    }
+                )
+            ).resolves.toBe(false);
+        }
+    );
 });

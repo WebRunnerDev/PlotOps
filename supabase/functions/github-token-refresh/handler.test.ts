@@ -326,6 +326,24 @@ describe("github-token-refresh: failures", () => {
         expect(github.state.refreshCalls).toBe(1);
     });
 
+    it("deletes an unchecked pair when the user revoked the App before its owner check", async () => {
+        const { call, clock, database, github } = setup();
+        await call(FRESH_PAIR);
+        clock.now += 8 * HOUR_MS;
+        github.state.userLookupStatus = 500;
+        await call({ action: "get" });
+        github.state.userLookupStatus = 200;
+        github.revokeAll();
+
+        const answer = await call({ action: "get" });
+
+        expect(answer).toMatchObject({
+            body: { error: "refresh_rejected" },
+            status: 401,
+        });
+        expect(database.rows.size).toBe(0);
+    });
+
     it("retries the write of a refreshed pair", async () => {
         const { call, clock, database } = setup();
         await call(FRESH_PAIR);
@@ -406,6 +424,35 @@ describe("github-token-refresh: ownership", () => {
 
         expect(saved.status).toBe(200);
         expect(restored.body.accessToken).toBe("ghu_new1");
+    });
+
+    it("a late save of a pair whose access token is dead keeps the newer pair", async () => {
+        const { call, clock } = setup();
+        await call(FRESH_PAIR);
+        clock.now += 8 * HOUR_MS;
+        await call({ action: "get" });
+
+        const late = await call(FRESH_PAIR);
+        const restored = await call({ action: "get" });
+
+        expect(late.status).toBe(200);
+        expect(restored.body.accessToken).toBe("ghu_new1");
+    });
+
+    it("a new sign-in replaces the stored pair", async () => {
+        const { call } = setup();
+        await call({
+            accessToken: "ghu_expired",
+            action: "save",
+            expiresIn: 0,
+            refreshToken: "ghr_expired",
+        });
+
+        await call(FRESH_PAIR);
+
+        await expect(call({ action: "get" })).resolves.toMatchObject({
+            body: { accessToken: "ghu_octo" },
+        });
     });
 
     it("does not store a pair while GitHub cannot confirm its owner", async () => {
@@ -535,11 +582,11 @@ describe("githubIdentity", () => {
         });
     });
 
-    it("is null without a github identity", () => {
-        expect(githubIdentity([])).toBeNull();
-        expect(githubIdentity()).toBeNull();
-        expect(
-            githubIdentity([{ identity_id: "x", provider: "google" }])
-        ).toBeNull();
+    it.each([
+        ["an empty list", []],
+        ["no list", undefined],
+        ["another provider only", [{ identity_id: "x", provider: "google" }]],
+    ])("is null for %s", (_, identities) => {
+        expect(githubIdentity(identities)).toBeNull();
     });
 });

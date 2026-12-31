@@ -40,8 +40,10 @@ export type TokenStore = {
         version: string,
         token: NewStoredToken
     ): Promise<null | string>;
-    /** False when the identity was unlinked meanwhile. */
+    /** Replaces any pair there is. False when the identity was unlinked meanwhile. */
     save(owner: TokenOwner, token: NewStoredToken): Promise<boolean>;
+    /** `save`, except that a pair already there stays. */
+    saveIfAbsent(owner: TokenOwner, token: NewStoredToken): Promise<boolean>;
 };
 
 const FOREIGN_KEY_VIOLATION = "23503";
@@ -57,6 +59,19 @@ class TokenStoreError extends Error {
 /** `client` must hold the service role; no other role reaches the table. */
 export function createTokenStore(client: DatabaseClient): TokenStore {
     const table = () => client.from("github_user_tokens");
+    const insert = async (
+        { identityId, userId }: TokenOwner,
+        token: NewStoredToken,
+        ignoreDuplicates: boolean
+    ) => {
+        const { error } = await table().upsert(
+            { ...toRow(token), identity_id: identityId, user_id: userId },
+            { ignoreDuplicates, onConflict: "user_id" }
+        );
+        if (error?.code === FOREIGN_KEY_VIOLATION) return false;
+        if (error) throw new TokenStoreError(error.code);
+        return true;
+    };
 
     return {
         async claimRefresh(userId, version, now, leaseUntil) {
@@ -133,15 +148,8 @@ export function createTokenStore(client: DatabaseClient): TokenStore {
             if (error) throw new TokenStoreError(error.code);
             return data.length > 0 ? next.version : null;
         },
-        async save({ identityId, userId }, token) {
-            const { error } = await table().upsert(
-                { ...toRow(token), identity_id: identityId, user_id: userId },
-                { onConflict: "user_id" }
-            );
-            if (error?.code === FOREIGN_KEY_VIOLATION) return false;
-            if (error) throw new TokenStoreError(error.code);
-            return true;
-        },
+        save: (owner, token) => insert(owner, token, false),
+        saveIfAbsent: (owner, token) => insert(owner, token, true),
     };
 }
 

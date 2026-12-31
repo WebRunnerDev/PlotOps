@@ -7,8 +7,12 @@ import {
     refreshGithubToken,
 } from "./github-user-api.ts";
 
-/** A token with less time left than this is refreshed before it is handed out. */
-const ACCESS_TOKEN_MARGIN_MS = 10 * 60 * 1000;
+/**
+ * A token with less time left than this is refreshed before it is handed out.
+ * Must stay above the browser's `REFRESH_AHEAD_MS`
+ * (`src/features/auth/model/github-token.ts`).
+ */
+export const ACCESS_TOKEN_MARGIN_MS = 10 * 60 * 1000;
 /** Longer than the call to GitHub plus the write that follows it. */
 const REFRESH_LEASE_MS = 30_000;
 /** How long a caller waits for the one that is refreshing. */
@@ -17,7 +21,7 @@ const REFRESH_POLL_MS = 400;
 const WRITE_ATTEMPTS = 3;
 const WRITE_RETRY_MS = 300;
 
-export type AccessTokenOutcome =
+type AccessTokenOutcome =
     | { accessToken: string; expiresAt: number; status: "ok" }
     | {
           status:
@@ -28,9 +32,9 @@ export type AccessTokenOutcome =
               | "unreadable";
       };
 
-export type Caller = TokenOwner & { githubId: string };
+type Caller = TokenOwner & { githubId: string };
 
-export type StoredTokenDeps = {
+type StoredTokenDeps = {
     app: GithubAppCredentials;
     cipher: TokenCipher;
     fetchImpl: typeof fetch;
@@ -46,6 +50,7 @@ export type StoredTokenDeps = {
  * stored token is handed out as is while it has more than
  * `ACCESS_TOKEN_MARGIN_MS` left. `refusedToken` is a token GitHub answered 401
  * to: if it is the stored one, the time left means nothing and it is refreshed.
+ * The same goes for a stored token GitHub refuses at the owner check.
  *
  * One caller refreshes at a time: it claims the row (`TokenStore`), the others
  * poll until the new pair is there. A claim left by a crashed caller expires.
@@ -57,6 +62,7 @@ export async function currentAccessToken(
 ): Promise<AccessTokenOutcome> {
     const { cipher, now, sleep, store } = deps;
     const giveUpAt = now() + REFRESH_WAIT_MS;
+    let refused = refusedToken;
 
     for (;;) {
         const row = await store.read(caller.userId);
@@ -69,19 +75,17 @@ export async function currentAccessToken(
         }
 
         if (
-            pair.accessToken !== refusedToken &&
+            pair.accessToken !== refused &&
             row.accessExpiresAt - now() > ACCESS_TOKEN_MARGIN_MS
         ) {
-            return row.ownerVerified
-                ? {
-                      accessToken: pair.accessToken,
-                      expiresAt: row.accessExpiresAt,
-                      status: "ok",
-                  }
-                : verifyOwner(deps, caller, row.version, {
-                      accessToken: pair.accessToken,
-                      expiresAt: row.accessExpiresAt,
-                  });
+            const token = {
+                accessToken: pair.accessToken,
+                expiresAt: row.accessExpiresAt,
+            };
+            if (row.ownerVerified) return { ...token, status: "ok" };
+            const checked = await verifyOwner(deps, caller, row.version, token);
+            if (checked.status !== "refused") return checked;
+            refused = pair.accessToken;
         }
 
         const outcome = await claimAndRefresh(
@@ -136,12 +140,14 @@ async function claimAndRefresh(
         ownerVerified: false,
     });
     if (written.status === "superseded") return null;
-    return verifyOwner(
+    const checked = await verifyOwner(
         deps,
         caller,
         written.status === "written" ? written.version : null,
         { accessToken: refreshed.accessToken, expiresAt }
     );
+    // Refused right after its refresh: the next call refreshes it once more.
+    return checked.status === "refused" ? { status: "unavailable" } : checked;
 }
 
 async function replaceWithRetry(
@@ -178,10 +184,10 @@ async function verifyOwner(
     caller: Caller,
     version: null | string,
     token: { accessToken: string; expiresAt: number }
-): Promise<AccessTokenOutcome> {
+): Promise<AccessTokenOutcome | { status: "refused" }> {
     const lookup = await fetchGithubUser(token.accessToken, fetchImpl);
-    // The pair stays, still unverified: the next call checks it again.
-    if (lookup.status !== "ok") return { status: "unavailable" };
+    // Either way the pair stays, still unverified.
+    if (lookup.status !== "ok") return { status: lookup.status };
     if (lookup.githubId !== caller.githubId) {
         console.warn(
             JSON.stringify({

@@ -130,6 +130,9 @@ export function createMemoryTokenStore() {
             rows.set(userId, { ...fresh(token), identityId });
             return true;
         },
+        async saveIfAbsent(owner, token) {
+            return rows.has(owner.userId) || store.save(owner, token);
+        },
     };
     return { rows, state, store };
 }

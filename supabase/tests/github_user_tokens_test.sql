@@ -5,6 +5,14 @@ create extension if not exists pgtap with schema extensions;
 
 select plan(16);
 
+-- One user, whose pair stays throughout, under a name for each of its cases.
+select set_config('test.plain_pair_user', 'a3790000-0000-4000-8000-000000000003', true);
+select set_config('test.signed_in_owner', 'a3790000-0000-4000-8000-000000000003', true);
+select set_config('test.signed_in_owner_identity', 'b3790000-0000-4000-8000-000000000003', true);
+select set_config('test.anon_target', 'a3790000-0000-4000-8000-000000000003', true);
+select set_config('test.anon_target_identity', 'b3790000-0000-4000-8000-000000000003', true);
+select set_config('test.untouched_user', 'a3790000-0000-4000-8000-000000000003', true);
+
 insert into auth.users (id, email)
 values
   ('a3790000-0000-4000-8000-000000000001', 'gh-unlinks@example.test'),
@@ -44,7 +52,7 @@ select lives_ok(
 select throws_ok(
   $$
   update public.github_user_tokens set encrypted_pair = 'ghr_plain'
-  where user_id = 'a3790000-0000-4000-8000-000000000003'
+  where user_id = current_setting('test.plain_pair_user')::uuid
   $$,
   '23514', null,
   'a pair that is not ciphertext is refused'
@@ -54,7 +62,9 @@ reset role;
 -- Client roles, signed in as the owner of the row.
 select set_config(
   'request.jwt.claims',
-  '{"sub":"a3790000-0000-4000-8000-000000000003","role":"authenticated"}',
+  json_build_object(
+    'sub', current_setting('test.signed_in_owner'), 'role', 'authenticated'
+  )::text,
   true
 );
 
@@ -68,8 +78,8 @@ select throws_ok(
   insert into public.github_user_tokens
     (user_id, identity_id, encrypted_pair, access_expires_at, owner_verified)
   values (
-    'a3790000-0000-4000-8000-000000000003',
-    'b3790000-0000-4000-8000-000000000003', 'v1.x', now(), true
+    current_setting('test.signed_in_owner')::uuid,
+    current_setting('test.signed_in_owner_identity')::uuid, 'v1.x', now(), true
   )
   $$,
   '42501', null, 'authenticated cannot insert a pair'
@@ -94,8 +104,8 @@ select throws_ok(
   insert into public.github_user_tokens
     (user_id, identity_id, encrypted_pair, access_expires_at, owner_verified)
   values (
-    'a3790000-0000-4000-8000-000000000003',
-    'b3790000-0000-4000-8000-000000000003', 'v1.x', now(), true
+    current_setting('test.anon_target')::uuid,
+    current_setting('test.anon_target_identity')::uuid, 'v1.x', now(), true
   )
   $$,
   '42501', null, 'anon cannot insert a pair'
@@ -156,7 +166,7 @@ select is_empty(
 select isnt_empty(
   $$
   select 1 from public.github_user_tokens
-  where user_id = 'a3790000-0000-4000-8000-000000000003'
+  where user_id = current_setting('test.untouched_user')::uuid
   $$,
   'another user''s pair stays'
 );

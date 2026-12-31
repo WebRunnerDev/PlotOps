@@ -20,7 +20,7 @@ const githubUserSchema = z.object({ id: z.number().int() });
 
 export type GithubAppCredentials = { clientId: string; clientSecret: string };
 
-export type RefreshOutcome =
+type RefreshOutcome =
     | {
           accessToken: string;
           expiresInSec: number;
@@ -30,7 +30,7 @@ export type RefreshOutcome =
     | { status: "rejected" }
     | { status: "unavailable" };
 
-export type UserLookup =
+type UserLookup =
     { githubId: string; status: "ok" } | { status: "refused" | "unavailable" };
 
 /** Whose access token this is. `refused` only when GitHub answers 401. */
