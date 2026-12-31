@@ -17,26 +17,36 @@ function user(providers: string[]): User {
 
 describe("githubReconnectNeed", () => {
     it("offers nothing without a PlotOps user", () => {
-        expect(githubReconnectNeed(undefined, null)).toBeUndefined();
+        expect(githubReconnectNeed(undefined, null, false)).toBeUndefined();
     });
 
     it("offers connect to an account with no GitHub identity", () => {
-        expect(githubReconnectNeed(user(["google"]), null)).toBe("connect");
-        expect(githubReconnectNeed(user(["email"]), "gho_token")).toBe(
+        expect(githubReconnectNeed(user(["google"]), null, false)).toBe(
+            "connect"
+        );
+        expect(githubReconnectNeed(user(["email"]), "gho_token", false)).toBe(
             "connect"
         );
     });
 
     it("offers reconnect when the GitHub token is gone", () => {
-        expect(githubReconnectNeed(user(["github"]), null)).toBe("reconnect");
-        expect(githubReconnectNeed(user(["google", "github"]), null)).toBe(
+        expect(githubReconnectNeed(user(["github"]), null, false)).toBe(
             "reconnect"
         );
+        expect(
+            githubReconnectNeed(user(["google", "github"]), null, false)
+        ).toBe("reconnect");
+    });
+
+    it("offers nothing while the token is being restored", () => {
+        expect(
+            githubReconnectNeed(user(["github"]), null, true)
+        ).toBeUndefined();
     });
 
     it("offers nothing while the GitHub token is there", () => {
         expect(
-            githubReconnectNeed(user(["github"]), "gho_token")
+            githubReconnectNeed(user(["github"]), "gho_token", false)
         ).toBeUndefined();
     });
 });

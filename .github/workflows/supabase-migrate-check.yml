@@ -48,6 +48,7 @@ jobs:
                         - 'src/shared/api/database.types.ts'
                         - 'supabase/functions/github-webhook/**'
                         - 'supabase/functions/github-backfill/**'
+                        - 'supabase/functions/github-token-refresh/**'
                         - 'supabase/functions/_shared/**'
                         # The TasksProvider contract runs on this stack too.
                         - 'src/features/tasks/api/**'

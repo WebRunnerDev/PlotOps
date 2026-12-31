@@ -53,7 +53,8 @@
     "githubReconnect": {
         "connect": "Подключить GitHub",
         "reconnect": "Переподключить GitHub",
-        "redirecting": "Перенаправление..."
+        "redirecting": "Перенаправление...",
+        "restoring": "Подключаем GitHub…"
     },
     "googleRedirecting": "Перенаправление...",
     "googleSignIn": "Войти через Google",
@@ -126,7 +127,6 @@
             "title": "Интеграция GitHub",
             "tokenStatus": {
                 "checking": "Проверка…",
-                "expired": "Истёк",
                 "missing": "Отсутствует",
                 "valid": "Действителен"
             },

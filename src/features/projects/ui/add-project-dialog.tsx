@@ -10,6 +10,7 @@ import {
     PROJECT_REPOSITORIES_CAP,
     TEAM_PROJECTS_CAP,
 } from "@/entities/project";
+import { useAuth } from "@/features/auth";
 import { GitHubReconnectButton } from "@/features/auth/ui";
 import { useIsGuest } from "@/features/guest-mode";
 import { GitHubMissingRepoScopeError } from "@/features/projects/api/github-api";
@@ -25,6 +26,7 @@ import {
 } from "@/features/projects/model/build-create-project-input";
 import { useGitHubRepos } from "@/features/projects/model/use-github-repos";
 import { useCreateProject } from "@/features/projects/model/use-projects";
+import { GithubAppPickerHint } from "@/features/projects/ui/github-app-picker-hint";
 import { RepoOption } from "@/features/projects/ui/repo-option";
 import { SuggestCollaboratorsStep } from "@/features/projects/ui/suggest-collaborators-step";
 import { isAlreadyTaken } from "@/shared/lib/already-taken-error";
@@ -69,6 +71,7 @@ export function AddProjectDialog({
     userId,
 }: AddProjectDialogProperties) {
     const { t } = useTranslation("home");
+    const { githubTokenRestoring } = useAuth();
     const guest = useIsGuest();
     const [mode, setMode] = useState<CreateProjectMode>("github");
     const [step, setStep] = useState<DialogStep>({ kind: "create" });
@@ -357,6 +360,12 @@ export function AddProjectDialog({
                                                             }
                                                         )}
                                             </p>
+                                            {error ? undefined : (
+                                                <GithubAppPickerHint
+                                                    accessToken={accessToken}
+                                                    userId={userId}
+                                                />
+                                            )}
                                         </div>
 
                                         <ScrollArea className="min-h-0 flex-1">
@@ -502,11 +511,13 @@ export function AddProjectDialog({
                                     </form>
                                 ) : (
                                     <div className="flex flex-1 flex-col gap-3 p-4">
-                                        <Alert>
-                                            <AlertDescription>
-                                                {t("githubRequired")}
-                                            </AlertDescription>
-                                        </Alert>
+                                        {githubTokenRestoring ? undefined : (
+                                            <Alert>
+                                                <AlertDescription>
+                                                    {t("githubRequired")}
+                                                </AlertDescription>
+                                            </Alert>
+                                        )}
                                         <GitHubReconnectButton className="self-start" />
                                     </div>
                                 )}

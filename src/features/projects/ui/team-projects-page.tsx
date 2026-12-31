@@ -59,7 +59,7 @@ export function TeamProjectsPage({ teamId }: TeamProjectsPageProperties) {
 
 function TeamProjects({ teamId }: TeamProjectsPageProperties) {
     const { t } = useTranslation("home");
-    const { githubAccessToken, user } = useAuth();
+    const { githubAccessToken, githubTokenRestoring, user } = useAuth();
     const guest = isGuest();
     const {
         data: team,
@@ -102,7 +102,11 @@ function TeamProjects({ teamId }: TeamProjectsPageProperties) {
     const canAddProject = Boolean(canCreateProject && (guest || user));
     // Guest Mode picks from the fake demo account's repos — no GitHub sign-in.
     const showGitHubReconnect = Boolean(
-        !guest && canAddProject && !isProjectCapReached && !githubAccessToken
+        !guest &&
+        canAddProject &&
+        !isProjectCapReached &&
+        !githubAccessToken &&
+        !githubTokenRestoring
     );
 
     const handleConfirmRemove = async () => {

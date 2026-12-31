@@ -20,6 +20,8 @@ export type GitHubReconnect = {
     /** True from the click until the browser leaves for GitHub. */
     pending: boolean;
     reconnect: () => Promise<void>;
+    /** The token is on its way from the server; nothing to click yet. */
+    restoring: boolean;
 };
 
 /**
@@ -29,7 +31,7 @@ export type GitHubReconnect = {
  */
 export function useGitHubReconnect(): GitHubReconnect {
     const { t } = useTranslation("auth");
-    const { githubAccessToken, user } = useAuth();
+    const { githubAccessToken, githubTokenRestoring, user } = useAuth();
     const [pending, setPending] = useState(false);
     const linked = user ? hasGitHubIdentity(user) : false;
 
@@ -47,8 +49,13 @@ export function useGitHubReconnect(): GitHubReconnect {
     };
 
     return {
-        need: githubReconnectNeed(user, githubAccessToken),
+        need: githubReconnectNeed(
+            user,
+            githubAccessToken,
+            githubTokenRestoring
+        ),
         pending,
         reconnect,
+        restoring: githubTokenRestoring,
     };
 }

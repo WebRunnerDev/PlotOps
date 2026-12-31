@@ -61,6 +61,14 @@ export const EDGE_SECRET_FEATURES: EdgeSecretFeature[] = [
         secrets: ["GITHUB_APP_CLIENT_ID", "GITHUB_APP_CLIENT_SECRET"],
         title: "GitHub App sign-in",
     },
+    // Its own feature, not part of the one above: production has the client id
+    // and secret already, and a release must pass before the key is set.
+    {
+        need: "optional",
+        note: "github-token-refresh: encrypts the stored GitHub token pairs (ADR 0044). Set it before sign-in moves to the App, or users reconnect every 8 h.",
+        secrets: ["GITHUB_TOKEN_ENCRYPTION_KEY"],
+        title: "GitHub token storage",
+    },
     {
         need: "required",
         note: "send-team-invite: CAPTCHA on every invite send.",

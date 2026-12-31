@@ -19,6 +19,7 @@ import {
     useProjectsByTeam,
     useRenameProject,
 } from "@/features/projects/model/use-projects";
+import { GithubAppPickerHint } from "@/features/projects/ui/github-app-picker-hint";
 import { isAlreadyTaken } from "@/shared/lib/already-taken-error";
 import { isCapExceeded } from "@/shared/lib/is-cap-exceeded";
 import { Alert, AlertDescription } from "@/shared/shadcn/ui/alert";
@@ -55,7 +56,7 @@ export function ConnectProjectRepository({
     const projectId = project.id;
     const teamId = project.team_id;
     const { t } = useTranslation("board");
-    const { githubAccessToken, user } = useAuth();
+    const { githubAccessToken, githubTokenRestoring, user } = useAuth();
     const guest = useIsGuest();
     const [search, setSearch] = useState("");
     const connect = useAddProjectRepository(projectId);
@@ -148,11 +149,13 @@ export function ConnectProjectRepository({
     if (!hasGitHubToken) {
         return (
             <div className="flex flex-col gap-3">
-                <Alert>
-                    <AlertDescription>
-                        {t("settings.repository.githubRequired")}
-                    </AlertDescription>
-                </Alert>
+                {githubTokenRestoring ? undefined : (
+                    <Alert>
+                        <AlertDescription>
+                            {t("settings.repository.githubRequired")}
+                        </AlertDescription>
+                    </Alert>
+                )}
                 <GitHubReconnectButton className="self-start" />
             </div>
         );
@@ -167,6 +170,12 @@ export function ConnectProjectRepository({
                 type="search"
                 value={search}
             />
+            {error ? undefined : (
+                <GithubAppPickerHint
+                    accessToken={githubAccessToken}
+                    userId={user?.id}
+                />
+            )}
 
             <ScrollArea className="h-72 border border-border bg-background/40">
                 <div className="p-1 pr-3">

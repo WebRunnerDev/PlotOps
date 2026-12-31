@@ -193,6 +193,20 @@ isOneToOne: false
                   Relationships: [
                     
                   ]
+                },"github_user_tokens": {
+                  Row: {
+                    "access_expires_at": string,"encrypted_pair": string,"identity_id": string,"owner_verified": boolean,"refresh_lease_until": string | null,"updated_at": string,"user_id": string,"version": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "access_expires_at": string,"encrypted_pair": string,"identity_id": string,"owner_verified": boolean,"refresh_lease_until"?: string | null,"updated_at"?: string,"user_id": string,"version"?: string
+                  }
+                  Update: {
+                    "access_expires_at"?: string,"encrypted_pair"?: string,"identity_id"?: string,"owner_verified"?: boolean,"refresh_lease_until"?: string | null,"updated_at"?: string,"user_id"?: string,"version"?: string
+                  }
+                  Relationships: [
+                    
+                  ]
                 },"labels": {
                   Row: {
                     "color": string,"created_at": string,"custom_color": string | null,"id": string,"name": string,"project_id": string

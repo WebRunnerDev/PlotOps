@@ -157,22 +157,34 @@ The webhook and backfill send a repository's branches and PRs to every Project t
 
 Moves "Sign in with GitHub" from the OAuth App (`repo` scope, every private repository) to this GitHub App, so the browser holds an App user token limited to the App's permissions and installed repositories ([ADR 0041](adr/0041-github-app-user-tokens.md)). The code for it ships ahead; nothing changes until the steps below.
 
-**Before the switch:** the repository pickers in Create Project and Project Settings must point users to the install link when a repository is missing, because `GET /user/repos` then lists only repositories where the App is installed.
+GitHub renamed parts of the App settings in 2026; the names below are the new ones.
 
 1. **Permissions** (App settings → Permissions & events). Repository: **Pull requests** Read and write, **Contents** Read and write (merge), **Checks** Read, **Actions** Read, **Metadata** Read. Account: **Email addresses** Read (Supabase sign-in fails without it). Save; every installation owner gets a request to accept the new permissions, and PR writes in an installation fail with 403 until they do.
-2. **OAuth** (App settings → General):
-    - **Callback URL:** `https://ijcelrdcygzyzhcijkhe.supabase.co/auth/v1/callback`
-    - **User-to-server token expiration:** opted in (the default). Opted out, GitHub issues no refresh token and tokens never expire.
-    - **Client secrets → Generate a new client secret.**
-3. **Edge Function secrets**, then deploy `github-token-refresh` if this release has not:
+2. **OAuth** (App settings):
+    - **General → Identifying and authorizing users → Redirect URI** (formerly "Callback URL"): `https://ijcelrdcygzyzhcijkhe.supabase.co/auth/v1/callback`
+    - In the same section, **Request user authorization (OAuth) during installation**: unchecked. Sign-in starts in PlotOps, not at the installation.
+    - **Optional features → User-to-server token expiration**: opted in. Opted out, GitHub issues no refresh token, tokens never expire and PlotOps stores nothing.
+    - **Client secret:** generate a new one. It is not in the About block of the General page; look under **Credentials**, where the private keys are (**Key pairs**). The exact place is not confirmed.
+3. **Edge Function secrets.** The client id and secret are the App's; the encryption key is a new random value that goes straight into the secrets and is kept nowhere else ([ADR 0044](adr/0044-github-token-pair-on-the-server.md)):
 
     ```bash
     npx supabase secrets set GITHUB_APP_CLIENT_ID="Iv23..." GITHUB_APP_CLIENT_SECRET="<secret>" --project-ref ijcelrdcygzyzhcijkhe
-    npx supabase functions deploy github-token-refresh --project-ref ijcelrdcygzyzhcijkhe
+    npx supabase secrets set GITHUB_TOKEN_ENCRYPTION_KEY="$(openssl rand -base64 32)" --project-ref ijcelrdcygzyzhcijkhe
     ```
 
+    Set the key **before** step 4. Without it the function answers `503 not_configured`, the pair of a sign-in is not stored, and that user has to reconnect after 8 hours.
+
 4. **Supabase Dashboard → Authentication → Providers → GitHub:** replace Client ID and Client Secret with the App's. Keep the OAuth App's values somewhere safe until step 6.
-5. **Smoke test:** sign in with GitHub in a fresh browser profile. The sign-in keeps the same PlotOps account. Then check that branches, PRs and CI/CD load for a repository where the App is installed, and that Merge and Request review work. In DevTools → Application → Local Storage, `sb-…-auth-token` holds no `provider_token`; Session Storage `plotops_github_provider_token` holds a `ghu_` token and a `refreshToken`. To check refresh without waiting 8 h, set `expiresAt` there to a time 10 minutes ahead and reload; Network shows one `github-token-refresh` call, and the token changes.
+5. **Smoke test:** sign in with GitHub in a fresh browser profile. The sign-in keeps the same PlotOps account. Then check that branches, PRs and CI/CD load for a repository where the App is installed, and that Merge and Request review work. Network shows one `github-token-refresh` call right after the sign-in, answered `{ "saved": true }`. In DevTools → Application → Local Storage, `sb-…-auth-token` holds no `provider_token`; Session Storage `plotops_github_provider_token` holds a `ghu_` token and no `refreshToken`. Then close the browser, open PlotOps again, and also sign out and in: GitHub works each time without a reconnect. To check refresh without waiting 8 h, set `access_expires_at` of your own row in `github_user_tokens` to `now()` in the SQL editor and open PlotOps in a new browser session: the token in Session Storage is a new one.
 6. **Rollback:** put the OAuth App's credentials back into the Supabase GitHub provider. App tokens already issued keep working until they expire. Once the switch holds, delete the OAuth App (GitHub → Developer settings → OAuth Apps), which also revokes its remaining `repo` tokens.
 
-Logs: Supabase Dashboard → Edge Functions → `github-token-refresh`. `refresh_rejected` is a spent or expired refresh token (the user reconnects). `github_account_mismatch` is a refresh token that belongs to another GitHub account than the caller's.
+Logs: Supabase Dashboard → Edge Functions → `github-token-refresh`; no line carries a token.
+
+| `reason`                       | Meaning                                                                                                                 |
+| ------------------------------ | ----------------------------------------------------------------------------------------------------------------------- |
+| `refresh_rejected`             | GitHub refused the stored refresh token (expired, revoked, already spent). The pair is deleted and the user reconnects. |
+| `github_token_endpoint_failed` | GitHub is down, or `detail` is `incorrect_client_credentials`: the client secret here is wrong. The pair is kept.       |
+| `github_account_mismatch`      | The refresh token belongs to another GitHub account than the caller's. The pair is deleted.                             |
+| `rotated_pair_not_stored`      | GitHub refreshed the pair but the database did not take it. The user reconnects within 8 h.                             |
+| `stored_pair_unreadable`       | The encryption key changed since the pair was stored. The user reconnects.                                              |
+| `encryption_key_malformed`     | `GITHUB_TOKEN_ENCRYPTION_KEY` is not 32 bytes in base64; the feature is off.                                            |

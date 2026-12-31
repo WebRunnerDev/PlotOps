@@ -48,7 +48,7 @@ type CiCdPageProperties = {
 export function CiCdPage({ projectId }: CiCdPageProperties) {
     const { t } = useTranslation("board");
     const locale = appLocale();
-    const { githubAccessToken } = useAuth();
+    const { githubAccessToken, githubTokenRestoring } = useAuth();
     const guest = isGuest();
     const {
         canView,
@@ -137,7 +137,9 @@ export function CiCdPage({ projectId }: CiCdPageProperties) {
     );
 
     const isBootstrapping = projectLoading || accessLoading;
-    const isBuildsPending = canFetchBuilds && buildsLoading;
+    const isBuildsPending = canFetchBuilds
+        ? buildsLoading
+        : hasRepositories && githubTokenRestoring;
     const repoLabel = hasRepositories
         ? repositories.map((repository) => repository.fullName).join(" · ")
         : project?.name;

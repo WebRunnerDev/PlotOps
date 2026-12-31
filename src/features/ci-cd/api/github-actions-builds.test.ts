@@ -15,7 +15,9 @@ import boardRu from "@/app/locales/board/ru.json";
 import {
     clearGitHubAccessToken,
     getGitHubAccessToken,
+    type GitHubTokenServer,
     setGitHubAccessToken,
+    setGitHubTokenServer,
 } from "@/features/auth/model/github-token";
 import {
     CiCdUnauthorizedError,
@@ -376,7 +378,7 @@ describe("streamJobLogs", () => {
     });
 });
 
-describe("GitHub Actions 401 clears token SoT", () => {
+describe("GitHub Actions 401 drops the token", () => {
     beforeEach(() => {
         vi.stubGlobal("localStorage", createMemoryStorage());
         clearGitHubAccessToken();
@@ -385,11 +387,56 @@ describe("GitHub Actions 401 clears token SoT", () => {
 
     afterEach(() => {
         clearGitHubAccessToken();
+        setGitHubTokenServer(null);
         vi.unstubAllGlobals();
         vi.restoreAllMocks();
     });
 
-    it("listBuilds clears the SoT and throws CiCdUnauthorizedError on 401", async () => {
+    it("repeats the requests with the server's token, asked for once", async () => {
+        const get = vi.fn<GitHubTokenServer["get"]>(async () => ({
+            accessToken: "ghu_live",
+            expiresInSec: 28_800,
+            ownerUserId: "user-1",
+            status: "ok",
+        }));
+        setGitHubTokenServer({ get, save: async () => "saved" });
+        vi.stubGlobal(
+            "fetch",
+            vi.fn(async (_url: string, init: RequestInit) => {
+                const headers = init.headers as Record<string, string>;
+                return headers.Authorization === "Bearer stale-token"
+                    ? new Response("{}", { status: 401 })
+                    : jsonResponse({ total_count: 7, workflow_runs: [] });
+            })
+        );
+
+        const stats = await githubActionsBuilds.getBuildsStats(REPOSITORY);
+
+        expect(stats.total).toBe(7);
+        expect(get).toHaveBeenCalledExactlyOnceWith("stale-token");
+        expect(getGitHubAccessToken()).toBe("ghu_live");
+    });
+
+    it("repeats a request whose token was replaced while it ran", async () => {
+        vi.stubGlobal(
+            "fetch",
+            vi.fn(async (_url: string, init: RequestInit) => {
+                const headers = init.headers as Record<string, string>;
+                if (headers.Authorization !== "Bearer stale-token") {
+                    return jsonResponse({ total_count: 0, workflow_runs: [] });
+                }
+                setGitHubAccessToken("ghu_live", "user-1");
+                return new Response("{}", { status: 401 });
+            })
+        );
+
+        await expect(
+            githubActionsBuilds.listBuilds(REPOSITORY)
+        ).resolves.toMatchObject({ builds: [] });
+        expect(getGitHubAccessToken()).toBe("ghu_live");
+    });
+
+    it("listBuilds drops the token and throws CiCdUnauthorizedError on 401", async () => {
         vi.stubGlobal(
             "fetch",
             vi.fn().mockResolvedValue({

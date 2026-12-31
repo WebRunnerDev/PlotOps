@@ -60,7 +60,7 @@ These are related but not identical:
 
 - A user may sign in with **email only** and later **link GitHub** for API access without using GitHub as their daily sign-in.
 - A user who signed up with **Google** may have GitHub linked; `app_metadata.provider` may remain `google` while the session carries GitHub’s `provider_token` after a GitHub sign-in — store tokens only when the token matches GitHub prefixes (`githubProviderTokenFromSession`).
-- **Reconnect / token refresh** is a Settings concern (#227): re-run GitHub OAuth or sign-in with GitHub to obtain a fresh provider token; unlinking GitHub identity clears cached API token for that user.
+- **Reconnect / token refresh** is a Settings concern (#227): re-run GitHub OAuth or sign-in with GitHub to obtain a fresh provider token; unlinking GitHub identity clears cached API token for that user. Since ADR 0044 it also deletes the token pair stored on the server.
 - Required OAuth scopes for PlotOps features stay on the GitHub provider configuration; document scope changes in implementation tickets, not here.
 
 Settings should show **Connected sign-in methods** and a separate **GitHub integration** panel (connection status, last successful API call, reconnect) so users do not confuse “I can log in with GitHub” with “PlotOps can access my repos.”
