@@ -1,0 +1,9 @@
+{
+    "changes": [
+        {
+            "kind": "fixed",
+            "en": "The F key leaves the full-screen PR diff in the Russian keyboard layout too.",
+            "ru": "Клавиша F закрывает полноэкранный просмотр изменений PR и в русской раскладке."
+        }
+    ]
+}

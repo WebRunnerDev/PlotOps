@@ -1,0 +1,9 @@
+{
+    "changes": [
+        {
+            "kind": "improved",
+            "en": "Board settings are split into General, Git and New tasks, with plain-text hints and “Delete board” set apart from “Save”.",
+            "ru": "Настройки доски разбиты на «Основное», «Git» и «Новые задачи», подсказки набраны обычным текстом, а «Удалить доску» стоит отдельно от «Сохранить»."
+        }
+    ]
+}

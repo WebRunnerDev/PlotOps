@@ -133,12 +133,17 @@ Portfolio signal beyond the UI: the repo is operated like a small product — pr
 
 GitHub **Rulesets** on `dev` (default branch) and `main`:
 
-| Rule                        | Effect                                              |
-| --------------------------- | --------------------------------------------------- |
-| Block force-push / deletion | `dev` and `main` cannot be rewritten or removed     |
-| Required check              | **`supabase-migrate-check`** must pass before merge |
+| Rule                                               | Branches      | Effect                                                           |
+| -------------------------------------------------- | ------------- | ---------------------------------------------------------------- |
+| Block force-push / deletion                        | `dev`, `main` | The branch cannot be rewritten or removed                        |
+| Required check **`audit · types · lint · format`** | `dev`, `main` | Dependency audit, TypeScript, ESLint, knip and Prettier pass     |
+| Required check **`vitest`**                        | `dev`, `main` | All unit test shards pass                                        |
+| Required check **`e2e`**                           | `dev`, `main` | Guest Mode and signed-in Playwright tests pass                   |
+| Required check **`whats-new-check`**               | `dev`, `main` | A `feat` or `fix` PR into `dev` brings a What's new note         |
+| Required check **`supabase-migrate-check`**        | `dev`, `main` | Migrations apply on a clean database and the database tests pass |
+| Pull request, merge commit only                    | `main`        | No direct push and no squash; 0 approvals required               |
 
-PR workflow ([`.github/workflows/supabase-migrate-check.yml`](.github/workflows/supabase-migrate-check.yml)): path-filtered — when `supabase/migrations/**` (or related paths) change, Actions starts a fresh local Supabase stack and runs `db reset` so broken SQL never lands on `main`.
+The migration check ([`.github/workflows/supabase-migrate-check.yml`](.github/workflows/supabase-migrate-check.yml)) is path-filtered — when `supabase/migrations/**` (or related paths) change, Actions starts a fresh local Supabase stack and runs `db reset` so broken SQL never lands on `main`.
 
 ### CI/CD — migrate, then ship
 
